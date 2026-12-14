@@ -92,7 +92,7 @@ describe('wire: terrain travel', () => {
     expect(playerInsideTerrain(w)).toBe(false);
   });
 
-  it('Z during the wire cancels into a jump; momentum is partly kept', () => {
+  it('Z during the wire cancels into a jump; no horizontal inertia, arrows take over at once', () => {
     const w = makeWorld([{ x: 590, y: 200, w: 20, h: 200 }]);
     fire(w, []);
     run(w, 8);
@@ -100,7 +100,22 @@ describe('wire: terrain travel', () => {
     step(w, [], ['jump']);
     expect(w.thread.phase).toBe('idle');
     expect(w.player.vel.y).toBeLessThan(0);
-    expect(w.player.vel.x).toBeGreaterThan(200);
+    run(w, 1, ['jump']);
+    expect(w.player.vel.x).toBe(0);
+    run(w, 1, ['jump', 'left']);
+    expect(w.player.vel.x).toBe(-w.tuning.runSpeed);
+  });
+
+  it('arrival on terrain leaves no slide; control is immediate', () => {
+    const w = makeWorld([{ x: 560, y: 200, w: 8, h: 200 }]);
+    fire(w, []);
+    until(w, () => w.thread.phase === 'idle', 120);
+    expect(w.player.vel.x).toBe(0);
+    const x = w.player.cx;
+    run(w, 3);
+    expect(Math.abs(w.player.cx - x)).toBeLessThan(0.5);
+    run(w, 1, ['left']);
+    expect(w.player.vel.x).toBe(-w.tuning.runSpeed);
   });
 });
 
@@ -123,6 +138,16 @@ describe('wire: enemy chase + spin slash', () => {
     until(w, () => w.thread.phase === 'idle', 60);
     expect(hp0 - e.hp).toBeCloseTo(25 * w.tuning.damageMultiplier, 5);
     expect(w.thread.spins).toBe(1);
+  });
+
+  it('control returns immediately after the spin (no drift without input)', () => {
+    const w = enemyWorld();
+    fire(w, []);
+    until(w, () => w.thread.phase === 'spin', 60);
+    until(w, () => w.thread.phase === 'idle', 60);
+    expect(w.player.vel.x).toBe(0);
+    run(w, 1, ['left']);
+    expect(w.player.vel.x).toBe(-w.tuning.runSpeed);
   });
 
   it('spin invulnerability lasts only during the spin (0.25s) and cannot be chained', () => {

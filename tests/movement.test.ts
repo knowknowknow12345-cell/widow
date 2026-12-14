@@ -249,3 +249,147 @@ describe('stage', () => {
     }
   });
 });
+
+describe('instant control (no sliding)', () => {
+  const R = 280;
+  it('ground: full speed on the first frame, zero on the release frame, idle at once', () => {
+    const w = makeWorld();
+    run(w, 1, ['right']);
+    expect(w.player.vel.x).toBe(R);
+    run(w, 20, ['right']);
+    run(w, 1);
+    expect(w.player.vel.x).toBe(0);
+    expect(w.player.move).toBe('idle');
+    const x = w.player.cx;
+    run(w, 10);
+    expect(w.player.cx).toBe(x);
+  });
+
+  it('ground: opposite arrow reverses speed and facing on the same frame', () => {
+    const w = makeWorld();
+    run(w, 20, ['right']);
+    run(w, 1, ['left']);
+    expect(w.player.vel.x).toBe(-R);
+    expect(w.player.facing).toBe(-1);
+    expect(w.player.move).toBe('run');
+  });
+
+  it('stopping right at a platform edge never slides off', () => {
+    const w = makeWorld([{ x: 100, y: 300, w: 200, h: 10 }]);
+    w.player.placeAt(150, 300);
+    settle(w, 2);
+    // run right until the body is 2px from the edge, then release
+    let n = 0;
+    while (w.player.box.x + w.player.box.w < 300 - 6 && n++ < 200) run(w, 1, ['right']);
+    run(w, 30);
+    expect(w.player.grounded).toBe(true);
+    expect(w.player.feetY).toBe(300);
+  });
+
+  it('air: release stops horizontal motion, reversal is instant, gravity unchanged', () => {
+    const w = makeWorld();
+    run(w, 10, ['right']);
+    run(w, 1, ['right', 'jump'], ['jump']);
+    run(w, 5, ['right', 'jump']);
+    const vy = w.player.vel.y;
+    run(w, 1, ['jump']);
+    expect(w.player.vel.x).toBe(0);
+    expect(w.player.vel.y).toBeCloseTo(vy + w.tuning.gravity / 60, 6);
+    run(w, 1, ['left', 'jump']);
+    expect(w.player.vel.x).toBe(-R);
+  });
+
+  it('air: precise landing — the landing x equals the x where the arrows were released', () => {
+    const w = makeWorld();
+    run(w, 1, ['right', 'jump'], ['jump']);
+    run(w, 10, ['right', 'jump']);
+    const x = w.player.cx;
+    let n = 0;
+    while (!w.player.grounded && n++ < 200) run(w, 1);
+    expect(w.player.cx).toBe(x);
+  });
+
+  it('ground dash end: stops dead without input, runs at run speed with input', () => {
+    const w = makeWorld();
+    run(w, 1, [], ['dash']);
+    let n = 0;
+    while (w.player.move === 'dash' && n++ < 60) run(w, 1);
+    expect(w.player.vel.x).toBe(0);
+    expect(w.player.move).toBe('idle');
+    const x = w.player.cx;
+    run(w, 5);
+    expect(w.player.cx).toBe(x);
+    const w2 = makeWorld();
+    run(w2, 1, ['right'], ['dash']);
+    n = 0;
+    while (w2.player.move === 'dash' && n++ < 60) run(w2, 1, ['right']);
+    expect(w2.player.vel.x).toBe(R);
+  });
+
+  it('opposite arrow during a ground dash turns around immediately', () => {
+    const w = makeWorld();
+    run(w, 1, ['right'], ['dash']);
+    run(w, 3, ['right']);
+    run(w, 1, ['left']);
+    expect(w.player.vel.x).toBe(-R);
+    expect(w.player.move).toBe('run');
+  });
+
+  it('dash jump keeps dash speed; release stops; re-press and reversal keep dash speed until landing', () => {
+    const w = makeWorld();
+    run(w, 1, ['right'], ['dash']);
+    run(w, 3, ['right']);
+    run(w, 1, ['right', 'jump'], ['jump']);
+    run(w, 3, ['right', 'jump']);
+    expect(w.player.vel.x).toBe(620);
+    run(w, 1, ['jump']);
+    expect(w.player.vel.x).toBe(0);
+    run(w, 1, ['right', 'jump']);
+    expect(w.player.vel.x).toBe(620);
+    run(w, 1, ['left', 'jump']);
+    expect(w.player.vel.x).toBe(-620);
+    let n = 0;
+    while (!w.player.grounded && n++ < 200) run(w, 1, ['left']);
+    run(w, 1, ['left']);
+    expect(w.player.vel.x).toBe(-R); // landing ends the dash jump
+  });
+
+  it('air dash end: no input → horizontal stop, no glide', () => {
+    const w = makeWorld();
+    run(w, 1, ['jump'], ['jump']);
+    run(w, 6, ['jump']);
+    run(w, 1, ['right'], ['dash']);
+    let n = 0;
+    while (w.player.move === 'airDash' && n++ < 30) run(w, 1);
+    expect(w.player.vel.x).toBe(0);
+  });
+
+  it('wall jump: forced push lasts only the 0.04s lock, then control returns', () => {
+    const w = makeWorld([{ x: 300, y: -600, w: 32, h: 1000 }]);
+    w.player.placeAt(283, 400);
+    settle(w, 2);
+    run(w, 1, ['right', 'jump'], ['jump']);
+    run(w, 28, ['right', 'jump']);
+    step(w, ['right'], ['jump']);
+    expect(w.tuning.wallJumpLock).toBeCloseTo(0.04);
+    expect(w.player.vel.x).toBeLessThan(0);   // pushed off the wall
+    step(w, ['right', 'jump']);
+    expect(w.player.vel.x).toBeLessThan(0);   // still inside the 2-frame lock
+    step(w, ['right', 'jump']);
+    expect(w.player.vel.x).toBe(R);           // control back: heading to the same wall
+    expect(w.player.vel.y).toBeLessThan(-700); // vertical kick kept
+  });
+
+  it('attacks and charging use the same instant rules', () => {
+    const w = makeWorld();
+    run(w, 10, ['right']);
+    step(w, ['right'], ['attack']);
+    for (let i = 0; i < 20; i++) step(w, ['right', 'attack']);
+    expect(w.combat.charging).toBe(true);
+    expect(w.player.vel.x).toBe(R);
+    step(w, ['attack']);
+    expect(w.player.vel.x).toBe(0);
+    step(w, ['left', 'attack']);
+    expect(w.player.vel.x).toBe(-R);
+  });
+});

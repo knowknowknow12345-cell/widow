@@ -72,6 +72,20 @@ try {
   await page.keyboard.up('ArrowRight');
   let s1 = await st();
   check('→ moves the player right (keyboard only)', s1.x > s0.x + 60, `dx=${(s1.x - s0.x).toFixed(1)}`);
+  await wait(50);
+  const stopA = await st();
+  await wait(250);
+  const stopB = await st();
+  check('releasing → stops instantly (no slide)', stopA.vx === 0 && stopB.x === stopA.x && stopB.move === 'idle',
+    `vx=${stopA.vx} drift=${(stopB.x - stopA.x).toFixed(2)} move=${stopB.move}`);
+  await page.keyboard.down('ArrowRight');
+  await wait(200);
+  await page.keyboard.down('ArrowLeft');
+  await page.keyboard.up('ArrowRight');
+  const rev = await sawDuring(80, (w) => w.player.vel.x === -w.tuning.runSpeed && w.player.facing === -1);
+  await page.keyboard.up('ArrowLeft');
+  check('opposite arrow reverses instantly', rev);
+  await wait(100);
 
   const scrollY = await page.evaluate(() => window.scrollY);
   for (const k of ['ArrowDown', 'ArrowUp', 'Space', 'Tab']) await page.keyboard.press(k);

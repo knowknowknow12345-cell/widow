@@ -48,6 +48,11 @@ export class Player {
   turnFrames = 0;
   /** Frames since the last wall kick (animation). */
   wallKickFrames = 99;
+  /**
+   * Horizontal speed imposed by the combat layer (lunge attacks). While set,
+   * it replaces the arrow-key speed; null = normal control.
+   */
+  forceVelX: number | null = null;
   /** Frames of the wire-arrival pose (animation). */
   wireArriveFrames = 0;
 
@@ -103,6 +108,7 @@ export class Player {
     this.extForce.set(0, 0);
     this.facing = 1;
     this.move = 'idle';
+    this.forceVelX = null;
     this.moveFrames = 0;
     this.grounded = false;
     this.wallDir = 0;

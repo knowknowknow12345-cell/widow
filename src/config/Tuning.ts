@@ -6,12 +6,9 @@ import type { KeyValueStorage } from './Storage';
  */
 export const DEFAULT_TUNING = {
   // --- Movement (spec 8.3 temporary values) ---
+  // Horizontal control is instant (revision "미끄러짐 제거"): there are no
+  // ground/air acceleration, deceleration or friction values any more.
   runSpeed: 280,
-  groundAccel: 3600,
-  groundDecel: 4200,
-  airAccel: 4000,
-  /** Air deceleration with no direction held (spec lists it as tunable, no value given). */
-  airDecel: 2600,
   gravity: 2400,
   maxFallSpeed: 900,
   jumpHeight: 140,
@@ -52,7 +49,7 @@ export const DEFAULT_TUNING = {
   wireAimTolerance: 14,
   /** Giving up the enemy chase after travelling this far. */
   wireMaxTrackDist: 640,
-  /** Fraction of the travel speed kept when a wire move ends without a landing. */
+  /** Fraction of the VERTICAL wire speed kept when a wire move is cancelled (horizontal always stops). */
   wireExitSpeed: 0.45,
   spinDamage: 25,
   spinDuration: 0.25,
@@ -103,10 +100,6 @@ export const GROUP_LABELS: Record<TuningGroup, string> = {
 /** Metadata used by the debug panel to build sliders. */
 export const TUNING_META: TuningMeta[] = [
   m('runSpeed', '달리기 속도', 'Movement', 60, 600, 5),
-  m('groundAccel', '지상 가속도', 'Movement', 200, 10000, 50),
-  m('groundDecel', '지상 감속도', 'Movement', 200, 10000, 50),
-  m('airAccel', '공중 가속도', 'Movement', 0, 10000, 50),
-  m('airDecel', '공중 감속도', 'Movement', 0, 10000, 50),
   m('gravity', '중력', 'Movement', 400, 6000, 50),
   m('maxFallSpeed', '최대 낙하 속도', 'Movement', 200, 2000, 10),
   m('jumpHeight', '일반 점프 높이', 'Movement', 32, 320, 2),
@@ -130,6 +123,7 @@ export const TUNING_META: TuningMeta[] = [
   m('wireCooldown', '와이어 쿨타임(s)', 'Wire', 0, 5, 0.05),
   m('wireMissCooldown', '빗나감 쿨타임(s)', 'Wire', 0, 5, 0.05),
   m('wireAimTolerance', '적 조준 허용 범위', 'Wire', 0, 48, 1),
+  m('wireExitSpeed', '와이어 중단 시 수직 속도 유지', 'Wire', 0, 1, 0.05),
   m('spinDamage', '회전 베기 피해량', 'Wire', 0, 200, 1),
   m('spinDuration', '회전 베기 지속(s)', 'Wire', 0.05, 1, 0.01),
   m('spinInvuln', '회전 베기 무적(s)', 'Wire', 0, 1, 0.01),

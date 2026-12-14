@@ -55,6 +55,7 @@ export class CombatController {
   get chargeRatio(): number { return this.charging ? Math.min(1, this.chargeFrames / Math.max(1, this.chargeMax)) : 0; }
 
   cancel(): void {
+    this.world.player.forceVelX = null;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -200,6 +201,7 @@ export class CombatController {
   }
 
   private endAttack(): void {
+    this.world.player.forceVelX = null;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -222,9 +224,10 @@ export class CombatController {
     const activeStart = a.startup, activeEnd = a.startup + a.active;
 
     if (a.lunge && this.frame < activeEnd) {
-      p.vel.x = this.dir * a.lunge;
+      p.forceVelX = this.dir * a.lunge; // applied by the movement layer next tick
+      p.vel.x = p.forceVelX;
       if (!p.grounded) p.vel.y = Math.min(p.vel.y, 30);
-    }
+    } else p.forceVelX = null;
     if (prev < activeStart && this.frame >= activeStart) {
       if (a.projectile) {
         const d = this.shotDir();

@@ -197,7 +197,8 @@ export class ThreadController implements ThreadMovementHooks {
     if (a && reason !== 'hurt') w.fx.threadGhost(a.x, a.y, p.cx, p.cy - 6, reason === 'blocked' || reason === 'targetHidden', 0.18);
     if (WIRE_STATES.has(p.move)) {
       if (!wasSpin) {
-        p.vel.x *= w.tuning.wireExitSpeed;
+        // no horizontal inertia after the wire: arrow keys take over next tick
+        p.vel.x = 0;
         p.vel.y *= w.tuning.wireExitSpeed;
       }
       p.setMove(p.grounded ? 'idle' : p.vel.y < 0 ? 'jump' : 'fall');
@@ -300,7 +301,7 @@ export class ThreadController implements ThreadMovementHooks {
     this.target = null;
     w.collision.moveX(p.box, -a.nx * 12);
     w.collision.moveY(p.box, -a.ny * 16);
-    p.vel.x *= 0.15;
+    p.vel.x = 0; // no slide after arriving
     p.vel.y = a.ny < -0.5 ? 0 : Math.min(p.vel.y * 0.1, 0);
     w.movement.refreshContacts();
     p.coyote = frames(0.12); // a jump right after arrival is always allowed
@@ -388,6 +389,7 @@ export class ThreadController implements ThreadMovementHooks {
       this.phase = 'idle';
       this.target = null;
       p.spinInvuln = 0;
+      p.vel.x = 0; // control returns immediately; arrows set the speed next tick
       w.movement.refreshContacts();
       if (p.grounded) p.setMove('idle');
       else { p.vel.y = -90; p.setMove('jump'); } // quick control return with a small hop

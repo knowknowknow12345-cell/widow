@@ -1,7 +1,7 @@
 import type { InputState } from '../core/Actions';
 import type { CollisionWorld } from '../physics/Collision';
 import { frames, jumpVelocity, wallJumpVelocity, type Tuning } from '../config/Tuning';
-import { approach, sign } from '../math/Vector2';
+import { approach } from '../math/Vector2';
 import { FIXED_DT } from '../core/GameTime';
 import type { Effects } from '../core/Effects';
 import type { Player } from './Player';
@@ -23,6 +23,17 @@ const WALL_JUMP_REACH = 4;
 
 /**
  * Movement layer: run, jump, dash, dash jump, air dash, wall slide / wall jump,
+ * and the test-only crouch / sneak / ceiling hang.
+ *
+ * Control model (spec "미끄러짐 제거"): horizontal speed is SET from the input
+ * every tick — no acceleration, deceleration, friction or air inertia.
+ *   ground: vx = axis × run speed (instant start, instant stop, instant reversal)
+ *   air:    vx = axis × (run speed, or dash speed during a dash jump)
+ * Exceptions that own the horizontal speed for a while: ground dash, air dash,
+ * the 0.04s wall-jump lock, the wire, a combat lunge (`forceVelX`) and hurt
+ * knockback. When they end, control returns on the very next tick.
+ *
+ * Original note: movement layer: run, jump, dash, dash jump, air dash, wall slide / wall jump,
  * and the test-only crouch / sneak / ceiling hang. It never reads the combat
  * state except `speedMul` (ground attacks slow the run) and `actionLock`
  * (jump / dash stay buffered until the attack's cancel frame).
@@ -118,7 +129,7 @@ export class MovementController {
       this.fx?.dust(p.cx, p.feetY, 0, 5);
     }
     if (p.move === 'jump' || p.move === 'fall' || p.move === 'airDash' || p.move === 'wallSlide') {
-      p.setMove(Math.abs(p.vel.x) > 10 ? 'run' : 'idle');
+      p.setMove(Math.abs(p.vel.x) > 0 ? 'run' : 'idle');
     }
   }
 
@@ -236,28 +247,23 @@ export class MovementController {
     this.fx?.dust(p.cx + wallDir * 7, p.cy + 10, -wallDir, 4);
   }
 
-  /** Horizontal air control shared by jump / fall. */
+  /**
+   * Horizontal air control shared by jump / fall: speed follows the arrow keys
+   * instantly. A dash jump keeps the dash speed (also when reversing); releasing
+   * the arrows stops horizontal motion at once. Gravity is untouched.
+   */
   private airControl(ax: number): void {
-    const p = this.p, t = this.t, dt = this.dt;
-    if (p.wallJumpLock > 0) return; // minimal forced movement after a wall kick
-    const cap = p.dashJump ? Math.max(t.runSpeed, t.dashSpeed * t.dashJumpKeep) : t.runSpeed;
-    if (ax !== 0) {
-      p.facing = ax > 0 ? 1 : -1;
-      if (sign(p.vel.x) === ax && Math.abs(p.vel.x) > cap) {
-        p.vel.x = approach(p.vel.x, ax * cap, t.airDecel * dt); // excess speed bleeds off
-      } else {
-        p.vel.x = approach(p.vel.x, ax * cap, t.airAccel * dt);
-      }
-      if (sign(p.vel.x) === -ax && p.dashJump) p.dashJump = false; // reversing ends the dash jump
-    } else {
-      p.vel.x = approach(p.vel.x, 0, t.airDecel * dt);
-    }
+    const p = this.p, t = this.t;
+    if (p.wallJumpLock > 0) return; // short forced push after a wall kick
+    if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
+    const speed = p.dashJump ? Math.max(t.runSpeed, t.dashSpeed * t.dashJumpKeep) : t.runSpeed;
+    p.vel.x = ax * speed;
   }
 
   // ------------------------------------------------------------------ states
 
   private stepNormal(input: InputState): void {
-    const p = this.p, t = this.t, dt = this.dt;
+    const p = this.p, t = this.t;
     const ax = input.axisX();
 
     // test-only: crouch (↓ on the ground) / sneak (D)
@@ -268,19 +274,13 @@ export class MovementController {
 
     if (this.startDash(input)) return;
 
-    if (p.grounded) {
+    if (p.forceVelX !== null) {
+      p.vel.x = p.forceVelX; // combat lunge owns the horizontal speed
+    } else if (p.grounded) {
+      // instant: full speed on press, zero on release, immediate reversal (no slide)
       const max = (p.crouching ? t.crouchSpeed : p.sneaking ? t.sneakSpeed : t.runSpeed) * p.speedMul;
-      const target = ax * max;
-      const vs = sign(p.vel.x);
-      let rate: number;
-      if (ax === 0) rate = t.groundDecel;
-      else if (vs !== 0 && vs !== ax) rate = t.groundDecel + t.groundAccel; // instant turn
-      else if (Math.abs(p.vel.x) > max) rate = t.groundDecel;
-      else rate = t.groundAccel;
-      // skid visual: hard stop / reversal at speed
-      if (Math.abs(p.vel.x) > t.runSpeed * 0.6 && (ax === 0 || (vs !== 0 && vs !== ax)) && !p.crouching) p.skidFrames = 8;
       this.faceInput(ax);
-      p.vel.x = approach(p.vel.x, target, rate * dt);
+      p.vel.x = ax * max;
     } else {
       this.airControl(ax);
     }
@@ -312,8 +312,7 @@ export class MovementController {
     if (p.grounded) {
       if (p.crouching) p.setMove('crouch');
       else if (p.sneaking) p.setMove('sneak');
-      else if (p.skidFrames > 0 && Math.abs(p.vel.x) > 20) p.setMove('skid');
-      else p.setMove(Math.abs(p.vel.x) > 8 || ax !== 0 ? 'run' : 'idle');
+      else p.setMove(ax !== 0 && Math.abs(p.vel.x) > 0 ? 'run' : 'idle');
     } else {
       if (p.crouching) this.setCrouch(false);
       p.setMove(p.vel.y < 0 ? 'jump' : 'fall');
@@ -359,8 +358,10 @@ export class MovementController {
       p.coyote = frames(this.t.coyoteTime);
       p.setMove('fall');
     } else if (p.dashFrames <= 0 || ax === -p.dashDir) {
-      if (ax === -p.dashDir) p.skidFrames = 8;
-      p.setMove(ax !== 0 ? 'run' : 'skid'); // velocity is kept and blends back to run speed
+      // dash over (or reversed): normal control at once — run with the arrows, stop without
+      this.faceInput(ax);
+      p.vel.x = ax * this.t.runSpeed * p.speedMul;
+      p.setMove(ax !== 0 ? 'run' : 'idle');
     }
     if (p.moveFrames % 4 === 0) this.fx?.dust(p.cx, p.feetY, p.dashDir, 1);
   }
@@ -378,11 +379,13 @@ export class MovementController {
       return;
     }
     if (p.dashFrames <= 0 || p.grounded || p.wallDir === p.dashDir) {
-      // end: come back to the normal (or dash-jump) air speed and fall naturally
+      // end: dash-jump speed while an arrow is held, immediate stop without input
       p.dashJump = true;
-      const cap = Math.max(t.runSpeed, t.dashSpeed * t.dashJumpKeep);
-      if (Math.abs(p.vel.x) > cap) p.vel.x = sign(p.vel.x) * cap;
+      const ax = input.axisX();
+      if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
+      p.vel.x = ax * Math.max(t.runSpeed, t.dashSpeed * t.dashJumpKeep);
       if (!p.grounded) p.setMove('fall');
+      else p.setMove(ax !== 0 ? 'run' : 'idle');
     }
   }
 

@@ -128,3 +128,21 @@ describe('animation controller', () => {
     expect(w.player.box.h).toBe(box0.h);
   });
 });
+
+describe('visual inertia vs. physics', () => {
+  it('after an instant stop the ponytail keeps swinging while the collider stays put', () => {
+    const w = makeWorld();
+    const anim = new AnimationController();
+    const feed = () => anim.update(1 / 60, input({ move: w.player.move, feetX: w.player.cx, feetY: w.player.feetY, vx: w.player.vel.x }));
+    for (let i = 0; i < 30; i++) { w.update(InputState.of({ held: ['right'] })); feed(); }
+    w.update(InputState.EMPTY); feed();
+    const box = { ...w.player.box };
+    const tips: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      w.update(InputState.EMPTY); feed();
+      tips.push(anim.ponytail.points[3].x - anim.ponytail.points[0].x);
+    }
+    expect(w.player.box).toEqual(box);           // physics stopped dead
+    expect(Math.max(...tips) - Math.min(...tips)).toBeGreaterThan(0.5); // hair still settles
+  });
+});
