@@ -13,12 +13,14 @@ const url = `http://127.0.0.1:${PORT}/`;
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 
-const server = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
 await new Promise((res, rej) => {
   const to = setTimeout(() => rej(new Error('preview did not start')), 20000);
   server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) { clearTimeout(to); res(); } });
+  server.on('exit', (c) => rej(new Error('preview exited ' + c)));
 });
 
+process.on('exit', () => { try { server.kill('SIGKILL'); } catch {} });
 const browser = await chromium.launch();
 let exitCode = 0;
 try {
