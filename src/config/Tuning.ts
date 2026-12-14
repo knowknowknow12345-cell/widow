@@ -29,7 +29,8 @@ export const DEFAULT_TUNING = {
   airDashResetOnWall: 1,
   airDashResetOnWire: 1,
   /** Horizontal dash speed kept by a dash jump (1 = full dash speed). */
-  dashJumpKeep: 1,
+  /** Horizontal speed of a dash jump (px/s). Lower than the ground dash so it stays controllable. */
+  dashJumpSpeed: 450,
   // --- Wall ---
   wallSlideSpeed: 130,
   wallJumpHeight: 160,
@@ -113,7 +114,7 @@ export const TUNING_META: TuningMeta[] = [
   m('airDashCount', '공중 대시 횟수', 'Dash', 0, 5, 1),
   m('airDashResetOnWall', '벽 접촉 시 공중 대시 회복', 'Dash', 0, 1, 1, true),
   m('airDashResetOnWire', '와이어 시 공중 대시 회복', 'Dash', 0, 1, 1, true),
-  m('dashJumpKeep', '대시 점프 속도 유지율', 'Dash', 0.3, 1.5, 0.05),
+  m('dashJumpSpeed', '대시 점프 수평 속도', 'Dash', 280, 900, 10),
   m('wallJumpHeight', '벽차기 높이', 'Wall', 32, 320, 2),
   m('wallJumpSpeedX', '벽차기 수평 속도', 'Wall', 0, 800, 10),
   m('wallJumpLock', '벽차기 입력 제한(s)', 'Wall', 0, 0.3, 0.01),

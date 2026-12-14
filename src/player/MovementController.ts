@@ -169,7 +169,7 @@ export class MovementController {
   doDashJump(dir: number): void {
     const p = this.p, t = this.t;
     this.doJump();
-    p.vel.x = dir * t.dashSpeed * t.dashJumpKeep;
+    p.vel.x = dir * t.dashJumpSpeed;
     p.dashJump = true;
   }
 
@@ -232,7 +232,7 @@ export class MovementController {
   wallJump(wallDir: number, input: InputState): void {
     const p = this.p, t = this.t;
     const dashKick = input.held('dash');
-    const speedX = dashKick ? Math.max(t.dashSpeed * t.dashJumpKeep, t.wallJumpSpeedX) : t.wallJumpSpeedX;
+    const speedX = dashKick ? Math.max(t.dashJumpSpeed, t.wallJumpSpeedX) : t.wallJumpSpeedX;
     p.vel.x = -wallDir * speedX;
     p.vel.y = -wallJumpVelocity(t);
     p.dashJump = dashKick;
@@ -256,7 +256,7 @@ export class MovementController {
     const p = this.p, t = this.t;
     if (p.wallJumpLock > 0) return; // short forced push after a wall kick
     if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
-    const speed = p.dashJump ? Math.max(t.runSpeed, t.dashSpeed * t.dashJumpKeep) : t.runSpeed;
+    const speed = p.dashJump ? Math.max(t.runSpeed, t.dashJumpSpeed) : t.runSpeed;
     p.vel.x = ax * speed;
   }
 
@@ -383,7 +383,7 @@ export class MovementController {
       p.dashJump = true;
       const ax = input.axisX();
       if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
-      p.vel.x = ax * Math.max(t.runSpeed, t.dashSpeed * t.dashJumpKeep);
+      p.vel.x = ax * Math.max(t.runSpeed, t.dashJumpSpeed);
       if (!p.grounded) p.setMove('fall');
       else p.setMove(ax !== 0 ? 'run' : 'idle');
     }

@@ -78,7 +78,7 @@ describe('dash / dash jump / air dash', () => {
     expect(w.player.vel.x).toBeCloseTo(620, 0);
   });
 
-  it('dash jump keeps the horizontal dash speed in the air (separate state)', () => {
+  it('dash jump keeps its own high horizontal speed in the air (separate state)', () => {
     const w = makeWorld();
     run(w, 1, ['right'], ['dash']);
     run(w, 4, ['right']);
@@ -86,10 +86,12 @@ describe('dash / dash jump / air dash', () => {
     expect(w.player.dashJump).toBe(true);
     let minVx = Infinity;
     for (let i = 0; i < 20; i++) { run(w, 1, ['right', 'jump']); if (!w.player.grounded) minVx = Math.min(minVx, w.player.vel.x); }
-    expect(minVx).toBeGreaterThan(600);
+    expect(minVx).toBe(w.tuning.dashJumpSpeed);
+    expect(w.tuning.dashJumpSpeed).toBeGreaterThan(w.tuning.runSpeed);
+    expect(w.tuning.dashJumpSpeed).toBeLessThan(w.tuning.dashSpeed);
   });
 
-  it('dash jump covers much more distance than a normal jump', () => {
+  it('dash jump covers clearly more distance than a normal jump', () => {
     const dist = (dash: boolean) => {
       const w = makeWorld();
       const x0 = w.player.cx;
@@ -102,7 +104,7 @@ describe('dash / dash jump / air dash', () => {
       void x0;
       return w.player.cx - xs;
     };
-    expect(dist(true)).toBeGreaterThan(dist(false) * 1.8);
+    expect(dist(true)).toBeGreaterThan(dist(false) * 1.4);
   });
 
   it('air dash: 650 px/s for 0.18s, once per airtime, recharged on landing', () => {
@@ -335,19 +337,20 @@ describe('instant control (no sliding)', () => {
     expect(w.player.move).toBe('run');
   });
 
-  it('dash jump keeps dash speed; release stops; re-press and reversal keep dash speed until landing', () => {
+  it('dash jump keeps its speed; release stops; re-press and reversal keep it until landing', () => {
     const w = makeWorld();
     run(w, 1, ['right'], ['dash']);
     run(w, 3, ['right']);
     run(w, 1, ['right', 'jump'], ['jump']);
     run(w, 3, ['right', 'jump']);
-    expect(w.player.vel.x).toBe(620);
+    const DJ = w.tuning.dashJumpSpeed;
+    expect(w.player.vel.x).toBe(DJ);
     run(w, 1, ['jump']);
     expect(w.player.vel.x).toBe(0);
     run(w, 1, ['right', 'jump']);
-    expect(w.player.vel.x).toBe(620);
+    expect(w.player.vel.x).toBe(DJ);
     run(w, 1, ['left', 'jump']);
-    expect(w.player.vel.x).toBe(-620);
+    expect(w.player.vel.x).toBe(-DJ);
     let n = 0;
     while (!w.player.grounded && n++ < 200) run(w, 1, ['left']);
     run(w, 1, ['left']);

@@ -11,7 +11,7 @@ export const FLOOR = 70;
  * F wire combat, G stealth, H boss arena.
  *
  * Distances are chosen from the spec's temporary values: jump 140px (8.75
- * tiles), normal jump distance ~12 tiles, dash jump ~26.5 tiles, air dash
+ * tiles), normal jump distance ~12 tiles, dash jump ~19 tiles, air dash
  * +7 tiles (measured in tests/stage.test.ts), wire range 420px (26 tiles).
  */
 export function buildTestStage(): StageData {
@@ -33,11 +33,11 @@ export function buildTestStage(): StageData {
   // ---------- B: dash (90..204) ----------
   r(90, F, 40, 8);
   r(100, F - 9, 30, 2); // low ceiling over the dash corridor (7 tiles clearance)
-  // gaps measured against the default values: normal jump ≈12 tiles, dash jump ≈26.5, dash jump + air dash ≈33
-  // 10 (normal jump), 18 (dash jump), 28 (dash jump + air dash required)
+  // gaps measured against the default values: normal jump ≈12 tiles, dash jump ≈19, dash jump + air dash ≈26
+  // 10 (normal jump), 16 (dash jump), 23 (dash jump + air dash required)
   r(130, 76, 10, 2); r(140, F, 6, 8);
-  r(146, 76, 18, 2); r(164, F, 12, 8);
-  r(176, 76, 28, 2);
+  r(146, 76, 16, 2); r(162, F, 19, 8);
+  r(181, 76, 23, 2);
 
   // ---------- C: wall jump (204..300) ----------
   r(204, F, 96, 8);
@@ -121,8 +121,8 @@ export function buildTestStage(): StageData {
     { x: T(22), y: T(F - 4), text: '3' }, { x: T(32), y: T(F - 6), text: '5' }, { x: T(42), y: T(F - 8), text: '7' },
     { x: T(52), y: T(F - 9), text: '8' }, { x: T(62), y: T(F - 11), text: '10' },
     { x: T(115), y: T(F - 2), text: 'DASH CORRIDOR' },
-    { x: T(135), y: T(F - 1), text: '10' }, { x: T(155), y: T(F - 1), text: '18 DASH JUMP' },
-    { x: T(190), y: T(F - 1), text: '28 DASH JUMP + AIR DASH' },
+    { x: T(135), y: T(F - 1), text: '10' }, { x: T(154), y: T(F - 1), text: '16 DASH JUMP' },
+    { x: T(192), y: T(F - 1), text: '23 DASH JUMP + AIR DASH' },
     { x: T(221.5), y: T(F - 2), text: 'ONE WALL' }, { x: T(245.5), y: T(F - 2), text: 'TWO WALLS' },
     { x: T(308), y: T(43), text: '↑+V' }, { x: T(341), y: T(63), text: '→+V' },
     { x: T(333), y: T(39), text: 'NO THREAD' }, { x: T(358), y: T(35), text: '↗+V' },

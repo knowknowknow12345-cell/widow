@@ -52,7 +52,7 @@ describe('zone B gaps (dash distances)', () => {
     expect(w.player.cx).toBeGreaterThan(T(140));
   });
 
-  it('18-tile gap: needs a dash jump (normal jump falls in)', () => {
+  it('16-tile gap: needs a dash jump (normal jump falls in)', () => {
     const normal = at(141);
     let jumped = false;
     for (let i = 0; i < 200; i++) {
@@ -64,15 +64,15 @@ describe('zone B gaps (dash distances)', () => {
     expect(normal.player.feetY).toBeGreaterThan(FLOOR_Y); // fell into the pit
     const r = dashJumpAcross(140.6, 146, false);
     expect(r.feet).toBe(FLOOR_Y);
-    expect(r.x).toBeGreaterThan(T(164));
-    expect(r.x).toBeLessThan(T(176));
+    expect(r.x).toBeGreaterThan(T(162));
+    expect(r.x).toBeLessThan(T(181));
   });
 
-  it('28-tile gap: dash jump + air dash reaches the far side; dash jump alone does not', () => {
-    const r = dashJumpAcross(166, 176, true);
+  it('23-tile gap: dash jump + air dash reaches the far side; dash jump alone does not', () => {
+    const r = dashJumpAcross(171, 181, true);
     expect(r.feet).toBe(FLOOR_Y);
     expect(r.x).toBeGreaterThan(T(204));
-    const plain = dashJumpAcross(166, 176, false);
+    const plain = dashJumpAcross(171, 181, false);
     expect(plain.feet).toBeGreaterThan(FLOOR_Y); // without the air dash it falls in
   });
 });

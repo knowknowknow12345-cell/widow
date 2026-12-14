@@ -114,10 +114,10 @@ try {
   await page.keyboard.press('KeyC');
   await wait(60);
   await page.keyboard.down('KeyZ');
-  const dj = await sawDuring(400, (w) => !w.player.grounded && w.player.dashJump && w.player.vel.x > 600);
+  const dj = await sawDuring(400, (w) => !w.player.grounded && w.player.dashJump && w.player.vel.x === w.tuning.dashJumpSpeed);
   await page.keyboard.up('KeyZ');
   await page.keyboard.up('ArrowRight');
-  check('C then Z = dash jump keeps horizontal dash speed', dj);
+  check('C then Z = dash jump at dash-jump speed', dj);
   await wait(800);
 
   // mouse does nothing for gameplay
