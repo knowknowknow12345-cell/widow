@@ -1,12 +1,15 @@
 # CLAUDE.md — 작업 지침
 
-WIDOW, FORGOTTEN THREAD Phase 01 웹 액션 프로토타입 (TypeScript + Canvas 2D + Vite).
+WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 (TypeScript + Canvas 2D + Vite). 키보드 전용.
 
 ## 절대 규칙
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
 - 외부 이미지나 유료 에셋을 쓰지 않는다. 그래픽은 모두 코드로 그린다.
+- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
+- 미확정 시스템(암살, 잠입, 천장)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다.
+- 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`
@@ -17,8 +20,9 @@ WIDOW, FORGOTTEN THREAD Phase 01 웹 액션 프로토타입 (TypeScript + Canvas
 
 ## 아키텍처 규칙
 - `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation)에는 DOM API를 쓰지 않는다. 테스트가 node에서 GameWorld를 직접 구동한다.
-- 렌더러(`src/rendering`)와 UI(`src/ui`)는 상태를 읽기만 한다. 예외는 디버그 패널의 tuning/flags 쓰기다.
-- 게임 로직은 키 코드가 아니라 `Action`만 읽는다(`InputState`). 새 입력을 만들면 `ACTIONS`, `ACTION_LABELS`, `DEFAULT_BINDINGS`에 추가한다.
+- 렌더러(`src/rendering`)와 UI(`src/ui`)는 상태를 읽기만 한다. 예외는 디버그 패널의 tuning/flags/timeScale 쓰기다.
+- 상태는 레이어별로 따로 둔다: 이동 `player.move`, 공격 `combat.state`, 차지 `combat.charging`, 와이어 `thread.phase`/`cooldown`, 무적 `player.invuln`(피격)/`player.spinInvuln`(회전).
+- 게임 로직은 키 코드가 아니라 `Action`만 읽는다(`InputState`). 새 입력을 만들면 `ACTIONS`, `ACTION_LABELS`, `DEFAULT_BINDINGS`에 추가한다. 디버그 패널은 `InputManager.keyHandler`로 별도 입력 컨텍스트를 쓴다.
 - 수치는 `src/config/Tuning.ts`에 둔다. 디버그 패널에 노출하려면 `TUNING_META`에 추가하고, min ≤ 기본값 ≤ max를 지킨다(테스트가 검사한다).
 - 공격은 `AttackData.ts`, 애니메이션은 `Clips.ts`, 레벨은 `TestStage.ts`에 데이터로 추가한다.
 - 충돌체(`player.box`)는 시각 포즈와 독립적이다. 애니메이션이 충돌체를 바꾸지 않는다.
@@ -27,8 +31,8 @@ WIDOW, FORGOTTEN THREAD Phase 01 웹 액션 프로토타입 (TypeScript + Canvas
 - 고정 60Hz 틱 기준 프레임 수와 `FIXED_DT`를 쓴다. 렌더 delta를 로직에 쓰지 않는다.
 
 ## 테스트 작성
-- `tests/helpers.ts`의 `makeWorld(extraSolids, enemies)`로 평지 테스트 월드를 만들고, `run(w, frames, held, pressedFirst, mouse)`로 입력을 넣는다.
-- 실제 스테이지가 필요하면 `new GameWorld()`를 만들고 `teleport('C')` 등으로 이동한다.
+- `tests/helpers.ts`의 `makeWorld(extraSolids, enemies)`로 평지 테스트 월드(바닥 y=400, 플레이어 x=200)를 만든다. 입력은 `run(w, frames, held, pressedFirst)`, `step(w, held, pressed, released)`, `until(w, cond, max)`로 넣는다.
+- 실제 스테이지가 필요하면 `new GameWorld()`를 만들고 `teleport('C')` 등으로 이동한다. 스테이지 거리(구덩이 폭, 벽 높이)를 바꾸면 `tests/stage.test.ts`로 경로가 성립하는지 확인한다.
 - 무작위 입력 견고성 테스트(enemies, phase7)는 NaN이 없는지, 지형에 겹치지 않는지 검사한다. 물리를 바꾼 뒤에는 반드시 이 테스트를 통과시킨다.
 
 ## 커밋
