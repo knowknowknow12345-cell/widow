@@ -36,23 +36,26 @@ export function buildTestStage(): StageData {
 
   // ---------- C: web swing (160..260) ----------
   r(160, 30, 8, 34); // cliff
-  r(176, 10, 3, 2); r(190, 6, 3, 2); r(204, 12, 3, 2); r(218, 8, 3, 2); r(232, 4, 3, 2); r(244, 10, 3, 2);
-  r(196, 22, 2, 1); // low anchor for length adjustment
-  r(211, 22, 3, 3, { noThread: true }); // thread cannot attach here
-  r(238, 16, 8, 1, ow); // high inertia-leap target
-  r(250, 34, 10, 30); // landing
+  // anchor beams spaced so the next one is always within thread range after a release
+  r(175, 20, 3, 2); r(188, 17, 3, 2); r(201, 21, 3, 2); r(214, 16, 3, 2); r(227, 19, 3, 2); r(240, 15, 3, 2);
+  r(207, 27, 2, 1); // low anchor for length adjustment
+  r(220, 26, 3, 3, { noThread: true }); // thread cannot attach here
+  r(234, 8, 8, 1, ow); // high inertia-leap target
+  r(250, 30, 10, 34); // landing
 
   // ---------- D: wire (260..360) ----------
-  r(260, 50, 14, 14);
-  r(282, 16, 6, 2); r(290, 8, 4, 24); // high platform + tall structure
-  r(300, 44, 6, 2); r(318, 36, 6, 2); r(338, 44, 8, 2);
-  r(312, 22, 2, 10); // mid-air obstacle in the wire path
-  r(348, 22, 6, 2); // diagonal target
+  r(260, 40, 12, 24); // start ledge
+  r(282, 34, 6, 2); // P1
+  r(292, 14, 4, 22); r(299, 18, 6, 2); // tall structure + high platform
+  r(306, 24, 2, 10); // mid-air obstacle in the direct wire path
+  r(314, 30, 6, 2); // P2
+  r(330, 36, 8, 2); // P3
+  r(340, 22, 6, 2); // diagonal target
 
   // ---------- E: combat (360..480) & F: stealth (480..600) floor ----------
   r(346, 50, 254, 14);
   r(380, 42, 6, 1, ow); r(408, 38, 8, 1, ow); r(440, 42, 6, 1, ow);
-  r(395, 22, 3, 2); r(428, 18, 3, 2); r(462, 22, 3, 2);
+  r(395, 34, 3, 2); r(428, 31, 3, 2); r(462, 34, 3, 2);
 
   // F: stealth hall
   r(488, 30, 108, 4); // ceiling (hang path)
@@ -63,15 +66,15 @@ export function buildTestStage(): StageData {
   r(600, 50, 80, 14);
   r(680, 0, 2, 64);
   r(600, 0, 80, 3);
-  r(612, 18, 3, 2); r(638, 14, 4, 2); r(664, 18, 3, 2);
-  r(612, 38, 6, 1, ow); r(656, 38, 6, 1, ow); r(634, 30, 6, 1, ow);
+  r(612, 33, 3, 2); r(638, 29, 4, 2); r(664, 33, 3, 2);
+  r(616, 42, 6, 1, ow); r(654, 42, 6, 1, ow); r(633, 37, 8, 1, ow);
 
   const T = (t: number) => t * TILE;
   const zones: Zone[] = [
     { id: 'A', name: 'A — 기본 이동', x0: 0, x1: T(100), spawn: { x: T(5), y: T(50) } },
     { id: 'B', name: 'B — 수직 이동', x0: T(100), x1: T(160), spawn: { x: T(101), y: T(50) } },
     { id: 'C', name: 'C — 웹스윙', x0: T(160), x1: T(260), spawn: { x: T(164), y: T(30) } },
-    { id: 'D', name: 'D — 와이어 이동', x0: T(260), x1: T(360), spawn: { x: T(263), y: T(50) } },
+    { id: 'D', name: 'D — 와이어 이동', x0: T(260), x1: T(360), spawn: { x: T(263), y: T(40) } },
     { id: 'E', name: 'E — 전투', x0: T(360), x1: T(480), spawn: { x: T(362), y: T(50) } },
     { id: 'F', name: 'F — 잠입', x0: T(480), x1: T(600), spawn: { x: T(482), y: T(50) } },
     { id: 'G', name: 'G — 보스전', x0: T(600), x1: T(682), spawn: { x: T(603), y: T(50) } },
@@ -81,7 +84,7 @@ export function buildTestStage(): StageData {
     ({ kind, x: T(x), y: T(y), ...extra });
   const enemies: EnemySpawn[] = [
     // D: wire-attack practice
-    e('dummy', 320, 36), e('flyer', 330, 28),
+    e('dummy', 317, 30), e('flyer', 326, 24),
     // E: combat
     e('dummy', 368, 50), e('infiniteDummy', 374, 50),
     e('melee', 392, 50, { patrol: [T(386), T(400)] }),
@@ -108,9 +111,10 @@ export function buildTestStage(): StageData {
     ...Array.from({ length: 8 }, (_, i) => ({ x: T(86 + i * 2), y: T(50.6), text: `${i * 2}` })),
     { x: T(110), y: T(46), text: 'WALL JUMP' }, { x: T(125.5), y: T(46), text: 'CLIMB W' },
     { x: T(145), y: T(44), text: 'CEILING' },
-    { x: T(212.5), y: T(26), text: 'NO THREAD' },
-    { x: T(242), y: T(15), text: 'LEAP' },
-    { x: T(313), y: T(21), text: 'OBSTACLE' },
+    { x: T(221.5), y: T(25.5), text: 'NO THREAD' },
+    { x: T(208), y: T(29), text: 'REEL W/S' },
+    { x: T(238), y: T(7.5), text: 'LEAP' },
+    { x: T(307), y: T(23.5), text: 'OBSTACLE' },
     { x: T(532), y: T(46), text: 'LURE [F]' }, { x: T(586), y: T(46), text: 'LURE [F]' },
   ];
 

@@ -8,6 +8,7 @@ import { buildTestStage } from '../stages/TestStage';
 import type { StageData, Zone } from '../stages/StageData';
 import { Player } from '../player/Player';
 import { MovementController } from '../player/MovementController';
+import { ThreadController } from '../thread/ThreadController';
 
 export interface WorldFlags {
   god: boolean;
@@ -28,6 +29,7 @@ export class GameWorld {
   readonly time = new GameTime();
   readonly fx = new Effects();
   readonly movement: MovementController;
+  readonly thread: ThreadController;
   flags: WorldFlags = { god: false, infiniteMp: false, showHitboxes: false, showVision: false };
   checkpoint: { x: number; y: number };
   zone: Zone;
@@ -41,12 +43,15 @@ export class GameWorld {
     this.zone = this.stage.zones[0];
     this.checkpoint = { ...this.zone.spawn };
     this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
+    this.thread = new ThreadController(this.player, this.collision, this.tuning, this.movement, this.fx, () => this.aim);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.snapTo(this.player.cx, this.player.cy);
   }
 
   /** Respawn player at the current checkpoint. */
   respawn(): void {
+    this.thread?.release(false);
+    this.fx.clear();
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.snapTo(this.player.cx, this.player.cy);
   }
@@ -77,11 +82,12 @@ export class GameWorld {
     p.prevY = p.box.y;
     this.aim = this.camera.screenToWorld(input.mouse.x, input.mouse.y);
     if (!this.time.tick()) return; // hitstop: gameplay frozen, input edges are dropped intentionally
+    this.thread.preUpdate(input);
     this.movement.update(input);
     this.updateZone();
     if (p.box.y > this.stage.killY) this.respawn();
     this.fx.update(FIXED_DT);
-    this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, false);
+    this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.attached);
   }
 
   private updateZone(): void {

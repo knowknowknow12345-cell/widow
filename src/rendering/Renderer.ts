@@ -2,14 +2,18 @@ import type { GameWorld } from '../core/GameWorld';
 import { StageRenderer } from './StageRenderer';
 import { PAL } from './Palette';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
+import { ThreadRenderer } from './ThreadRenderer';
+import type { SocketName } from '../thread/ThreadTypes';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
   private stageR: StageRenderer;
+  private threadR: ThreadRenderer;
 
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld) {
     g.imageSmoothingEnabled = false;
     this.stageR = new StageRenderer(world.stage);
+    this.threadR = new ThreadRenderer(world);
   }
 
   render(alpha: number): void {
@@ -22,9 +26,81 @@ export class Renderer {
     g.translate(-cx, -cy);
     this.stageR.drawMarkers(g);
     this.stageR.drawTerrain(g, cx, cy);
+    const pos = this.playerPos(alpha);
+    this.drawAfterImages();
     this.drawPlayer(alpha);
+    this.threadR.draw(g, (n) => this.socket(n, pos), pos);
+    this.drawParticles();
+    this.drawReticle();
     g.restore();
     this.drawHud();
+  }
+
+  private playerPos(alpha: number): { x: number; y: number } {
+    const p = this.world.player;
+    return {
+      x: p.prevX + (p.box.x - p.prevX) * alpha + p.box.w / 2,
+      y: p.prevY + (p.box.y - p.prevY) * alpha + p.box.h / 2,
+    };
+  }
+
+  /** Approximate socket positions (Phase 4 replaces with rig sockets). */
+  private socket(name: SocketName, c: { x: number; y: number }): { x: number; y: number } {
+    const f = this.world.player.facing;
+    switch (name) {
+      case 'handL': return { x: c.x - f * 6, y: c.y - 2 };
+      case 'handR': return { x: c.x + f * 8, y: c.y - 2 };
+      case 'back': return { x: c.x - f * 5, y: c.y - 10 };
+      case 'shoulder': return { x: c.x + f * 3, y: c.y - 12 };
+      case 'torso': return { x: c.x, y: c.y - 4 };
+      case 'foot': return { x: c.x, y: c.y + 27 };
+    }
+  }
+
+  /** Crosshair at the mouse: pink = swing+wire reachable, pale = wire only, grey = no anchor. */
+  private drawReticle(): void {
+    const g = this.g, w = this.world;
+    const aim = w.aim;
+    const res = w.thread.findAnchor(w.tuning.wireRange);
+    let color = 'rgba(200,200,200,0.5)';
+    if (res.anchor) {
+      const d = Math.hypot(res.anchor.x - w.player.cx, res.anchor.y - (w.player.cy - 6));
+      color = d <= w.tuning.swingMaxLength ? PAL.thread : PAL.threadBright;
+      g.fillStyle = color;
+      g.fillRect(Math.round(res.anchor.x) - 1, Math.round(res.anchor.y) - 1, 2, 2);
+    }
+    const x = Math.round(aim.x), y = Math.round(aim.y);
+    g.fillStyle = color;
+    g.fillRect(x - 5, y, 3, 1); g.fillRect(x + 3, y, 3, 1);
+    g.fillRect(x, y - 5, 1, 3); g.fillRect(x, y + 3, 1, 3);
+  }
+
+  private drawAfterImages(): void {
+    const g = this.g;
+    for (const a of this.world.fx.afterImages) {
+      g.globalAlpha = Math.max(0, a.life / 0.15) * 0.4;
+      g.fillStyle = a.color;
+      g.fillRect(Math.round(a.x) - 6, Math.round(a.y) - 50, 12, 46);
+    }
+    g.globalAlpha = 1;
+  }
+
+  private drawParticles(): void {
+    const g = this.g, fx = this.world.fx;
+    for (const p of fx.particles) {
+      g.globalAlpha = Math.max(0, Math.min(1, p.life / p.maxLife * 1.5));
+      g.fillStyle = p.color;
+      g.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+    }
+    for (const r of fx.rings) {
+      g.globalAlpha = r.life / r.maxLife;
+      g.strokeStyle = r.color;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(Math.round(r.x), Math.round(r.y), r.r, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
   }
 
   private drawPlayer(alpha: number): void {
