@@ -1,0 +1,522 @@
+{
+ "_doc": "Rest pose in rig space: origin between the feet, +x = facing (right), y down, 1 unit = 1 game pixel. bones: absolute rest joint position + world rest angle (deg); converted to local at load. parts: image (parts/<image>.png) top-left at rest (x,y), attached to bone, z = default draw order (dynamic overrides in animations).",
+ "version": 1,
+ "height": 64,
+ "headHeight": 16,
+ "bones": [
+  {
+   "name": "Root",
+   "parent": null,
+   "x": 0,
+   "y": 0,
+   "angle": 0,
+   "length": 0
+  },
+  {
+   "name": "Pelvis",
+   "parent": "Root",
+   "x": 0,
+   "y": -26,
+   "angle": -90,
+   "length": 4
+  },
+  {
+   "name": "Spine",
+   "parent": "Pelvis",
+   "x": 0,
+   "y": -30,
+   "angle": -90,
+   "length": 12
+  },
+  {
+   "name": "Torso",
+   "parent": "Spine",
+   "x": 0,
+   "y": -30,
+   "angle": -90,
+   "length": 0
+  },
+  {
+   "name": "Bust",
+   "parent": "Spine",
+   "x": 2,
+   "y": -38,
+   "angle": -90,
+   "length": 0
+  },
+  {
+   "name": "JacketNear",
+   "parent": "Spine",
+   "x": -1,
+   "y": -43,
+   "angle": 90,
+   "length": 14
+  },
+  {
+   "name": "JacketTailNear",
+   "parent": "JacketNear",
+   "x": -1,
+   "y": -29,
+   "angle": 90,
+   "length": 9
+  },
+  {
+   "name": "JacketFar",
+   "parent": "Spine",
+   "x": -2,
+   "y": -43,
+   "angle": 90,
+   "length": 14
+  },
+  {
+   "name": "JacketTailFar",
+   "parent": "JacketFar",
+   "x": -2,
+   "y": -28,
+   "angle": 90,
+   "length": 9
+  },
+  {
+   "name": "Neck",
+   "parent": "Spine",
+   "x": 1,
+   "y": -43,
+   "angle": -90,
+   "length": 2
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "x": 1,
+   "y": -45,
+   "angle": -90,
+   "length": 18
+  },
+  {
+   "name": "Eyes",
+   "parent": "Head",
+   "x": 2,
+   "y": -53,
+   "angle": -90,
+   "length": 0
+  },
+  {
+   "name": "Eyebrows",
+   "parent": "Head",
+   "x": 2,
+   "y": -55,
+   "angle": -90,
+   "length": 0
+  },
+  {
+   "name": "Mouth",
+   "parent": "Head",
+   "x": 5,
+   "y": -48,
+   "angle": -90,
+   "length": 0
+  },
+  {
+   "name": "FrontHair",
+   "parent": "Head",
+   "x": 1,
+   "y": -45,
+   "angle": -90,
+   "length": 0
+  },
+  {
+   "name": "PonytailRoot",
+   "parent": "Head",
+   "x": -7,
+   "y": -58,
+   "angle": 125,
+   "length": 8
+  },
+  {
+   "name": "PonytailMiddle",
+   "parent": "PonytailRoot",
+   "x": -12,
+   "y": -51,
+   "angle": 90,
+   "length": 10
+  },
+  {
+   "name": "PonytailTip",
+   "parent": "PonytailMiddle",
+   "x": -12,
+   "y": -41,
+   "angle": 95,
+   "length": 10
+  },
+  {
+   "name": "ShoulderFar",
+   "parent": "Spine",
+   "x": -2,
+   "y": -41,
+   "angle": 90,
+   "length": 0
+  },
+  {
+   "name": "UpperArmFar",
+   "parent": "ShoulderFar",
+   "x": -2,
+   "y": -41,
+   "angle": 83,
+   "length": 9
+  },
+  {
+   "name": "ForearmFar",
+   "parent": "UpperArmFar",
+   "x": -1,
+   "y": -33,
+   "angle": 95,
+   "length": 9
+  },
+  {
+   "name": "HandFar",
+   "parent": "ForearmFar",
+   "x": -2,
+   "y": -24,
+   "angle": 90,
+   "length": 4
+  },
+  {
+   "name": "ShoulderNear",
+   "parent": "Spine",
+   "x": 1,
+   "y": -41,
+   "angle": 90,
+   "length": 0
+  },
+  {
+   "name": "UpperArmNear",
+   "parent": "ShoulderNear",
+   "x": 1,
+   "y": -41,
+   "angle": 104,
+   "length": 9
+  },
+  {
+   "name": "ForearmNear",
+   "parent": "UpperArmNear",
+   "x": -1,
+   "y": -33,
+   "angle": 84,
+   "length": 10
+  },
+  {
+   "name": "HandNear",
+   "parent": "ForearmNear",
+   "x": 0,
+   "y": -23,
+   "angle": 90,
+   "length": 4
+  },
+  {
+   "name": "ThighFar",
+   "parent": "Pelvis",
+   "x": -1,
+   "y": -26,
+   "angle": 95,
+   "length": 10
+  },
+  {
+   "name": "ShinFar",
+   "parent": "ThighFar",
+   "x": -2,
+   "y": -16,
+   "angle": 92,
+   "length": 11
+  },
+  {
+   "name": "FootFar",
+   "parent": "ShinFar",
+   "x": -2,
+   "y": -5,
+   "angle": 0,
+   "length": 4
+  },
+  {
+   "name": "ThighNear",
+   "parent": "Pelvis",
+   "x": 0,
+   "y": -26,
+   "angle": 95,
+   "length": 10
+  },
+  {
+   "name": "ShinNear",
+   "parent": "ThighNear",
+   "x": -1,
+   "y": -16,
+   "angle": 92,
+   "length": 11
+  },
+  {
+   "name": "FootNear",
+   "parent": "ShinNear",
+   "x": -1,
+   "y": -5,
+   "angle": 0,
+   "length": 4
+  }
+ ],
+ "parts": [
+  {
+   "name": "ponytail_tip",
+   "image": "ponytail_tip",
+   "bone": "PonytailTip",
+   "x": -18,
+   "y": -43,
+   "z": 1
+  },
+  {
+   "name": "ponytail_middle",
+   "image": "ponytail_middle",
+   "bone": "PonytailMiddle",
+   "x": -17,
+   "y": -53,
+   "z": 2
+  },
+  {
+   "name": "ponytail_root",
+   "image": "ponytail_root",
+   "bone": "PonytailRoot",
+   "x": -17,
+   "y": -61,
+   "z": 3
+  },
+  {
+   "name": "jacket_tail_far",
+   "image": "jacket_tail_far",
+   "bone": "JacketTailFar",
+   "x": -10,
+   "y": -28,
+   "z": 10
+  },
+  {
+   "name": "upper_arm_far",
+   "image": "upper_arm_far",
+   "bone": "UpperArmFar",
+   "x": -5,
+   "y": -42,
+   "z": 20
+  },
+  {
+   "name": "forearm_far",
+   "image": "forearm_far",
+   "bone": "ForearmFar",
+   "x": -6,
+   "y": -33,
+   "z": 21
+  },
+  {
+   "name": "hand_far",
+   "image": "hand_far",
+   "bone": "HandFar",
+   "x": -5,
+   "y": -24,
+   "z": 22
+  },
+  {
+   "name": "thigh_far",
+   "image": "thigh_far",
+   "bone": "ThighFar",
+   "x": -4,
+   "y": -27,
+   "z": 30
+  },
+  {
+   "name": "shin_far",
+   "image": "shin_far",
+   "bone": "ShinFar",
+   "x": -5,
+   "y": -17,
+   "z": 31
+  },
+  {
+   "name": "foot_far",
+   "image": "foot_far",
+   "bone": "FootFar",
+   "x": -4,
+   "y": -8,
+   "z": 32
+  },
+  {
+   "name": "jacket_far",
+   "image": "jacket_far",
+   "bone": "JacketFar",
+   "x": -9,
+   "y": -44,
+   "z": 35
+  },
+  {
+   "name": "pelvis",
+   "image": "pelvis",
+   "bone": "Pelvis",
+   "x": -7,
+   "y": -32,
+   "z": 40
+  },
+  {
+   "name": "torso",
+   "image": "torso",
+   "bone": "Torso",
+   "x": -7,
+   "y": -43,
+   "z": 50
+  },
+  {
+   "name": "collar",
+   "image": "collar",
+   "bone": "Torso",
+   "x": -5,
+   "y": -44,
+   "z": 52
+  },
+  {
+   "name": "bust",
+   "image": "bust",
+   "bone": "Bust",
+   "x": -4,
+   "y": -41,
+   "z": 60
+  },
+  {
+   "name": "jacket_near",
+   "image": "jacket_near",
+   "bone": "JacketNear",
+   "x": -8,
+   "y": -44,
+   "z": 70
+  },
+  {
+   "name": "thigh_near",
+   "image": "thigh_near",
+   "bone": "ThighNear",
+   "x": -3,
+   "y": -27,
+   "z": 80
+  },
+  {
+   "name": "shin_near",
+   "image": "shin_near",
+   "bone": "ShinNear",
+   "x": -4,
+   "y": -17,
+   "z": 81
+  },
+  {
+   "name": "foot_near",
+   "image": "foot_near",
+   "bone": "FootNear",
+   "x": -3,
+   "y": -8,
+   "z": 82
+  },
+  {
+   "name": "jacket_tail_near",
+   "image": "jacket_tail_near",
+   "bone": "JacketTailNear",
+   "x": -9,
+   "y": -29,
+   "z": 90
+  },
+  {
+   "name": "upper_arm_near",
+   "image": "upper_arm_near",
+   "bone": "UpperArmNear",
+   "x": -3,
+   "y": -42,
+   "z": 100
+  },
+  {
+   "name": "forearm_near",
+   "image": "forearm_near",
+   "bone": "ForearmNear",
+   "x": -3,
+   "y": -33,
+   "z": 101
+  },
+  {
+   "name": "hand_near",
+   "image": "hand_near",
+   "bone": "HandNear",
+   "x": -2,
+   "y": -24,
+   "z": 102
+  },
+  {
+   "name": "neck",
+   "image": "neck",
+   "bone": "Neck",
+   "x": -1,
+   "y": -46,
+   "z": 105
+  },
+  {
+   "name": "head_base",
+   "image": "head_base",
+   "bone": "Head",
+   "x": -9,
+   "y": -61,
+   "z": 110
+  },
+  {
+   "name": "eye_far",
+   "image": "eye_far",
+   "bone": "Eyes",
+   "x": 5,
+   "y": -53,
+   "z": 120
+  },
+  {
+   "name": "eye_near",
+   "image": "eye_near",
+   "bone": "Eyes",
+   "x": -1,
+   "y": -53,
+   "z": 121
+  },
+  {
+   "name": "eyebrow_far",
+   "image": "eyebrow_far",
+   "bone": "Eyebrows",
+   "x": 5,
+   "y": -55,
+   "z": 122
+  },
+  {
+   "name": "eyebrow_near",
+   "image": "eyebrow_near",
+   "bone": "Eyebrows",
+   "x": -1,
+   "y": -55,
+   "z": 123
+  },
+  {
+   "name": "mouth",
+   "image": "mouth_smile",
+   "bone": "Mouth",
+   "x": 4,
+   "y": -47,
+   "z": 124
+  },
+  {
+   "name": "beauty_mark",
+   "image": "beauty_mark",
+   "bone": "Head",
+   "x": 7,
+   "y": -49,
+   "z": 125
+  },
+  {
+   "name": "hair_front",
+   "image": "hair_front",
+   "bone": "FrontHair",
+   "x": -9,
+   "y": -64,
+   "z": 130
+  }
+ ]
+}

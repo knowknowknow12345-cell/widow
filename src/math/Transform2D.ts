@@ -34,6 +34,13 @@ export class Transform2D {
     return { x: this.a * x + this.c * y + this.e, y: this.b * x + this.d * y + this.f };
   }
 
+  /** Inverse transform (rig rest-pose conversions). */
+  invert(): Transform2D {
+    const det = this.a * this.d - this.b * this.c || 1e-9;
+    const a = this.d / det, b = -this.b / det, c = -this.c / det, d = this.a / det;
+    return new Transform2D(a, b, c, d, -(a * this.e + c * this.f), -(b * this.e + d * this.f));
+  }
+
   /** Rotation angle of the x basis vector. */
   rotation(): number { return Math.atan2(this.b, this.a); }
   /** Determinant sign tells whether the transform is mirrored. */

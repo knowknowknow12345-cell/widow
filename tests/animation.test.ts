@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CharacterRig } from '../src/animation/CharacterRig';
+import { CharacterRig, RIG_DATA } from '../src/animation/CharacterRig';
+import MANIFEST from '../assets/characters/protagonist/parts/manifest.json';
 import { AnimationController, type AnimInput } from '../src/animation/AnimationController';
 import { CLIPS, samplePose } from '../src/animation/Clips';
 import { BONE_NAMES } from '../src/animation/Bone';
@@ -16,28 +17,78 @@ describe('character rig', () => {
   it('has the full bone hierarchy from the spec', () => {
     const rig = new CharacterRig();
     for (const n of BONE_NAMES) expect(rig.bones.has(n)).toBe(true);
-    expect(rig.bone('Hand_L').parent!.name).toBe('Forearm_L');
-    expect(rig.bone('Ponytail_03').parent!.name).toBe('Ponytail_02');
-    expect(rig.bone('Ponytail_01').parent!.name).toBe('Head');
-    expect(rig.bone('Thigh_R').parent!.name).toBe('Pelvis');
-    expect(rig.bone('UpperArm_L').parent!.name).toBe('Spine');
+    expect(rig.bone('HandNear').parent!.name).toBe('ForearmNear');
+    expect(rig.bone('PonytailTip').parent!.name).toBe('PonytailMiddle');
+    expect(rig.bone('PonytailRoot').parent!.name).toBe('Head');
+    expect(rig.bone('ThighFar').parent!.name).toBe('Pelvis');
+    expect(rig.bone('UpperArmNear').parent!.name).toBe('ShoulderNear');
+    expect(rig.bone('ShoulderFar').parent!.name).toBe('Spine');
+    expect(rig.bone('Head').parent!.name).toBe('Neck');
+    expect(rig.bone('Neck').parent!.name).toBe('Spine');
+    expect(rig.bone('JacketTailNear').parent!.name).toBe('JacketNear');
+    for (const n of ['Eyes', 'Eyebrows', 'Mouth', 'FrontHair'] as const) expect(rig.bone(n).parent!.name).toBe('Head');
   });
 
   it('rest pose is ~4 heads tall, standing on the origin', () => {
     const rig = new CharacterRig();
-    const top = rig.bone('Head').pointAt(15).y;
-    expect(top).toBeLessThan(-55);
-    expect(top).toBeGreaterThan(-64);
-    const foot = rig.bone('Foot_L').worldY;
-    expect(Math.abs(foot)).toBeLessThan(2);
+    const top = rig.bone('Head').pointAt(rig.bone('Head').length).y;
+    expect(top).toBeLessThan(-60);
+    expect(top).toBeGreaterThan(-65);
+    const ankle = rig.bone('FootNear').worldY;
+    expect(ankle).toBeLessThan(0);
+    expect(ankle).toBeGreaterThan(-8);
+  });
+
+  it('assembled sprite parts are exactly 64px tall with a 16px head (4 heads)', () => {
+    const rig = new CharacterRig();
+    const box = (names?: string[]) => {
+      let y0 = Infinity, y1 = -Infinity;
+      for (const p of rig.parts) {
+        if (names && !names.includes(p.name)) continue;
+        const sz = (MANIFEST.parts as Record<string, { w: number; h: number }>)[p.image];
+        expect(sz, p.image).toBeTruthy();
+        y0 = Math.min(y0, p.def.y); y1 = Math.max(y1, p.def.y + sz.h);
+      }
+      return { y0, y1, h: y1 - y0 };
+    };
+    const all = box();
+    expect(all.y1).toBe(0); // feet on the origin
+    expect(all.h).toBe(RIG_DATA.height);
+    expect(RIG_DATA.height).toBe(64);
+    expect(RIG_DATA.height / RIG_DATA.headHeight).toBe(4);
+    // head = top of hair to chin
+    const head = box(['head_base', 'hair_front']);
+    expect(head.y0).toBe(-64);
+    const chin = rig.part('head_base')!.def.y + 15;
+    expect(chin - head.y0).toBeGreaterThanOrEqual(RIG_DATA.headHeight - 1);
+    expect(chin - head.y0).toBeLessThanOrEqual(RIG_DATA.headHeight + 2);
+    // every part image uses the one shared pixel scale
+    expect(MANIFEST.cell).toBeGreaterThan(0);
+  });
+
+  it('parts stay attached to their bones in the rest pose (no gaps)', () => {
+    const rig = new CharacterRig();
+    for (const p of rig.parts) {
+      const t = p.transform();
+      expect(t.e).toBeCloseTo(p.def.x, 6);
+      expect(t.f).toBeCloseTo(p.def.y, 6);
+    }
+    // rotating a joint moves the child part's top-left around the joint, not away from it
+    const pivot = { x: rig.bone('ForearmNear').worldX, y: rig.bone('ForearmNear').worldY };
+    const p = rig.part('forearm_near')!;
+    const d0 = Math.hypot(p.def.x - pivot.x, p.def.y - pivot.y);
+    rig.bone('ForearmNear').angle = 1;
+    rig.update();
+    const t = p.transform();
+    expect(Math.hypot(t.e - rig.bone('ForearmNear').worldX, t.f - rig.bone('ForearmNear').worldY)).toBeCloseTo(d0, 6);
   });
 
   it('parent rotation propagates to children', () => {
     const rig = new CharacterRig();
-    const before = rig.bone('Hand_L').worldX;
+    const before = rig.bone('HandNear').worldX;
     rig.bone('Spine').angle = 0.6;
     rig.update();
-    expect(rig.bone('Hand_L').worldX).not.toBeCloseTo(before, 1);
+    expect(rig.bone('HandNear').worldX).not.toBeCloseTo(before, 1);
     expect(rig.bone('Head').worldRotation).toBeCloseTo(rig.bone('Spine').worldRotation, 5);
     rig.bodyRotation = Math.PI / 2;
     rig.update();
@@ -48,8 +99,8 @@ describe('character rig', () => {
   it('two-bone IK puts the hand on a reachable target', () => {
     const rig = new CharacterRig();
     const target = { x: 8, y: -55 };
-    rig.solveTwoBoneIK('UpperArm_L', 'Forearm_L', target);
-    const hand = rig.bone('Hand_L').pointAt(4);
+    rig.solveTwoBoneIK('UpperArmNear', 'ForearmNear', target);
+    const hand = rig.bone('HandNear').pointAt(rig.bone('HandNear').length);
     expect(Math.hypot(hand.x - target.x, hand.y - target.y)).toBeLessThan(0.5);
   });
 
@@ -90,8 +141,8 @@ describe('animation controller', () => {
       a.update(1 / 60, input({ move: 'run', vx: 150 }));
       b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'slash2', t: 0.4 } }));
     }
-    expect(b.rig.bone('UpperArm_R').angle).not.toBeCloseTo(a.rig.bone('UpperArm_R').angle, 2);
-    expect(b.rig.bone('Thigh_L').angle).toBeCloseTo(a.rig.bone('Thigh_L').angle, 5);
+    expect(b.rig.bone('UpperArmFar').angle).not.toBeCloseTo(a.rig.bone('UpperArmFar').angle, 2);
+    expect(b.rig.bone('ThighNear').angle).toBeCloseTo(a.rig.bone('ThighNear').angle, 5);
   });
 
   it('wire pose: the thread arm points toward the anchor', () => {

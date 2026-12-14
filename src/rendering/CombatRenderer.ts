@@ -9,7 +9,7 @@ export class CombatRenderer {
 
   private handWorld(anim: AnimationController, feetX: number, feetY: number, facing: number) {
     const hand = anim.socketWorld('handR', feetX, feetY, facing);
-    const rot = anim.rig.bone('Forearm_R').worldRotation;
+    const rot = anim.rig.bone('ForearmFar').worldRotation;
     const ang = facing > 0 ? rot : Math.PI - rot;
     return { ...hand, ang };
   }

@@ -179,12 +179,12 @@ export class AnimationController {
     // arm IK: near hand follows the thread unless the hands are busy attacking
     if (s.anchor && s.threadSocket.startsWith('hand') && (s.move === 'wire' || s.move === 'wireFire')) {
       const t = CharacterRig.toRig(s.anchor, s.feetX, s.feetY, this.facing);
-      const arm: [BoneName, BoneName] = s.threadSocket === 'handL' ? ['UpperArm_L', 'Forearm_L'] : ['UpperArm_R', 'Forearm_R'];
+      const arm: [BoneName, BoneName] = s.threadSocket === 'handL' ? ['UpperArmNear', 'ForearmNear'] : ['UpperArmFar', 'ForearmFar'];
       rig.solveTwoBoneIK(arm[0], arm[1], t, -1, 1);
     }
     if (s.upper?.ik) {
       const t = CharacterRig.toRig(s.upper.ik, s.feetX, s.feetY, this.facing);
-      rig.solveTwoBoneIK('UpperArm_R', 'Forearm_R', t, -1, this.upperWeight);
+      rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
     }
 
     // secondary motion in world space
@@ -205,7 +205,7 @@ export class AnimationController {
     this.jacket.update(hem.x, hem.y, surface ? Math.PI / 2 : toWorldAngle(spine.worldRotation + 160 * D), dt);
 
     // write ponytail bone angles back (so the hierarchy stays the source of truth)
-    const names: BoneName[] = ['Ponytail_01', 'Ponytail_02', 'Ponytail_03'];
+    const names: BoneName[] = ['PonytailRoot', 'PonytailMiddle', 'PonytailTip'];
     let parentRig = head.worldRotation;
     for (let i = 0; i < 3; i++) {
       const wa = this.ponytail.segmentAngle(i);

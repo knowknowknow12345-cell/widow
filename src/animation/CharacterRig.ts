@@ -1,58 +1,100 @@
 import { Transform2D } from '../math/Transform2D';
 import { Bone, BONE_NAMES, type BoneName } from './Bone';
 import type { SocketName } from '../thread/ThreadTypes';
+import rigJson from '../../assets/characters/protagonist/rig.json';
 
 const D = Math.PI / 180;
 
+export interface RigBoneDef { name: string; parent: string | null; x: number; y: number; angle: number; length: number }
+export interface RigPartDef { name: string; image: string; bone: string; x: number; y: number; z: number; visible?: boolean }
+export interface RigData { version: number; height: number; headHeight: number; bones: RigBoneDef[]; parts: RigPartDef[] }
+
+export const RIG_DATA = rigJson as unknown as RigData;
+
+/** A sprite attached to a bone. Debug overrides (offset / rotation / scale / z / visible) are live-editable. */
+export class RigPart {
+  /** part top-left frame relative to the bone, from the rest pose */
+  readonly local: Transform2D;
+  offsetX = 0;
+  offsetY = 0;
+  rotation = 0;
+  scale = 1;
+  /** dynamic draw order (animations may override `zOverride`) */
+  zOverride: number | null = null;
+  visible: boolean;
+
+  constructor(readonly def: RigPartDef, readonly bone: Bone) {
+    this.local = bone.restWorld.invert().multiply(Transform2D.fromTRS(def.x, def.y, 0));
+    this.visible = def.visible ?? true;
+  }
+
+  get name(): string { return this.def.name; }
+  get image(): string { return this.def.image; }
+  get z(): number { return this.zOverride ?? this.def.z; }
+
+  /** Rig-space transform of the part's top-left pixel frame. */
+  transform(): Transform2D {
+    let t = this.bone.world.multiply(this.local);
+    if (this.offsetX || this.offsetY || this.rotation || this.scale !== 1) {
+      t = this.bone.world.multiply(Transform2D.fromTRS(this.offsetX, this.offsetY, this.rotation, this.scale, this.scale)).multiply(this.local);
+    }
+    return t;
+  }
+}
+
 /**
- * 2D hierarchical rig for the heroine (~62px tall). Rig space: origin at the
- * feet, +x = facing direction, y down. Facing / world placement is applied
- * only when converting to world space, so poses are authored once.
+ * Data-driven 2D hierarchical rig for the heroine (64px tall, 4 heads).
+ * Rig space: origin at the feet, +x = facing direction, y down. Hierarchy,
+ * joint positions (pivots), rest angles, parts and draw order come from rig.json.
+ * Facing / world placement is applied only when converting to world space,
+ * so poses are authored once and mirrored as a whole.
  */
 export class CharacterRig {
   readonly bones = new Map<BoneName, Bone>();
   readonly root: Bone;
+  readonly parts: RigPart[] = [];
   /** Extra whole-body rotation about the pelvis (wire, spin, flips) and root offset. */
   bodyRotation = 0;
   rootOffsetX = 0;
   rootOffsetY = 0;
-  static readonly PELVIS_HEIGHT = 26;
+  static readonly PELVIS_HEIGHT = -(RIG_DATA.bones.find((b) => b.name === 'Pelvis')?.y ?? -26);
+  static readonly HEIGHT = RIG_DATA.height;
 
-  constructor() {
-    const b = (name: BoneName, parent: BoneName | null, x: number, y: number, restDeg: number, len: number,
-      part: Bone['part'], z: number) => {
-      const bone = new Bone(name, parent ? this.bones.get(parent)! : null, x, y, restDeg * D, len, part, z);
-      this.bones.set(name, bone);
-      return bone;
-    };
-    // Rest pose: standing, facing +x. Angles are local (relative to parent).
-    this.root = b('Root', null, 0, 0, 0, 0, null, 0);
-    b('Pelvis', 'Root', 0, -CharacterRig.PELVIS_HEIGHT, -90, 4, 'pelvis', 5); // points up
-    b('Spine', 'Pelvis', 4, 0, 0, 13, 'torso', 6);
-    b('Head', 'Spine', 13, 0, 0, 15, 'head', 8);
-    b('Ponytail_01', 'Head', 12, -6, 225, 7, 'ponytail', 1);
-    b('Ponytail_02', 'Ponytail_01', 7, 0, 0, 7, 'ponytail', 1);
-    b('Ponytail_03', 'Ponytail_02', 7, 0, 0, 6, 'ponytail', 1);
-    // R = far side (behind body), L = near side (towards the viewer when facing right)
-    b('UpperArm_R', 'Spine', 12, 0, 180, 9, 'upperArm', 2);
-    b('Forearm_R', 'UpperArm_R', 9, 0, 0, 7, 'forearm', 2);
-    b('Hand_R', 'Forearm_R', 7, 0, 0, 4, 'hand', 2);
-    b('Thigh_R', 'Pelvis', 0, -1, 180, 13, 'thigh', 3);
-    b('Shin_R', 'Thigh_R', 13, 0, 0, 12, 'shin', 3);
-    b('Foot_R', 'Shin_R', 12, 0, -90, 5, 'foot', 3);
-    b('Thigh_L', 'Pelvis', 0, 1, 180, 13, 'thigh', 4);
-    b('Shin_L', 'Thigh_L', 13, 0, 0, 12, 'shin', 4);
-    b('Foot_L', 'Shin_L', 12, 0, -90, 5, 'foot', 4);
-    b('UpperArm_L', 'Spine', 12, 0, 180, 9, 'upperArm', 9);
-    b('Forearm_L', 'UpperArm_L', 9, 0, 0, 7, 'forearm', 9);
-    b('Hand_L', 'Forearm_L', 7, 0, 0, 4, 'hand', 9);
+  constructor(data: RigData = RIG_DATA) {
+    const restAbs = new Map<string, Transform2D>();
+    for (const d of data.bones) {
+      if (!(BONE_NAMES as readonly string[]).includes(d.name)) throw new Error(`rig.json: unknown bone ${d.name}`);
+      const parent = d.parent ? this.bones.get(d.parent as BoneName) : null;
+      if (d.parent && !parent) throw new Error(`rig.json: parent ${d.parent} must come before ${d.name}`);
+      const abs = Transform2D.fromTRS(d.x, d.y, d.angle * D);
+      restAbs.set(d.name, abs);
+      // convert absolute rest joint -> local (relative to parent rest)
+      let lx = d.x, ly = d.y, lr = d.angle * D;
+      if (parent) {
+        const pAbs = restAbs.get(parent.name)!;
+        const p = pAbs.invert().apply(d.x, d.y);
+        lx = p.x; ly = p.y;
+        lr = d.angle * D - pAbs.rotation();
+      }
+      const bone = new Bone(d.name as BoneName, parent ?? null, lx, ly, lr, d.length);
+      this.bones.set(bone.name, bone);
+    }
+    for (const n of BONE_NAMES) if (!this.bones.has(n)) throw new Error(`rig.json: missing bone ${n}`);
+    this.root = this.bones.get('Root')!;
     this.update();
+    for (const b of this.bones.values()) b.restWorld = b.world;
+    for (const p of data.parts) {
+      const bone = this.bones.get(p.bone as BoneName);
+      if (!bone) throw new Error(`rig.json: part ${p.name} on unknown bone ${p.bone}`);
+      this.parts.push(new RigPart(p, bone));
+    }
   }
 
   bone(name: BoneName): Bone { return this.bones.get(name)!; }
+  part(name: string): RigPart | undefined { return this.parts.find((p) => p.name === name); }
 
   resetPose(): void {
-    for (const b of this.bones.values()) b.angle = 0;
+    for (const b of this.bones.values()) { b.angle = 0; b.offsetX = 0; b.offsetY = 0; }
     this.bodyRotation = 0;
     this.rootOffsetX = 0;
     this.rootOffsetY = 0;
@@ -67,27 +109,32 @@ export class CharacterRig {
     this.root.world = base;
     const visit = (bone: Bone) => {
       for (const c of bone.children) {
-        c.world = bone.world.multiply(Transform2D.fromTRS(c.localX, c.localY, c.localRotation));
+        c.world = bone.world.multiply(Transform2D.fromTRS(c.localX + c.offsetX, c.localY + c.offsetY, c.localRotation));
         visit(c);
       }
     };
     visit(this.root);
   }
 
-  /** Bones sorted by draw order. */
+  /** Skeleton bones (with a length) for debug drawing. */
   drawOrder(): Bone[] {
-    return [...this.bones.values()].filter((b) => b.part).sort((a, b) => a.z - b.z);
+    return [...this.bones.values()].filter((b) => b.length > 0);
+  }
+
+  /** Visible parts sorted by (dynamic) draw order, back to front. */
+  partsInDrawOrder(): RigPart[] {
+    return this.parts.filter((p) => p.visible).sort((a, b) => a.z - b.z);
   }
 
   /** Rig-space socket positions for thread emission. */
   socket(name: SocketName): { x: number; y: number } {
     switch (name) {
-      case 'handL': return this.bone('Hand_L').pointAt(3);
-      case 'handR': return this.bone('Hand_R').pointAt(3);
+      case 'handL': return this.bone('HandNear').pointAt(2);
+      case 'handR': return this.bone('HandFar').pointAt(2);
       case 'back': return this.bone('Spine').pointAt(9, -6);
-      case 'shoulder': return this.bone('Spine').pointAt(12, 0);
+      case 'shoulder': return this.bone('ShoulderNear').pointAt(0);
       case 'torso': return this.bone('Spine').pointAt(6, 0);
-      case 'foot': return this.bone('Foot_L').pointAt(2);
+      case 'foot': return this.bone('FootNear').pointAt(2);
     }
   }
 
@@ -108,9 +155,17 @@ export class CharacterRig {
     const upper = this.bone(upperName), lower = this.bone(lowerName);
     this.update();
     const sx = upper.worldX, sy = upper.worldY;
-    const a = upper.length;
-    const hand = lower.children[0];
-    const b = lower.length + (hand ? hand.length : 0);
+    // segment lengths / axis offsets from the actual joint positions (rig.json pivots)
+    const a = Math.hypot(lower.localX, lower.localY);
+    const offA = Math.atan2(lower.localY, lower.localX);
+    const hand = lower.children.find((c) => c.name.startsWith('Hand') || c.name.startsWith('Foot'));
+    const hx = hand ? hand.localX : lower.length;
+    const hy = hand ? hand.localY : 0;
+    // the hand is kept straight in line with the forearm -> treat forearm + hand as one segment
+    const ex2 = hand ? hx + hand.length * Math.cos(Math.atan2(hy, hx)) : lower.length;
+    const ey2 = hand ? hy + hand.length * Math.sin(Math.atan2(hy, hx)) : 0;
+    const b = Math.hypot(ex2, ey2);
+    const offB = Math.atan2(ey2, ex2);
     let dx = target.x - sx, dy = target.y - sy;
     let d = Math.hypot(dx, dy);
     if (d < 1e-4) { dx = 1; dy = 0; d = 1; }
@@ -118,14 +173,16 @@ export class CharacterRig {
     const theta = Math.atan2(dy, dx);
     const cosA = (a * a + dc * dc - b * b) / (2 * a * dc);
     const alpha = Math.acos(Math.max(-1, Math.min(1, cosA)));
-    const upperWorld = theta - bendSign * alpha;
-    const ex = sx + Math.cos(upperWorld) * a, ey = sy + Math.sin(upperWorld) * a;
-    const lowerWorld = Math.atan2(sy + Math.sin(theta) * dc - ey, sx + Math.cos(theta) * dc - ex);
+    const upperLine = theta - bendSign * alpha;
+    const ex = sx + Math.cos(upperLine) * a, ey = sy + Math.sin(upperLine) * a;
+    const lowerLine = Math.atan2(sy + Math.sin(theta) * dc - ey, sx + Math.cos(theta) * dc - ex);
+    const upperWorld = upperLine - offA, lowerWorld = lowerLine - offB;
     const parentWorld = upper.parent!.worldRotation;
     const blend = (cur: number, want: number) => cur + wrap(want - cur) * weight;
     upper.angle = blend(upper.angle, wrap(upperWorld - parentWorld - upper.restAngle));
     lower.angle = blend(lower.angle, wrap(lowerWorld - upperWorld - lower.restAngle));
-    if (hand) hand.angle = blend(hand.angle, 0);
+    // hand straight along the forearm->hand line
+    if (hand) hand.angle = blend(hand.angle, wrap(Math.atan2(hy, hx) - hand.restAngle));
     this.update();
   }
 

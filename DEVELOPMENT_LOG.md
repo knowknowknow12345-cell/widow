@@ -330,3 +330,14 @@
   - 작은 얼굴 파츠(입, 점, 눈썹, 감은 눈)는 같은 배율에서 커버리지 임계값만 낮춰 사라지지 않게 함.
 - 문제와 수정(EDITS.md 참조): 시트에 목 파츠 없음 → head_full 하단을 neck으로 분리. 포니테일은 한 덩어리 → 3관절로 분할(2px 겹침). 재킷 조각에 소매 커프스 포함 → 흰 커프스 셀 제거, 하단을 jacket_tail로 분리. collar(셔츠 깃)는 추가 디테일 파츠.
 - 시트의 원본 픽셀 격자가 파츠마다 달라(AI 생성 추정) 축소 후 일부 디테일(입 2~3px)이 매우 작다. 디자인은 바꾸지 않았다.
+
+## 주인공 스프라이트 — 2단계: 데이터 기반 리그 + 스프라이트 렌더링
+- `assets/characters/protagonist/rig.json`: 본 32개(스펙 계층 그대로: Root>Pelvis>Spine>(Torso, Bust, Jacket*>JacketTail*, Neck>Head>(Eyes, Eyebrows, Mouth, FrontHair, PonytailRoot>Middle>Tip), Shoulder*>UpperArm*>Forearm*>Hand*), Pelvis>Thigh*>Shin*>Foot*).
+  - 본은 휴지 자세의 절대 관절 위치(피벗)와 월드 휴지 각도로 적고, 로드 시 로컬로 변환한다. 파츠는 휴지 자세의 좌상단 좌표, 부착 본, z(그리기 순서)로 적는다.
+  - 본 이름 변경: `_L`→`Near`, `_R`→`Far`, `Ponytail_01/02/03`→`PonytailRoot/Middle/Tip`. 기존 클립 각도는 휴지 대비 변화량이라 그대로 재사용.
+- `CharacterRig`가 rig.json을 읽는다(코드 하드코딩 제거). `RigPart`: 디버그용 오프셋/회전/스케일/표시, 동적 z(`zOverride`).
+- `CharacterRenderer`: 코드 페인터 제거, 파츠 PNG를 본 변환으로 drawImage(스무딩 끔). 축 정렬 파츠는 정수 픽셀로 스냅, 알파 임계값 128 유지. 스프라이트 자체 외곽선을 쓰므로 생성 외곽선은 기본 꺼짐.
+- 이미지 로드는 Vite `import.meta.glob`. `main.ts`가 로드 완료 후 게임을 시작한다.
+- 휴지 자세 검증: `scripts/compose_rig.py` → `screenshots/rig-rest.png`. 테스트 `animation.test.ts`: 조립 높이 정확히 64px, 머리 16px(4등신), 발이 원점, 휴지 자세에서 파츠가 본에 붙어 있고 관절 회전 시 피벗 거리 유지.
+- 문제와 수정(EDITS.md): 시트의 눈이 공통 배율에서 얼굴보다 넓다(8+7px vs 얼굴 약 9px). 리사이즈 대신 잘라냈다(가까운 눈: 홍채+윗속눈썹, 먼 눈: 홍채 쪽만).
+- 남은 문제(🟡): 64px에서 몸통이 재킷/가슴/팔이 겹쳐 다소 복잡해 보인다. 팔 스프라이트가 사선으로 그려져 있어 휴지 각도를 스프라이트 축에 맞췄다(위팔 near 104°, far 83°).

@@ -15,27 +15,27 @@
   },
   "eye_closed": {
    "h": 2,
-   "w": 6
+   "w": 5
   },
   "eye_far": {
    "h": 4,
-   "w": 7
+   "w": 4
   },
   "eye_near": {
    "h": 4,
-   "w": 8
+   "w": 6
   },
   "eyebrow_alt": {
    "h": 2,
    "w": 5
   },
   "eyebrow_far": {
-   "h": 2,
-   "w": 6
+   "h": 1,
+   "w": 3
   },
   "eyebrow_near": {
    "h": 2,
-   "w": 7
+   "w": 6
   },
   "foot_far": {
    "h": 8,
@@ -71,19 +71,19 @@
   },
   "jacket_far": {
    "h": 18,
-   "w": 12
+   "w": 8
   },
   "jacket_near": {
    "h": 17,
-   "w": 14
+   "w": 10
   },
   "jacket_tail_far": {
    "h": 10,
-   "w": 13
+   "w": 12
   },
   "jacket_tail_near": {
    "h": 10,
-   "w": 15
+   "w": 11
   },
   "mouth_idle": {
    "h": 1,
@@ -98,8 +98,8 @@
    "w": 3
   },
   "neck": {
-   "h": 4,
-   "w": 11
+   "h": 5,
+   "w": 5
   },
   "pelvis": {
    "h": 11,

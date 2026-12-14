@@ -174,7 +174,7 @@ export class Renderer {
     const g = this.g, feetY = pos.y + p.box.h / 2, f = this.anim.facing;
     const left = pos.x - p.box.w / 2, right = pos.x + p.box.w / 2, top = pos.y - p.box.h / 2;
     const moving = p.move === 'wallClimb' || p.move === 'ceilingMove' || p.move === 'corner';
-    for (const [bone, len] of [['Hand_L', 4], ['Hand_R', 4], ['Foot_L', 5], ['Foot_R', 5]] as const) {
+    for (const [bone, len] of [['HandNear', 4], ['HandFar', 4], ['FootNear', 5], ['FootFar', 5]] as const) {
       const pt = CharacterRig.toWorld(this.anim.rig.bone(bone).pointAt(len), pos.x, feetY, f);
       const tx = n.x < -0.3 ? right : n.x > 0.3 ? left : pt.x;
       const ty = n.y > 0.3 ? top : pt.y;
