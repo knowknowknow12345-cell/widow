@@ -40,7 +40,7 @@ export class GameWorld {
     this.camera = new Camera({ x0: 0, y0: 0, x1: this.stage.width, y1: this.stage.height });
     this.zone = this.stage.zones[0];
     this.checkpoint = { ...this.zone.spawn };
-    this.movement = new MovementController(this.player, this.collision, this.tuning);
+    this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.snapTo(this.player.cx, this.player.cy);
   }

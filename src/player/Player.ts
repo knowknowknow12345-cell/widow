@@ -45,6 +45,15 @@ export class Player {
   /** Frames the player is locked into a scripted move (assassination). */
   lockFrames = 0;
 
+  /** Armed after a jump so releasing the button cuts the jump (variable height). */
+  jumpCutArmed = false;
+  /** Frames during which one-way platforms are ignored (drop through). */
+  dropThrough = 0;
+  /** Ground speed multiplier imposed by the combat layer (e.g. during a ground slash). */
+  speedMul = 1;
+  /** External acceleration (gravity wells etc.), cleared every tick. */
+  extForce = new Vec2();
+
   /** Acceleration estimate used by secondary motion (ponytail). */
   accel = new Vec2();
 
