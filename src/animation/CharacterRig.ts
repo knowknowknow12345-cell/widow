@@ -29,7 +29,9 @@ export class RigPart {
   }
 
   get name(): string { return this.def.name; }
-  get image(): string { return this.def.image; }
+  /** image swap (expressions: mouth shapes) */
+  imageOverride: string | null = null;
+  get image(): string { return this.imageOverride ?? this.def.image; }
   get z(): number { return this.zOverride ?? this.def.z; }
 
   /** Rig-space transform of the part's top-left pixel frame. */

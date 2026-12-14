@@ -6,12 +6,16 @@ import { DEFAULT_TUNING, GROUP_LABELS, TUNING_META, resetTuning, saveTuning, typ
 import { ALERT_LABEL } from '../enemies/Enemy';
 import { WEAPON_LABELS } from '../combat/AttackData';
 import type { Renderer } from '../rendering/Renderer';
+import { CLIPS } from '../animation/Clips';
+import { defaultPhysics } from '../animation/SpringPhysics';
+import { applySettings, exportSettings, importSettings, loadSettings, saveSettings } from '../animation/CharacterSettings';
 
 /** One selectable row of the panel. */
 type Item =
   | { kind: 'button'; label: string; run: () => void; el?: HTMLElement }
   | { kind: 'flag'; label: string; get: () => boolean; set: (v: boolean) => void; el?: HTMLElement }
-  | { kind: 'num'; label: string; get: () => number; set: (v: number) => void; min: number; max: number; step: number; def: number; el?: HTMLElement };
+  | { kind: 'num'; label: string; get: () => number; set: (v: number) => void; min: number; max: number; step: number; def: number; el?: HTMLElement }
+  | { kind: 'choice'; label: string; options: () => string[]; get: () => number; set: (i: number) => void; el?: HTMLElement };
 
 /**
  * Debug panel (HTML, outside the canvas). Fully keyboard operated:
@@ -34,6 +38,9 @@ export class DebugPanel {
   private lastStatsUpdate = 0;
   visible = false;
   private saveTimer = 0;
+  private animInfo: HTMLElement;
+  /** part selected in the 캐릭터 애니메이션 part editor */
+  partIndex = 0;
 
   constructor(
     host: HTMLElement,
@@ -60,6 +67,10 @@ export class DebugPanel {
     this.enemyList = el('div', 'dp-enemies');
     this.root.appendChild(section('적 경계 상태', this.enemyList));
 
+    this.animInfo = el('pre', 'dp-stats');
+    this.root.appendChild(section('캐릭터 애니메이션 · 상태', this.animInfo));
+
+    if (this.renderer) loadSettings(this.renderer.anim, this.storage);
     this.buildItems();
     this.root.addEventListener('pointerup', () => setTimeout(() => this.canvas.focus({ preventScroll: true }), 0));
     this.highlight();
@@ -101,6 +112,7 @@ export class DebugPanel {
       if (!cur || cur.title !== title) { cur = { title, items: [] }; groups.push(cur); }
       cur.items.push(this.tuningItem(meta));
     }
+    if (this.renderer) groups.push(...this.characterGroups());
     groups.push({
       title: '설정 저장',
       items: [
@@ -123,6 +135,153 @@ export class DebugPanel {
         this.items.push(it);
       }
       this.root.appendChild(section(g.title, list));
+    }
+  }
+
+  /** 캐릭터 애니메이션 sections: preview, parts, physics, save / export / import. */
+  private characterGroups(): { title: string; items: Item[] }[] {
+    const anim = this.renderer!.anim;
+    const pv = anim.preview;
+    const clipNames = ['(게임 상태)', ...Object.keys(CLIPS)];
+    const save = () => { clearTimeout(this.charTimer); this.charTimer = window.setTimeout(() => saveSettings(anim, this.storage), 250); };
+    const part = () => anim.rig.parts[this.partIndex];
+    const D = 180 / Math.PI;
+    const num = (label: string, get: () => number, set: (v: number) => void, min: number, max: number, step: number, def: number): Item =>
+      ({ kind: 'num', label, get, set: (v) => { set(v); save(); }, min, max, step, def });
+    const flagI = (label: string, get: () => boolean, set: (v: boolean) => void): Item => ({ kind: 'flag', label, get, set: (v) => { set(v); save(); } });
+    const P = () => anim.physics.params;
+    const def = defaultPhysics();
+    const pony: Item[] = [];
+    def.ponytail.joints.forEach((j, i) => {
+      const n = ['뿌리', '중간', '끝'][i];
+      pony.push(num(`포니테일 ${n} 강성`, () => P().ponytail.joints[i].stiffness, (v) => { P().ponytail.joints[i].stiffness = v; }, 1, 400, 1, j.stiffness));
+      pony.push(num(`포니테일 ${n} 감쇠`, () => P().ponytail.joints[i].damping, (v) => { P().ponytail.joints[i].damping = v; }, 0, 60, 0.5, j.damping));
+      pony.push(num(`포니테일 ${n} 최대 회전(°)`, () => P().ponytail.joints[i].maxAngle, (v) => { P().ponytail.joints[i].maxAngle = v; }, 0, 120, 1, j.maxAngle));
+    });
+    pony.push(num('포니테일 중력', () => P().ponytail.gravity, (v) => { P().ponytail.gravity = v; }, 0, 3000, 10, def.ponytail.gravity));
+    pony.push(num('포니테일 관성', () => P().ponytail.inertia, (v) => { P().ponytail.inertia = v; }, 0, 3, 0.05, def.ponytail.inertia));
+    pony.push(num('포니테일 공기 저항', () => P().ponytail.drag, (v) => { P().ponytail.drag = v; }, 0, 5, 0.05, def.ponytail.drag));
+    const b = () => P().bust;
+    const bust: Item[] = [
+      flagI('가슴 흔들림 사용', () => b().enabled, (v) => { b().enabled = v; }),
+      num('가슴 강성', () => b().stiffness, (v) => { b().stiffness = v; }, 1, 400, 1, def.bust.stiffness),
+      num('가슴 감쇠', () => b().damping, (v) => { b().damping = v; }, 0, 60, 0.5, def.bust.damping),
+      num('가슴 수평 강도', () => b().strengthX, (v) => { b().strengthX = v; }, 0, 5, 0.05, def.bust.strengthX),
+      num('가슴 수직 강도', () => b().strengthY, (v) => { b().strengthY = v; }, 0, 5, 0.05, def.bust.strengthY),
+      num('가슴 회전 강도', () => b().rotationStrength, (v) => { b().rotationStrength = v; }, 0, 3, 0.05, def.bust.rotationStrength),
+      num('가슴 착지 반동', () => b().landingRebound, (v) => { b().landingRebound = v; }, 0, 5, 0.05, def.bust.landingRebound),
+      num('가슴 최대 수평 이동(px)', () => b().maxX, (v) => { b().maxX = v; }, 0, 4, 0.1, def.bust.maxX),
+      num('가슴 최대 수직 이동(px)', () => b().maxY, (v) => { b().maxY = v; }, 0, 4, 0.1, def.bust.maxY),
+      num('가슴 최대 회전(°)', () => b().maxRotation, (v) => { b().maxRotation = v; }, 0, 15, 0.5, def.bust.maxRotation),
+      num('가슴 호흡 크기(px)', () => b().breathing, (v) => { b().breathing = v; }, 0, 2, 0.05, def.bust.breathing),
+    ];
+    const jk = () => P().jacket;
+    const jacket: Item[] = [
+      num('재킷 꼬리 강성', () => jk().joints[0].stiffness, (v) => { jk().joints.forEach((j) => { j.stiffness = v; }); }, 1, 400, 1, def.jacket.joints[0].stiffness),
+      num('재킷 꼬리 감쇠', () => jk().joints[0].damping, (v) => { jk().joints.forEach((j) => { j.damping = v; }); }, 0, 60, 0.5, def.jacket.joints[0].damping),
+      num('재킷 꼬리 뒤쪽 최대(°)', () => jk().joints[0].maxAngle, (v) => { jk().joints.forEach((j) => { j.maxAngle = v; }); }, 0, 90, 1, def.jacket.joints[0].maxAngle),
+      num('재킷 꼬리 앞쪽 최대(°)', () => -(jk().joints[0].minAngle ?? 0), (v) => { jk().joints.forEach((j) => { j.minAngle = -v; }); }, 0, 90, 1, -(def.jacket.joints[0].minAngle ?? 0)),
+      num('재킷 중력', () => jk().gravity, (v) => { jk().gravity = v; }, 0, 3000, 10, def.jacket.gravity),
+      num('재킷 관성', () => jk().inertia, (v) => { jk().inertia = v; }, 0, 3, 0.05, def.jacket.inertia),
+    ];
+    return [
+      {
+        title: '캐릭터 애니메이션 · 재생',
+        items: [
+          { kind: 'flag', label: '관절·관절선·피벗 표시', get: () => this.world.flags.showBones, set: (v) => { this.world.flags.showBones = v; } },
+          { kind: 'choice', label: '애니메이션 선택', options: () => clipNames, get: () => Math.max(0, clipNames.indexOf(pv.clip ?? '(게임 상태)')), set: (i) => { pv.clip = i === 0 ? null : clipNames[i]; pv.time = 0; } },
+          { kind: 'flag', label: '재생 / 일시정지', get: () => pv.playing, set: (v) => { pv.playing = v; } },
+          { kind: 'flag', label: '반복 재생', get: () => pv.loop, set: (v) => { pv.loop = v; } },
+          { kind: 'num', label: '재생 속도', get: () => pv.speed, set: (v) => { pv.speed = v; }, min: 0.05, max: 3, step: 0.05, def: 1 },
+          { kind: 'button', label: '프레임 이동 ▶ (1/60s)', run: () => this.stepPreview(1) },
+          { kind: 'button', label: '프레임 이동 ◀ (1/60s)', run: () => this.stepPreview(-1) },
+          { kind: 'num', label: '클립 시간 (0~1)', get: () => pv.time, set: (v) => { pv.time = v; pv.playing = false; }, min: 0, max: 1, step: 0.01, def: 0 },
+          { kind: 'flag', label: '좌우 반전 테스트', get: () => pv.flip, set: (v) => { pv.flip = v; } },
+          { kind: 'button', label: '포즈 초기화', run: () => { pv.clip = null; pv.time = 0; pv.playing = true; pv.flip = false; applySettings(anim, { parts: {}, physics: anim.physics.params }); save(); this.flash('포즈 초기화'); } },
+        ],
+      },
+      {
+        title: '캐릭터 애니메이션 · 파츠',
+        items: [
+          { kind: 'choice', label: '파츠 선택', options: () => anim.rig.parts.map((p) => `${p.name} (${p.bone.name})`), get: () => this.partIndex, set: (i) => { this.partIndex = i; } },
+          num('파츠 X 오프셋', () => part().offsetX, (v) => { part().offsetX = v; anim.partOverrides.add(part().name); }, -16, 16, 0.5, 0),
+          num('파츠 Y 오프셋', () => part().offsetY, (v) => { part().offsetY = v; anim.partOverrides.add(part().name); }, -16, 16, 0.5, 0),
+          num('파츠 회전(°)', () => part().rotation * D, (v) => { part().rotation = v / D; anim.partOverrides.add(part().name); }, -180, 180, 1, 0),
+          num('파츠 크기', () => part().scale, (v) => { part().scale = v; anim.partOverrides.add(part().name); }, 0.25, 3, 0.05, 1),
+          num('파츠 그리기 순서(z)', () => part().z, (v) => { part().zOverride = v; anim.partOverrides.add(part().name); }, -10, 200, 1, part().def.z),
+          flagI('파츠 표시', () => part().visible, (v) => { part().visible = v; anim.partOverrides.add(part().name); }),
+        ],
+      },
+      { title: '캐릭터 애니메이션 · 포니테일 물리', items: pony },
+      { title: '캐릭터 애니메이션 · 가슴 물리', items: bust },
+      { title: '캐릭터 애니메이션 · 재킷 물리', items: jacket },
+      {
+        title: '캐릭터 애니메이션 · 저장',
+        items: [
+          { kind: 'button', label: '캐릭터 설정 저장 (LocalStorage)', run: () => { saveSettings(anim, this.storage); this.flash('캐릭터 설정 저장됨'); } },
+          { kind: 'button', label: '캐릭터 설정 기본값', run: () => { applySettings(anim, {}); saveSettings(anim, this.storage); this.flash('캐릭터 기본값'); } },
+          { kind: 'button', label: 'JSON 내보내기 (파일 + 클립보드)', run: () => this.exportCharacter() },
+          { kind: 'button', label: 'JSON 가져오기 (파일)', run: () => this.importCharacterFile() },
+          { kind: 'button', label: 'JSON 가져오기 (붙여넣기)', run: () => this.importCharacterPrompt() },
+        ],
+      },
+    ];
+  }
+
+  private charTimer = 0;
+
+  stepPreview(frames: number): void {
+    const anim = this.renderer?.anim;
+    if (!anim) return;
+    const pv = anim.preview;
+    if (!pv.clip) { pv.clip = anim.baseClip; pv.time = 0; }
+    pv.playing = false;
+    const c = CLIPS[pv.clip];
+    pv.time = Math.min(1, Math.max(0, pv.time + frames / 60 / c.duration));
+  }
+
+  private exportCharacter(): void {
+    const text = exportSettings(this.renderer!.anim);
+    this.lastExport = text;
+    try { void navigator.clipboard?.writeText(text); } catch { /* clipboard blocked */ }
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = 'protagonist-character-settings.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch { /* download blocked */ }
+    this.flash('JSON 내보냄');
+  }
+
+  /** Last exported JSON (tests / automation). */
+  lastExport = '';
+
+  private importCharacterFile(): void {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'application/json,.json';
+    inp.onchange = () => {
+      const f = inp.files?.[0];
+      if (f) void f.text().then((t) => this.importCharacterText(t));
+    };
+    inp.click();
+  }
+
+  private importCharacterPrompt(): void {
+    const t = window.prompt('캐릭터 설정 JSON 붙여넣기');
+    if (t) this.importCharacterText(t);
+  }
+
+  importCharacterText(text: string): boolean {
+    try {
+      importSettings(this.renderer!.anim, text);
+      saveSettings(this.renderer!.anim, this.storage);
+      this.flash('JSON 가져옴');
+      return true;
+    } catch {
+      this.flash('JSON 오류');
+      return false;
     }
   }
 
@@ -201,6 +360,9 @@ export class DebugPanel {
       it.set(v);
     } else if (it.kind === 'flag') {
       it.set(steps > 0);
+    } else if (it.kind === 'choice') {
+      const n = it.options().length;
+      it.set(((it.get() + Math.sign(steps) * Math.min(Math.abs(steps), 5)) % n + n) % n);
     }
   }
 
@@ -208,6 +370,7 @@ export class DebugPanel {
     const it = this.items[this.selected];
     if (it.kind === 'button') it.run();
     else if (it.kind === 'flag') it.set(!it.get());
+    else if (it.kind === 'choice') it.set((it.get() + 1) % it.options().length);
     else it.set(it.def); // Z on a value restores its default
   }
 
@@ -238,6 +401,8 @@ export class DebugPanel {
       } else if (it.kind === 'flag') {
         out.textContent = it.get() ? 'ON' : 'OFF';
         it.el!.classList.toggle('on', it.get());
+      } else if (it.kind === 'choice') {
+        out.textContent = `◀ ${it.options()[it.get()] ?? '-'} ▶`;
       } else out.textContent = '▶';
     }
   }
@@ -259,6 +424,18 @@ export class DebugPanel {
     this.lastStatsUpdate = now;
     this.refreshValues();
     this.stats.textContent = debugStatsText(this.world, this.loop.fps);
+    const anim = this.renderer?.anim;
+    if (anim) {
+      const ph = anim.physics;
+      this.animInfo.textContent = [
+        `클립       ${anim.keyInfo}${anim.preview.clip ? '  [미리보기]' : ''}`,
+        `표정       ${anim.face.expression}${anim.face.eyesClosed ? ' (눈 감음)' : ''}  깜빡임 ${anim.face.blinks}회`,
+        `포니테일   ${ph.ponytail.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}  매달림 ${ph.ponytail.hang.toFixed(2)}`,
+        `가슴       x ${ph.bust.ox.toFixed(2)} y ${ph.bust.oy.toFixed(2)}px  회전 ${(ph.bust.rot * 180 / Math.PI).toFixed(1)}°`,
+        `재킷 꼬리  ${ph.jacket.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}`,
+        `파츠       ${anim.rig.parts[this.partIndex]?.name}  z ${anim.rig.parts[this.partIndex]?.z}`,
+      ].join('\n');
+    }
     const lines: string[] = [];
     for (const e of this.world.enemies) {
       if (!e.def.ai && e.def.kind !== 'boss') continue;

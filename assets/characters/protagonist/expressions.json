@@ -1,0 +1,12 @@
+{
+ "_doc": "Face layer. An expression picks the eye state (open / closed), the mouth image and small eyebrow offsets (px, rotation deg). Priority: dead > hurt > clip face (animations.json 'face') > default. Blinks every minInterval..maxInterval seconds (irregular, sometimes double) while the eyes are open.",
+ "default": "smug",
+ "blink": {"minInterval": 2, "maxInterval": 5, "duration": 0.12, "doubleChance": 0.2},
+ "expressions": {
+  "smug":   {"eyes": "open",   "mouth": "mouth_smile", "browY": 0, "browRot": 0, "eyeY": 0},
+  "focus":  {"eyes": "open",   "mouth": "mouth_idle",  "browY": 1, "browRot": 0, "eyeY": 0},
+  "effort": {"eyes": "open",   "mouth": "mouth_open",  "browY": 1, "browRot": 6, "eyeY": 0},
+  "hurt":   {"eyes": "closed", "mouth": "mouth_open",  "browY": 1, "browRot": -10, "eyeY": 0},
+  "dead":   {"eyes": "closed", "mouth": "mouth_idle",  "browY": 1, "browRot": 0, "eyeY": 0}
+ }
+}

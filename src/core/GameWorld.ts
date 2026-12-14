@@ -209,7 +209,7 @@ export class GameWorld {
   leavesAfterImages(): boolean {
     const p = this.player;
     return p.move === 'dash' || p.move === 'airDash' || (p.dashJump && !p.grounded)
-      || this.thread.phase === 'travel' || this.thread.phase === 'chase';
+      || this.thread.phase === 'travel' || this.thread.phase === 'chase' || p.move === 'wireSpin';
   }
 
   private spawnAfterImages(): void {

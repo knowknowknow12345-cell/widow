@@ -1,7 +1,7 @@
 # WIDOW, FORGOTTEN THREAD — 웹 기반 2D 하이스피드 액션 프로토타입 (개정 2)
 
 브라우저에서 바로 실행되는 2D 하이스피드 액션 테스트 샌드박스입니다.
-TypeScript + HTML5 Canvas 2D + Vite로 만들었고, 외부 이미지나 유료 에셋 없이 모든 그래픽을 코드로 그립니다.
+TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 분리형 픽셀 스프라이트 시트를 파츠로 나눠 관절 애니메이션으로 움직이고, 나머지 그래픽은 코드로 그립니다. 외부 유료 에셋은 쓰지 않습니다.
 **조작은 키보드만 씁니다.** 마우스는 게임플레이에 쓰이지 않고, 캔버스를 클릭하면 키보드 포커스만 가져옵니다.
 
 ## 실행
@@ -100,7 +100,29 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
   - 적 초기화, 플레이어 초기화, 보스전 재시작
   - 충돌 범위·공격 판정·본·시야 표시, 게임 속도(0.1~2배), 키 안내 표시, 일시정지
 - **구역 이동:** A~H
-- **조작감 수치:** `TUNING_META`에 있는 모든 값. 바꾸면 LocalStorage(`wft.tuning.v2`)에 자동 저장되고, 기본값으로 복원할 수 있습니다.
+- **조작감 수치:** `TUNING_META`에 있는 모든 값. 바꾸면 LocalStorage(`wft.tuning.v3`)에 자동 저장되고, 기본값으로 복원할 수 있습니다.
+- **캐릭터 애니메이션** 섹션들 (PgUp/PgDn으로 이동):
+  - 재생: 관절·관절선·피벗 표시, 애니메이션 선택(←/→), 재생/일시정지, 반복, 재생 속도, 프레임 단위 이동(▶/◀ 1/60s), 클립 시간, 좌우 반전 테스트, 포즈 초기화. 상단 상태 블록에 현재 클립·키프레임·표정·물리 값이 표시됩니다.
+  - 파츠: 파츠 선택, X/Y 오프셋, 회전, 크기, 그리기 순서(z), 표시
+  - 포니테일 물리(관절별 강성·감쇠·최대 회전, 중력, 관성, 공기 저항), 가슴 물리(사용, 강성, 감쇠, 수평/수직 강도, 회전 강도, 착지 반동, 최대 이동, 최대 회전, 호흡), 재킷 물리
+  - 저장: LocalStorage(`wft.character.v1`) 자동 저장, 기본값, JSON 내보내기(파일 + 클립보드), JSON 가져오기(파일 / 붙여넣기)
+
+## 주인공 스프라이트와 관절 애니메이션
+
+```
+assets/characters/protagonist/
+  source/original_sprite_sheet.webp   원본 (수정하지 않음)
+  parts/*.png                         전처리된 파츠 (모두 같은 픽셀 배율), manifest.json, EDITS.md(수작업 수정 기록)
+  rig.json                            본 계층, 관절 위치(피벗), 휴지 각도, 파츠 위치, 기본 그리기 순서
+  animations.json                     키프레임 클립 (+ 클립별 그리기 순서 변경, 표정)
+  expressions.json                    표정과 깜빡임
+  physics.json                        포니테일·가슴·재킷 2차 물리 수치
+```
+
+- 서 있는 높이 64px, 머리 16px (4등신). 640×360 화면, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅.
+- 전처리 다시 하기: `python3 scripts/extract_sprites.py` (Pillow, numpy, scipy 필요). 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
+- 왼쪽을 볼 때는 리그 전체를 좌우 반전합니다(near/far 이름은 바뀌지 않음).
+- 2차 물리는 고정 스텝(1/240s)으로 돌고, 프레임레이트와 무관하며, 충돌체와 이동에 영향을 주지 않습니다.
 
 ## 구조
 
@@ -113,14 +135,16 @@ src/
   thread/     ThreadController(와이어: 조준·추적·회전 베기·쿨타임), ThreadSkills(테스트 암살·유인, 구속 적용)
   combat/     AttackData(무기 5종 데이터), CombatController(X/차지/무기 순환), CombatSystem, Hitbox, Projectile
   enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI(패턴 표)
-  animation/  Bone, CharacterRig, Clips, SecondaryMotion, AnimationController
+  animation/  Bone, CharacterRig(rig.json), Clips(animations.json), SpringPhysics(physics.json),
+              FaceController(expressions.json), CharacterSettings(디버그 저장), AnimationController
   rendering/  Renderer(HUD 포함) 및 Stage/Character/Thread/Enemy/Combat/Stealth/Debug 렌더러, Screen
   camera/     Camera
   stages/     StageData, TestStage(A~I)
   config/     Tuning(값 + 메타데이터), Storage
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)
-scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs
+assets/       characters/protagonist (스프라이트 파츠와 데이터)
+scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, extract_sprites.py, compose_rig.py, anim_json.py
 ```
 
 상태는 레이어마다 따로 관리합니다.

@@ -290,6 +290,24 @@ try {
   await page.keyboard.press('KeyZ');
   await wait(400);
   await page.screenshot({ path: 'screenshots/debug-panel.png' });
+  // 캐릭터 애니메이션: choose a clip with →, step frames with Z, tune the bust and check LocalStorage
+  await page.evaluate(() => window.__game.debug.select('애니메이션 선택'));
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  await page.evaluate(() => window.__game.debug.select('프레임 이동 ▶ (1/60s)'));
+  await page.keyboard.press('KeyZ'); await page.keyboard.press('KeyZ');
+  await wait(100);
+  const pv = await page.evaluate(() => { const a = window.__game.renderer.anim; return { clip: a.preview.clip, playing: a.preview.playing, t: a.preview.time, base: a.baseClip }; });
+  check('animation tab: clip select + frame step drive the preview', !!pv.clip && !pv.playing && pv.t > 0 && pv.base === pv.clip, JSON.stringify(pv));
+  await page.evaluate(() => window.__game.debug.select('가슴 강성'));
+  await page.keyboard.press('ArrowRight');
+  await wait(400);
+  const bs = await page.evaluate(() => ({ v: window.__game.renderer.anim.physics.params.bust.stiffness, saved: JSON.parse(localStorage.getItem('wft.character.v1') || '{}').physics?.bust?.stiffness }));
+  check('animation tab: physics value changes live and saves to LocalStorage', bs.v === 121 && bs.saved === 121, JSON.stringify(bs));
+  await page.keyboard.press('KeyZ');
+  await page.evaluate(() => window.__game.debug.select('포즈 초기화'));
+  await page.keyboard.press('KeyZ');
+  await wait(400);
+  await page.screenshot({ path: 'screenshots/debug-anim.png' });
   // Tab: let the game have the keyboard while the panel stays open
   await page.keyboard.press('Tab');
   s0 = await st();

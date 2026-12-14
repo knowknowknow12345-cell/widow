@@ -6,7 +6,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 이미지나 유료 에셋을 쓰지 않는다. 그래픽은 모두 코드로 그린다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 스프라이트 시트(`assets/characters/protagonist/source/`)의 파츠만 쓰고, 그 외 그래픽은 코드로 그린다. 원본 시트는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -26,20 +26,31 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 포니테일과 재킷은 표면 상태에서 휴지 방향이 월드 아래쪽이다. 거꾸로 그리는 클립(`INVERTED_CLIPS`)은 `anim.facing`(반전된 facing)으로 그려야 하므로, 렌더러는 `player.facing` 대신 `anim.facing`을 쓴다.
   - 관련 테스트: `tests/surface.test.ts`, e2e의 I구역 항목.
 
+## 주인공 스프라이트 리그 (주인공 스프라이트 및 관절 애니메이션 요구사항)
+- 데이터가 기준이다: `rig.json`(본·피벗·휴지 각도·파츠 위치·z), `animations.json`(클립), `expressions.json`, `physics.json`. 코드에 위치/각도를 하드코딩하지 않는다.
+- 파츠 PNG는 `scripts/extract_sprites.py`로만 만든다. 모든 파츠는 같은 배율(CELL)이고 파츠별 리사이즈는 금지. 수작업 수정은 `scripts/edits_protagonist.py`에 넣고 `parts/EDITS.md`에 기록된다.
+- 64px / 4등신은 `animation.test.ts`가 검사한다. 파츠 위치를 바꾸면 `python3 scripts/compose_rig.py`로 휴지 자세를 확인한다.
+- 본 이름: Near/Far(카메라 기준). 왼쪽을 볼 때는 리그 전체를 반전한다. 클립 각도는 휴지 자세 대비 변화량(도).
+- 2차 물리(`SpringPhysics`)는 고정 스텝 + 리그 공간 시뮬레이션이다. 충돌체·이동에 절대 영향을 주지 않는다. 바꾸면 `tests/physics.test.ts`(프레임레이트 독립, 반전, NaN, 텔레포트)를 통과시킨다.
+- 그리기 순서는 동적이다: 클립의 `order`, 디버그 패널의 파츠 z. 표정은 클립의 `face`와 `FaceController`.
+- 와이어/무기 그리기는 손 소켓(`rig.socket`)에서 한다. 와이어 판정 원점은 몸 중심 그대로다.
+- 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
+
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run test` — Vitest. 변경 후 항상 실행한다.
 - `npm run build && npm run e2e` — 실제 Chromium E2E. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
   - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
-- `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다.
+- `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다(dev 서버 사용).
+- `python3 scripts/extract_sprites.py` / `python3 scripts/compose_rig.py` — 파츠 재생성 / 휴지 자세 확인.
 
 ## 아키텍처 규칙
 - `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation)에는 DOM API를 쓰지 않는다. 테스트가 node에서 GameWorld를 직접 구동한다.
-- 렌더러(`src/rendering`)와 UI(`src/ui`)는 상태를 읽기만 한다. 예외는 디버그 패널의 tuning/flags/timeScale 쓰기다.
+- 렌더러(`src/rendering`)와 UI(`src/ui`)는 상태를 읽기만 한다. 예외는 디버그 패널의 tuning/flags/timeScale 쓰기와, 시각 전용인 `renderer.anim`(미리보기·파츠·물리 수치) 쓰기다.
 - 상태는 레이어별로 따로 둔다: 이동 `player.move`, 공격 `combat.state`, 차지 `combat.charging`, 와이어 `thread.phase`/`cooldown`, 무적 `player.invuln`(피격)/`player.spinInvuln`(회전).
 - 게임 로직은 키 코드가 아니라 `Action`만 읽는다(`InputState`). 새 입력을 만들면 `ACTIONS`, `ACTION_LABELS`, `DEFAULT_BINDINGS`에 추가한다. 디버그 패널은 `InputManager.keyHandler`로 별도 입력 컨텍스트를 쓴다.
 - 수치는 `src/config/Tuning.ts`에 둔다. 디버그 패널에 노출하려면 `TUNING_META`에 추가하고, min ≤ 기본값 ≤ max를 지킨다(테스트가 검사한다).
-- 공격은 `AttackData.ts`, 애니메이션은 `Clips.ts`, 레벨은 `TestStage.ts`에 데이터로 추가한다.
+- 공격은 `AttackData.ts`, 애니메이션은 `assets/characters/protagonist/animations.json`, 레벨은 `TestStage.ts`에 데이터로 추가한다.
 - 충돌체(`player.box`)는 시각 포즈와 독립적이다. 애니메이션이 충돌체를 바꾸지 않는다.
 - 위치는 반드시 `CollisionWorld.moveX/moveY`(스윕)를 거쳐 바꾼다. 직접 대입하면 터널링이 생긴다. 예외는 텔레포트나 리스폰 뒤의 `depenetrate`다.
 - 히트스톱이나 일시정지는 `GameTime`으로 처리한다. 메인 스레드를 막는 대기를 쓰지 않는다.

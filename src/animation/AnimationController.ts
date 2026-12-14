@@ -1,6 +1,7 @@
 import { CharacterRig } from './CharacterRig';
 import { CLIPS, LOWER_BONES, UPPER_BONES, samplePose, type Pose } from './Clips';
 import { CharacterPhysics } from './SpringPhysics';
+import { FaceController } from './FaceController';
 import type { BoneName } from './Bone';
 import { STAND_H, STAND_W, type MoveState } from '../player/PlayerState';
 import type { CornerKind } from '../player/Player';
@@ -63,6 +64,27 @@ export class AnimationController {
   readonly physics = new CharacterPhysics();
   /** Facial expression requested by the current clips (face layer reads it). */
   clipFace: string | null = null;
+  /**
+   * Debug preview (캐릭터 애니메이션 tab): plays one clip on the whole body instead of
+   * the state machine. `time` is normalised 0..1; frame stepping moves it by 1/60 s.
+   */
+  readonly preview = { clip: null as string | null, playing: true, loop: true, speed: 1, time: 0, flip: false };
+  /** Current keyframe info of the previewed / base clip (debug display). */
+  get keyInfo(): string {
+    const name = this.preview.clip ?? this.baseClip;
+    const c = CLIPS[name];
+    if (!c) return '-';
+    const u = this.preview.clip ? this.preview.time : (c.loop ? (this.baseTime / c.duration) % 1 : Math.min(1, this.baseTime / c.duration));
+    let k = 0;
+    while (k < c.keys.length - 1 && c.keys[k + 1].t <= u) k++;
+    return `${name}  t=${u.toFixed(3)}  key ${k + 1}/${c.keys.length} [${c.keys.map((x) => x.t).join(', ')}]  ${c.duration}s${c.loop ? ' loop' : ''}`;
+  }
+
+  /** Parts edited in the debug panel: animation draw-order overrides leave their z alone. */
+  partOverrides = new Set<string>();
+
+  /** Face layer: expression + blinking. */
+  readonly face = new FaceController();
   baseClip = 'idle';
   private baseTime = 0;
   private blendFrom: Pose | null = null;
@@ -121,8 +143,19 @@ export class AnimationController {
   }
 
   update(dt: number, s: AnimInput): void {
-    const { clip, rate } = this.chooseClip(s);
-    this.facing = visualFacing(clip, s.facing);
+    const pv = this.preview;
+    if (pv.clip && CLIPS[pv.clip]) {
+      // debug preview: whole-body clip, own clock, no combat overlay
+      const pc = CLIPS[pv.clip];
+      if (pv.playing) {
+        pv.time += (dt * pv.speed) / pc.duration;
+        pv.time = pv.loop ? ((pv.time % 1) + 1) % 1 : Math.min(1, Math.max(0, pv.time));
+      }
+      s = { ...s, upper: null, anchor: null };
+    }
+    const chosen = pv.clip && CLIPS[pv.clip] ? { clip: pv.clip, rate: 0 } : this.chooseClip(s);
+    const { clip, rate } = chosen;
+    this.facing = visualFacing(clip, s.facing) * (pv.flip ? -1 : 1);
     if (clip !== this.baseClip) {
       this.blendFrom = this.lastPose;
       this.blendT = 0;
@@ -132,9 +165,9 @@ export class AnimationController {
     const c = CLIPS[clip];
     this.baseTime += dt * rate;
     const u = c.loop ? (this.baseTime / c.duration) % 1 : Math.min(1, this.baseTime / c.duration);
-    let pose = samplePose(c, u);
-    if (clip === 'land') pose = samplePose(c, 1 - s.landFrames / 8);
-    if (s.move === 'corner' && s.corner) pose = samplePose(c, s.corner.t);
+    let pose = samplePose(c, pv.clip && CLIPS[pv.clip] ? pv.time : u);
+    if (!pv.clip && clip === 'land') pose = samplePose(c, 1 - s.landFrames / 8);
+    if (!pv.clip && s.move === 'corner' && s.corner) pose = samplePose(c, s.corner.t);
 
     // cross-fade between clips (80ms)
     if (this.blendFrom && this.blendT < 1) {
@@ -201,13 +234,18 @@ export class AnimationController {
     // dynamic draw order + expression from the active clips (upper layer wins while it plays)
     const upperClip = s.upper && CLIPS[s.upper.clip] ? CLIPS[s.upper.clip] : null;
     const order = (this.upperWeight > 0.5 && upperClip?.order) || c.order || null;
-    for (const part of rig.parts) part.zOverride = order && order[part.name] !== undefined ? order[part.name] : null;
+    for (const part of rig.parts) {
+      if (this.partOverrides.has(part.name)) continue;
+      part.zOverride = order && order[part.name] !== undefined ? order[part.name] : null;
+    }
     this.clipFace = (this.upperWeight > 0.5 && upperClip?.face) || c.face || null;
 
     // secondary motion (visual only). Hair and coat hang toward the WORLD floor on
     // walls / ceilings (any posture), so upside down the ponytail falls to the floor.
     const surface = s.move === 'wallCling' || s.move === 'wallClimb' || s.move === 'ceilingCling' || s.move === 'ceilingMove' || s.move === 'corner'
       || INVERTED_CLIPS.has(clip);
+    this.face.update(dt, FaceController.choose(s.move, this.clipFace, this.face.data.default));
+    this.face.apply(rig);
     this.physics.update(rig, dt, { feetX: s.feetX, feetY: s.feetY, facing: this.facing, hang: surface, grounded: s.grounded ?? false });
   }
 

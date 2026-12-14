@@ -479,6 +479,24 @@
    "z": 121
   },
   {
+   "name": "eye_closed_far",
+   "image": "eye_closed",
+   "bone": "Eyes",
+   "x": 5,
+   "y": -52,
+   "z": 121.5,
+   "visible": false
+  },
+  {
+   "name": "eye_closed_near",
+   "image": "eye_closed",
+   "bone": "Eyes",
+   "x": -1,
+   "y": -52,
+   "z": 121.6,
+   "visible": false
+  },
+  {
    "name": "eyebrow_far",
    "image": "eyebrow_far",
    "bone": "Eyebrows",
