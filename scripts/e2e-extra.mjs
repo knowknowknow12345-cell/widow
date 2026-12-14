@@ -117,3 +117,109 @@ export async function stealth(page, { check }) {
   check('G: boss activates in the arena', boss.phase > 0, JSON.stringify(boss));
   await page.evaluate(() => { const w = window.__game.world; w.flags.god = false; w.restartBoss(); });
 }
+
+export async function debugPanel(page, { check, st }) {
+  await page.evaluate(() => { localStorage.removeItem('wft.tuning.v1'); });
+  await page.click('#game');
+  await page.keyboard.press('Backquote');
+  await page.waitForTimeout(150);
+  const visible = await page.isVisible('#debug-panel');
+  check('debug panel toggles with ` key', visible);
+  const statsOk = await page.evaluate(() => /FPS\s+\d/.test(document.querySelector('.dp-stats').textContent));
+  check('debug panel shows live stats', statsOk);
+
+  // canvas keeps working at the reduced size: mouse mapping still exact
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.waitForTimeout(50);
+  const m = await page.evaluate(() => window.__game.input.mouse);
+  check('mouse mapping with panel open', Math.abs(m.x - 320) < 1.5 && Math.abs(m.y - 180) < 1.5, `got ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
+
+  // zone teleport button + focus returns to canvas
+  await page.click('#debug-panel button[data-zone="E"]');
+  await page.waitForTimeout(100);
+  const zone = await page.evaluate(() => window.__game.world.zone.id);
+  const focused = await page.evaluate(() => document.activeElement === document.getElementById('game'));
+  check('zone teleport button (E)', zone === 'E', `zone=${zone}`);
+  check('canvas regains focus after panel click', focused);
+  const s0 = await st();
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyD');
+  const s1 = await st();
+  check('keyboard works right after panel click', s1.x > s0.x + 15, `dx=${(s1.x - s0.x).toFixed(1)}`);
+
+  // god toggle button
+  await page.click('#debug-panel button[data-flag^="무적"]');
+  const god = await page.evaluate(() => window.__game.world.flags.god);
+  check('god mode button toggles flag', god === true);
+  await page.click('#debug-panel button[data-flag^="무적"]');
+
+  // slider -> tuning -> save -> localStorage
+  const slider = page.locator('#debug-panel input[data-key="runSpeed"]');
+  await slider.evaluate((el) => { el.value = '200'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  const rs = await page.evaluate(() => window.__game.world.tuning.runSpeed);
+  await page.click('#debug-panel button:has-text("저장")');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('wft.tuning.v1') || '{}').runSpeed);
+  check('tuning slider applies and saves to LocalStorage', rs === 200 && saved === 200, `runSpeed=${rs} saved=${saved}`);
+  await page.click('#debug-panel button:has-text("기본값 복원")');
+  const back = await page.evaluate(() => window.__game.world.tuning.runSpeed);
+  check('restore defaults', back === 150, `runSpeed=${back}`);
+
+  // key rebinding: threadJump -> KeyB, then restore defaults
+  await page.click('#debug-panel details:has-text("키 설정") summary');
+  await page.click('#debug-panel .dp-bind[data-action="threadJump"] button:has-text("변경")');
+  await page.keyboard.press('KeyB');
+  const binds = await page.evaluate(() => window.__game.input.bindings.threadJump.join(','));
+  const bound = await page.evaluate(() => window.__game.input.isBound('KeyB'));
+  check('key rebinding captures new key', binds === 'KeyB' && bound, binds);
+  await page.click('#debug-panel button:has-text("키 설정 기본값")');
+  const restored = await page.evaluate(() => window.__game.input.bindings.threadJump.join(','));
+  check('key bindings restore defaults', restored === 'KeyV', restored);
+
+  await page.screenshot({ path: 'screenshots/debug-panel.png' });
+  await page.keyboard.press('Backquote');
+  await page.waitForTimeout(100);
+  check('debug panel closes', !(await page.isVisible('#debug-panel')));
+  await page.evaluate(() => { localStorage.removeItem('wft.bindings.v1'); localStorage.removeItem('wft.tuning.v1'); });
+}
+
+export async function perf(page, { check }) {
+  // Measure render + update cost per frame in every zone (headless Chromium, software GPU).
+  const out = await page.evaluate(async () => {
+    const g = window.__game;
+    const r = g.renderer;
+    const orig = r.render.bind(r);
+    let renderMs = 0, frames = 0;
+    r.render = (a) => { const t = performance.now(); orig(a); renderMs += performance.now() - t; frames++; };
+    const res = {};
+    for (const z of g.world.stage.zones) {
+      g.world.teleport(z.id);
+      renderMs = 0; frames = 0;
+      const f0 = g.world.time.frame, t0 = performance.now();
+      await new Promise((ok) => setTimeout(ok, 1000));
+      res[z.id] = { render: +(renderMs / Math.max(1, frames)).toFixed(2), fps: +(frames / ((performance.now() - t0) / 1000)).toFixed(1), ticks: g.world.time.frame - f0 };
+    }
+    r.render = orig;
+    return res;
+  });
+  const worst = Math.max(...Object.values(out).map((v) => v.render));
+  check('render cost per frame < 8ms in every zone', worst < 8, JSON.stringify(out));
+}
+
+export async function visibility(page, { check }) {
+  const f0 = await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return window.__game.world.time.frame;
+  });
+  await page.waitForTimeout(400);
+  const f1 = await page.evaluate(() => window.__game.world.time.frame);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(300);
+  const f2 = await page.evaluate(() => window.__game.world.time.frame);
+  check('hidden tab pauses simulation and resumes', f1 - f0 <= 1 && f2 > f1 + 5, `frames hidden=${f1 - f0} resumed=${f2 - f1}`);
+}

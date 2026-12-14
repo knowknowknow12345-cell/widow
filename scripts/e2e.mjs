@@ -88,6 +88,9 @@ try {
       await extra.run(page, { check, st });
       if (extra.combat) await extra.combat(page, { check, st });
       if (extra.stealth) await extra.stealth(page, { check, st });
+      if (extra.debugPanel) await extra.debugPanel(page, { check, st });
+      if (extra.perf) await extra.perf(page, { check, st });
+      if (extra.visibility) await extra.visibility(page, { check, st });
     }
   }
 

@@ -20,11 +20,7 @@ export class Screen {
     const cw = this.container.clientWidth;
     const ch = this.container.clientHeight;
     if (cw <= 0 || ch <= 0) return;
-    const fit = Math.min(cw / VIEW_W, ch / VIEW_H);
-    const dpr = window.devicePixelRatio || 1;
-    // integer scale in *device* pixels when possible for perfectly even pixels
-    const devFit = fit * dpr;
-    const scale = devFit >= 1 ? Math.floor(devFit) / dpr : fit;
+    const scale = chooseScale(cw, ch, window.devicePixelRatio || 1);
     this.scale = scale;
     this.canvas.style.width = `${Math.round(VIEW_W * scale * 1000) / 1000}px`;
     this.canvas.style.height = `${Math.round(VIEW_H * scale * 1000) / 1000}px`;
@@ -34,6 +30,20 @@ export class Screen {
   toInternal(clientX: number, clientY: number): { x: number; y: number } {
     return clientToInternal(clientX, clientY, this.canvas.getBoundingClientRect());
   }
+}
+
+/**
+ * Integer scale in *device* pixels (perfectly even pixels) when it fills at
+ * least 75% of the available size; otherwise a fractional fit (nearest-neighbour,
+ * slightly uneven pixels) so the game doesn't shrink to a tiny box, e.g. when
+ * the debug panel takes part of a 1280px window.
+ */
+export function chooseScale(cw: number, ch: number, dpr: number): number {
+  const fit = Math.min(cw / VIEW_W, ch / VIEW_H);
+  const devFit = fit * dpr;
+  const intDev = Math.floor(devFit);
+  if (intDev >= 1 && intDev / devFit >= 0.75) return intDev / dpr;
+  return fit;
 }
 
 export function clientToInternal(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }):

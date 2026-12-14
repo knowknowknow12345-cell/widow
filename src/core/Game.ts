@@ -6,6 +6,7 @@ import { Renderer } from '../rendering/Renderer';
 import { Screen } from '../rendering/Screen';
 import { createTuning, loadTuning } from '../config/Tuning';
 import { getBrowserStorage } from '../config/Storage';
+import { DebugPanel } from '../ui/DebugPanel';
 
 /** Browser shell: wires loop, input, screen, renderer and UI around GameWorld. */
 export class Game {
@@ -15,6 +16,7 @@ export class Game {
   readonly loop: GameLoop;
   readonly storage = getBrowserStorage();
   private renderer: Renderer;
+  readonly debug: DebugPanel;
   /** Paused automatically when the tab is hidden; separate from the user pause. */
   private autoPaused = false;
 
@@ -31,7 +33,11 @@ export class Game {
     );
     const ctx = canvas.getContext('2d', { alpha: false })!;
     this.renderer = new Renderer(ctx, this.world);
-    this.loop = new GameLoop(() => this.tick(), (a) => this.renderer.render(a));
+    this.loop = new GameLoop(() => this.tick(), (a) => {
+      this.renderer.render(a);
+      this.debug.update(performance.now());
+    });
+    this.debug = new DebugPanel(document.getElementById('app')!, this.world, this.input, this.loop, this.storage, canvas);
     document.addEventListener('visibilitychange', () => {
       this.autoPaused = document.hidden;
     });
@@ -40,11 +46,14 @@ export class Game {
 
   isFocused(): boolean {
     const a = document.activeElement;
-    return a === this.canvas || a === document.body || a === null;
+    if (a === this.canvas || a === document.body || a === null) return true;
+    // Buttons in the debug panel never keep keyboard focus from the game.
+    return a instanceof HTMLButtonElement || (a instanceof HTMLElement && a.tagName === 'SUMMARY');
   }
 
   private tick(): void {
     const input = this.input.snapshot();
+    if (input.pressed('debug')) this.debug.toggle();
     if (input.pressed('pause')) this.world.time.paused = !this.world.time.paused;
     if (this.autoPaused || this.world.time.paused) {
       this.world.handleSystemInput(input);

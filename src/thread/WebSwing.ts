@@ -61,7 +61,9 @@ export class WebSwing {
     const rx = p.cx - a.x, ry = p.cy - a.y;
     const dist = Math.hypot(rx, ry) || 1;
     const nx = rx / dist, ny = ry / dist;
-    if (ax !== 0 && dist > this.length - 6) {
+    const speed0 = Math.hypot(p.vel.x, p.vel.y);
+    const pumping = (p.vel.x * ny - p.vel.y * nx) * ax > 0; // pushing along current motion
+    if (ax !== 0 && dist > this.length - 6 && !(pumping && speed0 >= t.swingMaxSpeed)) {
       const tx = ny, ty = -nx; // tangent; points +x when hanging straight down
       const k = ny > -0.2 ? 1 : 0.35;
       p.vel.x += tx * ax * t.swingAccel * k * dt;
@@ -73,6 +75,8 @@ export class WebSwing {
     p.vel.x *= damp;
     p.vel.y *= damp;
     if (p.vel.y > t.maxFallSpeed * 1.6) p.vel.y = t.maxFallSpeed * 1.6;
+    const sp = Math.hypot(p.vel.x, p.vel.y), cap = t.swingMaxSpeed * 1.6;
+    if (sp > cap) { p.vel.x *= cap / sp; p.vel.y *= cap / sp; }
 
     // integrate with collision
     const mx = this.world.moveX(p.box, p.vel.x * dt);

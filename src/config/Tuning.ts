@@ -36,6 +36,8 @@ export const DEFAULT_TUNING = {
   swingReelSpeed: 130,
   swingReleaseBoost: 1.05,
   swingDamping: 0.02,
+  /** Pumping only adds speed below this; hard safety cap at 1.6x. */
+  swingMaxSpeed: 560,
   swingResetsAirDash: 1,
   wireSpeed: 640,
   wireRange: 380,
@@ -110,6 +112,7 @@ export const TUNING_META: TuningMeta[] = [
   m('swingReelSpeed', '실 길이 조절 속도', 'Thread', 0, 500, 5),
   m('swingReleaseBoost', '해제 속도 배율', 'Thread', 0.5, 2, 0.01),
   m('swingDamping', '스윙 감쇠', 'Thread', 0, 1, 0.01),
+  m('swingMaxSpeed', '스윙 펌핑 최대 속도', 'Thread', 150, 1200, 10),
   m('swingResetsAirDash', '스윙 시 공중대시 회복', 'Thread', 0, 1, 1, true),
   m('wireSpeed', '와이어 이동 속도', 'Thread', 100, 1500, 10),
   m('wireRange', '와이어 최대 사거리', 'Thread', 50, 800, 5),

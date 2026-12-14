@@ -1,0 +1,35 @@
+# CLAUDE.md — 작업 지침
+
+WIDOW, FORGOTTEN THREAD Phase 01 웹 액션 프로토타입 (TypeScript + Canvas 2D + Vite).
+
+## 절대 규칙
+- 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
+- 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
+- 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
+- 외부 이미지나 유료 에셋을 쓰지 않는다. 그래픽은 모두 코드로 그린다.
+
+## 명령
+- `npm run dev` / `npm run build` / `npm run preview`
+- `npm run test` — Vitest. 변경 후 항상 실행한다.
+- `npm run build && npm run e2e` — 실제 Chromium E2E. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
+  - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
+- `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다.
+
+## 아키텍처 규칙
+- `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation)에는 DOM API를 쓰지 않는다. 테스트가 node에서 GameWorld를 직접 구동한다.
+- 렌더러(`src/rendering`)와 UI(`src/ui`)는 상태를 읽기만 한다. 예외는 디버그 패널의 tuning/flags 쓰기다.
+- 게임 로직은 키 코드가 아니라 `Action`만 읽는다(`InputState`). 새 입력을 만들면 `ACTIONS`, `ACTION_LABELS`, `DEFAULT_BINDINGS`에 추가한다.
+- 수치는 `src/config/Tuning.ts`에 둔다. 디버그 패널에 노출하려면 `TUNING_META`에 추가하고, min ≤ 기본값 ≤ max를 지킨다(테스트가 검사한다).
+- 공격은 `AttackData.ts`, 애니메이션은 `Clips.ts`, 레벨은 `TestStage.ts`에 데이터로 추가한다.
+- 충돌체(`player.box`)는 시각 포즈와 독립적이다. 애니메이션이 충돌체를 바꾸지 않는다.
+- 위치는 반드시 `CollisionWorld.moveX/moveY`(스윕)를 거쳐 바꾼다. 직접 대입하면 터널링이 생긴다. 예외는 텔레포트나 리스폰 뒤의 `depenetrate`다.
+- 히트스톱이나 일시정지는 `GameTime`으로 처리한다. 메인 스레드를 막는 대기를 쓰지 않는다.
+- 고정 60Hz 틱 기준 프레임 수와 `FIXED_DT`를 쓴다. 렌더 delta를 로직에 쓰지 않는다.
+
+## 테스트 작성
+- `tests/helpers.ts`의 `makeWorld(extraSolids, enemies)`로 평지 테스트 월드를 만들고, `run(w, frames, held, pressedFirst, mouse)`로 입력을 넣는다.
+- 실제 스테이지가 필요하면 `new GameWorld()`를 만들고 `teleport('C')` 등으로 이동한다.
+- 무작위 입력 견고성 테스트(enemies, phase7)는 NaN이 없는지, 지형에 겹치지 않는지 검사한다. 물리를 바꾼 뒤에는 반드시 이 테스트를 통과시킨다.
+
+## 커밋
+- Phase나 기능 단위로 커밋하고, DEVELOPMENT_LOG.md를 함께 갱신한다.
