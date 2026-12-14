@@ -127,8 +127,22 @@ describe('surface IK', () => {
     const a = new AnimationController();
     for (let i = 0; i < 20; i++) a.update(1 / 60, base('wallCling'));
     const r = a.rig;
-    for (const h of ['HandNear', 'HandFar'] as const) expect(Math.abs(r.bone(h).pointAt(r.bone(h).length).x - -7)).toBeLessThan(1.5);
-    for (const f of ['FootNear', 'FootFar'] as const) expect(Math.abs(r.bone(f).worldX - -6)).toBeLessThan(1.5);
+    // near limbs reach the plane; the far limbs of the wide 3/4 body reach as far as they
+    // can (fully extended toward it)
+    const limb = (u: 'UpperArmNear' | 'UpperArmFar' | 'ThighNear' | 'ThighFar', l: 'ForearmNear' | 'ForearmFar' | 'ShinNear' | 'ShinFar',
+      e: 'HandNear' | 'HandFar' | 'FootNear' | 'FootFar', arm: boolean, planeX: number) => {
+      const end = r.bone(e);
+      const p = arm ? end.pointAt(end.length) : { x: end.worldX, y: end.worldY };
+      const root = r.bone(u);
+      const reach = Math.hypot(r.bone(l).localX, r.bone(l).localY) + Math.hypot(end.localX, end.localY) + (arm ? end.length : 0);
+      const short = Math.max(0, Math.hypot(planeX - root.worldX, p.y - root.worldY) - reach);
+      expect(Math.abs(p.x - planeX)).toBeLessThan(1.5 + short);
+      return short;
+    };
+    expect(limb('UpperArmNear', 'ForearmNear', 'HandNear', true, -7)).toBe(0);
+    expect(limb('ThighNear', 'ShinNear', 'FootNear', false, -6)).toBe(0);
+    limb('UpperArmFar', 'ForearmFar', 'HandFar', true, -7);
+    limb('ThighFar', 'ShinFar', 'FootFar', false, -6);
   });
   it('ceiling cling plants the boots on the ceiling plane (she hangs by the feet)', () => {
     const a = new AnimationController();

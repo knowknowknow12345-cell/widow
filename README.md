@@ -1,7 +1,7 @@
 # WIDOW, FORGOTTEN THREAD — 웹 기반 2D 하이스피드 액션 프로토타입 (개정 2)
 
 브라우저에서 바로 실행되는 2D 하이스피드 액션 테스트 샌드박스입니다.
-TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 분리형 픽셀 스프라이트 시트를 파츠로 나눠 관절 애니메이션으로 움직이고, 나머지 그래픽은 코드로 그립니다. 외부 유료 에셋은 쓰지 않습니다.
+TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 전신 픽셀 레퍼런스를 파츠로 나눠 관절 애니메이션으로 움직이고, 나머지 그래픽은 코드로 그립니다. 외부 유료 에셋은 쓰지 않습니다.
 **조작은 키보드만 씁니다.** 마우스는 게임플레이에 쓰이지 않고, 캔버스를 클릭하면 키보드 포커스만 가져옵니다.
 
 ## 실행
@@ -119,8 +119,8 @@ assets/characters/protagonist/
   physics.json                        포니테일·가슴·재킷 2차 물리 수치
 ```
 
-- 서 있는 높이 64px, 머리 16px (4등신). 640×360 화면, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅.
-- 전처리 다시 하기: `python3 scripts/extract_sprites.py` (Pillow, numpy, scipy 필요). 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
+- 서 있는 높이 64px, 머리 23px(레퍼런스 그대로 약 2.8등신 — 스펙의 4등신과 다름, DEVELOPMENT_LOG 참고). 640×360 화면, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅.
+- 전처리 다시 하기: `python3 scripts/build_from_reference.py` (Pillow, numpy, scipy 필요; 파츠 PNG + rig.json 피벗/위치 재생성). 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
 - 왼쪽을 볼 때는 리그 전체를 좌우 반전합니다(near/far 이름은 바뀌지 않음).
 - 2차 물리는 고정 스텝(1/240s)으로 돌고, 프레임레이트와 무관하며, 충돌체와 이동에 영향을 주지 않습니다.
 
@@ -144,7 +144,7 @@ src/
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)
 assets/       characters/protagonist (스프라이트 파츠와 데이터)
-scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, extract_sprites.py, compose_rig.py, anim_json.py
+scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_from_reference.py, compose_rig.py (extract_sprites.py는 구 시트용), anim_json.py
 ```
 
 상태는 레이어마다 따로 관리합니다.

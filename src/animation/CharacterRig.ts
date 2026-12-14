@@ -7,7 +7,7 @@ const D = Math.PI / 180;
 
 export interface RigBoneDef { name: string; parent: string | null; x: number; y: number; angle: number; length: number }
 export interface RigPartDef { name: string; image: string; bone: string; x: number; y: number; z: number; visible?: boolean }
-export interface RigData { version: number; height: number; headHeight: number; bones: RigBoneDef[]; parts: RigPartDef[] }
+export interface RigData { version: number; height: number; headHeight: number; headTop: number; chinY: number; bones: RigBoneDef[]; parts: RigPartDef[] }
 
 export const RIG_DATA = rigJson as unknown as RigData;
 

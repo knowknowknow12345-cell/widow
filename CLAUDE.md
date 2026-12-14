@@ -6,7 +6,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 스프라이트 시트(`assets/characters/protagonist/source/`)의 파츠만 쓰고, 그 외 그래픽은 코드로 그린다. 원본 시트는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 전신 레퍼런스 `reference_full_body.webp`)에서 만든 파츠만 쓰고, 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -28,8 +28,10 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## 주인공 스프라이트 리그 (주인공 스프라이트 및 관절 애니메이션 요구사항)
 - 데이터가 기준이다: `rig.json`(본·피벗·휴지 각도·파츠 위치·z), `animations.json`(클립), `expressions.json`, `physics.json`. 코드에 위치/각도를 하드코딩하지 않는다.
-- 파츠 PNG는 `scripts/extract_sprites.py`로만 만든다. 모든 파츠는 같은 배율(CELL)이고 파츠별 리사이즈는 금지. 수작업 수정은 `scripts/edits_protagonist.py`에 넣고 `parts/EDITS.md`에 기록된다.
-- 64px / 4등신은 `animation.test.ts`가 검사한다. 파츠 위치를 바꾸면 `python3 scripts/compose_rig.py`로 휴지 자세를 확인한다.
+- 파츠 PNG와 rig.json의 본 피벗·파츠 위치는 `scripts/build_from_reference.py`로만 만든다(전신 레퍼런스 → 원본 픽셀 격자 복원 → 라벨 → 64px 공유 격자 한 번 축소 → 파츠 분리 + 가려진 부분 채움). 파츠별 리사이즈는 금지. 라벨 규칙·얼굴 사각형·채움 폭은 스크립트 상단 상수이고 처리 내용은 `parts/EDITS.md`에 기록된다. z 값은 rig.json의 기존 값을 유지한다.
+- `scripts/extract_sprites.py` / `edits_protagonist.py`는 첫 번째 분리형 시트용 구버전이다. 실행하면 현재 파츠를 덮어쓰므로 쓰지 않는다.
+- 높이 64px은 `animation.test.ts`가 검사한다. 머리 높이(`headHeight`, `headTop`, `chinY`)는 레퍼런스에서 측정한 값이다(약 2.8등신. 스펙의 4등신과 충돌하며, 파츠별 리사이즈 금지 때문에 레퍼런스 비율을 유지했다 — 사용자 결정 대기). 파츠 위치를 바꾸면 `python3 scripts/compose_rig.py`로 휴지 자세를 확인한다.
+- 리그 원점 x는 골반 아래다(몸 회전 피벗). 3/4 정면 그림이라 몸이 넓어 벽 IK에서 먼 쪽 팔다리는 벽까지 닿지 않고 벽 쪽으로 뻗는다(테스트가 이를 허용한다).
 - 본 이름: Near/Far(카메라 기준). 왼쪽을 볼 때는 리그 전체를 반전한다. 클립 각도는 휴지 자세 대비 변화량(도).
 - 2차 물리(`SpringPhysics`)는 고정 스텝 + 리그 공간 시뮬레이션이다. 충돌체·이동에 절대 영향을 주지 않는다. 바꾸면 `tests/physics.test.ts`(프레임레이트 독립, 반전, NaN, 텔레포트)를 통과시킨다.
 - 그리기 순서는 동적이다: 클립의 `order`, 디버그 패널의 파츠 z. 표정은 클립의 `face`와 `FaceController`.
@@ -42,7 +44,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - `npm run build && npm run e2e` — 실제 Chromium E2E. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
   - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
 - `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다(dev 서버 사용).
-- `python3 scripts/extract_sprites.py` / `python3 scripts/compose_rig.py` — 파츠 재생성 / 휴지 자세 확인.
+- `python3 scripts/build_from_reference.py` / `python3 scripts/compose_rig.py` — 파츠·rig 재생성(`screenshots/reference-labels.png`, `reference-parts.png`) / 휴지 자세 확인.
 
 ## 아키텍처 규칙
 - `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation)에는 DOM API를 쓰지 않는다. 테스트가 node에서 GameWorld를 직접 구동한다.

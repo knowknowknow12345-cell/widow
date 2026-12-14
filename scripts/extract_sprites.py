@@ -2,6 +2,9 @@
 """
 Protagonist sprite preprocessing (stage 1).
 
+LEGACY: built the parts from the first separated sheet. The current parts come from
+scripts/build_from_reference.py; running this script would overwrite them.
+
 Reads the ORIGINAL sheet (never modified):
   assets/characters/protagonist/source/original_sprite_sheet.webp
 and writes one transparent PNG per part to

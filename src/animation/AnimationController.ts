@@ -252,7 +252,8 @@ export class AnimationController {
   /**
    * Surface IK: on a wall the hands and feet are pulled onto the wall plane behind
    * the body (she faces away from the wall); on a ceiling onto the ceiling plane.
-   * Limbs that cannot reach keep the clip pose. Attacks keep their arms.
+   * A limb that cannot reach (the far side of the wide 3/4 body) straightens toward
+   * the plane. Attacks keep their arms.
    */
   private plantOnSurface(s: AnimInput): void {
     const wall = s.move === 'wallCling' || s.move === 'wallClimb';
@@ -271,9 +272,6 @@ export class AnimationController {
       const p = arm ? end.pointAt(end.length) : { x: end.worldX, y: end.worldY };
       // feet: the ankle sits a boot-height away from the plane
       const t = wall ? { x: planeX + (arm ? 0 : 1), y: p.y } : { x: p.x, y: planeY + (arm ? 0 : 6) };
-      const root = rig.bone(u);
-      const reach = Math.hypot(rig.bone(l).localX, rig.bone(l).localY) + Math.hypot(end.localX, end.localY) + (arm ? end.length : 0);
-      if (Math.hypot(t.x - root.worldX, t.y - root.worldY) > reach * 1.1) continue; // slightly out of reach: limb straightens toward it
       rig.solveTwoBoneIK(u, l, t, 0, 1, arm);
     }
   }
