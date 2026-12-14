@@ -341,3 +341,16 @@
 - 휴지 자세 검증: `scripts/compose_rig.py` → `screenshots/rig-rest.png`. 테스트 `animation.test.ts`: 조립 높이 정확히 64px, 머리 16px(4등신), 발이 원점, 휴지 자세에서 파츠가 본에 붙어 있고 관절 회전 시 피벗 거리 유지.
 - 문제와 수정(EDITS.md): 시트의 눈이 공통 배율에서 얼굴보다 넓다(8+7px vs 얼굴 약 9px). 리사이즈 대신 잘라냈다(가까운 눈: 홍채+윗속눈썹, 먼 눈: 홍채 쪽만).
 - 남은 문제(🟡): 64px에서 몸통이 재킷/가슴/팔이 겹쳐 다소 복잡해 보인다. 팔 스프라이트가 사선으로 그려져 있어 휴지 각도를 스프라이트 축에 맞췄다(위팔 near 104°, far 83°).
+
+## 주인공 스프라이트 — 3~5단계: 클립 데이터화, 2차 물리, 특수 이동
+- 클립을 `animations.json`으로 옮김(`Clips.ts`는 로더 + 샘플러). 편집 도우미 `scripts/anim_json.py`. 클립 옵션 `order`(동적 그리기 순서), `face`(표정).
+- 스펙 이름 ↔ 클립: Idle=idle, Run=run, JumpStart=jumpStart, JumpRise=jump, JumpApex=apex, Fall=fall, Land=land, GroundDash=dash, AirDash=airDash, DashJump=dashJump, WallCling=wallCling, WallClimbUp/Down=wallClimbUp/Down, WallJump=wallKick, CeilingCling=ceilingCling, CeilingMove=ceilingMove, CornerTransition=cornerCeilToWall/cornerWallToCeil, RoofClimb=mantle.
+- 새 클립: spearMulti(다단 찌르기), needleBurst(연사), needleAir, whipAir, bindAir, bindTighten(범위 구속 성공 시 조이기), bindHold(구속 명중 시 고정 포즈), hurtHeavy(피해 ≥ `heavyHurtDamage`), knockback(공중 넉백), weaponSwitch(A/S 전환 손동작), chargeStart, chargeComplete. 큰 휘두르기는 가까운 팔을 머리/머리카락 앞으로, 구속은 먼 팔을 몸 앞으로(동적 순서).
+- 2차 물리 `src/animation/SpringPhysics.ts` + `physics.json`:
+  - 포니테일 3관절 각도 스프링(140/16/25°, 100/12/40°, 70/9/55°). 힘 = -가속도·inertia - 속도·drag + (월드 중력 - 몸 회전 기준 중력). 벽·천장(및 거꾸로 클립)에서는 루트 목표가 월드 아래로 블렌드 → 거꾸로 매달리면 바닥으로 늘어진다. 방향 전환 시 임펄스.
+  - 가슴: 2D 스프링 k120/d11, |x|≤0.6px, |y|≤1.2px, 회전 ≤3°, 착지 반동, 호흡. 꺼짐 가능.
+  - 재킷 꼬리: 단관절 스프링, -12°~30°(다리 쪽으로 덜 감).
+  - 고정 스텝 1/240s 누산기(최대 16스텝), 앵커 속도/가속도는 실제 경과 시간과 스텝 수로 분리해서 계산 → 30/60/144/240fps 결과 일치(테스트). dt=0(히트스톱/일시정지) 정지, 텔레포트(48px 이상 점프) 리셋, NaN 차단, 좌우 반전 정확(리그 공간 시뮬레이션). 충돌체에 영향 없음.
+- 표면 IK: 벽에서는 손/발을 벽 평면(x=-7)에, 천장에서는 부츠를 천장 평면에(그녀는 발로 매달린다; 팔은 아래로). `solveTwoBoneIK`가 실제 피벗 거리 사용, 현재 굽힘 방향 유지 옵션, 손목/발목 고정 모드 추가. 천장 클립 rootY -4.
+- 와이어: 발사·이동 중 팔이 앵커를 IK로 겨냥하고, 실은 손 관절 월드 위치(소켓)에서 그린다. 판정 레이캐스트 원점은 기존대로 몸 중심(게임플레이 불변 유지를 위한 결정).
+- 테스트 `tests/physics.test.ts`(12개), e2e 40/40, `screenshots/e2e-ceiling-settled.png` 확인.

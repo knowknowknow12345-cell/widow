@@ -159,12 +159,15 @@ describe('animation controller', () => {
   it('ponytail lags behind when the body accelerates (secondary motion)', () => {
     const a = new AnimationController();
     for (let i = 0; i < 60; i++) a.update(1 / 60, input());
-    const restTip = a.ponytail.points[3].x - a.ponytail.points[0].x;
+    let pts = a.ponytailPoints(0, 0);
+    const restTip = pts[3].x - pts[0].x;
     // body suddenly moves right 4px per frame
-    for (let i = 0; i < 6; i++) a.update(1 / 60, input({ feetX: (i + 1) * 4 }));
-    const movingTip = a.ponytail.points[3].x - a.ponytail.points[0].x;
+    let x = 0;
+    for (let i = 0; i < 6; i++) { x = (i + 1) * 4; a.update(1 / 60, input({ feetX: x })); }
+    pts = a.ponytailPoints(x, 0);
+    const movingTip = pts[3].x - pts[0].x;
     expect(movingTip).toBeLessThan(restTip - 1);
-    for (const p of a.ponytail.points) expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
+    for (const p of pts) expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
   });
 
   it('visual poses never touch the physics collider', () => {
@@ -191,7 +194,8 @@ describe('visual inertia vs. physics', () => {
     const tips: number[] = [];
     for (let i = 0; i < 12; i++) {
       w.update(InputState.EMPTY); feed();
-      tips.push(anim.ponytail.points[3].x - anim.ponytail.points[0].x);
+      const pts = anim.ponytailPoints(w.player.cx, w.player.feetY);
+      tips.push(pts[3].x - pts[0].x);
     }
     expect(w.player.box).toEqual(box);           // physics stopped dead
     expect(Math.max(...tips) - Math.min(...tips)).toBeGreaterThan(0.5); // hair still settles

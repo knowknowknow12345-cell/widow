@@ -149,11 +149,30 @@ export class CharacterRig {
 
   /**
    * Analytic two-bone IK in rig space: aims `upper`+`lower` (+hand) at target.
-   * `bendSign` picks which way the elbow bends.
+   * `bendSign` picks which way the elbow bends (0 = keep the current bend side).
+   * `reachTip`: the target is the hand/foot tip (straightened in line), else the wrist/ankle joint.
    */
-  solveTwoBoneIK(upperName: BoneName, lowerName: BoneName, target: { x: number; y: number }, bendSign = 1, weight = 1): void {
+  solveTwoBoneIK(upperName: BoneName, lowerName: BoneName, target: { x: number; y: number }, bendSign = 1, weight = 1, reachTip = true): void {
     const upper = this.bone(upperName), lower = this.bone(lowerName);
     this.update();
+    if (!reachTip) {
+      // pin the joint: the end bone keeps its own angle
+      const end = lower.children.find((c) => c.name.startsWith('Hand') || c.name.startsWith('Foot'));
+      if (end) {
+        const keep = end.angle;
+        const sideNow = bendSign || Math.sign(
+          (lower.worldX - upper.worldX) * (end.worldY - upper.worldY) - (lower.worldY - upper.worldY) * (end.worldX - upper.worldX)) || 1;
+        this.solveJoint(upper, lower, end, target, sideNow, weight);
+        end.angle = keep;
+        this.update();
+        return;
+      }
+    }
+    if (bendSign === 0) {
+      const end = lower.children[0];
+      const ex = end ? end.worldX : lower.pointAt(lower.length).x, ey = end ? end.worldY : lower.pointAt(lower.length).y;
+      bendSign = Math.sign((lower.worldX - upper.worldX) * (ey - upper.worldY) - (lower.worldY - upper.worldY) * (ex - upper.worldX)) || 1;
+    }
     const sx = upper.worldX, sy = upper.worldY;
     // segment lengths / axis offsets from the actual joint positions (rig.json pivots)
     const a = Math.hypot(lower.localX, lower.localY);
@@ -184,6 +203,25 @@ export class CharacterRig {
     // hand straight along the forearm->hand line
     if (hand) hand.angle = blend(hand.angle, wrap(Math.atan2(hy, hx) - hand.restAngle));
     this.update();
+  }
+
+  /** two-bone IK placing `end`'s joint (wrist / ankle) on the target */
+  private solveJoint(upper: Bone, lower: Bone, end: Bone, target: { x: number; y: number }, bendSign: number, weight: number): void {
+    const sx = upper.worldX, sy = upper.worldY;
+    const a = Math.hypot(lower.localX, lower.localY), offA = Math.atan2(lower.localY, lower.localX);
+    const b = Math.hypot(end.localX, end.localY), offB = Math.atan2(end.localY, end.localX);
+    const dx = target.x - sx, dy = target.y - sy;
+    const d = Math.max(1e-4, Math.hypot(dx, dy));
+    const dc = Math.min(Math.max(d, Math.abs(a - b) + 0.01), a + b - 0.01);
+    const theta = Math.atan2(dy, dx);
+    const alpha = Math.acos(Math.max(-1, Math.min(1, (a * a + dc * dc - b * b) / (2 * a * dc))));
+    const upperLine = theta - bendSign * alpha;
+    const ex = sx + Math.cos(upperLine) * a, ey = sy + Math.sin(upperLine) * a;
+    const lowerLine = Math.atan2(sy + Math.sin(theta) * dc - ey, sx + Math.cos(theta) * dc - ex);
+    const upperWorld = upperLine - offA, lowerWorld = lowerLine - offB;
+    const blend = (cur: number, want: number) => cur + wrap(want - cur) * weight;
+    upper.angle = blend(upper.angle, wrap(upperWorld - upper.parent!.worldRotation - upper.restAngle));
+    lower.angle = blend(lower.angle, wrap(lowerWorld - upperWorld - lower.restAngle));
   }
 
   static readonly ALL: readonly BoneName[] = BONE_NAMES;

@@ -43,6 +43,8 @@ export class CombatController {
   hitsLanded = 0;
   attacksStarted = 0;
   weaponSwitches = 0;
+  /** Frames left of the weapon-switch hand flick (visual only). */
+  switchFrames = 0;
   private lastRehitSlot = -1;
 
   constructor(private world: GameWorld) {}
@@ -75,6 +77,7 @@ export class CombatController {
   switchWeapon(delta: number): void {
     this.weaponIndex = (this.weaponIndex + delta + WEAPONS.length) % WEAPONS.length;
     this.weaponSwitches++;
+    this.switchFrames = 12;
     this.resetCharge();
   }
 
@@ -118,6 +121,7 @@ export class CombatController {
     if (this.chargeRelease > 0 && p.move !== 'wireSpin') this.chargeRelease--;
 
     if (this.scriptedClip && --this.scriptedClip.frames <= 0) this.scriptedClip = null;
+    if (this.switchFrames > 0) this.switchFrames--;
     if (p.move === 'locked') { // assassination owns the body
       this.state = 'assassinate';
       this.attack = null;
@@ -239,7 +243,7 @@ export class CombatController {
           w.combatSys.spawnPlayerProjectile(p.cx + d.x * 8, p.cy - 8 + d.y * 8, d.x * c - d.y * s, d.x * s + d.y * c, a);
         }
       }
-      if (a.bindRadius) w.combatSys.areaBind(p.cx, p.cy, a.bindRadius);
+      if (a.bindRadius && w.combatSys.areaBind(p.cx, p.cy, a.bindRadius) > 0) this.playScripted('bindTighten', 20);
       if (a.arc) {
         const life = Math.max(0.1, (a.active / 60) / w.tuning.attackSpeed + 0.06);
         w.fx.slash(0, -6, a.arc.from, a.arc.to, a.arc.r, this.dir, a.arc.width, life, '#ff4fa8', true);
@@ -274,6 +278,12 @@ export class CombatController {
   }
 
   /** Upper-body animation request for the animation layer. */
+  /** Short visual upper-body clip that does not block input (bind hold / tighten). */
+  playScripted(clip: string, frames: number): void {
+    if (this.world.player.move === 'locked') return;
+    this.scriptedClip = { clip, frames, total: frames };
+  }
+
   upperAnim(): { clip: string; t: number; ik?: { x: number; y: number } } | null {
     const p = this.world.player;
     if (this.scriptedClip) {
@@ -290,9 +300,12 @@ export class CombatController {
       else if (clip === 'airSlash' && (isCeilingMove(p.move) || p.move === 'corner')) clip = 'ceilingSlash';
       return { clip, t: this.frame / totalFrames(a), ik };
     }
-    if (this.charging && this.chargeFrames > 10) {
+    if (this.charging && this.chargeFrames > 2) {
+      if (this.chargeFrames <= 10) return { clip: 'chargeStart', t: (this.chargeFrames - 2) / 8 };
+      if (this.charged && this.chargedFrames < 12) return { clip: 'chargeComplete', t: this.chargedFrames / 12 };
       return this.charged ? { clip: 'chargeFull', t: (this.chargedFrames % 20) / 20 } : { clip: 'charge', t: (this.chargeFrames % 24) / 24 };
     }
+    if (this.switchFrames > 0) return { clip: 'weaponSwitch', t: 1 - this.switchFrames / 12 };
     return null;
   }
 }

@@ -197,7 +197,7 @@ describe('ceiling cling', () => {
       anchor: null, threadSocket: 'handR', upper: null,
     };
     for (let i = 0; i < 90; i++) a.update(1 / 60, base);
-    const pts = a.ponytail.points;
+    const pts = a.ponytailPoints(500, 500);
     expect(pts[pts.length - 1].y).toBeGreaterThan(pts[0].y + 10); // tip below the tie
     expect(a.facing).toBe(-1); // inverted clips are drawn mirrored so the face points forward
     // the head is below the feet (upside down)

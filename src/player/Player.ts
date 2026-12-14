@@ -88,6 +88,8 @@ export class Player {
   /** Frames of wire-spin invulnerability (separate from hit invulnerability). */
   spinInvuln = 0;
   hurtFrames = 0;
+  /** Last hit was heavy (visual: heavy hurt animation). */
+  hurtHeavy = false;
   deadFrames = 0;
   /** Frames the player is locked into a scripted move (assassination). */
   lockFrames = 0;

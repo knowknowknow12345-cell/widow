@@ -352,6 +352,8 @@ try {
   await page.keyboard.up('ArrowUp');
   await wait(100);
   await page.screenshot({ path: 'screenshots/e2e-ceiling.png' });
+  await wait(700);
+  await page.screenshot({ path: 'screenshots/e2e-ceiling-settled.png' });
   const h0s = await st();
   await wait(300);
   const h1s = await st();

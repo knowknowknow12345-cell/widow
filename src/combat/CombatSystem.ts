@@ -74,6 +74,7 @@ export class CombatSystem {
       return 'ignored';
     }
     p.hp -= amount;
+    p.hurtHeavy = amount >= w.tuning.heavyHurtDamage;
     if (w.flags.infiniteHp) p.hp = Math.max(p.hp, 1);
     w.fx.text(p.cx, p.box.y - 8, `-${amount}`, '#ff6080');
     w.time.hitstop(5 * t.hitstopScale);
@@ -158,7 +159,10 @@ export class CombatSystem {
           if (overlap(r, e.box)) {
             pr.hit.add(e.id);
             if (pr.kind === 'bind') {
-              if (w.skills.applyBind(e, pr.bind ?? w.tuning.bindDuration)) w.fx.threadGhost(w.player.cx, w.player.cy - 8, e.cx, e.cy, false, 0.35);
+              if (w.skills.applyBind(e, pr.bind ?? w.tuning.bindDuration)) {
+                w.fx.threadGhost(w.player.cx, w.player.cy - 8, e.cx, e.cy, false, 0.35);
+                if (w.combat.state !== 'attack') w.combat.playScripted('bindHold', 24); // hold pose while the thread tightens
+              }
               w.time.hitstop(2 * w.tuning.hitstopScale);
             } else {
               const fake = { ...NEEDLE_HIT, damage: pr.damage };

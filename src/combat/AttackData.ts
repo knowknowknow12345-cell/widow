@@ -108,7 +108,7 @@ export const ATTACKS: Record<string, AttackData> = {
     speedMul: 0.4, pierce: true, arc: { r: 90, from: 20, to: -100, width: 2 },
   }),
   whipAir: A({
-    id: 'whipAir', weapon: 'whip', kind: 'air', clip: 'whip', startup: 4, active: 7, recovery: 8, damage: 8,
+    id: 'whipAir', weapon: 'whip', kind: 'air', clip: 'whipAir', startup: 4, active: 7, recovery: 8, damage: 8,
     hitboxes: [{ x: 6, y: -30, w: 92, h: 52 }], knockback: { x: 60, y: -100 }, hitstun: 22, hitstop: 3, shake: 1,
     speedMul: 1, cancelFrom: 8, pierce: true, arc: { r: 90, from: -60, to: 50, width: 2 },
   }),
@@ -129,7 +129,7 @@ export const ATTACKS: Record<string, AttackData> = {
     next: 'spear2', comboWindow: 12, speedMul: 0.15, pierce: true,
   }),
   spear2: A({
-    id: 'spear2', weapon: 'spear', kind: 'ground', clip: 'spear', startup: 4, active: 5, recovery: 13, damage: 15,
+    id: 'spear2', weapon: 'spear', kind: 'ground', clip: 'spearMulti', startup: 4, active: 5, recovery: 13, damage: 15,
     hitboxes: [{ x: 6, y: -18, w: 96, h: 14 }], knockback: { x: 220, y: -60 }, hitstun: 24, hitstop: 5, shake: 2,
     speedMul: 0.15, pierce: true,
   }),
@@ -155,7 +155,7 @@ export const ATTACKS: Record<string, AttackData> = {
     speedMul: 0.6, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 7, life: 0.7, radius: 3 },
   }),
   needleAir: A({
-    id: 'needleAir', weapon: 'needle', kind: 'air', clip: 'needle', startup: 3, active: 1, recovery: 8, damage: 0,
+    id: 'needleAir', weapon: 'needle', kind: 'air', clip: 'needleAir', startup: 3, active: 1, recovery: 8, damage: 0,
     hitboxes: [], knockback: { x: 50, y: -20 }, hitstun: 12, hitstop: 1, shake: 0.4,
     speedMul: 1, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 7, life: 0.7, radius: 3 },
   }),
@@ -165,7 +165,7 @@ export const ATTACKS: Record<string, AttackData> = {
     speedMul: 1, cancelFrom: 4, projectile: { kind: 'needle', speed: 720, damage: 7, life: 0.7, radius: 3, count: 2, spread: 8 },
   }),
   needleCharge: A({
-    id: 'needleCharge', weapon: 'needle', kind: 'charge', clip: 'needle', startup: 5, active: 1, recovery: 14, damage: 0,
+    id: 'needleCharge', weapon: 'needle', kind: 'charge', clip: 'needleBurst', startup: 5, active: 1, recovery: 14, damage: 0,
     hitboxes: [], knockback: { x: 80, y: -40 }, hitstun: 16, hitstop: 2, shake: 1.5,
     speedMul: 0.6, cancelFrom: 10, mpCost: 15, projectile: { kind: 'needle', speed: 680, damage: 9, life: 0.8, radius: 3, count: 5, spread: 40 },
   }),
@@ -176,7 +176,7 @@ export const ATTACKS: Record<string, AttackData> = {
     speedMul: 0.5, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 0.45, radius: 5 },
   }),
   bindAir: A({
-    id: 'bindAir', weapon: 'bind', kind: 'air', clip: 'bind', startup: 4, active: 1, recovery: 12, damage: 0,
+    id: 'bindAir', weapon: 'bind', kind: 'air', clip: 'bindAir', startup: 4, active: 1, recovery: 12, damage: 0,
     hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 3, shake: 0.5,
     speedMul: 1, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 0.45, radius: 5 },
   }),

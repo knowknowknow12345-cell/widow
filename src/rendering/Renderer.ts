@@ -156,7 +156,7 @@ export class Renderer {
       move: p.move, facing: p.facing, feetX: pos.x, feetY: pos.y + p.box.h / 2, vx: p.vel.x, vy: p.vel.y,
       runSpeed: w.tuning.runSpeed, landFrames: p.landFrames, crouching: p.crouching,
       moveFrames: p.moveFrames, dashJump: p.dashJump, skidFrames: p.skidFrames, turnFrames: p.turnFrames,
-      wallKickFrames: p.wallKickFrames, wireArriveFrames: p.wireArriveFrames,
+      wallKickFrames: p.wallKickFrames, wireArriveFrames: p.wireArriveFrames, hurtHeavy: p.hurtHeavy, grounded: p.grounded,
       anchor: w.thread.anchorPoint, threadSocket: w.thread.socket,
       corner: p.corner ? { kind: p.corner.kind, t: w.movement.surface.cornerProgress } : null,
       wireFrom: p.wireFrom,

@@ -76,6 +76,7 @@ export const DEFAULT_TUNING = {
   shakeScale: 1,
   invulnTime: 1,
   bindDuration: 2.5,
+  heavyHurtDamage: 20,
   // --- Camera ---
   cameraLookAhead: 72,
   cameraSmoothing: 10,
@@ -146,6 +147,7 @@ export const TUNING_META: TuningMeta[] = [
   m('hitstopScale', '히트스톱 배율', 'Combat', 0, 3, 0.1),
   m('bindDuration', '실 구속 시간(s)', 'Combat', 0.2, 8, 0.1),
   m('invulnTime', '피격 무적(s)', 'Combat', 0, 3, 0.05),
+  m('heavyHurtDamage', '강한 피격 연출 기준 피해', 'Combat', 1, 100, 1),
   m('mpEnabled', '마력 제한 사용', 'Combat', 0, 1, 1, true),
   m('afterImageInterval', '잔상 생성 간격(s)', 'Effects', 0.01, 0.2, 0.005),
   m('afterImageLife', '잔상 지속 시간(s)', 'Effects', 0.05, 1, 0.01),

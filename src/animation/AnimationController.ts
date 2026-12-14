@@ -1,8 +1,8 @@
 import { CharacterRig } from './CharacterRig';
 import { CLIPS, LOWER_BONES, UPPER_BONES, samplePose, type Pose } from './Clips';
-import { SecondaryChain } from './SecondaryMotion';
+import { CharacterPhysics } from './SpringPhysics';
 import type { BoneName } from './Bone';
-import type { MoveState } from '../player/PlayerState';
+import { STAND_H, STAND_W, type MoveState } from '../player/PlayerState';
 import type { CornerKind } from '../player/Player';
 import type { SocketName } from '../thread/ThreadTypes';
 
@@ -25,6 +25,10 @@ export interface AnimInput {
   turnFrames: number;
   wallKickFrames: number;
   wireArriveFrames: number;
+  /** last hit was heavy (heavy hurt animation) */
+  hurtHeavy?: boolean;
+  /** airborne (for knockback vs. grounded hurt) */
+  grounded?: boolean;
   /** world-space thread anchor when attached */
   anchor: { x: number; y: number } | null;
   threadSocket: SocketName;
@@ -55,8 +59,10 @@ export function visualFacing(clip: string, facing: number): number {
  */
 export class AnimationController {
   readonly rig = new CharacterRig();
-  readonly ponytail = new SecondaryChain([7, 7, 6], { gravity: 420, damping: 0.86, stiffness: 0.08, maxBend: 0.9 });
-  readonly jacket = new SecondaryChain([5, 4], { gravity: 300, damping: 0.8, stiffness: 0.25, maxBend: 0.6 });
+  /** Secondary physics (ponytail / bust / jacket tails), parameters from physics.json. */
+  readonly physics = new CharacterPhysics();
+  /** Facial expression requested by the current clips (face layer reads it). */
+  clipFace: string | null = null;
   baseClip = 'idle';
   private baseTime = 0;
   private blendFrom: Pose | null = null;
@@ -105,7 +111,9 @@ export class AnimationController {
       case 'wireFire': return { clip: s.wireFrom === 'wall' ? 'wallWire' : s.wireFrom === 'ceiling' ? 'ceilingWire' : 'wireFire', rate: 1 };
       case 'wire': return { clip: 'wire', rate: 1 };
       case 'wireSpin': return { clip: 'wireSpin', rate: 1 };
-      case 'hurt': return { clip: 'hurt', rate: 1 };
+      case 'hurt':
+        if (s.hurtHeavy) return { clip: 'hurtHeavy', rate: 1 };
+        return { clip: !s.grounded && Math.abs(s.vx) > 100 ? 'knockback' : 'hurt', rate: 1 };
       case 'dead': return { clip: 'dead', rate: 1 };
       case 'locked': return { clip: 'assassinate', rate: 1 };
       default: return { clip: 'idle', rate: 1 };
@@ -187,34 +195,57 @@ export class AnimationController {
       rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
     }
 
-    // secondary motion in world space
-    const head = rig.bone('Head');
-    const tieRig = head.pointAt(12, -6);
-    const tie = CharacterRig.toWorld(tieRig, s.feetX, s.feetY, this.facing);
-    const headAngleRig = head.worldRotation + 225 * D;
-    const toWorldAngle = (a: number) => (this.facing > 0 ? a : Math.PI - a);
-    // Hair and coat hang in WORLD space: on walls / ceilings (any posture) their
-    // rest direction is straight down, so upside down the ponytail falls to the floor.
+    // hands / feet planted on the wall or ceiling (IK onto the surface plane)
+    this.plantOnSurface(s);
+
+    // dynamic draw order + expression from the active clips (upper layer wins while it plays)
+    const upperClip = s.upper && CLIPS[s.upper.clip] ? CLIPS[s.upper.clip] : null;
+    const order = (this.upperWeight > 0.5 && upperClip?.order) || c.order || null;
+    for (const part of rig.parts) part.zOverride = order && order[part.name] !== undefined ? order[part.name] : null;
+    this.clipFace = (this.upperWeight > 0.5 && upperClip?.face) || c.face || null;
+
+    // secondary motion (visual only). Hair and coat hang toward the WORLD floor on
+    // walls / ceilings (any posture), so upside down the ponytail falls to the floor.
     const surface = s.move === 'wallCling' || s.move === 'wallClimb' || s.move === 'ceilingCling' || s.move === 'ceilingMove' || s.move === 'corner'
       || INVERTED_CLIPS.has(clip);
-    const hairRest = surface ? Math.PI / 2 : toWorldAngle(headAngleRig);
-    this.ponytail.update(tie.x, tie.y, hairRest, dt);
-    const spine = rig.bone('Spine');
-    const hemRig = spine.pointAt(-1, -6);
-    const hem = CharacterRig.toWorld(hemRig, s.feetX, s.feetY, this.facing);
-    this.jacket.update(hem.x, hem.y, surface ? Math.PI / 2 : toWorldAngle(spine.worldRotation + 160 * D), dt);
+    this.physics.update(rig, dt, { feetX: s.feetX, feetY: s.feetY, facing: this.facing, hang: surface, grounded: s.grounded ?? false });
+  }
 
-    // write ponytail bone angles back (so the hierarchy stays the source of truth)
-    const names: BoneName[] = ['PonytailRoot', 'PonytailMiddle', 'PonytailTip'];
-    let parentRig = head.worldRotation;
-    for (let i = 0; i < 3; i++) {
-      const wa = this.ponytail.segmentAngle(i);
-      const ra = this.facing > 0 ? wa : Math.PI - wa;
-      const b = rig.bone(names[i]);
-      b.angle = wrap(ra - parentRig - b.restAngle);
-      parentRig = ra;
+  /**
+   * Surface IK: on a wall the hands and feet are pulled onto the wall plane behind
+   * the body (she faces away from the wall); on a ceiling onto the ceiling plane.
+   * Limbs that cannot reach keep the clip pose. Attacks keep their arms.
+   */
+  private plantOnSurface(s: AnimInput): void {
+    const wall = s.move === 'wallCling' || s.move === 'wallClimb';
+    const ceil = s.move === 'ceilingCling' || s.move === 'ceilingMove';
+    if (!wall && !ceil) return;
+    const rig = this.rig;
+    const planeX = -STAND_W / 2, planeY = -STAND_H;
+    const limbs: [BoneName, BoneName, BoneName, boolean][] = [
+      ['UpperArmNear', 'ForearmNear', 'HandNear', true], ['UpperArmFar', 'ForearmFar', 'HandFar', true],
+      ['ThighNear', 'ShinNear', 'FootNear', false], ['ThighFar', 'ShinFar', 'FootFar', false],
+    ];
+    const busy = !!s.upper || (s.anchor !== null && s.move !== 'wallCling' && s.move !== 'ceilingCling');
+    for (const [u, l, e, arm] of limbs) {
+      if (arm && busy) continue;
+      const end = rig.bone(e);
+      const p = arm ? end.pointAt(end.length) : { x: end.worldX, y: end.worldY };
+      // feet: the ankle sits a boot-height away from the plane
+      const t = wall ? { x: planeX + (arm ? 0 : 1), y: p.y } : { x: p.x, y: planeY + (arm ? 0 : 6) };
+      const root = rig.bone(u);
+      const reach = Math.hypot(rig.bone(l).localX, rig.bone(l).localY) + Math.hypot(end.localX, end.localY) + (arm ? end.length : 0);
+      if (Math.hypot(t.x - root.worldX, t.y - root.worldY) > reach * 1.1) continue; // slightly out of reach: limb straightens toward it
+      rig.solveTwoBoneIK(u, l, t, 0, 1, arm);
     }
-    rig.update();
+  }
+
+  /** World-space joints of the ponytail (root, middle, tip, end) — debug / tests. */
+  ponytailPoints(feetX: number, feetY: number): { x: number; y: number }[] {
+    const r = this.rig;
+    const pts = (['PonytailRoot', 'PonytailMiddle', 'PonytailTip'] as const).map((n) => r.bone(n).pointAt(0));
+    pts.push(r.bone('PonytailTip').pointAt(r.bone('PonytailTip').length));
+    return pts.map((p) => CharacterRig.toWorld(p, feetX, feetY, this.facing));
   }
 
   /** World-space socket position. */

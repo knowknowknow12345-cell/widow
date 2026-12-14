@@ -1,0 +1,42 @@
+{
+ "_doc": "Secondary motion (visual only, never touches the collider). Fixed step, framerate independent. Angles in degrees, distances in game px, forces in px/s^2. Live-tunable in the debug panel (캐릭터 애니메이션 tab), saved to LocalStorage.",
+ "fixedStep": 0.004167,
+ "maxSteps": 16,
+ "teleportDistance": 48,
+ "ponytail": {
+  "gravity": 900,
+  "inertia": 0.5,
+  "drag": 0.9,
+  "turnImpulse": 6,
+  "hangSpeed": 10,
+  "joints": [
+   {"bone": "PonytailRoot", "stiffness": 140, "damping": 16, "maxAngle": 25},
+   {"bone": "PonytailMiddle", "stiffness": 100, "damping": 12, "maxAngle": 40},
+   {"bone": "PonytailTip", "stiffness": 70, "damping": 9, "maxAngle": 55}
+  ]
+ },
+ "bust": {
+  "enabled": true,
+  "stiffness": 120,
+  "damping": 11,
+  "strengthX": 1,
+  "strengthY": 1,
+  "rotationStrength": 1,
+  "maxX": 0.6,
+  "maxY": 1.2,
+  "maxRotation": 3,
+  "landingRebound": 1,
+  "breathing": 0.25,
+  "breathRate": 0.3
+ },
+ "jacket": {
+  "gravity": 600,
+  "inertia": 0.35,
+  "drag": 0.6,
+  "hangSpeed": 10,
+  "joints": [
+   {"bone": "JacketTailNear", "stiffness": 160, "damping": 14, "minAngle": -12, "maxAngle": 30},
+   {"bone": "JacketTailFar", "stiffness": 160, "damping": 14, "minAngle": -12, "maxAngle": 30}
+  ]
+ }
+}
