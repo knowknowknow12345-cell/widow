@@ -144,6 +144,17 @@ export class CollisionWorld {
     return null;
   }
 
+  /** Solid wall within `dist` px on a side (left/right), ignoring one-way platforms. */
+  wallNear(box: AABB, dir: -1 | 1, dist: number): Solid | null {
+    const probe: AABB = dir < 0
+      ? { x: box.x - dist, y: box.y + 4, w: dist, h: box.h - 8 }
+      : { x: box.x + box.w, y: box.y + 4, w: dist, h: box.h - 8 };
+    for (const s of this.query(probe)) {
+      if (!s.oneWay && overlaps(probe, s)) return s;
+    }
+    return null;
+  }
+
   /** Moves a box out of any solid it overlaps using the smallest push. Returns true if resolved. */
   depenetrate(box: AABB): boolean {
     for (let iter = 0; iter < 4; iter++) {

@@ -1,25 +1,39 @@
-import { ACTIONS, ACTION_LABELS, DEFAULT_BINDINGS, cloneBindings, saveBindings, type Action } from '../core/Actions';
 import type { InputManager } from '../core/InputManager';
-import type { GameWorld } from '../core/GameWorld';
+import type { GameWorld, WorldFlags } from '../core/GameWorld';
 import type { GameLoop } from '../core/GameLoop';
 import type { KeyValueStorage } from '../config/Storage';
-import { DEFAULT_TUNING, TUNING_META, resetTuning, saveTuning, type TuningMeta } from '../config/Tuning';
+import { DEFAULT_TUNING, GROUP_LABELS, TUNING_META, resetTuning, saveTuning, type TuningMeta } from '../config/Tuning';
 import { ALERT_LABEL } from '../enemies/Enemy';
+import { WEAPON_LABELS } from '../combat/AttackData';
+import type { Renderer } from '../rendering/Renderer';
+
+/** One selectable row of the panel. */
+type Item =
+  | { kind: 'button'; label: string; run: () => void; el?: HTMLElement }
+  | { kind: 'flag'; label: string; get: () => boolean; set: (v: boolean) => void; el?: HTMLElement }
+  | { kind: 'num'; label: string; get: () => number; set: (v: number) => void; min: number; max: number; step: number; def: number; el?: HTMLElement };
 
 /**
- * HTML/CSS debug panel (outside the canvas). Reads world state each frame and
- * writes tuning / flags back. Every control returns focus to the canvas so the
- * game keeps receiving keys.
+ * Debug panel (HTML, outside the canvas). Fully keyboard operated:
+ *   ↑/↓ select · ←/→ change (Shift ×10) · Z/Enter activate or reset value
+ *   PageUp/PageDown jump section · Tab switch panel ↔ game input · F1/`/Esc close.
+ * While the panel has the keyboard, the game receives no input at all (separate
+ * input context via InputManager.keyHandler). Tuning changes are saved to
+ * LocalStorage automatically.
  */
 export class DebugPanel {
   readonly root: HTMLElement;
   private stats: HTMLElement;
   private enemyList: HTMLElement;
-  private sliders = new Map<string, { input: HTMLInputElement; out: HTMLElement; meta: TuningMeta }>();
-  private bindRows = new Map<Action, HTMLElement>();
-  private flagButtons: { el: HTMLButtonElement; get: () => boolean }[] = [];
+  private ctxLabel: HTMLElement;
+  private items: Item[] = [];
+  private sectionStarts: number[] = [];
+  selected = 0;
+  /** true = panel owns the keyboard; false = game keeps playing with the panel open. */
+  panelFocus = true;
   private lastStatsUpdate = 0;
   visible = false;
+  private saveTimer = 0;
 
   constructor(
     host: HTMLElement,
@@ -28,6 +42,7 @@ export class DebugPanel {
     private loop: GameLoop,
     private storage: KeyValueStorage,
     private canvas: HTMLCanvasElement,
+    private renderer?: Renderer,
   ) {
     this.root = el('aside', 'debug-panel');
     this.root.id = 'debug-panel';
@@ -35,193 +50,195 @@ export class DebugPanel {
     host.appendChild(this.root);
 
     const head = el('div', 'dp-head');
-    head.append(el('strong', '', 'DEBUG'), el('span', 'dp-hint', 'F1 / ` 로 열기·닫기'));
+    this.ctxLabel = el('span', 'dp-ctx');
+    head.append(el('strong', '', 'DEBUG'), this.ctxLabel);
     this.root.appendChild(head);
+    this.root.appendChild(el('div', 'dp-hint', '↑↓ 선택 · ←→ 변경(Shift ×10) · Z/Enter 실행·기본값 · PgUp/PgDn 구역 · Tab 패널↔게임 · F1/`/Esc 닫기'));
 
     this.stats = el('pre', 'dp-stats');
     this.root.appendChild(section('상태', this.stats));
-
-    this.root.appendChild(section('기능', this.buildActions()));
-    this.root.appendChild(section('구역 이동', this.buildZones()));
     this.enemyList = el('div', 'dp-enemies');
     this.root.appendChild(section('적 경계 상태', this.enemyList));
-    this.root.appendChild(section('조작감 설정', this.buildTuning()));
-    this.root.appendChild(section('키 설정', this.buildBindings(), true));
 
-    // Return focus to the canvas after any pointer interaction with the panel
-    // (sliders keep focus while dragging; released afterwards).
-    this.root.addEventListener('pointerup', () => setTimeout(() => this.refocus(), 0));
+    this.buildItems();
+    this.root.addEventListener('pointerup', () => setTimeout(() => this.canvas.focus({ preventScroll: true }), 0));
+    this.highlight();
   }
+
+  // ------------------------------------------------------------ items
+
+  private buildItems(): void {
+    const w = this.world, f = w.flags;
+    const flag = (label: string, key: keyof WorldFlags): Item => ({ kind: 'flag', label, get: () => f[key], set: (v) => { f[key] = v; } });
+    const groups: { title: string; items: Item[] }[] = [];
+    groups.push({
+      title: '테스트 기능',
+      items: [
+        flag('무적', 'god'),
+        flag('무한 체력', 'infiniteHp'),
+        flag('와이어 쿨타임 제거', 'noWireCooldown'),
+        flag('무한 공중 대시', 'infiniteAirDash'),
+        flag('적 AI 정지', 'aiStop'),
+        { kind: 'button', label: '적 초기화', run: () => w.resetEnemies() },
+        { kind: 'button', label: '플레이어 초기화 (체크포인트)', run: () => w.respawn() },
+        { kind: 'button', label: '보스전 재시작', run: () => w.restartBoss() },
+        flag('충돌 범위 표시', 'showColliders'),
+        flag('공격 판정 표시', 'showHitboxes'),
+        flag('본(뼈대) 표시', 'showBones'),
+        flag('적 시야 표시', 'showVision'),
+        { kind: 'num', label: '게임 속도', get: () => w.timeScale, set: (v) => { w.timeScale = v; }, min: 0.1, max: 2, step: 0.05, def: 1 },
+        { kind: 'flag', label: '키 안내 표시', get: () => this.renderer?.showKeyGuide ?? true, set: (v) => { if (this.renderer) this.renderer.showKeyGuide = v; } },
+        { kind: 'flag', label: '일시정지', get: () => w.time.paused, set: (v) => { w.time.paused = v; } },
+      ],
+    });
+    groups.push({
+      title: '구역 이동',
+      items: w.stage.zones.map((z): Item => ({ kind: 'button', label: z.name, run: () => w.teleport(z.id) })),
+    });
+    let cur: { title: string; items: Item[] } | null = null;
+    for (const meta of TUNING_META) {
+      const title = `조작감 · ${GROUP_LABELS[meta.group]}`;
+      if (!cur || cur.title !== title) { cur = { title, items: [] }; groups.push(cur); }
+      cur.items.push(this.tuningItem(meta));
+    }
+    groups.push({
+      title: '설정 저장',
+      items: [
+        { kind: 'button', label: '지금 저장 (LocalStorage)', run: () => { saveTuning(w.tuning, this.storage); this.flash('설정 저장됨'); } },
+        { kind: 'button', label: '모든 수치 기본값 복원', run: () => { resetTuning(w.tuning); saveTuning(w.tuning, this.storage); this.flash('기본값으로 복원'); } },
+      ],
+    });
+
+    for (const g of groups) {
+      const list = el('div', 'dp-list');
+      this.sectionStarts.push(this.items.length);
+      for (const it of g.items) {
+        const row = el('div', `dp-row dp-${it.kind}`);
+        row.dataset.label = it.label;
+        row.append(el('span', 'dp-name', it.label), el('span', 'dp-val'));
+        const idx = this.items.length;
+        row.addEventListener('click', () => { this.selected = idx; this.activate(); this.highlight(); });
+        it.el = row;
+        list.appendChild(row);
+        this.items.push(it);
+      }
+      this.root.appendChild(section(g.title, list));
+    }
+  }
+
+  private tuningItem(meta: TuningMeta): Item {
+    const t = this.world.tuning;
+    if (meta.bool) {
+      return { kind: 'flag', label: meta.label, get: () => t[meta.key] !== 0, set: (v) => { t[meta.key] = v ? 1 : 0; this.scheduleSave(); } };
+    }
+    return {
+      kind: 'num', label: meta.label, min: meta.min, max: meta.max, step: meta.step, def: DEFAULT_TUNING[meta.key],
+      get: () => t[meta.key], set: (v) => { t[meta.key] = v; this.scheduleSave(); },
+    };
+  }
+
+  private scheduleSave(): void {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => saveTuning(this.world.tuning, this.storage), 250);
+  }
+
+  // ------------------------------------------------------------ keyboard
 
   toggle(force?: boolean): void {
     this.visible = force ?? !this.visible;
     this.root.hidden = !this.visible;
     document.body.classList.toggle('debug-open', this.visible);
-    window.dispatchEvent(new Event('resize')); // canvas area changed
-    this.refocus();
-  }
-
-  refocus(): void {
-    const a = document.activeElement as HTMLElement | null;
-    if (a && a !== this.canvas && this.root.contains(a) && a.tagName !== 'INPUT') a.blur();
-    if (a?.tagName === 'INPUT') a.blur();
+    this.panelFocus = true;
+    this.input.clear(); // never leave game keys held across a context switch
+    this.input.keyHandler = this.visible ? this.onKey : null;
+    window.dispatchEvent(new Event('resize'));
     this.canvas.focus({ preventScroll: true });
+    this.highlight();
   }
 
-  // ---------------------------------------------------------------- build
-
-  private button(label: string, onClick: () => void, cls = ''): HTMLButtonElement {
-    const b = el('button', cls, label) as HTMLButtonElement;
-    b.type = 'button';
-    b.tabIndex = -1;
-    b.addEventListener('click', (e) => { e.preventDefault(); onClick(); this.refocus(); });
-    return b;
-  }
-
-  private flagButton(label: string, get: () => boolean, toggle: () => void): HTMLButtonElement {
-    const b = this.button(label, toggle, 'dp-flag');
-    b.dataset.flag = label;
-    this.flagButtons.push({ el: b, get });
-    return b;
-  }
-
-  private buildActions(): HTMLElement {
-    const w = this.world, f = w.flags;
-    const box = el('div', 'dp-grid');
-    box.append(
-      this.button('초기 위치 복귀 (F2/7)', () => w.respawn()),
-      this.button('적 초기화 (F3/8)', () => w.resetEnemies()),
-      this.button('보스전 재시작', () => w.restartBoss()),
-      this.flagButton('무적 (F4/9)', () => f.god, () => { f.god = !f.god; }),
-      this.flagButton('무한 마력 (F5/0)', () => f.infiniteMp, () => { f.infiniteMp = !f.infiniteMp; }),
-      this.flagButton('일시정지 (Esc/P)', () => w.time.paused, () => { w.time.paused = !w.time.paused; }),
-      this.flagButton('히트박스 표시', () => f.showHitboxes, () => { f.showHitboxes = !f.showHitboxes; }),
-      this.flagButton('시야 표시', () => f.showVision, () => { f.showVision = !f.showVision; }),
-    );
-    return box;
-  }
-
-  private buildZones(): HTMLElement {
-    const box = el('div', 'dp-grid dp-zones');
-    for (const z of this.world.stage.zones) {
-      const b = this.button(z.id, () => this.world.teleport(z.id));
-      b.title = z.name;
-      b.dataset.zone = z.id;
-      box.appendChild(b);
+  /** Panel input context. Returns true when the key is consumed (game must not see it). */
+  onKey = (code: string, e: KeyboardEvent): boolean => {
+    if (code === 'F1' || code === 'Backquote') { e.preventDefault(); if (!e.repeat) this.toggle(false); return true; }
+    if (code === 'Tab') {
+      e.preventDefault();
+      if (!e.repeat) { this.panelFocus = !this.panelFocus; this.input.clear(); this.highlight(); }
+      return true;
     }
-    return box;
-  }
-
-  private buildTuning(): HTMLElement {
-    const box = el('div', 'dp-tuning');
-    let group = '';
-    const groupNames: Record<string, string> = { Movement: '이동', Thread: '실', Combat: '전투', Camera: '카메라' };
-    for (const meta of TUNING_META) {
-      if (meta.group !== group) {
-        group = meta.group;
-        box.appendChild(el('h4', '', groupNames[group] ?? group));
-      }
-      const row = el('label', 'dp-row');
-      const name = el('span', 'dp-name', meta.label);
-      const input = document.createElement('input');
-      input.dataset.key = meta.key;
-      input.tabIndex = -1;
-      const out = el('output', 'dp-val');
-      if (meta.bool) {
-        input.type = 'checkbox';
-        input.addEventListener('change', () => this.setTuning(meta, input.checked ? 1 : 0));
-      } else {
-        input.type = 'range';
-        input.min = String(meta.min);
-        input.max = String(meta.max);
-        input.step = String(meta.step);
-        input.addEventListener('input', () => this.setTuning(meta, Number(input.value)));
-        input.addEventListener('change', () => this.refocus());
-      }
-      row.append(name, input, out);
-      box.appendChild(row);
-      this.sliders.set(meta.key, { input, out, meta });
+    if (!this.panelFocus) return false; // game context: keys go to the game
+    e.preventDefault();
+    const big = e.shiftKey ? 10 : 1;
+    switch (code) {
+      case 'Escape': if (!e.repeat) this.toggle(false); break;
+      case 'ArrowUp': this.move(-1); break;
+      case 'ArrowDown': this.move(1); break;
+      case 'PageUp': this.jumpSection(-1); break;
+      case 'PageDown': this.jumpSection(1); break;
+      case 'ArrowLeft': this.adjust(-big); break;
+      case 'ArrowRight': this.adjust(big); break;
+      case 'KeyZ': case 'Enter': case 'Space': if (!e.repeat) this.activate(); break;
+      default: break;
     }
-    const btns = el('div', 'dp-grid');
-    btns.append(
-      this.button('저장 (LocalStorage)', () => { saveTuning(this.world.tuning, this.storage); this.flash('설정 저장됨'); }),
-      this.button('기본값 복원', () => {
-        resetTuning(this.world.tuning);
-        saveTuning(this.world.tuning, this.storage);
-        this.syncTuning();
-        this.flash('기본값으로 복원');
-      }),
-    );
-    box.appendChild(btns);
-    this.syncTuning();
-    return box;
+    this.highlight();
+    return true;
+  };
+
+  move(d: number): void {
+    const n = this.items.length;
+    this.selected = (this.selected + d + n) % n;
   }
 
-  private setTuning(meta: TuningMeta, v: number): void {
-    this.world.tuning[meta.key] = v;
-    this.syncTuning();
+  jumpSection(d: number): void {
+    const s = this.sectionStarts;
+    let i = s.findIndex((start, k) => this.selected >= start && (k === s.length - 1 || this.selected < s[k + 1]));
+    i = (i + d + s.length) % s.length;
+    this.selected = s[i];
   }
 
-  /** Push tuning values into the controls. */
-  syncTuning(): void {
-    for (const { input, out, meta } of this.sliders.values()) {
-      const v = this.world.tuning[meta.key];
-      if (meta.bool) input.checked = v !== 0;
-      else input.value = String(v);
-      const changed = v !== DEFAULT_TUNING[meta.key];
-      out.textContent = meta.bool ? (v ? 'ON' : 'OFF') : fmt(v, meta.step);
-      out.classList.toggle('changed', changed);
+  adjust(steps: number): void {
+    const it = this.items[this.selected];
+    if (it.kind === 'num') {
+      const v = clamp(round(it.get() + it.step * steps, it.step), it.min, it.max);
+      it.set(v);
+    } else if (it.kind === 'flag') {
+      it.set(steps > 0);
     }
   }
 
-  private buildBindings(): HTMLElement {
-    const box = el('div', 'dp-binds');
-    for (const a of ACTIONS) {
-      const row = el('div', 'dp-bind');
-      row.dataset.action = a;
-      const keys = el('span', 'dp-keys');
-      const set = this.button('변경', () => this.rebind(a, row), 'dp-small');
-      const add = this.button('+', () => this.rebind(a, row, true), 'dp-small');
-      row.append(el('span', 'dp-name', ACTION_LABELS[a]), keys, set, add);
-      box.appendChild(row);
-      this.bindRows.set(a, row);
-    }
-    box.appendChild(this.button('키 설정 기본값', () => {
-      this.input.bindings = cloneBindings(DEFAULT_BINDINGS);
-      this.input.rebuild();
-      saveBindings(this.input.bindings, this.storage);
-      this.syncBindings();
-      this.flash('키 설정 기본값 복원');
-    }));
-    this.syncBindings();
-    return box;
+  activate(): void {
+    const it = this.items[this.selected];
+    if (it.kind === 'button') it.run();
+    else if (it.kind === 'flag') it.set(!it.get());
+    else it.set(it.def); // Z on a value restores its default
   }
 
-  private rebind(a: Action, row: HTMLElement, append = false): void {
-    row.classList.add('capturing');
-    (row.querySelector('.dp-keys') as HTMLElement).textContent = '키 입력 대기… (Esc 취소)';
-    this.input.clear();
-    this.input.captureNext = (code) => {
-      row.classList.remove('capturing');
-      if (code !== 'Escape' || a === 'pause') {
-        // A code belongs to one action only: remove it elsewhere.
-        for (const other of ACTIONS) {
-          if (other !== a) this.input.bindings[other] = this.input.bindings[other].filter((c) => c !== code);
-        }
-        const cur = this.input.bindings[a].filter((c) => c !== code);
-        this.input.bindings[a] = append ? [...cur, code] : [code];
-        this.input.rebuild();
-        saveBindings(this.input.bindings, this.storage);
-      }
-      this.input.clear();
-      this.syncBindings();
-      this.refocus();
-    };
+  /** Select by label (tests / automation). */
+  select(label: string): boolean {
+    const i = this.items.findIndex((it) => it.label === label);
+    if (i >= 0) { this.selected = i; this.highlight(); }
+    return i >= 0;
   }
 
-  private syncBindings(): void {
-    for (const [a, row] of this.bindRows) {
-      (row.querySelector('.dp-keys') as HTMLElement).textContent = this.input.bindings[a].map(keyName).join(' / ') || '(없음)';
+  private highlight(): void {
+    this.ctxLabel.textContent = this.panelFocus ? '[패널 입력]' : '[게임 입력 — Tab 으로 패널]';
+    this.root.classList.toggle('game-ctx', !this.panelFocus);
+    this.items.forEach((it, i) => it.el?.classList.toggle('sel', i === this.selected));
+    this.root.dataset.selected = this.items[this.selected]?.label ?? '';
+    this.items[this.selected]?.el?.scrollIntoView?.({ block: 'nearest' });
+    this.refreshValues();
+  }
+
+  private refreshValues(): void {
+    for (const it of this.items) {
+      const out = it.el?.querySelector('.dp-val') as HTMLElement | null;
+      if (!out) continue;
+      if (it.kind === 'num') {
+        const v = it.get();
+        out.textContent = fmt(v, it.step);
+        out.classList.toggle('changed', Math.abs(v - it.def) > 1e-9);
+      } else if (it.kind === 'flag') {
+        out.textContent = it.get() ? 'ON' : 'OFF';
+        it.el!.classList.toggle('on', it.get());
+      } else out.textContent = '▶';
     }
   }
 
@@ -233,14 +250,14 @@ export class DebugPanel {
     this.flashTimer = window.setTimeout(() => { delete this.root.dataset.flash; }, 1500);
   }
 
-  // --------------------------------------------------------------- update
+  // ------------------------------------------------------------- update
 
   /** Called every rendered frame; text refresh is throttled. */
   update(now: number): void {
     if (!this.visible) return;
-    for (const f of this.flagButtons) f.el.classList.toggle('on', f.get());
     if (now - this.lastStatsUpdate < 100) return;
     this.lastStatsUpdate = now;
+    this.refreshValues();
     this.stats.textContent = debugStatsText(this.world, this.loop.fps);
     const lines: string[] = [];
     for (const e of this.world.enemies) {
@@ -254,26 +271,27 @@ export class DebugPanel {
 
 /** Plain-text status block (exported for tests). */
 export function debugStatsText(w: GameWorld, fps: number): string {
-  const p = w.player, t = w.tuning, th = w.thread;
-  const a = th.anchor;
+  const p = w.player, t = w.tuning, th = w.thread, c = w.combat;
   const yes = (b: boolean) => (b ? 'O' : '-');
-  const threadInfo = th.mode === 'swing'
-    ? `스윙  길이 ${th.swing.length.toFixed(0)}  장력 ${th.swing.tension.toFixed(2)}`
-    : th.mode === 'wire' ? '와이어 대시' : th.mode;
+  const tgt = th.target;
+  const tgtText = !tgt ? '-' : tgt.kind === 'terrain' ? `지형 ${tgt.anchor.x.toFixed(0)},${tgt.anchor.y.toFixed(0)}` : `적 ${tgt.enemy.def.name}`;
+  const atk = c.attack ? `${c.attack.id} f${c.frame}/${c.attack.startup + c.attack.active + c.attack.recovery}` : '-';
   return [
-    `FPS        ${fps.toFixed(1)}   틱 60Hz 고정${w.time.paused ? '  [일시정지]' : ''}`,
-    `HP / MP    ${Math.ceil(p.hp)} / ${Math.floor(p.mp)}`,
+    `FPS        ${fps.toFixed(1)}   틱 60Hz 고정  속도 x${w.timeScale.toFixed(2)}${w.time.paused ? '  [일시정지]' : ''}`,
+    `HP / MP    ${Math.ceil(p.hp)} / ${Math.floor(p.mp)}${t.mpEnabled ? '' : ' (MP 제한 꺼짐)'}`,
     `구역       ${w.zone.id} — ${w.zone.name}`,
     `위치       ${p.cx.toFixed(1)}, ${p.box.y.toFixed(1)}`,
     `속도       ${p.vel.x.toFixed(1)}, ${p.vel.y.toFixed(1)}  (|v| ${Math.hypot(p.vel.x, p.vel.y).toFixed(0)})`,
-    `이동 상태  ${p.move}`,
-    `전투 상태  ${w.combat.state}`,
-    `지면 ${yes(p.grounded)}  벽 ${p.wallDir === 0 ? '-' : p.wallDir < 0 ? '좌' : '우'}  천장 ${yes(p.ceilingTouch)}`,
-    `공중 대시  ${p.airDashesLeft} / ${t.airDashCount}   실 도약 ${p.threadJumpCharges}`,
-    `실 연결    ${yes(th.attached)}  ${threadInfo}`,
-    `앵커       ${a ? `${a.x.toFixed(0)}, ${a.y.toFixed(0)}` : '-'}`,
-    `히트스톱   ${w.time.hitstopFrames}f   무적 ${p.invuln}f`,
-    `무적 ${w.flags.god ? 'ON' : 'OFF'}  무한MP ${w.flags.infiniteMp ? 'ON' : 'OFF'}  사망 ${w.deaths}`,
+    `이동 상태  ${p.move}${p.dashJump ? ' +대시점프' : ''}`,
+    `공격 상태  ${c.state}  ${atk}`,
+    `무기       ${WEAPON_LABELS[c.prevWeapon]} < [${WEAPON_LABELS[c.weapon]}] > ${WEAPON_LABELS[c.nextWeapon]}`,
+    `차지       ${c.charging ? `${(c.chargeFrames / 60).toFixed(2)}s / ${t.chargeTime.toFixed(2)}s${c.charged ? ' 완료' : ''}` : '-'}`,
+    `지면 ${yes(p.grounded)}  벽 ${p.wallDir === 0 ? '-' : p.wallDir < 0 ? '좌' : '우'}  벽점프범위 ${p.wallNear === 0 ? '-' : p.wallNear < 0 ? '좌' : '우'}  천장 ${yes(p.ceilingTouch)}`,
+    `공중 대시  ${w.flags.infiniteAirDash ? '∞' : `${p.airDashesLeft} / ${t.airDashCount}`}`,
+    `와이어     ${th.phase}  방향 ${th.dir.x.toFixed(2)},${th.dir.y.toFixed(2)}  대상 ${tgtText}`,
+    `와이어 쿨  ${Math.max(0, th.cooldown).toFixed(2)}s${th.ready ? ' 준비' : ''}  최근 ${th.lastResult ?? '-'} / 중단 ${th.lastAbort ?? '-'}`,
+    `회전 무적  ${p.spinInvuln}f   피격 무적 ${p.invuln}f   히트스톱 ${w.time.hitstopFrames}f`,
+    `무적 ${w.flags.god ? 'ON' : 'OFF'}  무한HP ${w.flags.infiniteHp ? 'ON' : 'OFF'}  AI정지 ${w.flags.aiStop ? 'ON' : 'OFF'}  사망 ${w.deaths}`,
   ].join('\n');
 }
 
@@ -284,31 +302,17 @@ function el(tag: string, cls = '', text?: string): HTMLElement {
   return e;
 }
 
-function section(title: string, body: HTMLElement, collapsed = false): HTMLElement {
-  const d = document.createElement('details');
-  d.open = !collapsed;
-  const s = document.createElement('summary');
-  s.textContent = title;
-  s.tabIndex = -1;
-  d.append(s, body);
+function section(title: string, body: HTMLElement): HTMLElement {
+  const d = document.createElement('div');
+  d.className = 'dp-section';
+  d.append(el('div', 'dp-title', title), body);
   return d;
 }
+
+function clamp(v: number, lo: number, hi: number): number { return Math.max(lo, Math.min(hi, v)); }
+function round(v: number, step: number): number { return Math.round(v / step) * step; }
 
 function fmt(v: number, step: number): string {
   const dec = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
   return v.toFixed(dec);
-}
-
-export function keyName(code: string): string {
-  if (code === 'Mouse0') return '좌클릭';
-  if (code === 'Mouse1') return '휠클릭';
-  if (code === 'Mouse2') return '우클릭';
-  if (code.startsWith('Key')) return code.slice(3);
-  if (code.startsWith('Digit')) return code.slice(5);
-  if (code.startsWith('Arrow')) return '방향' + ({ Left: '←', Right: '→', Up: '↑', Down: '↓' } as Record<string, string>)[code.slice(5)];
-  const map: Record<string, string> = {
-    Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'R-Shift', ControlLeft: 'Ctrl', ControlRight: 'R-Ctrl',
-    Backquote: '`', Escape: 'Esc',
-  };
-  return map[code] ?? code;
 }

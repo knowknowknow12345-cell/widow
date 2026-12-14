@@ -1,57 +1,58 @@
 import type { KeyValueStorage } from '../config/Storage';
 
-/** Logical actions. Game logic only ever reads these, never raw keys. */
+/**
+ * Logical actions. Game logic only ever reads these, never raw keys.
+ *
+ * OFFICIAL (확정) controls: left/right/up/down (arrows), jump Z, attack X,
+ * dash C, wire V, prevWeapon A, nextWeapon S, pause Esc.
+ * TEST-ONLY (미확정, 정식 조작 아님): crouch (↓ on the ground), ceiling grab
+ * (↑ while touching a ceiling) are derived from arrows; sneak D and
+ * assassinate F are separate test keys. debug* actions are tooling.
+ */
 export const ACTIONS = [
-  'left', 'right', 'up', 'down', 'jump', 'dash', 'attack', 'special', 'swing', 'wire',
-  'bind', 'interact', 'guard', 'sneak', 'threadJump', 'weapon1', 'weapon2', 'weapon3',
-  'trap', 'detect', 'debug', 'respawn', 'resetEnemies', 'god', 'infMp', 'pause',
+  'left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'wire', 'prevWeapon', 'nextWeapon', 'pause',
+  'testSneak', 'testAssassinate',
+  'debugPanel', 'debugRespawn', 'debugResetEnemies', 'debugGod',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
+export const OFFICIAL_ACTIONS: ReadonlySet<Action> = new Set<Action>([
+  'left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'wire', 'prevWeapon', 'nextWeapon', 'pause',
+]);
+
 export const ACTION_LABELS: Record<Action, string> = {
-  left: '왼쪽', right: '오른쪽', up: '위 / 실 감기', down: '아래 / 실 풀기', jump: '점프 / 벽차기',
-  dash: '대시', attack: '검 공격', special: '특수 무기', swing: '웹스윙(유지)', wire: '와이어 대시',
-  bind: '실 구속', interact: '암살 / 상호작용', guard: '방어 / 패링', sneak: '잠입 자세',
-  threadJump: '실 도약', weapon1: '채찍', weapon2: '창', weapon3: '바늘', trap: '실 함정',
-  detect: '실 감지', debug: '디버그 패널', respawn: '초기 위치 복귀', resetEnemies: '적 초기화',
-  god: '무적 모드', infMp: '무한 마력', pause: '일시정지',
+  left: '왼쪽 이동', right: '오른쪽 이동', up: '위쪽 방향', down: '아래쪽 방향',
+  jump: '점프 / 벽차기', attack: '공격 (유지: 차지)', dash: '대시 / 공중 대시', wire: '와이어 액션',
+  prevWeapon: '이전 무기', nextWeapon: '다음 무기', pause: '일시정지',
+  testSneak: '[테스트] 잠입 자세', testAssassinate: '[테스트] 암살',
+  debugPanel: '[디버그] 패널', debugRespawn: '[디버그] 플레이어 초기화',
+  debugResetEnemies: '[디버그] 적 초기화', debugGod: '[디버그] 무적',
 };
 
-/**
- * Codes are KeyboardEvent.code values, or Mouse0/Mouse1/Mouse2 for pointer buttons.
- * Function keys have alternates because browsers may reserve them.
- */
+/** KeyboardEvent.code values. The official keys must not be changed (spec 7.2). */
 export const DEFAULT_BINDINGS: Record<Action, string[]> = {
-  left: ['KeyA', 'ArrowLeft'],
-  right: ['KeyD', 'ArrowRight'],
-  up: ['KeyW', 'ArrowUp'],
-  down: ['KeyS', 'ArrowDown'],
-  jump: ['Space'],
-  dash: ['ShiftLeft', 'ShiftRight'],
-  attack: ['Mouse0', 'KeyJ'],
-  special: ['Mouse2', 'KeyK'],
-  swing: ['KeyQ'],
-  wire: ['KeyE'],
-  bind: ['KeyR'],
-  interact: ['KeyF'],
-  guard: ['KeyC'],
-  sneak: ['ControlLeft', 'ControlRight', 'KeyZ'],
-  threadJump: ['KeyV'],
-  weapon1: ['Digit1'],
-  weapon2: ['Digit2'],
-  weapon3: ['Digit3'],
-  trap: ['KeyT'],
-  detect: ['KeyG'],
-  debug: ['F1', 'Backquote'],
-  respawn: ['F2', 'Digit7'],
-  resetEnemies: ['F3', 'Digit8'],
-  god: ['F4', 'Digit9'],
-  infMp: ['F5', 'Digit0'],
-  pause: ['Escape', 'KeyP'],
+  left: ['ArrowLeft'],
+  right: ['ArrowRight'],
+  up: ['ArrowUp'],
+  down: ['ArrowDown'],
+  jump: ['KeyZ'],
+  attack: ['KeyX'],
+  dash: ['KeyC'],
+  wire: ['KeyV'],
+  prevWeapon: ['KeyA'],
+  nextWeapon: ['KeyS'],
+  pause: ['Escape'],
+  testSneak: ['KeyD'],
+  testAssassinate: ['KeyF'],
+  // Browsers may reserve function keys, so each debug key has an alternate.
+  debugPanel: ['F1', 'Backquote'],
+  debugRespawn: ['F2', 'Digit7'],
+  debugResetEnemies: ['F3', 'Digit8'],
+  debugGod: ['F4', 'Digit9'],
 };
 
 export type Bindings = Record<Action, string[]>;
-export const BINDINGS_STORAGE_KEY = 'wft.bindings.v1';
+export const BINDINGS_STORAGE_KEY = 'wft.bindings.v2';
 
 export function cloneBindings(b: Bindings): Bindings {
   const out = {} as Bindings;
@@ -78,16 +79,12 @@ export function saveBindings(b: Bindings, storage: KeyValueStorage): void {
   storage.setItem(BINDINGS_STORAGE_KEY, JSON.stringify(b));
 }
 
-/**
- * Immutable per-tick snapshot of the input. Pure data so it can be created in tests.
- * `mouse` is in internal canvas pixels (0..640, 0..360).
- */
+/** Immutable per-tick snapshot of the input. Pure data so it can be created in tests. */
 export class InputState {
   constructor(
     readonly heldSet: ReadonlySet<Action> = new Set(),
     readonly pressedSet: ReadonlySet<Action> = new Set(),
     readonly releasedSet: ReadonlySet<Action> = new Set(),
-    readonly mouse: { x: number; y: number } = { x: 320, y: 180 },
   ) {}
 
   held(a: Action): boolean { return this.heldSet.has(a); }
@@ -97,10 +94,18 @@ export class InputState {
   axisX(): number { return (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0); }
   axisY(): number { return (this.held('down') ? 1 : 0) - (this.held('up') ? 1 : 0); }
 
-  static of(opts: { held?: Action[]; pressed?: Action[]; released?: Action[]; mouse?: { x: number; y: number } } = {}): InputState {
+  /** 8-way direction from the arrows, or null when no arrow is held. Diagonals are normalized. */
+  direction8(): { x: number; y: number } | null {
+    const x = this.axisX(), y = this.axisY();
+    if (x === 0 && y === 0) return null;
+    const l = Math.hypot(x, y);
+    return { x: x / l, y: y / l };
+  }
+
+  static of(opts: { held?: Action[]; pressed?: Action[]; released?: Action[] } = {}): InputState {
     const held = new Set(opts.held ?? []);
     for (const p of opts.pressed ?? []) held.add(p);
-    return new InputState(held, new Set(opts.pressed ?? []), new Set(opts.released ?? []), opts.mouse ?? { x: 320, y: 180 });
+    return new InputState(held, new Set(opts.pressed ?? []), new Set(opts.released ?? []));
   }
 
   static readonly EMPTY = new InputState();

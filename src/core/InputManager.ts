@@ -1,24 +1,28 @@
 import { ACTIONS, type Action, type Bindings, InputState } from './Actions';
 
 /**
- * Browser input collector. Converts raw KeyboardEvent.code / pointer buttons into
- * per-fixed-tick InputState snapshots. Edges (pressed/released) persist until a
- * physics tick consumes them, so no press is lost on high refresh displays and
- * no press is counted twice when several ticks run in one frame.
+ * Keyboard-only input collector. Converts KeyboardEvent.code into per-fixed-tick
+ * InputState snapshots. Edges (pressed/released) persist until a physics tick
+ * consumes them, so no press is lost on high refresh displays and no press is
+ * counted twice when several ticks run in one frame. OS key repeat is ignored.
+ *
+ * The mouse is never used for gameplay. A click on the canvas only gives it
+ * keyboard focus.
  */
 export class InputManager {
   private held = new Set<string>();
   private pressed = new Set<string>();
   private released = new Set<string>();
-  mouse = { x: 320, y: 180 };
-  /** When set, the next key/button press is delivered here instead of the game (rebinding UI). */
-  captureNext: ((code: string) => void) | null = null;
   private reverse = new Map<string, Action[]>();
+  /**
+   * When set, key presses go here instead of the game (debug panel input context).
+   * Return true to consume the key. Called for keydown only, repeats included.
+   */
+  keyHandler: ((code: string, e: KeyboardEvent) => boolean) | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
     public bindings: Bindings,
-    private toInternal: (clientX: number, clientY: number) => { x: number; y: number },
     private isGameFocused: () => boolean,
   ) {
     this.rebuild();
@@ -26,9 +30,7 @@ export class InputManager {
     window.addEventListener('keyup', this.onKeyUp, { capture: true });
     window.addEventListener('blur', () => this.clear());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.clear(); });
-    canvas.addEventListener('pointerdown', this.onPointerDown);
-    window.addEventListener('pointerup', this.onPointerUp);
-    window.addEventListener('pointermove', this.onPointerMove);
+    canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); canvas.focus(); });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('dragstart', (e) => e.preventDefault());
     canvas.addEventListener('selectstart', (e) => e.preventDefault());
@@ -47,7 +49,7 @@ export class InputManager {
 
   isBound(code: string): boolean { return this.reverse.has(code); }
 
-  /** Drop all held keys (focus loss, tab switch). */
+  /** Release every held key (focus loss, tab switch, input context change). */
   clear(): void {
     for (const c of this.held) this.released.add(c);
     this.held.clear();
@@ -62,16 +64,15 @@ export class InputManager {
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
-    if (this.captureNext) {
-      e.preventDefault();
-      const cb = this.captureNext;
-      this.captureNext = null;
-      cb(e.code);
-      return;
-    }
     if (InputManager.isTextTarget(e.target)) return;
     if (!this.isGameFocused()) return;
-    if (this.isBound(e.code) || e.code === 'Tab') e.preventDefault();
+    const bound = this.isBound(e.code);
+    // Arrows / Space / function keys / Tab must never scroll the page or trigger browser shortcuts.
+    if (bound || e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+    if (this.keyHandler && this.keyHandler(e.code, e)) {
+      // panel context: the game must not see this key, and must not keep any key held
+      return;
+    }
     if (e.repeat) return;
     if (!this.held.has(e.code)) this.pressed.add(e.code);
     this.held.add(e.code);
@@ -85,35 +86,6 @@ export class InputManager {
     }
   };
 
-  private onPointerDown = (e: PointerEvent) => {
-    this.canvas.focus();
-    e.preventDefault();
-    const code = `Mouse${e.button}`;
-    if (this.captureNext) {
-      const cb = this.captureNext;
-      this.captureNext = null;
-      cb(code);
-      return;
-    }
-    this.updateMouse(e);
-    if (!this.held.has(code)) this.pressed.add(code);
-    this.held.add(code);
-  };
-
-  private onPointerUp = (e: PointerEvent) => {
-    const code = `Mouse${e.button}`;
-    if (this.held.has(code)) {
-      this.held.delete(code);
-      this.released.add(code);
-    }
-  };
-
-  private onPointerMove = (e: PointerEvent) => this.updateMouse(e);
-
-  private updateMouse(e: { clientX: number; clientY: number }): void {
-    this.mouse = this.toInternal(e.clientX, e.clientY);
-  }
-
   /** Build the snapshot for one fixed tick and consume edges. */
   snapshot(): InputState {
     const map = (codes: Set<string>) => {
@@ -125,15 +97,9 @@ export class InputManager {
     const pressed = map(this.pressed);
     // A press+release inside one frame still counts as held for this tick.
     for (const a of pressed) held.add(a);
-    const state = new InputState(held, pressed, map(this.released), { ...this.mouse });
+    const state = new InputState(held, pressed, map(this.released));
     this.pressed.clear();
     this.released.clear();
     return state;
-  }
-
-  /** Same as snapshot but without consuming edges (used while paused for UI keys). */
-  peekPressed(a: Action): boolean {
-    for (const c of this.pressed) if (this.reverse.get(c)?.includes(a)) return true;
-    return false;
   }
 }

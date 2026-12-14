@@ -18,6 +18,12 @@ export interface AnimInput {
   runSpeed: number;
   landFrames: number;
   crouching: boolean;
+  moveFrames: number;
+  dashJump: boolean;
+  skidFrames: number;
+  turnFrames: number;
+  wallKickFrames: number;
+  wireArriveFrames: number;
   /** world-space thread anchor when attached */
   anchor: { x: number; y: number } | null;
   threadSocket: SocketName;
@@ -43,27 +49,39 @@ export class AnimationController {
   private lastUpper: Pose = {};
   private bodyRot = 0;
 
-  private chooseClip(s: AnimInput): { clip: string; rate: number } {
+  /** Lower-body / whole-body clip from the movement state (spec 6.2). */
+  chooseClip(s: AnimInput): { clip: string; rate: number } {
     const moving = Math.abs(s.vx) > 8;
     switch (s.move) {
-      case 'idle': return { clip: s.landFrames > 0 ? 'land' : 'idle', rate: 1 };
-      case 'run': return { clip: s.landFrames > 4 ? 'land' : 'run', rate: Math.max(0.5, Math.abs(s.vx) / Math.max(1, s.runSpeed)) };
-      case 'jump': return { clip: 'jump', rate: 1 };
-      case 'fall': return { clip: 'fall', rate: 1 };
-      case 'threadJump': return { clip: 'threadJump', rate: 1 };
+      case 'idle':
+        if (s.wireArriveFrames > 0) return { clip: 'wireArrive', rate: 1 };
+        if (s.turnFrames > 0) return { clip: 'turn', rate: 1 };
+        return { clip: s.landFrames > 0 ? 'land' : 'idle', rate: 1 };
+      case 'run':
+        if (s.turnFrames > 0) return { clip: 'turn', rate: 1 };
+        return { clip: s.landFrames > 4 ? 'land' : 'run', rate: Math.max(0.5, Math.abs(s.vx) / Math.max(1, s.runSpeed)) };
+      case 'skid': return { clip: 'skid', rate: 1 };
+      case 'jump':
+      case 'fall':
+        if (s.wireArriveFrames > 0) return { clip: 'wireArrive', rate: 1 };
+        if (s.wallKickFrames < 8) return { clip: 'wallKick', rate: 1 };
+        if (s.dashJump) return { clip: 'dashJump', rate: 1 };
+        if (s.move === 'jump' && s.moveFrames < 4 && s.vy < -300) return { clip: 'jumpStart', rate: 1 };
+        if (Math.abs(s.vy) < 160) return { clip: 'apex', rate: 1 };
+        return { clip: s.vy < 0 ? 'jump' : 'fall', rate: 1 };
       case 'dash': return { clip: 'dash', rate: 1 };
       case 'airDash': return { clip: 'airDash', rate: 1 };
-      case 'wallSlide': return { clip: 'wallSlide', rate: 1 };
-      case 'wallCling': return { clip: 'wallCling', rate: 1 };
-      case 'wallClimb': return { clip: 'wallClimb', rate: 1 };
+      case 'wallSlide': return { clip: s.wireArriveFrames > 0 ? 'wireArrive' : 'wallSlide', rate: 1 };
       case 'ceilingHang': return { clip: moving ? 'ceilingMove' : 'ceilingHang', rate: 1 };
       case 'crouch': return { clip: moving ? 'crouchWalk' : 'crouch', rate: 1 };
       case 'sneak': return { clip: moving ? 'sneak' : 'sneakIdle', rate: 1 };
-      case 'swing': return { clip: 'swing', rate: 1 };
-      case 'wireDash': return { clip: 'wireDash', rate: 1 };
+      case 'wireFire': return { clip: 'wireFire', rate: 1 };
+      case 'wire': return { clip: 'wire', rate: 1 };
+      case 'wireSpin': return { clip: 'wireSpin', rate: 1 };
       case 'hurt': return { clip: 'hurt', rate: 1 };
       case 'dead': return { clip: 'dead', rate: 1 };
       case 'locked': return { clip: 'assassinate', rate: 1 };
+      default: return { clip: 'idle', rate: 1 };
     }
   }
 
@@ -109,13 +127,13 @@ export class AnimationController {
     }
     rig.rootOffsetY = pose.rootY ?? 0;
 
-    // whole-body orientation for swing / wire (head toward the anchor)
+    // whole-body orientation for the wire (head toward the anchor)
     let targetBody = (pose.body ?? 0) * D;
-    if (s.anchor && (s.move === 'swing' || s.move === 'wireDash')) {
+    if (s.anchor && s.move === 'wire') {
+      // lean the whole body along the wire, head toward the target (limited)
       const pelvisY = s.feetY - CharacterRig.PELVIS_HEIGHT;
       const dx = (s.anchor.x - s.feetX) * s.facing, dy = s.anchor.y - pelvisY;
-      targetBody = Math.atan2(dy, dx) + Math.PI / 2;
-      if (s.move === 'swing') targetBody *= 0.85;
+      targetBody = Math.max(-1.4, Math.min(1.4, Math.atan2(dy, dx) + Math.PI / 2)) * 0.8;
     }
     const overBody = this.upperWeight > 0.5 && this.lastUpper.body !== undefined ? this.lastUpper.body * D : null;
     if (overBody !== null && s.upper) this.bodyRot = targetBody + overBody;
@@ -129,7 +147,7 @@ export class AnimationController {
     rig.update();
 
     // arm IK: near hand follows the thread unless the hands are busy attacking
-    if (s.anchor && s.threadSocket.startsWith('hand')) {
+    if (s.anchor && s.threadSocket.startsWith('hand') && (s.move === 'wire' || s.move === 'wireFire')) {
       const t = CharacterRig.toRig(s.anchor, s.feetX, s.feetY, s.facing);
       const arm: [BoneName, BoneName] = s.threadSocket === 'handL' ? ['UpperArm_L', 'Forearm_L'] : ['UpperArm_R', 'Forearm_R'];
       rig.solveTwoBoneIK(arm[0], arm[1], t, -1, 1);

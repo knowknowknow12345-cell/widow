@@ -40,5 +40,5 @@ export interface StageData {
   enemies: EnemySpawn[];
   interactables: Interactable[];
   markers: Marker[];
-  bossArena: { x0: number; x1: number };
+  bossArena: { x0: number; x1: number; floorY: number };
 }

@@ -16,12 +16,20 @@ await page.waitForTimeout(800);
 await page.evaluate(async () => {
   const { AnimationController } = await import('/src/animation/AnimationController.ts');
   const { CharacterRenderer } = await import('/src/rendering/CharacterRenderer.ts');
+  // [label, AnimInput overrides, upper clip]
   const moves = [
-    ['idle', null], ['run', null], ['jump', null], ['fall', null], ['dash', null], ['airDash', null],
-    ['wallSlide', null], ['wallCling', null], ['wallClimb', null], ['ceilingHang', null], ['crouch', null], ['sneak', null],
-    ['swing', null], ['wireDash', null], ['threadJump', null], ['hurt', null], ['dead', null], ['locked', null],
-    ['idle', 'slash1'], ['idle', 'slash2'], ['idle', 'slash3'], ['jump', 'airSlash'], ['dash', 'dashSlash'], ['idle', 'charge'],
-    ['idle', 'chargeSlash'], ['idle', 'whip'], ['idle', 'spear'], ['idle', 'needle'], ['idle', 'guard'], ['idle', 'parry'],
+    ['idle', {}], ['run', { move: 'run', vx: 280 }], ['skid', { move: 'skid', vx: 200, skidFrames: 4 }], ['turn', { move: 'run', turnFrames: 4 }],
+    ['jumpStart', { move: 'jump', vy: -800, moveFrames: 1 }], ['jump', { move: 'jump', vy: -500 }], ['apex', { move: 'jump', vy: -50 }],
+    ['fall', { move: 'fall', vy: 500 }], ['dash', { move: 'dash', vx: 620 }], ['dashJump', { move: 'jump', vy: -400, dashJump: true }],
+    ['airDash', { move: 'airDash' }], ['wallSlide', { move: 'wallSlide' }], ['wallKick', { move: 'jump', vy: -800, wallKickFrames: 2 }],
+    ['ceilingHang', { move: 'ceilingHang' }], ['crouch', { move: 'crouch' }], ['sneak', { move: 'sneak', vx: 120 }],
+    ['wireFire', { move: 'wireFire', anchorDx: 120, anchorDy: -160 }], ['wire', { move: 'wire', anchorDx: 200, anchorDy: -80 }],
+    ['wireSpin', { move: 'wireSpin' }], ['wireArrive', { move: 'idle', wireArriveFrames: 6 }],
+    ['hurt', { move: 'hurt' }], ['dead', { move: 'dead' }], ['locked', { move: 'locked' }],
+    ['slash1', {}, 'slash1'], ['slash2', {}, 'slash2'], ['slash3', {}, 'slash3'], ['airSlash', { move: 'jump', vy: -100 }, 'airSlash'],
+    ['dashSlash', { move: 'dash' }, 'dashSlash'], ['charge', {}, 'charge'], ['chargeFull', {}, 'chargeFull'], ['chargeSlash', {}, 'chargeSlash'],
+    ['whip', {}, 'whip'], ['whip2', {}, 'whip2'], ['whipSpin', {}, 'whipSpin'], ['spear', {}, 'spear'], ['spearAir', { move: 'jump', vy: -100 }, 'spearAir'],
+    ['spearCharge', {}, 'spearCharge'], ['needle', {}, 'needle'], ['bind', {}, 'bind'], ['bindCharge', {}, 'bindCharge'],
   ];
   const out = document.createElement('canvas');
   const cols = 10, cw = 112, ch = 120;
@@ -29,17 +37,21 @@ await page.evaluate(async () => {
   const g = out.getContext('2d');
   g.imageSmoothingEnabled = false;
   g.fillStyle = '#2a2040'; g.fillRect(0, 0, out.width, out.height);
-  moves.forEach(([move, upper], i) => {
+  moves.forEach(([label, o, upper], i) => {
     const a = new AnimationController();
     const fx = 500, fy = 500;
-    const anchor = move === 'swing' ? { x: fx + 40, y: fy - 140 } : move === 'wireDash' ? { x: fx + 200, y: fy - 80 } : null;
-    for (let k = 0; k < 20; k++) a.update(1 / 60, { move, facing: 1, feetX: fx, feetY: fy, vx: move === 'run' || move === 'sneak' ? 150 : 0, vy: 0, runSpeed: 150, landFrames: 0, crouching: false, anchor, threadSocket: 'handL', upper: upper ? { clip: upper, t: 0.45 } : null });
+    const anchor = o.anchorDx !== undefined ? { x: fx + o.anchorDx, y: fy + o.anchorDy } : null;
+    const base = { move: 'idle', facing: 1, feetX: fx, feetY: fy, vx: 0, vy: 0, runSpeed: 280, landFrames: 0, crouching: false,
+      moveFrames: 10, dashJump: false, skidFrames: 0, turnFrames: 0, wallKickFrames: 99, wireArriveFrames: 0, threadSocket: 'handR' };
+    const frames = label === 'wireSpin' ? 6 : 12;
+    for (let k = 0; k < frames; k++) a.update(1 / 60, { ...base, ...o, anchor, upper: upper ? { clip: upper, t: 0.45 } : null });
+    const move = label;
     const r = new CharacterRenderer();
     r.paint(a, fx, fy, 1);
     const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
     g.drawImage(r.canvas, x - 10, y - 10);
     g.fillStyle = '#fff'; g.font = '9px monospace';
-    g.fillText(upper ? `${move}+${upper}` : move, x + 4, y + ch - 6);
+    g.fillText(move, x + 4, y + ch - 6);
   });
   out.style.cssText = 'position:fixed;left:0;top:0;z-index:99;image-rendering:pixelated;width:' + out.width * 1.25 + 'px';
   out.id = 'gallery';

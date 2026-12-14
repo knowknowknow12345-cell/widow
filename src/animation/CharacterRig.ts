@@ -12,7 +12,7 @@ const D = Math.PI / 180;
 export class CharacterRig {
   readonly bones = new Map<BoneName, Bone>();
   readonly root: Bone;
-  /** Extra whole-body rotation about the pelvis (swing, wire, flips) and root offset. */
+  /** Extra whole-body rotation about the pelvis (wire, spin, flips) and root offset. */
   bodyRotation = 0;
   rootOffsetX = 0;
   rootOffsetY = 0;

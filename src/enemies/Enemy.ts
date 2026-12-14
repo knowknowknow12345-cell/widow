@@ -46,29 +46,33 @@ export class Enemy {
 
   hitstun = 0;
   bindTimer = 0;
+  /** Seconds during which binds have no effect (boss). */
+  bindImmune = 0;
   stagger = 0;
   flash = 0;
   downTimer = 0;
-  trapped = false;
   /** Frames until it can attack again. */
   cooldown = 0;
   attack: EnemyAttackState | null = null;
   aiTimer = 0;
   patrolDir: 1 | -1 = 1;
-  /** Revealed by thread sense (G) for this many frames. */
-  revealed = 0;
   /** Boss phase / misc state for AI. */
   phase = 0;
   /** Boss: recovering after an attack (takes hitstun). */
   vulnerable = false;
   /** Gravity disabled (boss rising). */
   floating = false;
+  /** Boss: last pattern used (avoid immediate repeats). */
+  lastPattern = '';
+  patternIndex = 0;
   readonly hurtbox: Hurtbox;
 
   constructor(public readonly spawn: EnemySpawn) {
     this.def = ENEMY_DEFS[spawn.kind];
     this.box = { x: 0, y: 0, w: this.def.w, h: this.def.h };
     this.hp = this.def.hp;
+    this.lastPattern = '';
+    this.patternIndex = 0;
     this.hurtbox = { id: this.id, team: 'enemy', rect: this.box, active: true };
     this.reset();
   }
@@ -90,17 +94,17 @@ export class Enemy {
     this.vel.set(0, 0);
     this.facing = s.facing ?? -1;
     this.hp = this.def.hp;
+    this.lastPattern = '';
+    this.patternIndex = 0;
     this.alert = 'calm';
     this.awareness = 0;
     this.lastSeen = null;
     this.interest = null;
-    this.hitstun = this.bindTimer = this.stagger = this.flash = this.downTimer = 0;
-    this.trapped = false;
+    this.hitstun = this.bindTimer = this.bindImmune = this.stagger = this.flash = this.downTimer = 0;
     this.cooldown = 30;
     this.attack = null;
     this.aiTimer = 0;
     this.patrolDir = this.facing;
-    this.revealed = 0;
     this.phase = 0;
     this.vulnerable = false;
     this.floating = false;

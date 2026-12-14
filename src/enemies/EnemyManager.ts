@@ -17,24 +17,24 @@ export class EnemyManager {
     for (const e of this.list) if (!onlyBoss || e.def.boss) e.reset();
   }
 
-  update(): void {
+  /** @param aiStop debug: enemies keep physics and hit reactions but make no decisions. */
+  update(aiStop = false): void {
     const w = this.w, dt = FIXED_DT;
     for (const e of this.list) {
       if (e.flash > 0) e.flash--;
       if (e.hitstun > 0) e.hitstun--;
       if (e.stagger > 0) e.stagger--;
       if (e.cooldown > 0) e.cooldown--;
-      if (e.revealed > 0) e.revealed--;
+      if (e.bindImmune > 0 && e.bindTimer <= 0) e.bindImmune = Math.max(0, e.bindImmune - dt);
       if (e.bindTimer > 0) {
         e.bindTimer = Math.max(0, e.bindTimer - dt);
-        if (e.bindTimer === 0) e.trapped = false;
       }
       if (e.down) {
         e.downTimer++;
         this.physics(e, true);
         continue;
       }
-      if (e.def.ai && e.canAct) updateEnemyAI(e, w);
+      if (e.def.ai && e.canAct && !aiStop) updateEnemyAI(e, w);
       else if (!e.canAct) e.floating = false;
       if (e.bound) {
         e.vel.x = 0;
@@ -42,8 +42,8 @@ export class EnemyManager {
       }
       this.physics(e, true);
       // contact damage
-      if (e.def.contactDamage > 0 && e.canAct && overlaps(e.box, w.player.box)) {
-        w.combatSys.hurtPlayer(e.def.contactDamage, e.cx, { parryable: true, attacker: e });
+      if (e.def.contactDamage > 0 && e.canAct && !aiStop && overlaps(e.box, w.player.box)) {
+        w.combatSys.hurtPlayer(e.def.contactDamage, e.cx, { attacker: e });
       }
     }
   }

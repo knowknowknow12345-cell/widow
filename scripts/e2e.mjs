@@ -1,13 +1,14 @@
-// End-to-end check in a real Chromium: build -> vite preview -> drive the game.
+// End-to-end check in a real Chromium, keyboard only: build -> vite preview -> drive the game with real key events.
 // Usage: npm run build && npm run e2e
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
 
-// Use the project's playwright if installed, otherwise a globally available one.
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = require('playwright')); }
 
+mkdirSync('screenshots', { recursive: true });
 const PORT = 4179;
 const url = `http://127.0.0.1:${PORT}/`;
 const results = [];
@@ -19,62 +20,100 @@ await new Promise((res, rej) => {
   server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) { clearTimeout(to); res(); } });
   server.on('exit', (c) => rej(new Error('preview exited ' + c)));
 });
-
 process.on('exit', () => { try { server.kill('SIGKILL'); } catch {} });
+
 const browser = await chromium.launch();
-let exitCode = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
   await page.waitForFunction(() => window.__game && window.__game.world.time.frame > 30, null, { timeout: 10000 });
   check('page loads and game loop runs', true);
 
   const st = () => page.evaluate(() => {
     const w = window.__game.world, p = w.player;
     return { x: p.box.x, y: p.box.y, vx: p.vel.x, vy: p.vel.y, move: p.move, grounded: p.grounded, frame: w.time.frame,
-      thread: w.thread ? w.thread.mode : null, combat: w.combat ? w.combat.state : null, hp: p.hp, mp: p.mp };
+      wire: w.thread.phase, wireFired: w.thread.fired, wireResult: w.thread.lastResult, spins: w.thread.spins, cooldown: w.thread.cooldown,
+      combat: w.combat.state, attack: w.combat.attack ? w.combat.attack.id : null, attackKind: w.combat.attack ? w.combat.attack.kind : null,
+      weapon: w.combat.weapon, switches: w.combat.weaponSwitches, hp: p.hp };
   });
+  const wait = (ms) => page.waitForTimeout(ms);
+  /** Reset to a zone, optionally placing the player (feet) at x,y. */
+  const goto = (zone, x, y) => page.evaluate(([z, px, py]) => {
+    const w = window.__game.world;
+    w.teleport(z);
+    if (px !== undefined) { w.player.placeAt(px, py); w.player.vel.set(0, 0); }
+    w.thread.reset(); w.thread.cooldown = 0;
+  }, [zone, x, y]);
+  /** Poll a predicate on the world for `ms`, return true when it held once. */
+  const sawDuring = (ms, fn) => page.evaluate(([ms, src]) => new Promise((ok) => {
+    const f = new Function('w', 'return (' + src + ')(w)');
+    const t0 = performance.now();
+    const loop = () => {
+      if (f(window.__game.world)) return ok(true);
+      if (performance.now() - t0 > ms) return ok(false);
+      requestAnimationFrame(loop);
+    };
+    loop();
+  }), [ms, fn.toString()]);
 
   await page.click('#game');
-  const s0 = await st();
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(500);
-  await page.keyboard.up('KeyD');
-  const s1 = await st();
-  check('keyboard moves player right', s1.x > s0.x + 30, `dx=${(s1.x - s0.x).toFixed(1)}`);
+  await goto('A');
+  await wait(200);
+
+  // ---------------------------------------------------------------- input basics
+  let s0 = await st();
+  await page.keyboard.down('ArrowRight');
+  await wait(400);
+  await page.keyboard.up('ArrowRight');
+  let s1 = await st();
+  check('→ moves the player right (keyboard only)', s1.x > s0.x + 60, `dx=${(s1.x - s0.x).toFixed(1)}`);
 
   const scrollY = await page.evaluate(() => window.scrollY);
-  await page.keyboard.press('Space');
-  check('space does not scroll page', (await page.evaluate(() => window.scrollY)) === scrollY);
+  for (const k of ['ArrowDown', 'ArrowUp', 'Space', 'Tab']) await page.keyboard.press(k);
+  check('arrow keys / space / tab never scroll or move focus', (await page.evaluate(() => window.scrollY)) === scrollY
+    && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'game');
 
-  // aim mapping after resize
-  for (const vp of [{ width: 1920, height: 1080 }, { width: 900, height: 700 }, { width: 500, height: 400 }]) {
-    await page.setViewportSize(vp);
-    await page.waitForTimeout(100);
-    const box = await page.locator('#game').boundingBox();
-    await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.75);
-    await page.waitForTimeout(50);
-    const m = await page.evaluate(() => window.__game.input.mouse);
-    check(`mouse mapping at ${vp.width}x${vp.height}`, Math.abs(m.x - 160) < 1.5 && Math.abs(m.y - 270) < 1.5, `got ${m.x.toFixed(1)},${m.y.toFixed(1)}`);
-  }
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await wait(200);
+  s0 = await st();
+  await page.keyboard.down('KeyZ');
+  let minY = s0.y;
+  for (let i = 0; i < 12; i++) { await wait(30); minY = Math.min(minY, (await st()).y); }
+  await page.keyboard.up('KeyZ');
+  check('Z jumps (height ≥ 100px)', s0.y - minY > 100, `h=${(s0.y - minY).toFixed(0)}`);
+  await wait(800);
 
-  // focus loss clears held keys
-  await page.click('#game');
-  await page.keyboard.down('KeyD');
-  await page.waitForTimeout(100);
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await page.waitForTimeout(150);
-  const a = await st();
-  await page.waitForTimeout(300);
-  const b = await st();
-  await page.keyboard.up('KeyD');
-  check('blur resets held keys (player stops)', Math.abs(b.x - a.x) < 4, `drift=${(b.x - a.x).toFixed(2)}`);
+  // C dash
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.press('KeyC');
+  const dashSeen = await sawDuring(300, (w) => w.player.move === 'dash' && Math.abs(w.player.vel.x - 620) < 1);
+  await page.keyboard.up('ArrowRight');
+  check('C ground dash at 620 px/s', dashSeen);
+  await wait(400);
 
-  // right click must not open context menu
+  // dash jump keeps speed
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.press('KeyC');
+  await wait(60);
+  await page.keyboard.down('KeyZ');
+  const dj = await sawDuring(400, (w) => !w.player.grounded && w.player.dashJump && w.player.vel.x > 600);
+  await page.keyboard.up('KeyZ');
+  await page.keyboard.up('ArrowRight');
+  check('C then Z = dash jump keeps horizontal dash speed', dj);
+  await wait(800);
+
+  // mouse does nothing for gameplay
+  s0 = await st();
+  const box = await page.locator('#game').boundingBox();
+  for (const b of ['left', 'right', 'middle']) await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.3, { button: b });
+  await wait(150);
+  s1 = await st();
+  check('mouse clicks do not attack / wire / move', s1.wireFired === s0.wireFired && s1.combat === 'none' && Math.abs(s1.x - s0.x) < 2,
+    `wire ${s0.wireFired}->${s1.wireFired} combat=${s1.combat}`);
   const prevented = await page.evaluate(() => {
     const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
     document.getElementById('game').dispatchEvent(ev);
@@ -82,27 +121,215 @@ try {
   });
   check('context menu suppressed on canvas', prevented);
 
-  if (globalThis.process.env.E2E_EXTRA !== '0') {
-    const extra = await import('./e2e-extra.mjs').catch(() => null);
-    if (extra) {
-      await extra.run(page, { check, st });
-      if (extra.combat) await extra.combat(page, { check, st });
-      if (extra.stealth) await extra.stealth(page, { check, st });
-      if (extra.debugPanel) await extra.debugPanel(page, { check, st });
-      if (extra.perf) await extra.perf(page, { check, st });
-      if (extra.visibility) await extra.visibility(page, { check, st });
-    }
+  // OS key repeat: a held S switches weapon once
+  s0 = await st();
+  await page.keyboard.down('KeyS');
+  await page.keyboard.down('KeyS'); // Playwright sends repeat=true for an already held key
+  await page.keyboard.down('KeyS');
+  await wait(80);
+  await page.keyboard.up('KeyS');
+  s1 = await st();
+  check('key repeat is ignored (held S = one weapon switch)', s1.switches - s0.switches === 1, `switches=${s1.switches - s0.switches}`);
+
+  // A/S cycle with wrap
+  const seq = [];
+  for (let i = 0; i < 5; i++) { await page.keyboard.press('KeyS'); await wait(40); seq.push((await st()).weapon); }
+  await page.keyboard.press('KeyA'); await wait(40);
+  const afterA = (await st()).weapon;
+  check('S cycles 5 weapons with wrap-around, A goes back', seq.join(',') === 'spear,needle,bind,sword,whip' && afterA === 'sword',
+    `${seq.join(',')} / A→${afterA}`);
+
+  // blur clears held keys
+  await page.keyboard.down('ArrowRight');
+  await wait(100);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await wait(150);
+  const a = await st();
+  await wait(300);
+  const b = await st();
+  await page.keyboard.up('ArrowRight');
+  check('focus loss releases held keys (player stops)', Math.abs(b.x - a.x) < 4, `drift=${(b.x - a.x).toFixed(2)}`);
+  await page.click('#game');
+
+  // ---------------------------------------------------------------- X attack / charge
+  await goto('E');
+  await wait(200);
+  await page.keyboard.press('KeyX');
+  check('X press attacks immediately', await sawDuring(200, (w) => w.combat.state === 'attack'));
+  await wait(600);
+  await page.keyboard.down('KeyX');
+  await wait(1100);
+  await page.keyboard.up('KeyX');
+  check('hold X ≥0.8s then release = charge attack', await sawDuring(400, (w) => w.combat.attack && w.combat.attack.kind === 'charge'));
+  await wait(800);
+
+  // ---------------------------------------------------------------- wire
+  // ↑+V on a ceiling in zone D (beam at x 304..312, y 44*16)
+  await goto('D', 308 * 16, 70 * 16);
+  await wait(250);
+  await page.keyboard.down('ArrowUp');
+  await wait(40);
+  await page.keyboard.press('KeyV');
+  await wait(60);
+  await page.keyboard.up('ArrowUp');
+  s1 = await st();
+  const wireUp = await page.evaluate(() => ({ dir: window.__game.world.thread.dir, res: window.__game.world.thread.lastResult }));
+  check('↑+V fires straight up and grabs terrain', wireUp.res === 'terrain' && Math.abs(wireUp.dir.y + 1) < 1e-6, JSON.stringify(wireUp));
+  check('wire cooldown starts on press (1.5s)', s1.cooldown > 1.3, `cooldown=${s1.cooldown.toFixed(2)}`);
+  await page.keyboard.press('KeyV');
+  await wait(50);
+  check('V during cooldown does nothing', (await st()).wireFired === s1.wireFired);
+  await page.screenshot({ path: 'screenshots/e2e-wire-up.png' });
+  await wait(1500);
+
+  // diagonal ↗
+  await goto('D', 308 * 16, 70 * 16);
+  await wait(200);
+  await page.keyboard.down('ArrowUp'); await page.keyboard.down('ArrowRight');
+  await wait(40);
+  await page.keyboard.press('KeyV');
+  await wait(60);
+  await page.keyboard.up('ArrowUp'); await page.keyboard.up('ArrowRight');
+  const diag = await page.evaluate(() => window.__game.world.thread.dir);
+  check('↗+V direction is normalised', Math.abs(Math.hypot(diag.x, diag.y) - 1) < 1e-6 && diag.x > 0 && diag.y < 0, JSON.stringify(diag));
+
+  // enemy wire → automatic spin slash
+  await page.evaluate(() => { window.__game.world.flags.aiStop = true; });
+  await goto('E', 442 * 16 - 170, 70 * 16);
+  await wait(200);
+  await page.keyboard.press('ArrowRight');
+  await wait(100);
+  s0 = await st();
+  await page.keyboard.press('KeyV');
+  const dbgWire = await page.evaluate(() => { const t = window.__game.world.thread; return `${t.phase} ${t.lastResult} ${t.lastAbort}`; });
+  const spun = await sawDuring(1200, (w) => w.player.move === 'wireSpin' && w.player.spinInvuln > 0);
+  await wait(500);
+  s1 = await st();
+  check('V at an enemy: chase + automatic spin slash with invulnerability', spun && s1.spins === s0.spins + 1 && s1.wireResult === 'enemy',
+    `spins ${s0.spins}->${s1.spins} result=${s1.wireResult} at-press=${dbgWire} abort=${await page.evaluate(() => window.__game.world.thread.lastAbort)}`);
+  await page.evaluate(() => { window.__game.world.flags.aiStop = false; });
+
+  // ---------------------------------------------------------------- one-wall climb with real key timing
+  await goto('C', 220 * 16 - 9, 70 * 16);
+  await wait(200);
+  const yStart = (await st()).y;
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyZ'); await wait(220); await page.keyboard.up('KeyZ');
+  let best = yStart;
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.down('KeyZ');
+    await wait(120);
+    await page.keyboard.up('KeyZ');
+    await wait(50);
+    best = Math.min(best, (await st()).y);
   }
+  await page.keyboard.up('ArrowRight');
+  check('one-wall climb with real Z taps gains height', yStart - best > 300, `gain=${(yStart - best).toFixed(0)}px`);
+  await wait(300);
+
+  // ---------------------------------------------------------------- pause
+  await goto('A');
+  await page.keyboard.press('Escape');
+  await wait(50);
+  const f0 = (await st()).frame;
+  await wait(300);
+  const f1 = (await st()).frame;
+  await page.keyboard.press('Escape');
+  await wait(200);
+  const f2 = (await st()).frame;
+  check('ESC pauses and resumes', f1 === f0 && f2 > f1 + 5, `paused Δ=${f1 - f0}, resumed Δ=${f2 - f1}`);
+
+  // ---------------------------------------------------------------- debug panel (keyboard only)
+  await page.keyboard.press('F1');
+  await wait(150);
+  check('F1 opens the debug panel', await page.isVisible('#debug-panel'));
+  await page.evaluate(() => window.__game.debug.select('B — 대시')); // a button row: ←/→ do nothing there
+  s0 = await st();
+  await page.keyboard.down('ArrowRight'); await wait(300); await page.keyboard.up('ArrowRight');
+  s1 = await st();
+  check('panel input context: arrows do not move the player', Math.abs(s1.x - s0.x) < 2, `dx=${(s1.x - s0.x).toFixed(1)}`);
+  // navigate to "무적" (first row) and toggle it with Z
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowUp');
+  await page.evaluate(() => window.__game.debug.select('무적'));
+  const god0 = await page.evaluate(() => window.__game.world.flags.god);
+  await page.keyboard.press('KeyZ');
+  const god1 = await page.evaluate(() => [window.__game.world.flags.god, document.getElementById('debug-panel').dataset.selected]);
+  check('Z toggles the selected flag (무적)', god0 === false && god1[0] === true, `before=${god0} after=${god1.join(',')}`);
+  await page.keyboard.press('KeyZ');
+  // move down to 게임 속도 with ArrowDown and change it with ArrowLeft
+  const labels = await page.evaluate(() => [...document.querySelectorAll('#debug-panel .dp-row')].map((r) => r.dataset.label));
+  const speedIdx = labels.indexOf('게임 속도'), godIdx = labels.indexOf('무적');
+  for (let i = 0; i < speedIdx - godIdx; i++) await page.keyboard.press('ArrowDown');
+  const sel = await page.evaluate(() => document.getElementById('debug-panel').dataset.selected);
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  const ts = await page.evaluate(() => window.__game.world.timeScale);
+  check('↓ selects rows, ← changes values (game speed)', sel === '게임 속도' && Math.abs(ts - 0.9) < 1e-6, `sel=${sel} timeScale=${ts}`);
+  await page.keyboard.press('KeyZ'); // reset to default
+  // tuning value via keyboard → LocalStorage
+  await page.evaluate(() => window.__game.debug.select('달리기 속도'));
+  await page.keyboard.press('ArrowRight');
+  await wait(400);
+  const rs = await page.evaluate(() => ({ v: window.__game.world.tuning.runSpeed, saved: JSON.parse(localStorage.getItem('wft.tuning.v2') || '{}').runSpeed }));
+  check('→ on a tuning row changes it live and saves to LocalStorage', rs.v > 280 && rs.saved === rs.v, JSON.stringify(rs));
+  await page.keyboard.press('KeyZ');
+  await wait(400);
+  await page.screenshot({ path: 'screenshots/debug-panel.png' });
+  // Tab: let the game have the keyboard while the panel stays open
+  await page.keyboard.press('Tab');
+  s0 = await st();
+  await page.keyboard.down('ArrowRight'); await wait(300); await page.keyboard.up('ArrowRight');
+  s1 = await st();
+  check('Tab gives the keyboard back to the game with the panel open', s1.x > s0.x + 30, `dx=${(s1.x - s0.x).toFixed(1)}`);
+  await page.keyboard.press('F1');
+  await wait(100);
+  check('F1 closes the debug panel', !(await page.isVisible('#debug-panel')));
+
+  // ---------------------------------------------------------------- zone screenshots + perf
+  const perf = await page.evaluate(async () => {
+    const g = window.__game, r = g.renderer, orig = r.render.bind(r);
+    let ms = 0, n = 0;
+    r.render = (a) => { const t = performance.now(); orig(a); ms += performance.now() - t; n++; };
+    const out = {};
+    for (const z of g.world.stage.zones) {
+      g.world.teleport(z.id);
+      ms = 0; n = 0;
+      await new Promise((ok) => setTimeout(ok, 600));
+      out[z.id] = +(ms / Math.max(1, n)).toFixed(2);
+    }
+    r.render = orig;
+    return out;
+  });
+  check('render cost per frame < 8ms in every zone', Math.max(...Object.values(perf)) < 8, JSON.stringify(perf));
+  for (const z of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) {
+    await goto(z);
+    await wait(250);
+    await page.screenshot({ path: `screenshots/zone-${z}.png` });
+  }
+
+  // hidden tab pauses
+  const h0 = await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return window.__game.world.time.frame;
+  });
+  await wait(300);
+  const h1 = await page.evaluate(() => window.__game.world.time.frame);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await wait(200);
+  const h2 = await page.evaluate(() => window.__game.world.time.frame);
+  check('hidden tab pauses simulation and resumes', h1 - h0 <= 1 && h2 > h1 + 5, `hidden Δ=${h1 - h0} resumed Δ=${h2 - h1}`);
 
   await page.screenshot({ path: 'screenshots/e2e-final.png' });
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
-  check('e2e run', false, String(e));
+  check('e2e run', false, String(e && e.stack || e));
 } finally {
   await browser.close();
   server.kill();
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
-  exitCode = failed.length ? 1 : 0;
-  process.exit(exitCode);
+  process.exit(failed.length ? 1 : 0);
 }

@@ -38,7 +38,6 @@ const runA: Pose = { Thigh_L: -45, Shin_L: 25, Foot_L: -5, Thigh_R: 35, Shin_R: 
 const runB: Pose = { Thigh_L: -8, Shin_L: 35, Thigh_R: 0, Shin_R: 95, Foot_R: 15, UpperArm_L: 5, Forearm_L: -50, UpperArm_R: -5, Forearm_R: -50, Spine: 12, Head: -6, rootY: -2 };
 const sneakA: Pose = { Thigh_L: -55, Shin_L: 70, Thigh_R: 20, Shin_R: 90, UpperArm_L: -20, Forearm_L: -70, UpperArm_R: -35, Forearm_R: -60, Spine: 34, Head: -26, rootY: 7 };
 const sneakB: Pose = { Thigh_L: -30, Shin_L: 85, Thigh_R: -5, Shin_R: 85, UpperArm_L: -25, Forearm_L: -70, UpperArm_R: -30, Forearm_R: -60, Spine: 34, Head: -26, rootY: 6 };
-const climbA: Pose = { UpperArm_L: -165, Forearm_L: -20, UpperArm_R: -110, Forearm_R: -40, Thigh_L: -60, Shin_L: 70, Thigh_R: -20, Shin_R: 60, Spine: -4 };
 
 export const CLIPS: Record<string, Clip> = {
   idle: clip('idle', 1.8, true, [
@@ -83,12 +82,6 @@ export const CLIPS: Record<string, Clip> = {
     [0, { UpperArm_L: -125, Forearm_L: -25, UpperArm_R: -60, Forearm_R: -60, Thigh_L: -50, Shin_L: 75, Foot_L: -30, Thigh_R: 0, Shin_R: 30, Spine: -6, Head: 6 }],
     [1, { UpperArm_L: -128, Forearm_L: -25, UpperArm_R: -62, Forearm_R: -60, Thigh_L: -50, Shin_L: 75, Foot_L: -30, Thigh_R: 0, Shin_R: 30, Spine: -6, Head: 6 }],
   ]),
-  wallCling: clip('wallCling', 1.4, true, [
-    [0, { UpperArm_L: -160, Forearm_L: -15, UpperArm_R: -90, Forearm_R: -50, Thigh_L: -65, Shin_L: 85, Foot_L: -30, Thigh_R: -30, Shin_R: 70, Foot_R: -20, Spine: -2 }],
-    [0.5, { UpperArm_L: -160, Forearm_L: -15, UpperArm_R: -92, Forearm_R: -52, Thigh_L: -65, Shin_L: 85, Foot_L: -30, Thigh_R: -30, Shin_R: 70, Foot_R: -20, Spine: -2, rootY: 1 }],
-    [1, { UpperArm_L: -160, Forearm_L: -15, UpperArm_R: -90, Forearm_R: -50, Thigh_L: -65, Shin_L: 85, Foot_L: -30, Thigh_R: -30, Shin_R: 70, Foot_R: -20, Spine: -2 }],
-  ]),
-  wallClimb: clip('wallClimb', 0.5, true, [[0, climbA], [0.5, mirror(climbA)], [1, climbA]]),
   ceilingHang: clip('ceilingHang', 1.2, true, [
     [0, { UpperArm_L: -178, Forearm_L: 0, UpperArm_R: -178, Forearm_R: 0, Thigh_L: -20, Shin_L: 40, Thigh_R: 10, Shin_R: 50, Spine: 0, Head: -10 }],
     [0.5, { UpperArm_L: -176, Forearm_L: 0, UpperArm_R: -176, Forearm_R: 0, Thigh_L: -10, Shin_L: 45, Thigh_R: 15, Shin_R: 55, Spine: 2, Head: -10 }],
@@ -99,17 +92,46 @@ export const CLIPS: Record<string, Clip> = {
     [0.5, { UpperArm_L: -185, Forearm_L: 5, UpperArm_R: -170, Forearm_R: -10, Thigh_L: 25, Shin_L: 40, Thigh_R: -35, Shin_R: 30, Head: -10 }],
     [1, { UpperArm_L: -170, Forearm_L: -10, UpperArm_R: -185, Forearm_R: 5, Thigh_L: -35, Shin_L: 30, Thigh_R: 25, Shin_R: 40, Head: -10 }],
   ]),
-  swing: clip('swing', 1, true, [
-    [0, { UpperArm_L: -170, Forearm_L: -5, UpperArm_R: -100, Forearm_R: -40, Thigh_L: -25, Shin_L: 35, Thigh_R: -5, Shin_R: 45, Spine: -3, Head: 4 }],
-    [1, { UpperArm_L: -170, Forearm_L: -5, UpperArm_R: -100, Forearm_R: -40, Thigh_L: -25, Shin_L: 35, Thigh_R: -5, Shin_R: 45, Spine: -3, Head: 4 }],
+  skid: clip('skid', 0.2, true, [
+    [0, { Spine: -16, Head: 8, Thigh_L: 25, Shin_L: 20, Foot_L: -20, Thigh_R: -45, Shin_R: 85, Foot_R: -20, UpperArm_L: -55, Forearm_L: -30, UpperArm_R: -35, Forearm_R: -40, rootY: 5 }],
+    [1, { Spine: -18, Head: 8, Thigh_L: 28, Shin_L: 20, Foot_L: -20, Thigh_R: -45, Shin_R: 88, Foot_R: -20, UpperArm_L: -60, Forearm_L: -30, UpperArm_R: -38, Forearm_R: -40, rootY: 6 }],
   ]),
-  wireDash: clip('wireDash', 0.2, true, [
-    [0, { UpperArm_L: -160, Forearm_L: 0, UpperArm_R: 40, Forearm_R: -20, Thigh_L: 10, Shin_L: 20, Thigh_R: 25, Shin_R: 35, Spine: 0, Head: 0 }],
-    [1, { UpperArm_L: -160, Forearm_L: 0, UpperArm_R: 45, Forearm_R: -20, Thigh_L: 12, Shin_L: 25, Thigh_R: 22, Shin_R: 30, Spine: 0, Head: 0 }],
+  turn: clip('turn', 0.1, false, [
+    [0, { Spine: -10, Thigh_L: 20, Shin_L: 30, Thigh_R: -30, Shin_R: 60, UpperArm_L: -40, UpperArm_R: 30, rootY: 4 }],
+    [1, { Spine: 10, Thigh_L: -25, Shin_L: 40, Thigh_R: 20, Shin_R: 50, UpperArm_L: 20, UpperArm_R: -30, rootY: 1 }],
   ]),
-  threadJump: clip('threadJump', 0.25, false, [
-    [0, { Thigh_L: -10, Shin_L: 10, Thigh_R: 5, Shin_R: 10, UpperArm_L: -170, UpperArm_R: -160, Spine: -2, rootY: 0 }],
-    [1, { Thigh_L: -20, Shin_L: 30, Foot_L: 30, Thigh_R: 10, Shin_R: 25, Foot_R: 30, UpperArm_L: -175, UpperArm_R: -165, Spine: -4 }],
+  jumpStart: clip('jumpStart', 0.07, false, [
+    [0, { Thigh_L: -60, Shin_L: 100, Foot_L: -30, Thigh_R: -40, Shin_R: 95, Foot_R: -40, Spine: 20, Head: -10, UpperArm_L: 30, UpperArm_R: 40, rootY: 8 }],
+    [1, { Thigh_L: -30, Shin_L: 20, Foot_L: 20, Thigh_R: 10, Shin_R: 15, Foot_R: 25, Spine: 4, UpperArm_L: -90, UpperArm_R: 20, rootY: -2 }],
+  ]),
+  apex: clip('apex', 0.3, true, [
+    [0, { Thigh_L: -70, Shin_L: 95, Foot_L: 20, Thigh_R: -10, Shin_R: 80, Foot_R: 25, UpperArm_L: -100, Forearm_L: -40, UpperArm_R: -20, Forearm_R: -50, Spine: 10, Head: -4 }],
+    [1, { Thigh_L: -72, Shin_L: 98, Foot_L: 20, Thigh_R: -12, Shin_R: 82, Foot_R: 25, UpperArm_L: -104, Forearm_L: -40, UpperArm_R: -22, Forearm_R: -50, Spine: 10, Head: -4 }],
+  ]),
+  dashJump: clip('dashJump', 0.3, true, [
+    [0, { Spine: 30, Head: -20, Thigh_L: -85, Shin_L: 90, Foot_L: 10, Thigh_R: 45, Shin_R: 70, Foot_R: 30, UpperArm_L: 65, Forearm_L: -30, UpperArm_R: 55, Forearm_R: -40, body: 6 }],
+    [1, { Spine: 30, Head: -20, Thigh_L: -88, Shin_L: 92, Foot_L: 10, Thigh_R: 48, Shin_R: 72, Foot_R: 30, UpperArm_L: 70, Forearm_L: -30, UpperArm_R: 58, Forearm_R: -40, body: 6 }],
+  ]),
+  wallKick: clip('wallKick', 0.13, false, [
+    [0, { Thigh_L: -80, Shin_L: 100, Foot_L: -20, Thigh_R: 30, Shin_R: 20, Foot_R: 10, Spine: -14, Head: 10, UpperArm_L: -150, Forearm_L: -10, UpperArm_R: 50, Forearm_R: -30, body: -10 }],
+    [1, { Thigh_L: -50, Shin_L: 60, Foot_L: 10, Thigh_R: 10, Shin_R: 40, Foot_R: 20, Spine: 6, Head: -4, UpperArm_L: -130, Forearm_L: -20, UpperArm_R: 20, Forearm_R: -30 }],
+  ]),
+  wireFire: clip('wireFire', 0.05, false, [
+    [0, { Spine: 4, UpperArm_R: -60, Forearm_R: -60, UpperArm_L: 30, Thigh_L: -40, Shin_L: 60, Thigh_R: 10, Shin_R: 50 }],
+    [1, { Spine: 8, UpperArm_R: -95, Forearm_R: 0, UpperArm_L: 40, Forearm_L: -40, Thigh_L: -40, Shin_L: 60, Thigh_R: 10, Shin_R: 50 }],
+  ]),
+  wire: clip('wire', 0.2, true, [
+    [0, { UpperArm_R: -160, Forearm_R: 0, UpperArm_L: 40, Forearm_L: -20, Thigh_L: 10, Shin_L: 20, Thigh_R: 25, Shin_R: 35, Spine: 0, Head: 0 }],
+    [1, { UpperArm_R: -160, Forearm_R: 0, UpperArm_L: 45, Forearm_L: -20, Thigh_L: 12, Shin_L: 25, Thigh_R: 22, Shin_R: 30, Spine: 0, Head: 0 }],
+  ]),
+  wireArrive: clip('wireArrive', 0.15, false, [
+    [0, { Thigh_L: -80, Shin_L: 110, Foot_L: -20, Thigh_R: -50, Shin_R: 100, Foot_R: -30, Spine: 24, Head: -14, UpperArm_R: -120, Forearm_R: -20, UpperArm_L: -40, rootY: 6 }],
+    [1, { Thigh_L: -30, Shin_L: 40, Thigh_R: -10, Shin_R: 40, Spine: 8, UpperArm_R: -40, Forearm_R: -30, UpperArm_L: 10, rootY: 2 }],
+  ]),
+  wireSpin: clip('wireSpin', 0.25, true, [
+    [0, { Thigh_L: -70, Shin_L: 100, Thigh_R: -60, Shin_R: 100, Spine: 20, Head: -10, UpperArm_R: -90, Forearm_R: 0, UpperArm_L: -90, Forearm_L: 0, body: 0 }],
+    [0.5, { Thigh_L: -75, Shin_L: 105, Thigh_R: -55, Shin_R: 95, Spine: 22, Head: -10, UpperArm_R: -90, Forearm_R: 0, UpperArm_L: -90, Forearm_L: 0, body: 180 }],
+    [1, { Thigh_L: -70, Shin_L: 100, Thigh_R: -60, Shin_R: 100, Spine: 20, Head: -10, UpperArm_R: -90, Forearm_R: 0, UpperArm_L: -90, Forearm_L: 0, body: 360 }],
   ]),
   hurt: clip('hurt', 0.3, false, [
     [0, { Spine: -28, Head: -25, UpperArm_L: 60, Forearm_L: -30, UpperArm_R: -50, Forearm_R: -40, Thigh_L: -30, Shin_L: 40, Thigh_R: 20, Shin_R: 30 }],
@@ -151,10 +173,6 @@ export const CLIPS: Record<string, Clip> = {
     [0.3, { Spine: 38, Head: -20, UpperArm_R: -95, Forearm_R: 0, UpperArm_L: 70, Forearm_L: -20 }],
     [1, { Spine: 30, Head: -15, UpperArm_R: -95, Forearm_R: -5, UpperArm_L: 60, Forearm_L: -20 }],
   ]),
-  wireSlash: clip('wireSlash', 1, false, [
-    [0, { UpperArm_R: -170, Forearm_R: 0, body: 0 }],
-    [1, { UpperArm_R: -90, Forearm_R: 0, body: 360 }],
-  ]),
   charge: clip('charge', 0.4, true, [
     [0, { Spine: -8, UpperArm_R: 135, Forearm_R: -50, UpperArm_L: -70, Forearm_L: -60 }],
     [0.5, { Spine: -10, UpperArm_R: 140, Forearm_R: -55, UpperArm_L: -72, Forearm_L: -62 }],
@@ -180,13 +198,35 @@ export const CLIPS: Record<string, Clip> = {
     [0.3, { UpperArm_R: -95, Forearm_R: 0 }],
     [1, { UpperArm_R: -90, Forearm_R: -10 }],
   ]),
-  guard: clip('guard', 1, true, [
-    [0, { Spine: -6, Head: 6, UpperArm_L: -85, Forearm_L: -70, UpperArm_R: -60, Forearm_R: -80 }],
-    [1, { Spine: -6, Head: 6, UpperArm_L: -85, Forearm_L: -70, UpperArm_R: -60, Forearm_R: -80 }],
+  chargeFull: clip('chargeFull', 0.33, true, [
+    [0, { Spine: -10, UpperArm_R: 145, Forearm_R: -45, UpperArm_L: -80, Forearm_L: -50 }],
+    [0.5, { Spine: -12, UpperArm_R: 150, Forearm_R: -50, UpperArm_L: -84, Forearm_L: -54 }],
+    [1, { Spine: -10, UpperArm_R: 145, Forearm_R: -45, UpperArm_L: -80, Forearm_L: -50 }],
   ]),
-  parry: clip('parry', 1, false, [
-    [0, { Spine: 10, UpperArm_L: -100, Forearm_L: -10, UpperArm_R: -40, Forearm_R: -60 }],
-    [1, { Spine: 4, UpperArm_L: -90, Forearm_L: -50, UpperArm_R: -50, Forearm_R: -70 }],
+  whip2: clip('whip2', 1, false, [
+    [0, { Spine: 10, UpperArm_R: 40, Forearm_R: -60 }],
+    [0.35, { Spine: -10, Head: 6, UpperArm_R: -160, Forearm_R: 0 }],
+    [1, { Spine: -6, UpperArm_R: -150, Forearm_R: -20 }],
+  ]),
+  whipSpin: clip('whipSpin', 1, false, [
+    [0, { Spine: 0, UpperArm_R: -90, Forearm_R: 0, UpperArm_L: 40, body: 0 }],
+    [0.5, { Spine: 6, UpperArm_R: -90, Forearm_R: 0, UpperArm_L: 40, body: 360 }],
+    [1, { Spine: 4, UpperArm_R: -80, Forearm_R: -10, UpperArm_L: 40, body: 720 }],
+  ]),
+  spearAir: clip('spearAir', 1, false, [
+    [0, { Spine: 0, UpperArm_R: 20, Forearm_R: -110, UpperArm_L: 10, Forearm_L: -100 }],
+    [0.3, { Spine: 24, Head: -12, UpperArm_R: -55, Forearm_R: 0, UpperArm_L: -45, Forearm_L: -5 }],
+    [1, { Spine: 20, Head: -10, UpperArm_R: -50, Forearm_R: -10, UpperArm_L: -40, Forearm_L: -10 }],
+  ]),
+  spearCharge: clip('spearCharge', 1, false, [
+    [0, { Spine: -6, UpperArm_R: 60, Forearm_R: -110, UpperArm_L: 40, Forearm_L: -100 }],
+    [0.15, { Spine: 34, Head: -18, UpperArm_R: -88, Forearm_R: 0, UpperArm_L: -80, Forearm_L: 0 }],
+    [1, { Spine: 30, Head: -16, UpperArm_R: -85, Forearm_R: -5, UpperArm_L: -78, Forearm_L: -5 }],
+  ]),
+  bindCharge: clip('bindCharge', 1, false, [
+    [0, { Spine: 14, UpperArm_L: 30, Forearm_L: -100, UpperArm_R: 30, Forearm_R: -100 }],
+    [0.3, { Spine: -14, Head: 8, UpperArm_L: -150, Forearm_L: 0, UpperArm_R: -150, Forearm_R: 0 }],
+    [1, { Spine: -8, Head: 4, UpperArm_L: -120, Forearm_L: -20, UpperArm_R: -120, Forearm_R: -20 }],
   ]),
   bind: clip('bind', 1, false, [
     [0, { Spine: 6, UpperArm_L: -90, Forearm_L: -10, UpperArm_R: -110, Forearm_R: -10 }],

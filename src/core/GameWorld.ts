@@ -17,12 +17,26 @@ import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
 
+/** Test switches (debug panel, spec 20.4). */
 export interface WorldFlags {
   god: boolean;
+  infiniteHp: boolean;
   infiniteMp: boolean;
+  noWireCooldown: boolean;
+  infiniteAirDash: boolean;
+  aiStop: boolean;
+  /** Attack hitboxes + enemy hurtboxes. */
   showHitboxes: boolean;
+  /** Physics colliders (player / enemies / terrain outlines). */
+  showColliders: boolean;
+  showBones: boolean;
   showVision: boolean;
 }
+
+export const DEFAULT_FLAGS: WorldFlags = {
+  god: false, infiniteHp: false, infiniteMp: false, noWireCooldown: false, infiniteAirDash: false, aiStop: false,
+  showHitboxes: false, showColliders: false, showBones: false, showVision: false,
+};
 
 /**
  * The whole simulation. Contains no DOM / Canvas code so it can run in tests
@@ -44,11 +58,14 @@ export class GameWorld {
   hazards: GravityWell[] = [];
   /** Deaths / respawns (tests + debug). */
   deaths = 0;
-  flags: WorldFlags = { god: false, infiniteMp: false, showHitboxes: false, showVision: false };
+  flags: WorldFlags = { ...DEFAULT_FLAGS };
+  /** Game speed multiplier for the browser loop (debug). The simulation step itself stays fixed. */
+  timeScale = 1;
+  /** Last input given to update() (read-only use by renderers). */
+  lastInput: InputState = InputState.EMPTY;
+  private afterImageTimer = 0;
   checkpoint: { x: number; y: number };
   zone: Zone;
-  /** Last mouse position in world space (unshaken camera). */
-  aim = { x: 0, y: 0 };
 
   constructor(public tuning: Tuning = createTuning(), stage?: StageData) {
     this.stage = stage ?? buildTestStage();
@@ -57,7 +74,7 @@ export class GameWorld {
     this.zone = this.stage.zones[0];
     this.checkpoint = { ...this.zone.spawn };
     this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
-    this.thread = new ThreadController(this.player, this.collision, this.tuning, this.movement, this.fx, () => this.aim);
+    this.thread = new ThreadController(this);
     this.combat = new CombatController(this);
     this.combatSys = new CombatSystem(this);
     this.enemyMgr = new EnemyManager(this);
@@ -75,7 +92,7 @@ export class GameWorld {
 
   /** Respawn player at the current checkpoint. */
   respawn(): void {
-    this.thread?.release(false);
+    if (this.thread) { this.thread.abort('state'); this.thread.reset(); }
     this.combat?.cancel();
     this.combatSys?.clear();
     this.skills?.reset();
@@ -102,39 +119,68 @@ export class GameWorld {
 
   /** Handle debug/system actions that also work while paused. */
   handleSystemInput(input: InputState): void {
-    if (input.pressed('respawn')) this.respawn();
-    if (input.pressed('resetEnemies')) this.resetEnemies();
-    if (input.pressed('god')) this.flags.god = !this.flags.god;
-    if (input.pressed('infMp')) this.flags.infiniteMp = !this.flags.infiniteMp;
+    if (input.pressed('debugRespawn')) this.respawn();
+    if (input.pressed('debugResetEnemies')) this.resetEnemies();
+    if (input.pressed('debugGod')) this.flags.god = !this.flags.god;
   }
 
   /** One fixed 60Hz step. */
   update(input: InputState = InputState.EMPTY): void {
+    this.lastInput = input;
     this.handleSystemInput(input);
     const p = this.player;
     p.prevX = p.box.x;
     p.prevY = p.box.y;
-    this.aim = this.camera.screenToWorld(input.mouse.x, input.mouse.y);
-    if (!this.time.tick()) return; // hitstop: gameplay frozen, input edges are dropped intentionally
+    if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
+    this.applyFlags();
     this.thread.preUpdate(input);
     updateHazards(this);
     this.movement.update(input);
     this.combat.update(input);
     this.skills.update(input);
-    this.enemyMgr.update();
+    this.enemyMgr.update(this.flags.aiStop);
     this.combatSys.updateProjectiles();
     this.updatePlayerStatus();
     this.spawnAfterImages();
     this.updateZone();
     if (p.box.y > this.stage.killY) this.respawn();
     this.fx.update(FIXED_DT);
-    this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.attached);
+    this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'airDash');
+  }
+
+  /**
+   * Presses that arrive during a hitstop must not be lost: they are kept in the
+   * same buffers the layers use (jump / dash / attack / wire).
+   */
+  private bufferDuringHitstop(input: InputState): void {
+    const p = this.player;
+    if (input.pressed('jump')) p.jumpBuffer = Math.max(p.jumpBuffer, 7);
+    if (input.pressed('dash')) p.dashBuffer = Math.max(p.dashBuffer, 6);
+    if (input.pressed('attack')) {
+      this.combat.attackBuffer = 8;
+      this.combat.charging = true;
+      this.combat.chargeFrames = 0;
+    }
+    if (this.combat.charging && !input.held('attack')) {
+      if (this.combat.chargeFrames >= this.combat.chargeMax) this.combat.chargeRelease = 10;
+      this.combat.charging = false;
+      this.combat.chargeFrames = 0;
+    }
+    if (input.pressed('wire')) this.thread.bufferPress();
+    if (input.pressed('prevWeapon')) this.combat.switchWeapon(-1);
+    if (input.pressed('nextWeapon')) this.combat.switchWeapon(1);
+  }
+
+  private applyFlags(): void {
+    this.movement.flags.infiniteAirDash = this.flags.infiniteAirDash;
+    this.thread.noCooldown = this.flags.noWireCooldown;
   }
 
   private updatePlayerStatus(): void {
     const p = this.player, t = this.tuning;
     if (p.invuln > 0) p.invuln--;
-    if (this.flags.infiniteMp) p.mp = t.maxMp;
+    if (this.flags.infiniteHp && !p.dead) p.hp = t.maxHp;
+    if (this.flags.infiniteMp || !t.mpEnabled) p.mp = t.maxMp;
     else if (!p.dead) p.mp = Math.min(t.maxMp, p.mp + t.mpRegen / 60);
     if (p.hp > t.maxHp) p.hp = t.maxHp;
     if (p.dead) {
@@ -151,7 +197,7 @@ export class GameWorld {
   restartBoss(): void {
     this.enemyMgr.reset(true);
     this.hazards = [];
-    this.teleport('G');
+    this.teleport('H');
   }
 
   inBossArena(): boolean {
@@ -159,13 +205,22 @@ export class GameWorld {
     return this.player.cx >= a.x0 && this.player.cx <= a.x1;
   }
 
-  private spawnAfterImages(): void {
+  /** True in the states that leave afterimages (spec 9.4). */
+  leavesAfterImages(): boolean {
     const p = this.player;
-    const fast = p.move === 'dash' || p.move === 'airDash' || p.move === 'wireDash'
-      || (p.move === 'swing' && p.vel.length() > 380);
-    if (fast && this.time.frame % 3 === 0) {
-      this.fx.afterImages.push({ x: p.cx, y: p.feetY, facing: p.facing, life: 0.15, pose: null, color: '#ff4fa8' });
-    }
+    return p.move === 'dash' || p.move === 'airDash' || (p.dashJump && !p.grounded)
+      || this.thread.phase === 'travel' || this.thread.phase === 'chase';
+  }
+
+  private spawnAfterImages(): void {
+    const p = this.player, t = this.tuning, fx = this.fx;
+    if (!this.leavesAfterImages() || t.afterImageMax <= 0) { this.afterImageTimer = 0; return; }
+    this.afterImageTimer -= FIXED_DT;
+    if (this.afterImageTimer > 0) return;
+    this.afterImageTimer += Math.max(FIXED_DT, t.afterImageInterval);
+    if (this.afterImageTimer < 0) this.afterImageTimer = 0;
+    fx.afterImages.push({ x: p.cx, y: p.feetY, facing: p.facing, life: t.afterImageLife, maxLife: t.afterImageLife, pose: null, color: '#ff4fa8' });
+    while (fx.afterImages.length > t.afterImageMax) fx.afterImages.shift();
   }
 
   private updateZone(): void {

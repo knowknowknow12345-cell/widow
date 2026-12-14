@@ -3,20 +3,53 @@ import { FIXED_DT } from '../core/GameTime';
 import { approach } from '../math/Vector2';
 import type { Enemy } from './Enemy';
 
-/** Gravity well hazard created by the boss. Pulls the player (also while swinging / on a wire). */
+/** Gravity well hazard created by the boss (AoE pull, phase 2). */
 export interface GravityWell { x: number; y: number; r: number; strength: number; life: number; maxLife: number; tick: number }
 
+/**
+ * Temporary boss pattern table (frames @60Hz). Every attack has a visible
+ * windup (telegraph) and a recovery window during which the boss is
+ * vulnerable (`e.vulnerable`). No pattern needs guard or parry: each one is
+ * avoidable by moving, jumping, dashing or the wire.
+ *  - slam     : melee ground slam in front/around (jump or back off)
+ *  - orbs     : ranged spread of slow orbs (dash through gaps / jump)
+ *  - rush     : dash across the arena (jump over / wire away)
+ *  - airSlam  : rises, tracks, slams down with a shockwave (move out)
+ *  - nova     : AoE ground ring expanding both ways (jump over the ring)
+ *  - well     : AoE gravity well (phase 2, pull; leave the radius)
+ */
 export const BOSS_ATTACKS = {
-  gSlam: { windup: 36, active: 8, recovery: 50, damage: 18 },
+  slam: { windup: 32, active: 8, recovery: 46, damage: 18 },
   orbs: { windup: 30, active: 1, recovery: 40, damage: 10 },
-  well: { windup: 40, active: 1, recovery: 30, damage: 5 },
+  rush: { windup: 34, active: 34, recovery: 52, damage: 16 },
   airSlam: { windup: 50, active: 40, recovery: 60, damage: 20 },
+  nova: { windup: 36, active: 40, recovery: 44, damage: 14 },
+  well: { windup: 40, active: 1, recovery: 30, damage: 5 },
 } as const;
 export type BossAttackId = keyof typeof BOSS_ATTACKS;
+export const BOSS_PATTERN_IDS = Object.keys(BOSS_ATTACKS) as BossAttackId[];
+
+/** Nova ring max radius (px). */
+export const NOVA_RADIUS = 220;
+const RUSH_SPEED = 520;
 
 function start(e: Enemy, id: BossAttackId, w: GameWorld): void {
   const a = BOSS_ATTACKS[id];
   e.attack = { id, frame: 0, windup: a.windup, active: a.active, recovery: a.recovery, hitDone: new Set(), dir: e.facing, tx: w.player.cx, ty: w.player.cy };
+}
+
+/** Long-range rotation (deterministic → reproducible tests). Phase 2 adds the gravity well. */
+const ROTATION: BossAttackId[] = ['orbs', 'rush', 'nova', 'airSlam', 'orbs', 'nova', 'rush', 'airSlam'];
+const ROTATION_P2: BossAttackId[] = ['orbs', 'rush', 'well', 'nova', 'airSlam', 'rush', 'orbs', 'nova', 'well', 'airSlam'];
+
+/** Pattern choice: melee/AoE when the player is close, otherwise the rotation. */
+function choose(e: Enemy, w: GameWorld, dist: number): BossAttackId {
+  e.patternIndex++;
+  if (dist < 70) return e.patternIndex % 3 === 0 ? 'nova' : 'slam';
+  const list = e.phase === 2 ? ROTATION_P2 : ROTATION;
+  let id = list[e.patternIndex % list.length];
+  if (id === 'well' && w.hazards.length >= 1) id = 'orbs';
+  return id;
 }
 
 /** Temporary boss: gravity mage. Telegraphs every attack and leaves an opening afterwards. */
@@ -51,13 +84,8 @@ export function updateBoss(e: Enemy, w: GameWorld): void {
     else if (dist < want - 50) e.vel.x = approach(e.vel.x, -Math.sign(dx) * speed * 0.7, 600 * FIXED_DT);
     else e.vel.x = approach(e.vel.x, 0, 600 * FIXED_DT);
     if (e.cooldown <= 0 && !p.dead) {
-      let id: BossAttackId;
-      const roll = (e.aiTimer * 7919) % 100;
-      if (dist < 80) id = 'gSlam';
-      else if (roll < 35) id = 'orbs';
-      else if (roll < 65) id = 'well';
-      else id = 'airSlam';
-      if (id === 'well' && w.hazards.length >= (e.phase === 2 ? 2 : 1)) id = 'orbs';
+      const id = choose(e, w, dist);
+      e.lastPattern = id;
       start(e, id, w);
     }
   }
@@ -67,6 +95,12 @@ export function updateBoss(e: Enemy, w: GameWorld): void {
   if (e.box.x > maxX) { e.box.x = maxX; e.vel.x = Math.min(0, e.vel.x); }
 }
 
+/** Force a pattern (tests / debug). */
+export function forceBossPattern(e: Enemy, w: GameWorld, id: BossAttackId): void {
+  if (e.phase === 0) e.phase = 1;
+  start(e, id, w);
+}
+
 function processBossAttack(e: Enemy, w: GameWorld): void {
   const a = e.attack!, p = w.player;
   a.frame++;
@@ -74,10 +108,11 @@ function processBossAttack(e: Enemy, w: GameWorld): void {
   const def = BOSS_ATTACKS[id];
   const activeStart = a.windup, activeEnd = a.windup + a.active;
   const inRecovery = a.frame >= activeEnd;
-  if (!inRecovery && id !== 'airSlam') e.vel.x = approach(e.vel.x, 0, 900 * FIXED_DT);
+  const arena = w.stage.bossArena;
+  if (!inRecovery && id !== 'airSlam' && id !== 'rush') e.vel.x = approach(e.vel.x, 0, 900 * FIXED_DT);
 
   switch (id) {
-    case 'gSlam':
+    case 'slam':
       if (a.frame === activeStart) { w.camera.shake(4 * w.tuning.shakeScale, 14); w.fx.ring(e.cx, e.feetY - 10, 60, 0.3, '#b49bff'); }
       break;
     case 'orbs':
@@ -85,19 +120,38 @@ function processBossAttack(e: Enemy, w: GameWorld): void {
         const n = e.phase === 2 ? 5 : 3;
         const base = Math.atan2(p.cy - (e.box.y + 20), p.cx - e.cx);
         for (let i = 0; i < n; i++) {
-          const ang = base + (i - (n - 1) / 2) * 0.28;
-          w.combatSys.spawnEnemyProjectile(e, 'gravityOrb', e.cx, e.box.y + 20, Math.cos(ang) * 190, Math.sin(ang) * 190, def.damage, 6, 3);
+          const ang = base + (i - (n - 1) / 2) * 0.3;
+          w.combatSys.spawnEnemyProjectile(e, 'orb', e.cx, e.box.y + 20, Math.cos(ang) * 190, Math.sin(ang) * 190, def.damage, 6, 3);
         }
       }
       break;
+    case 'rush':
+      if (a.frame < activeStart) {
+        e.vel.x = approach(e.vel.x, 0, 1200 * FIXED_DT);
+        a.dir = p.cx > e.cx ? 1 : -1; // locks at the end of the windup
+        e.facing = a.dir > 0 ? 1 : -1;
+      } else if (a.frame < activeEnd) {
+        e.vel.x = a.dir * RUSH_SPEED * (e.phase === 2 ? 1.1 : 1);
+        if ((a.dir > 0 && e.box.x + e.box.w >= arena.x1 - 10) || (a.dir < 0 && e.box.x <= arena.x0 + 10)) {
+          a.frame = activeEnd; // hit the arena wall: stop early
+          w.camera.shake(3 * w.tuning.shakeScale, 10);
+          w.fx.dust(e.cx, e.feetY, -a.dir, 6);
+        }
+      } else {
+        e.vel.x = approach(e.vel.x, 0, 1600 * FIXED_DT);
+      }
+      break;
+    case 'nova':
+      if (a.frame === activeStart) { w.camera.shake(3 * w.tuning.shakeScale, 10); a.tx = e.cx; }
+      break;
     case 'well':
       if (a.frame === activeStart) {
-        const life = e.phase === 2 ? 5 : 4;
-        w.hazards.push({ x: a.tx!, y: Math.min(a.ty!, w.stage.bossArena ? a.ty! : a.ty!), r: 120, strength: 950, life, maxLife: life, tick: 0 });
+        const life = 4;
+        w.hazards.push({ x: a.tx!, y: Math.min(a.ty!, arena.floorY - 24), r: 110, strength: 900, life, maxLife: life, tick: 0 });
       }
       break;
     case 'airSlam': {
-      const groundY = 50 * 16;
+      const groundY = arena.floorY;
       if (a.frame < activeStart) { // rise and track the player
         e.floating = true;
         const targetY = groundY - 170 - e.box.h;
@@ -121,13 +175,12 @@ function processBossAttack(e: Enemy, w: GameWorld): void {
       break;
     }
   }
-  // damage
+  // damage (one hit per attack)
   if (a.frame >= activeStart && a.frame < activeEnd && !a.hitDone.has(1)) {
     for (const r of bossHitRects(e, w)) {
       const pb = p.box;
       if (r.x < pb.x + pb.w && r.x + r.w > pb.x && r.y < pb.y + pb.h && r.y + r.h > pb.y) {
-        a.hitDone.add(1);
-        w.combatSys.hurtPlayer(def.damage, e.cx, { parryable: id === 'gSlam', attacker: e, knockbackX: 240, knockbackY: -220 });
+        if (w.combatSys.hurtPlayer(def.damage, e.cx, { attacker: e, knockbackX: 240, knockbackY: -220 }) === 'hit') a.hitDone.add(1);
       }
     }
   }
@@ -139,10 +192,16 @@ function processBossAttack(e: Enemy, w: GameWorld): void {
   }
 }
 
-export function bossHitRects(e: Enemy, _w: GameWorld): { x: number; y: number; w: number; h: number }[] {
+export function bossHitRects(e: Enemy, w: GameWorld): { x: number; y: number; w: number; h: number }[] {
   const a = e.attack;
   if (!a || a.frame < a.windup || a.frame >= a.windup + a.active) return [];
-  if (a.id === 'gSlam') return [{ x: e.cx - 56, y: e.feetY - 46, w: 112, h: 46 }];
+  if (a.id === 'slam') return [{ x: e.cx - 56, y: e.feetY - 46, w: 112, h: 46 }];
+  if (a.id === 'rush') return [{ x: e.box.x - 4, y: e.box.y + 8, w: e.box.w + 8, h: e.box.h - 8 }];
+  if (a.id === 'nova') {
+    const k = (a.frame - a.windup + 1) / a.active;
+    const r = NOVA_RADIUS * k, cx = a.tx ?? e.cx, y = w.stage.bossArena.floorY - 16;
+    return [{ x: cx - r - 6, y, w: 12, h: 16 }, { x: cx + r - 6, y, w: 12, h: 16 }];
+  }
   if (a.id === 'airSlam') {
     if (a.ty === -1) return [{ x: e.cx - 70, y: e.feetY - 22, w: 140, h: 22 }];
     return [{ x: e.box.x, y: e.box.y, w: e.box.w, h: e.box.h }];
@@ -162,7 +221,7 @@ export function updateHazards(w: GameWorld): void {
       const k = h.strength * (1 - d / h.r) + 120;
       p.extForce.x += (dx / d) * k;
       p.extForce.y += (dy / d) * k;
-      if (d < 20 && h.tick % 30 === 0) w.combatSys.hurtPlayer(BOSS_ATTACKS.well.damage, h.x, { unblockable: true, knockbackX: 60, knockbackY: -60 });
+      if (d < 20 && h.tick % 30 === 0) w.combatSys.hurtPlayer(BOSS_ATTACKS.well.damage, h.x, { knockbackX: 60, knockbackY: -60 });
     }
   }
   w.hazards = w.hazards.filter((h) => h.life > 0);

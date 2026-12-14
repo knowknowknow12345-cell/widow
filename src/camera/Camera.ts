@@ -6,7 +6,7 @@ export const VIEW_H = 360;
 
 /**
  * World camera. `x,y` is the unshaken top-left in world space and is what
- * gameplay (mouse aim) uses. Shake is a separate render-only offset so it can
+ * gameplay uses. Shake is a separate render-only offset so it can
  * never affect aiming or collision.
  */
 export class Camera {
@@ -47,7 +47,7 @@ export class Camera {
   /**
    * @param tx,ty target (player centre)
    * @param vx,vy target velocity (look ahead)
-   * @param fastMove true during swing / wire dash: tighter tracking
+   * @param fastMove true during wire / dash / air dash: tighter tracking
    */
   update(tx: number, ty: number, vx: number, vy: number, t: Tuning, dt: number, fastMove: boolean): void {
     // dead zone around the focus point

@@ -2,28 +2,24 @@ import type { InputState } from '../core/Actions';
 import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
 import type { Interactable } from '../stages/StageData';
-import { lineOfSight, raycast } from '../physics/Raycast';
+import { lineOfSight } from '../physics/Raycast';
 import { makeNoise } from '../enemies/EnemyAI';
 
-export interface ThreadTrap { id: number; x: number; y: number; w: number; h: number; armed: boolean; age: number }
-
-let TRAP_ID = 1;
-export const MAX_TRAPS = 3;
 const ASSASSINATE_FRAMES = 32;
 const ASSASSINATE_HIT = 16;
+/** A boss cannot be bound again for this long after a bind ends (never permanently disabled). */
+export const BOSS_BIND_IMMUNITY = 4;
 
 /**
- * Thread utility skills: bind (R), assassination / interact (F), traps (T),
- * thread sense (G). Separate from the sword so they work in any move state.
+ * Stealth and binding helpers.
+ * - Assassination and the lure use the TEST-ONLY key F (the final control is not decided).
+ * - Binding is applied by the "실 구속" weapon (combat), through applyBind().
  */
 export class ThreadSkills {
-  traps: ThreadTrap[] = [];
   /** Enemy that F would assassinate right now (for the on-screen prompt). */
   assassinTarget: Enemy | null = null;
   nearLure: Interactable | null = null;
   assassination: { target: Enemy; frame: number; fromCeiling: boolean } | null = null;
-  bindLine: { target: Enemy; frames: number } | null = null;
-  senseFrames = 0;
   lureCooldown = 0;
   /** stats for tests */
   assassinations = 0;
@@ -31,51 +27,34 @@ export class ThreadSkills {
   constructor(private w: GameWorld) {}
 
   reset(): void {
-    this.traps = [];
     this.assassination = null;
-    this.bindLine = null;
     this.assassinTarget = null;
   }
 
   update(input: InputState): void {
     const w = this.w, p = w.player;
-    if (this.senseFrames > 0) this.senseFrames--;
     if (this.lureCooldown > 0) this.lureCooldown--;
-    if (this.bindLine && --this.bindLine.frames <= 0) this.bindLine = null;
-    this.updateTraps();
-
     if (this.assassination) { this.stepAssassination(); return; }
     if (p.dead || p.move === 'hurt') { this.assassinTarget = null; return; }
 
     this.assassinTarget = this.findAssassinTarget();
     this.nearLure = w.stage.interactables.find((i) => Math.abs(i.x - p.cx) < 28 && Math.abs(i.y - p.feetY) < 40) ?? null;
 
-    if (input.pressed('interact')) {
+    if (input.pressed('testAssassinate')) {
       if (this.assassinTarget) this.startAssassination(this.assassinTarget);
       else if (this.nearLure) this.useLure(this.nearLure);
       else {
-        const boss = w.enemies.find((e) => e.def.boss && !e.down && Math.abs(e.cx - p.cx) < 50);
+        const boss = w.enemies.find((e) => e.def.boss && !e.down && Math.abs(e.cx - p.cx) < 60);
         if (boss) w.fx.text(p.cx, p.box.y - 10, '보스에게 암살 불가', '#c0c0ff');
       }
     }
-    if (input.pressed('bind')) this.bind();
-    if (input.pressed('trap')) this.placeTrap();
-    if (input.pressed('detect')) this.sense();
-  }
-
-  private spend(cost: number): boolean {
-    const w = this.w, p = w.player;
-    if (w.flags.infiniteMp) return true;
-    if (p.mp < cost) { w.fx.text(p.cx, p.box.y - 6, 'MP 부족', '#9aa0ff'); return false; }
-    p.mp -= cost;
-    return true;
   }
 
   // ------------------------------------------------------------ assassination
 
   findAssassinTarget(): Enemy | null {
     const w = this.w, p = w.player;
-    if (p.dead || p.move === 'locked') return null;
+    if (p.dead || p.move === 'locked' || w.thread.active) return null;
     const ceiling = p.move === 'ceilingHang';
     let best: Enemy | null = null;
     let bestD = Infinity;
@@ -84,8 +63,8 @@ export class ThreadSkills {
       if (!(e.unaware || e.bound)) continue;
       const dx = Math.abs(e.cx - p.cx);
       let ok: boolean;
-      if (ceiling) ok = dx < 40 && e.cy > p.cy && e.box.y - p.feetY < 170 && lineOfSight(w.collision, { x: p.cx, y: p.feetY }, { x: e.cx, y: e.box.y + 4 });
-      else ok = dx < 42 && Math.abs(e.feetY - p.feetY) < 40;
+      if (ceiling) ok = dx < 44 && e.cy > p.cy && e.box.y - p.feetY < 200 && lineOfSight(w.collision, { x: p.cx, y: p.feetY }, { x: e.cx, y: e.box.y + 4 });
+      else ok = dx < 46 && Math.abs(e.feetY - p.feetY) < 40;
       if (ok && dx < bestD) { best = e; bestD = dx; }
     }
     return best;
@@ -94,7 +73,7 @@ export class ThreadSkills {
   startAssassination(e: Enemy): void {
     const w = this.w, p = w.player;
     const fromCeiling = p.move === 'ceilingHang';
-    w.thread.release(false);
+    w.thread.abort('state');
     w.combat.cancel();
     // move behind the target, feet on its ground (collision-safe)
     const side = e.unaware ? -e.facing : (p.cx < e.cx ? -1 : 1);
@@ -139,95 +118,30 @@ export class ThreadSkills {
 
   // ------------------------------------------------------------ bind
 
-  bindTarget(): Enemy | null {
-    const w = this.w, p = w.player;
-    const dir = w.combat.aimDir;
-    let best: Enemy | null = null, bestScore = Infinity;
-    for (const e of w.enemies) {
-      if (e.down) continue;
-      const dx = e.cx - p.cx, dy = e.cy - (p.cy - 8);
-      const d = Math.hypot(dx, dy);
-      if (d > 210) continue;
-      const cos = (dx * dir.x + dy * dir.y) / (d || 1);
-      if (cos < 0.75 && d > 30) continue;
-      if (!lineOfSight(w.collision, { x: p.cx, y: p.cy - 8 }, { x: e.cx, y: e.cy })) continue;
-      const score = d * (2 - cos);
-      if (score < bestScore) { best = e; bestScore = score; }
-    }
-    return best;
-  }
-
-  bind(): boolean {
-    const w = this.w, t = w.tuning, p = w.player;
-    const e = this.bindTarget();
-    if (!e) {
-      const d = w.combat.aimDir;
-      w.fx.threadGhost(p.cx, p.cy - 8, p.cx + d.x * 120, p.cy - 8 + d.y * 120, true, 0.15);
+  /**
+   * Bind an enemy for `duration` seconds scaled by its resistance. Elites and
+   * the boss resist; the boss gets an immunity window afterwards so it can
+   * never be kept bound forever. Returns false when the bind had no effect.
+   */
+  applyBind(e: Enemy, duration: number): boolean {
+    const w = this.w;
+    if (e.down) return false;
+    if (e.bindImmune > 0) {
+      w.fx.text(e.cx, e.box.y - 14, '구속 면역', '#c0c0ff');
       return false;
     }
-    if (!this.spend(t.bindCost)) return false;
-    this.applyBind(e, t.bindDuration);
-    this.bindLine = { target: e, frames: 14 };
-    w.combat.scriptedClip = { clip: 'bind', frames: 14, total: 14, ik: { x: e.cx, y: e.cy } };
-    return true;
-  }
-
-  applyBind(e: Enemy, duration: number): void {
-    const w = this.w;
     const dur = duration * e.def.bindResist;
+    if (dur <= 0) return false;
     e.bindTimer = Math.max(e.bindTimer, dur);
-    e.attack = e.def.boss ? e.attack : null;
+    if (e.def.boss) e.bindImmune = dur + BOSS_BIND_IMMUNITY;
+    if (!e.def.boss) e.attack = null;
     e.vel.x = 0;
     if (e.def.bindResist < 1) w.fx.text(e.cx, e.box.y - 14, '저항', '#c0c0ff');
     w.fx.ring(e.cx, e.cy, 20, 0.25);
-  }
-
-  // ------------------------------------------------------------ traps
-
-  placeTrap(): boolean {
-    const w = this.w, p = w.player, t = w.tuning;
-    const hit = raycast(w.collision, { x: p.cx, y: p.feetY - 4 }, { x: 0, y: 1 }, 90, { includeOneWay: true });
-    if (!hit || hit.normal.y !== -1) { w.fx.text(p.cx, p.box.y - 6, '설치 불가', '#c0c0ff'); return false; }
-    if (!this.spend(t.trapCost)) return false;
-    if (this.traps.length >= MAX_TRAPS) this.traps.shift();
-    this.traps.push({ id: TRAP_ID++, x: p.cx - 14, y: hit.point.y - 6, w: 28, h: 6, armed: true, age: 0 });
-    w.fx.burst(p.cx, hit.point.y, 6, '#ff4fa8', 60, 0.25, 0, 1);
     return true;
   }
 
-  private updateTraps(): void {
-    const w = this.w;
-    for (const tr of this.traps) {
-      tr.age++;
-      if (!tr.armed) continue;
-      for (const e of w.enemies) {
-        if (e.down || e.def.stationary) continue;
-        const b = e.box;
-        if (b.x < tr.x + tr.w && b.x + b.w > tr.x && b.y < tr.y + tr.h && b.y + b.h > tr.y) {
-          tr.armed = false;
-          this.applyBind(e, w.tuning.bindDuration * 1.2);
-          e.trapped = true;
-          w.fx.text(e.cx, e.box.y - 8, 'TRAP!', '#ffb3dc');
-          break;
-        }
-      }
-    }
-    this.traps = this.traps.filter((tr) => tr.armed || tr.age < 0);
-  }
-
-  // ------------------------------------------------------------ sense / lure
-
-  sense(): boolean {
-    const w = this.w, p = w.player;
-    if (!this.spend(w.tuning.detectCost)) return false;
-    this.senseFrames = 40;
-    w.fx.ring(p.cx, p.cy, 420, 0.6);
-    for (const e of w.enemies) {
-      if (e.down) continue;
-      if (Math.hypot(e.cx - p.cx, e.cy - p.cy) < 420) e.revealed = 300;
-    }
-    return true;
-  }
+  // ------------------------------------------------------------ lure
 
   useLure(l: Interactable): void {
     const w = this.w;

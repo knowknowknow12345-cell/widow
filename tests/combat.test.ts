@@ -1,239 +1,246 @@
 import { describe, expect, it } from 'vitest';
-import { InputState } from '../src/core/Actions';
-import { ATTACKS, totalFrames } from '../src/combat/AttackData';
-import { Hitbox } from '../src/combat/Hitbox';
-import { CHARGE_FULL_FRAMES } from '../src/combat/CombatController';
-import { makeWorld, mouseAt, run } from './helpers';
+import { ATTACKS, WEAPONS, WEAPON_MOVES, totalFrames } from '../src/combat/AttackData';
+import { makeWorld, run, settle, step, until } from './helpers';
 import type { GameWorld } from '../src/core/GameWorld';
 
-/** Steps until hitstop is over so frame counts are deterministic. */
-function step(w: GameWorld, n: number, held: any[] = [], pressed: any[] = [], mouse?: { x: number; y: number }) {
-  for (let i = 0; i < n; i++) w.update(InputState.of({ held, pressed: i === 0 ? pressed : [], mouse }));
-}
-
-function dummyWorld(kind: any = 'infiniteDummy', x = 230) {
+const dummyWorld = (x = 240, kind: 'dummy' | 'infiniteDummy' | 'elite' | 'boss' | 'melee' = 'infiniteDummy') => {
   const w = makeWorld([], [{ kind, x, y: 400 }]);
+  w.flags.aiStop = true;
+  settle(w, 2);
   return w;
-}
+};
+const selectWeapon = (w: GameWorld, id: (typeof WEAPONS)[number]) => {
+  while (w.combat.weapon !== id) step(w, [], ['nextWeapon']);
+};
+/** Press X, hold n frames, release. */
+const xHold = (w: GameWorld, n: number, held: ('left' | 'right' | 'up' | 'down')[] = []) => {
+  step(w, held, ['attack']);
+  for (let i = 1; i < n; i++) step(w, [...held, 'attack']);
+  step(w, held, [], ['attack']);
+};
 
-describe('hitbox bookkeeping', () => {
-  it('a hitbox damages each hurtbox at most once', () => {
-    const hb = new Hitbox('player', [{ x: 0, y: 0, w: 10, h: 10 }]);
-    const target = { id: 5, team: 'enemy' as const, rect: { x: 5, y: 5, w: 10, h: 10 }, active: true };
-    expect(hb.collect([target]).length).toBe(1);
-    expect(hb.collect([target]).length).toBe(0);
-    hb.reset();
-    expect(hb.collect([target]).length).toBe(1);
+describe('weapons A/S', () => {
+  it('five weapons in order, S next / A previous, wrapping around', () => {
+    const w = makeWorld();
+    expect(WEAPONS).toEqual(['sword', 'whip', 'spear', 'needle', 'bind']);
+    expect(w.combat.weapon).toBe('sword');
+    step(w, [], ['prevWeapon']);
+    expect(w.combat.weapon).toBe('bind');
+    step(w, [], ['nextWeapon']);
+    step(w, [], ['nextWeapon']);
+    expect(w.combat.weapon).toBe('whip');
+    for (let i = 0; i < 4; i++) step(w, [], ['nextWeapon']);
+    expect(w.combat.weapon).toBe('sword');
   });
-  it('ignores own team and inactive hurtboxes', () => {
-    const hb = new Hitbox('player', [{ x: 0, y: 0, w: 10, h: 10 }]);
-    expect(hb.collect([{ id: 1, team: 'player', rect: { x: 0, y: 0, w: 5, h: 5 }, active: true }]).length).toBe(0);
-    expect(hb.collect([{ id: 2, team: 'enemy', rect: { x: 0, y: 0, w: 5, h: 5 }, active: false }]).length).toBe(0);
+
+  it('switching keeps movement speed (no forced stop)', () => {
+    const w = makeWorld();
+    run(w, 20, ['right']);
+    const v = w.player.vel.x;
+    step(w, ['right'], ['nextWeapon']);
+    expect(w.player.vel.x).toBeCloseTo(v, 3);
+    run(w, 1, ['right'], ['dash']);
+    run(w, 3, ['right']);
+    step(w, ['right'], ['prevWeapon']);
+    expect(w.player.move).toBe('dash');
+  });
+
+  it('a running attack keeps its own data when switching mid-swing', () => {
+    const w = dummyWorld();
+    step(w, [], ['attack']);
+    run(w, 1);
+    const id = w.combat.attack?.id;
+    expect(id).toBe('sword1');
+    step(w, [], ['nextWeapon']);
+    expect(w.combat.attack?.id).toBe('sword1');
+    expect(w.combat.weapon).toBe('whip');
+  });
+
+  it('switching resets the charge (temporary rule)', () => {
+    const w = makeWorld();
+    step(w, [], ['attack']);
+    for (let i = 0; i < 30; i++) step(w, ['attack']);
+    expect(w.combat.charging).toBe(true);
+    step(w, ['attack'], ['nextWeapon']);
+    expect(w.combat.charging).toBe(false);
+    expect(w.combat.chargeFrames).toBe(0);
+  });
+
+  it('every weapon has ground, air, dash and charge moves with valid data', () => {
+    for (const id of WEAPONS) {
+      const m = WEAPON_MOVES[id];
+      expect(m.ground.length).toBeGreaterThan(0);
+      for (const k of [m.ground, m.air, m.dash, m.charge]) {
+        const a = ATTACKS[k];
+        expect(a, k).toBeDefined();
+        expect(a.cancelFrom).toBeGreaterThan(0);
+        expect(a.cancelFrom).toBeLessThanOrEqual(totalFrames(a));
+      }
+    }
   });
 });
 
-describe('sword', () => {
-  it('slash1 hits a target exactly once over its active frames', () => {
+describe('X attack and charge', () => {
+  it('X press attacks immediately', () => {
     const w = dummyWorld();
-    const e = w.enemies[0];
-    step(w, 1, ['attack'], ['attack'], mouseAt(w, 400, 370));
+    step(w, [], ['attack']);
     expect(w.combat.state).toBe('attack');
-    expect(w.combat.attack!.id).toBe('slash1');
-    step(w, 40, []);
-    expect(w.combat.hitsLanded).toBe(1);
-    expect(e.hp).toBe(e.def.hp); // infinite dummy
   });
 
-  it('3-hit combo with buffered input', () => {
-    const w = dummyWorld('dummy');
-    const e = w.enemies[0];
-    const seen: string[] = [];
-    for (let i = 0; i < 90; i++) {
-      const press = i % 10 === 0 && i < 50;
-      w.update(InputState.of({ pressed: press ? ['attack'] : [], held: [], mouse: mouseAt(w, 400, 370) }));
+  it('sword: 3-hit combo with repeated presses', () => {
+    const w = dummyWorld();
+    const ids: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      step(w, [], i % 6 === 0 ? ['attack'] : []);
       const id = w.combat.attack?.id;
-      if (id && !seen.includes(id)) seen.push(id);
+      if (id && ids[ids.length - 1] !== id) ids.push(id);
     }
-    expect(seen).toEqual(['slash1', 'slash2', 'slash3']);
-    expect(e.hp).toBe(e.def.hp - 10 - 12 - 18);
+    expect(ids.slice(0, 3)).toEqual(['sword1', 'sword2', 'sword3']);
   });
 
-  it('dash attack while dashing, air attack while airborne', () => {
+  it('holding X 0.8s then releasing fires the charge attack', () => {
     const w = dummyWorld();
-    step(w, 1, ['dash'], ['dash']);
-    step(w, 2, ['dash']);
-    step(w, 1, ['dash', 'attack'], ['attack'], mouseAt(w, 500, 370));
-    expect(w.combat.attack?.id).toBe('dashSlash');
-    const w2 = dummyWorld();
-    step(w2, 1, ['jump'], ['jump']);
-    step(w2, 5, ['jump']);
-    step(w2, 1, ['attack'], ['attack']);
-    expect(w2.combat.attack?.id).toBe('airSlash');
+    xHold(w, 60);
+    run(w, 2);
+    expect(w.combat.attack?.id).toBe('swordCharge');
   });
 
-  it('charge attack consumes MP; blocked when MP is insufficient', () => {
+  it('early release gives nothing extra', () => {
     const w = dummyWorld();
-    step(w, 1, ['attack'], ['attack']);
-    step(w, CHARGE_FULL_FRAMES + 5, ['attack']);
-    expect(w.combat.state).toBe('charging');
-    const mp = w.player.mp;
-    step(w, 1, [], []);
-    expect(w.combat.attack?.id).toBe('chargeSlash');
-    expect(w.player.mp).toBeLessThan(mp - w.tuning.chargeCost + 1);
-    const w2 = dummyWorld();
-    w2.player.mp = 2;
-    step(w2, 1, ['attack'], ['attack']);
-    step(w2, CHARGE_FULL_FRAMES + 30, ['attack']);
-    step(w2, 2, []);
-    expect(w2.combat.attack?.id ?? 'none').not.toBe('chargeSlash');
+    xHold(w, 30);
+    let charge = false;
+    for (let i = 0; i < 40; i++) { run(w, 1); if (w.combat.attack?.kind === 'charge') charge = true; }
+    expect(charge).toBe(false);
   });
 
-  it('damage multiplier and attack speed come from tuning', () => {
-    const w = dummyWorld('dummy');
-    w.tuning.damageMultiplier = 2;
-    w.tuning.attackSpeed = 2;
-    step(w, 1, [], ['attack'], mouseAt(w, 400, 370));
-    step(w, Math.ceil(totalFrames(ATTACKS.slash1) / 2) + 1 + ATTACKS.slash1.hitstop);
-    expect(w.combat.state).toBe('none');
-    expect(w.enemies[0].hp).toBe(w.enemies[0].def.hp - 20);
+  it('charging works while running, jumping, dashing, and during the wire', () => {
+    const w = makeWorld([{ x: 520, y: 100, w: 20, h: 300 }]);
+    step(w, ['right'], ['attack']);
+    for (let i = 0; i < 6; i++) step(w, ['right', 'attack']);
+    step(w, ['right', 'attack'], ['jump']);
+    for (let i = 0; i < 6; i++) step(w, ['right', 'attack', 'jump']);
+    step(w, ['right', 'attack'], ['dash']);
+    for (let i = 0; i < 6; i++) step(w, ['right', 'attack']);
+    expect(w.combat.charging).toBe(true);
+    step(w, ['attack'], ['wire']);
+    for (let i = 0; i < 30; i++) step(w, ['attack']);
+    expect(w.combat.charging).toBe(true);
+    expect(w.combat.charged).toBe(true);
   });
 
-  it('hitstop freezes the simulation for a few frames without blocking', () => {
+  it('air attack in the air, dash attack while dashing', () => {
+    const w = makeWorld();
+    run(w, 1, ['jump'], ['jump']);
+    run(w, 5, ['jump']);
+    step(w, ['jump'], ['attack']);
+    expect(w.combat.attack?.kind).toBe('air');
+    const w2 = makeWorld();
+    run(w2, 1, ['right'], ['dash']);
+    run(w2, 3, ['right']);
+    step(w2, ['right'], ['attack']);
+    expect(w2.combat.attack?.kind).toBe('dash');
+  });
+
+  it('no duplicate hits from one swing', () => {
+    const w = dummyWorld(240, 'dummy');
+    const e = w.enemies[0];
+    step(w, [], ['attack']);
+    let hits = 0, last = e.hp;
+    for (let i = 0; i < 30; i++) { run(w, 1); if (e.hp < last) { hits++; last = e.hp; } }
+    expect(hits).toBe(1);
+  });
+
+  it('ground attack cannot be cancelled into a dash before its cancel frame', () => {
     const w = dummyWorld();
-    step(w, 1, [], ['attack'], mouseAt(w, 400, 370));
-    let frozenTicks = 0;
-    for (let i = 0; i < 20; i++) {
-      const before = w.time.elapsed;
-      w.update();
-      if (w.time.elapsed === before) frozenTicks++;
-    }
-    expect(frozenTicks).toBeGreaterThanOrEqual(ATTACKS.slash1.hitstop - 1);
+    step(w, [], ['attack']);
+    step(w, ['right'], ['dash']);
+    expect(w.player.move).not.toBe('dash');
+    expect(w.player.actionLock).toBe(true);
+    // once the cancel window opens, C dashes out of the recovery
+    const a = w.combat.attack!;
+    until(w, () => w.combat.frame >= a.cancelFrom, 60);
+    step(w, ['right'], ['dash']);
+    run(w, 1, ['right']);
+    expect(w.player.move).toBe('dash');
   });
 });
 
-describe('attacks do not disturb movement', () => {
-  it('attacking during a web swing keeps the swing and its momentum', () => {
-    const w = makeWorld([{ x: 380, y: 100, w: 40, h: 10 }]);
-    w.player.placeAt(250, 300);
-    w.update(InputState.of({ pressed: ['swing'], held: ['swing'], mouse: mouseAt(w, 400, 110) }));
-    for (let i = 0; i < 25; i++) w.update(InputState.of({ held: ['swing'] }));
-    const v0 = w.player.vel.length();
-    w.update(InputState.of({ held: ['swing', 'attack'], pressed: ['attack'] }));
-    expect(w.combat.state).toBe('attack');
-    expect(w.combat.attack!.id).toBe('airSlash');
-    expect(w.thread.mode).toBe('swing');
-    expect(w.player.move).toBe('swing');
-    expect(Math.abs(w.player.vel.length() - v0)).toBeLessThan(40); // only gravity/rope changes
-    expect(w.thread.socket).toBe('handL');
-    for (let i = 0; i < 6; i++) w.update(InputState.of({ held: ['swing'] }));
-    expect(w.thread.mode).toBe('swing');
-    expect(w.thread.handsBusy).toBe(true);
+describe('weapon specifics', () => {
+  it('whip hits several targets at mid range', () => {
+    const w = makeWorld([], [{ kind: 'dummy', x: 260, y: 400 }, { kind: 'dummy', x: 275, y: 400 }]);
+    w.flags.aiStop = true;
+    selectWeapon(w, 'whip');
+    const hp = w.enemies.map((e) => e.hp);
+    step(w, [], ['attack']);
+    run(w, 20);
+    expect(w.enemies.filter((e, i) => e.hp < hp[i]).length).toBe(2);
   });
 
-  it('attacking during a wire dash uses the wire slash and keeps travelling', () => {
-    const w = makeWorld([{ x: 480, y: 250, w: 60, h: 20 }], [{ kind: 'dummy', x: 330, y: 400 }]);
-    w.update(InputState.of({ pressed: ['wire'], mouse: mouseAt(w, 490, 268) }));
-    w.update();
-    const x = w.player.cx;
-    w.update(InputState.of({ pressed: ['attack'] }));
-    expect(w.combat.attack?.id).toBe('wireSlash');
-    expect(w.thread.mode).toBe('wire');
-    for (let i = 0; i < 4; i++) w.update();
-    expect(w.player.cx).toBeGreaterThan(x + 20);
+  it('spear charge is a piercing dash', () => {
+    const w = dummyWorld(320);
+    selectWeapon(w, 'spear');
+    const x0 = w.player.cx;
+    xHold(w, 60);
+    run(w, 20);
+    expect(w.player.cx - x0).toBeGreaterThan(100);
+  });
+
+  it('needle fires a projectile in the arrow direction (↑ fires up)', () => {
+    const w = makeWorld();
+    selectWeapon(w, 'needle');
+    step(w, ['up'], ['attack']);
+    run(w, 8, ['up']);
+    const pr = w.combatSys.projectiles.find((p) => p.team === 'player');
+    expect(pr).toBeDefined();
+    expect(pr!.vy).toBeLessThan(0);
+    expect(Math.abs(pr!.vx)).toBeLessThan(1);
+  });
+
+  it('needle charge fires several needles', () => {
+    const w = makeWorld();
+    selectWeapon(w, 'needle');
+    xHold(w, 60);
+    run(w, 10);
+    expect(w.combatSys.projectiles.filter((p) => p.team === 'player').length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('bind projectile binds a normal enemy; elite resists (shorter); boss never permanently', () => {
+    const shoot = (kind: 'melee' | 'elite' | 'boss') => {
+      const w = dummyWorld(320, kind);
+      selectWeapon(w, 'bind');
+      step(w, [], ['attack']);
+      run(w, 30);
+      return w;
+    };
+    const m = shoot('melee').enemies[0];
+    const el = shoot('elite').enemies[0];
+    expect(m.bindTimer).toBeGreaterThan(0);
+    expect(el.bindTimer).toBeLessThan(m.bindTimer);
+    const wb = shoot('boss');
+    const b = wb.enemies[0];
+    // boss: bound briefly at most, then immune for a while
+    run(wb, 600);
+    expect(b.bindTimer).toBe(0);
+  });
+
+  it('bind charge binds in an area', () => {
+    const w = makeWorld([], [{ kind: 'melee', x: 260, y: 400 }, { kind: 'melee', x: 300, y: 400 }]);
+    w.flags.aiStop = true;
+    selectWeapon(w, 'bind');
+    xHold(w, 60);
+    run(w, 25);
+    expect(w.enemies.every((e) => e.bindTimer > 0)).toBe(true);
   });
 });
 
-describe('special weapons', () => {
-  it('whip pulls enemies toward the player', () => {
-    const w = makeWorld([], [{ kind: 'melee', x: 290, y: 400 }]);
-    const e = w.enemies[0];
-    step(w, 1, ['weapon1'], ['weapon1']);
-    step(w, 1, ['special'], ['special'], mouseAt(w, 400, 370));
-    step(w, 12);
-    expect(e.vel.x).toBeLessThan(0);
-  });
-  it('spear pierces multiple targets', () => {
-    const w = makeWorld([], [{ kind: 'dummy', x: 230, y: 400 }, { kind: 'dummy', x: 260, y: 400 }]);
-    step(w, 1, ['weapon2'], ['weapon2']);
-    step(w, 1, ['special'], ['special'], mouseAt(w, 400, 380));
-    step(w, 30);
-    expect(w.enemies.every((e) => e.hp < e.def.hp)).toBe(true);
-  });
-  it('needle fires a projectile toward the mouse, also from the air', () => {
-    const w = makeWorld([], [{ kind: 'dummy', x: 360, y: 400 }]);
-    step(w, 1, ['weapon3'], ['weapon3']);
-    step(w, 1, ['jump'], ['jump']);
-    step(w, 1, ['special', 'jump'], ['special'], mouseAt(w, 360, 380));
-    step(w, 6, ['jump']);
-    expect(w.combatSys.projectiles.length).toBe(1);
-    step(w, 30);
-    expect(w.enemies[0].hp).toBeLessThan(w.enemies[0].def.hp);
-  });
-});
-
-describe('guard, parry, damage', () => {
-  it('guard blocks frontal damage, parry window negates and stuns', () => {
-    const w = makeWorld([], [{ kind: 'melee', x: 260, y: 400 }]);
-    const e = w.enemies[0];
-    w.player.facing = 1;
-    step(w, 1, ['guard'], ['guard']);
-    const r1 = w.combatSys.hurtPlayer(10, e.cx, { attacker: e });
-    expect(r1).toBe('parry');
-    expect(e.stagger).toBeGreaterThan(0);
-    expect(w.player.hp).toBe(w.tuning.maxHp);
-    step(w, 30, ['guard']);
-    const r2 = w.combatSys.hurtPlayer(10, e.cx, { attacker: e });
-    expect(r2).toBe('guard');
-    expect(w.player.hp).toBe(w.tuning.maxHp);
-  });
-
-  it('parry reflects projectiles', () => {
-    const w = makeWorld([], [{ kind: 'ranged', x: 400, y: 400 }]);
-    const e = w.enemies[0];
-    step(w, 1, ['guard'], ['guard']);
-    const pr = w.combatSys.spawnEnemyProjectile(e, 'bullet', w.player.cx + 20, w.player.cy - 5, -300, 0, 8);
-    step(w, 3, ['guard']);
-    expect(pr.team).toBe('player');
-    expect(pr.vx).toBeGreaterThan(0);
-  });
-
-  it('hits apply damage then invulnerability (no double damage)', () => {
-    const w = makeWorld();
-    expect(w.combatSys.hurtPlayer(10, w.player.cx + 20)).toBe('hit');
-    expect(w.combatSys.hurtPlayer(10, w.player.cx + 20)).toBe('ignored');
-    expect(w.player.hp).toBe(w.tuning.maxHp - 10);
-    expect(w.player.move).toBe('hurt');
-  });
-
-  it('god mode prevents damage', () => {
-    const w = makeWorld();
-    w.flags.god = true;
-    w.combatSys.hurtPlayer(50, w.player.cx + 20);
-    expect(w.player.hp).toBe(w.tuning.maxHp);
-  });
-
-  it('death respawns the player with full state', () => {
-    const w = makeWorld();
-    w.player.hp = 5;
-    w.combatSys.hurtPlayer(10, w.player.cx + 20);
-    expect(w.player.dead).toBe(true);
-    step(w, 130);
-    expect(w.player.dead).toBe(false);
-    expect(w.player.hp).toBe(w.tuning.maxHp);
-    expect(w.player.mp).toBe(w.tuning.maxMp);
-    expect(w.thread.mode).toBe('none');
-    expect(w.combat.state).toBe('none');
-    expect(w.deaths).toBe(1);
-  });
-
-  it('mp regenerates over time and on hits', () => {
+describe('MP', () => {
+  it('MP limits are disabled by default (attacks never blocked by MP)', () => {
     const w = dummyWorld();
-    w.player.mp = 50;
-    step(w, 60);
-    expect(w.player.mp).toBeCloseTo(50 + w.tuning.mpRegen, 0);
-    const mp = w.player.mp;
-    step(w, 1, [], ['attack'], mouseAt(w, 400, 370));
-    step(w, 10);
-    expect(w.player.mp).toBeGreaterThan(mp + w.tuning.mpOnHit - 0.1);
+    expect(w.tuning.mpEnabled).toBe(0);
+    w.player.mp = 0;
+    selectWeapon(w, 'needle');
+    xHold(w, 60);
+    run(w, 5);
+    expect(w.combat.attack?.kind).toBe('charge');
   });
 });

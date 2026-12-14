@@ -6,12 +6,12 @@ import type { Enemy, EnemyAttackState } from './Enemy';
 import { updateBoss, bossHitRects } from './BossAI';
 
 /** Enemy attack table: frames + damage + hitbox (relative to centre, x mirrored by facing). */
-export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; recovery: number; damage: number; box?: { x: number; y: number; w: number; h: number }; parryable: boolean }> = {
-  meleeSwing: { windup: 22, active: 6, recovery: 26, damage: 12, box: { x: 2, y: -26, w: 32, h: 34 }, parryable: true },
-  eliteSwing: { windup: 18, active: 6, recovery: 14, damage: 15, box: { x: 2, y: -32, w: 38, h: 44 }, parryable: true },
-  eliteDash: { windup: 30, active: 18, recovery: 34, damage: 18, box: { x: -4, y: -28, w: 34, h: 50 }, parryable: true },
-  shoot: { windup: 30, active: 1, recovery: 34, damage: 8, parryable: true },
-  dive: { windup: 26, active: 32, recovery: 30, damage: 10, box: { x: -10, y: -9, w: 20, h: 18 }, parryable: true },
+export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; recovery: number; damage: number; box?: { x: number; y: number; w: number; h: number } }> = {
+  meleeSwing: { windup: 22, active: 6, recovery: 26, damage: 12, box: { x: 2, y: -26, w: 32, h: 34 } },
+  eliteSwing: { windup: 18, active: 6, recovery: 14, damage: 15, box: { x: 2, y: -32, w: 38, h: 44 } },
+  eliteDash: { windup: 30, active: 18, recovery: 34, damage: 18, box: { x: -4, y: -28, w: 34, h: 50 } },
+  shoot: { windup: 30, active: 1, recovery: 34, damage: 8 },
+  dive: { windup: 26, active: 32, recovery: 30, damage: 10, box: { x: -10, y: -9, w: 20, h: 18 } },
 };
 
 const SIGHT_RATE = 1.7; // awareness per second at full visibility
@@ -166,7 +166,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
       const pb = w.player.box;
       if (r.x < pb.x + pb.w && r.x + r.w > pb.x && r.y < pb.y + pb.h && r.y + r.h > pb.y) {
         a.hitDone.add(1);
-        w.combatSys.hurtPlayer(def.damage, e.cx, { parryable: def.parryable, attacker: e, knockbackX: 180, knockbackY: -150 });
+        w.combatSys.hurtPlayer(def.damage, e.cx, { attacker: e, knockbackX: 180, knockbackY: -150 });
         break;
       }
     }

@@ -145,12 +145,6 @@ export class EnemyRenderer {
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 10, y + 5, 20, 2);
       g.fillStyle = '#ff5a7a'; g.fillRect(x - 10, y + 5, Math.round(20 * Math.max(0, e.hp) / e.def.hp), 2);
     }
-    if (e.revealed > 0) {
-      g.strokeStyle = PAL.thread;
-      g.globalAlpha = Math.min(1, e.revealed / 30);
-      g.strokeRect(Math.round(e.box.x) - 2.5, Math.round(e.box.y) - 2.5, e.box.w + 5, e.box.h + 5);
-      g.globalAlpha = 1;
-    }
   }
 
   private drawBind(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
@@ -164,6 +158,5 @@ export class EnemyRenderer {
       g.lineTo(b.x + b.w + 3, yy + 4);
     }
     g.stroke();
-    if (e.trapped) { g.fillStyle = PAL.threadBright; g.fillText('TRAP', e.cx, b.y - 18); }
   }
 }

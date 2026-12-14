@@ -34,6 +34,8 @@ export class GameLoop {
   private handle = 0;
   running = false;
   fps = 0;
+  /** Game speed (debug): scales simulated time per real second. */
+  timeScale = 1;
   private fpsFrames = 0;
   private fpsTimer = 0;
 
@@ -55,7 +57,7 @@ export class GameLoop {
         this.fpsFrames = 0;
         this.fpsTimer = 0;
       }
-      const steps = this.stepper.advance(dt);
+      const steps = this.stepper.advance(dt * this.timeScale);
       for (let i = 0; i < steps; i++) this.update();
       this.render(this.stepper.alpha());
       this.handle = requestAnimationFrame(frame);

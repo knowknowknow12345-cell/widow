@@ -1,6 +1,5 @@
 import type { GameWorld } from '../core/GameWorld';
-import { BOSS_ATTACKS } from '../enemies/BossAI';
-import { VIEW_H, VIEW_W } from '../camera/Camera';
+import { NOVA_RADIUS } from '../enemies/BossAI';
 import { PAL } from './Palette';
 
 /** Traps, lures, gravity wells, boss telegraphs, prompts, bind threads, sense markers. */
@@ -14,14 +13,6 @@ export class StealthRenderer {
       g.fillStyle = '#3a3048'; g.fillRect(l.x - 1, l.y - 26, 3, 26);
       g.fillStyle = '#c8a040'; g.fillRect(l.x - 4, l.y - 30, 9, 6);
       g.fillStyle = '#806020'; g.fillRect(l.x - 1, l.y - 24, 3, 2);
-    }
-    // traps
-    for (const t of sk.traps) {
-      g.strokeStyle = PAL.thread; g.lineWidth = 1; g.globalAlpha = 0.8;
-      g.beginPath();
-      for (let i = 0; i <= 4; i++) { g.moveTo(t.x + i * 7, t.y + t.h); g.lineTo(t.x + t.w / 2, t.y); }
-      g.moveTo(t.x, t.y + t.h - 1); g.lineTo(t.x + t.w, t.y + t.h - 1);
-      g.stroke(); g.globalAlpha = 1;
     }
     // gravity wells
     for (const h of w.hazards) {
@@ -41,7 +32,7 @@ export class StealthRenderer {
       if (!e.def.boss || !e.attack || e.down) continue;
       const a = e.attack, wind = a.frame < a.windup, k = a.frame / Math.max(1, a.windup);
       g.lineWidth = 1;
-      if (a.id === 'gSlam' && wind) {
+      if (a.id === 'slam' && wind) {
         g.strokeStyle = frame % 6 < 3 ? '#ff4050' : '#ffb0b0';
         g.strokeRect(e.cx - 56 + 0.5, e.feetY - 46 + 0.5, 112 * k, 46);
         g.strokeRect(e.cx - 56 + 0.5, e.feetY - 46 + 0.5, 112, 46);
@@ -52,7 +43,7 @@ export class StealthRenderer {
         g.setLineDash([]);
         g.fillStyle = '#b49bff'; g.fillRect(a.tx! - 1, a.ty! - 6, 2, 12); g.fillRect(a.tx! - 6, a.ty! - 1, 12, 2);
       } else if (a.id === 'airSlam' && a.ty !== -1) {
-        const gx = e.cx, gy = 50 * 16;
+        const gx = e.cx, gy = w.stage.bossArena.floorY;
         g.fillStyle = frame % 6 < 3 ? 'rgba(255,64,80,0.6)' : 'rgba(255,64,80,0.3)';
         g.fillRect(gx - 70, gy - 3, 140, 3);
       } else if (a.id === 'orbs' && wind) {
@@ -62,13 +53,30 @@ export class StealthRenderer {
           g.fillRect(e.cx + Math.cos(ang) * 20 * (1 - k) - 1, e.box.y + 20 + Math.sin(ang) * 20 * (1 - k) - 1, 3, 3);
         }
       }
-      void BOSS_ATTACKS;
-    }
-    // bind thread
-    if (sk.bindLine) {
-      const t = sk.bindLine.target;
-      g.strokeStyle = PAL.threadBright; g.lineWidth = 1;
-      g.beginPath(); g.moveTo(hand.x, hand.y); g.lineTo(t.cx, t.cy); g.stroke();
+      else if (a.id === 'rush' && wind) {
+        // dash lane along the floor
+        const fy = w.stage.bossArena.floorY;
+        g.fillStyle = frame % 6 < 3 ? 'rgba(255,64,80,0.55)' : 'rgba(255,64,80,0.25)';
+        const x0 = a.dir > 0 ? e.cx : w.stage.bossArena.x0, x1 = a.dir > 0 ? w.stage.bossArena.x1 : e.cx;
+        g.fillRect(x0, fy - 3, (x1 - x0) * Math.min(1, k * 1.4), 3);
+        g.fillStyle = '#ff4050';
+        for (let i = 0; i < 3; i++) g.fillRect(e.cx + a.dir * (24 + i * 8), e.cy - 1, 4, 2);
+      } else if (a.id === 'nova') {
+        const fy = w.stage.bossArena.floorY, cx = wind ? e.cx : (a.tx ?? e.cx);
+        if (wind) {
+          g.fillStyle = frame % 6 < 3 ? 'rgba(180,155,255,0.7)' : 'rgba(180,155,255,0.3)';
+          g.fillRect(cx - NOVA_RADIUS * k, fy - 2, NOVA_RADIUS * 2 * k, 2);
+        } else if (a.frame < a.windup + a.active) {
+          const r = NOVA_RADIUS * (a.frame - a.windup + 1) / a.active;
+          g.fillStyle = '#e0d0ff';
+          g.fillRect(cx - r - 5, fy - 16, 10, 16); g.fillRect(cx + r - 5, fy - 16, 10, 16);
+        }
+      }
+      if (e.vulnerable) {
+        g.fillStyle = frame % 10 < 5 ? '#ffe27a' : '#fff6c0';
+        g.textAlign = 'center'; g.font = '8px monospace';
+        g.fillText('OPEN', e.cx, e.box.y - 8);
+      }
     }
     // prompts
     const p = w.player;
@@ -81,21 +89,6 @@ export class StealthRenderer {
     } else if (sk.nearLure) {
       g.fillStyle = 'rgba(10,6,18,0.75)'; g.fillRect(Math.round(p.cx) - 22, Math.round(p.box.y) - 22, 44, 11);
       g.fillStyle = '#ffe27a'; g.fillText('F 유인', Math.round(p.cx), Math.round(p.box.y) - 14);
-    }
-  }
-
-  /** Screen-space: arrows to revealed enemies outside the view. */
-  drawHud(g: CanvasRenderingContext2D): void {
-    const w = this.w, cam = w.camera;
-    for (const e of w.enemies) {
-      if (e.revealed <= 0 || e.down) continue;
-      const sx = e.cx - cam.x, sy = e.cy - cam.y;
-      if (sx >= 0 && sx <= VIEW_W && sy >= 0 && sy <= VIEW_H) continue;
-      const cx = Math.max(8, Math.min(VIEW_W - 8, sx)), cy = Math.max(8, Math.min(VIEW_H - 8, sy));
-      g.globalAlpha = Math.min(1, e.revealed / 30);
-      g.fillStyle = e.alert === 'combat' ? '#ff4050' : PAL.thread;
-      g.fillRect(Math.round(cx) - 2, Math.round(cy) - 2, 5, 5);
-      g.globalAlpha = 1;
     }
   }
 }

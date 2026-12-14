@@ -1,7 +1,7 @@
 import { GameLoop } from './GameLoop';
 import { GameWorld } from './GameWorld';
 import { InputManager } from './InputManager';
-import { loadBindings } from './Actions';
+import { DEFAULT_BINDINGS, cloneBindings } from './Actions';
 import { Renderer } from '../rendering/Renderer';
 import { Screen } from '../rendering/Screen';
 import { createTuning, loadTuning } from '../config/Tuning';
@@ -27,17 +27,17 @@ export class Game {
     this.screen = new Screen(canvas, container);
     this.input = new InputManager(
       canvas,
-      loadBindings(this.storage),
-      (x, y) => this.screen.toInternal(x, y),
+      cloneBindings(DEFAULT_BINDINGS), // official keys are fixed by the spec: no rebinding
       () => this.isFocused(),
     );
     const ctx = canvas.getContext('2d', { alpha: false })!;
     this.renderer = new Renderer(ctx, this.world);
     this.loop = new GameLoop(() => this.tick(), (a) => {
+      this.loop.timeScale = this.world.timeScale;
       this.renderer.render(a);
       this.debug.update(performance.now());
     });
-    this.debug = new DebugPanel(document.getElementById('app')!, this.world, this.input, this.loop, this.storage, canvas);
+    this.debug = new DebugPanel(document.getElementById('app')!, this.world, this.input, this.loop, this.storage, canvas, this.renderer);
     document.addEventListener('visibilitychange', () => {
       this.autoPaused = document.hidden;
     });
@@ -53,7 +53,7 @@ export class Game {
 
   private tick(): void {
     const input = this.input.snapshot();
-    if (input.pressed('debug')) this.debug.toggle();
+    if (input.pressed('debugPanel')) this.debug.toggle();
     if (input.pressed('pause')) this.world.time.paused = !this.world.time.paused;
     if (this.autoPaused || this.world.time.paused) {
       this.world.handleSystemInput(input);

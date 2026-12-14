@@ -6,7 +6,7 @@ import { Transform2D } from '../src/math/Transform2D';
 import { createTuning, loadTuning, resetTuning, saveTuning, DEFAULT_TUNING } from '../src/config/Tuning';
 import { MemoryStorage } from '../src/config/Storage';
 import { clientToInternal } from '../src/rendering/Screen';
-import { DEFAULT_BINDINGS, InputState, loadBindings, saveBindings, cloneBindings } from '../src/core/Actions';
+import { ACTIONS, ACTION_LABELS, DEFAULT_BINDINGS, InputState, OFFICIAL_ACTIONS, loadBindings, saveBindings, cloneBindings } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
 import { Camera } from '../src/camera/Camera';
 
@@ -131,18 +131,44 @@ describe('tuning + bindings persistence', () => {
   });
   it('ignores corrupt data', () => {
     const st = new MemoryStorage();
-    st.setItem('wft.tuning.v1', '{bad json');
+    st.setItem('wft.tuning.v2', '{bad json');
     const t = createTuning();
     expect(loadTuning(t, st)).toBe(false);
     expect(t.runSpeed).toBe(DEFAULT_TUNING.runSpeed);
   });
-  it('bindings roundtrip', () => {
+  it('official controls match the spec exactly (keyboard only, no mouse)', () => {
+    const b = DEFAULT_BINDINGS;
+    expect(b.left).toEqual(['ArrowLeft']);
+    expect(b.right).toEqual(['ArrowRight']);
+    expect(b.up).toEqual(['ArrowUp']);
+    expect(b.down).toEqual(['ArrowDown']);
+    expect(b.jump).toEqual(['KeyZ']);
+    expect(b.attack).toEqual(['KeyX']);
+    expect(b.dash).toEqual(['KeyC']);
+    expect(b.wire).toEqual(['KeyV']);
+    expect(b.prevWeapon).toEqual(['KeyA']);
+    expect(b.nextWeapon).toEqual(['KeyS']);
+    expect(b.pause).toEqual(['Escape']);
+    for (const codes of Object.values(b)) for (const c of codes) expect(c.startsWith('Mouse')).toBe(false);
+    // test-only keys never reuse an official key
+    const official = new Set([...OFFICIAL_ACTIONS].flatMap((a) => b[a]));
+    for (const a of ACTIONS) if (!OFFICIAL_ACTIONS.has(a)) for (const c of b[a]) expect(official.has(c)).toBe(false);
+    for (const a of ACTIONS) if (!OFFICIAL_ACTIONS.has(a) && a.startsWith('test')) expect(ACTION_LABELS[a]).toContain('[테스트]');
+  });
+  it('bindings roundtrip (storage helper)', () => {
     const st = new MemoryStorage();
     const b = cloneBindings(DEFAULT_BINDINGS);
-    b.jump = ['KeyK'];
+    b.testSneak = ['KeyQ'];
     saveBindings(b, st);
-    expect(loadBindings(st).jump).toEqual(['KeyK']);
-    expect(DEFAULT_BINDINGS.jump).toEqual(['Space']);
+    expect(loadBindings(st).testSneak).toEqual(['KeyQ']);
+    expect(DEFAULT_BINDINGS.testSneak).toEqual(['KeyD']);
+  });
+  it('direction8 normalises diagonals and returns null with no arrows', () => {
+    expect(InputState.of({ held: [] }).direction8()).toBeNull();
+    const d = InputState.of({ held: ['up', 'right'] }).direction8()!;
+    expect(Math.hypot(d.x, d.y)).toBeCloseTo(1, 6);
+    expect(d.x).toBeGreaterThan(0); expect(d.y).toBeLessThan(0);
+    expect(InputState.of({ held: ['left', 'right'] }).direction8()).toBeNull();
   });
 });
 

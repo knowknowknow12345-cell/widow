@@ -1,232 +1,396 @@
 import type { InputState } from '../core/Actions';
-import type { Player } from '../player/Player';
-import type { CollisionWorld } from '../physics/Collision';
-import type { Tuning } from '../config/Tuning';
-import type { Effects } from '../core/Effects';
-import type { MovementController, ThreadMovementHooks } from '../player/MovementController';
-import { jumpVelocity } from '../config/Tuning';
-import { raycast } from '../physics/Raycast';
+import type { GameWorld } from '../core/GameWorld';
+import type { Enemy } from '../enemies/Enemy';
+import { frames, jumpVelocity } from '../config/Tuning';
+import { lineOfSight, raycast, rayAABB } from '../physics/Raycast';
+import { overlaps } from '../physics/Collision';
 import { FIXED_DT } from '../core/GameTime';
-import { WebSwing } from './WebSwing';
-import { WireDash } from './WireDash';
-import { tryThreadJump } from './ThreadJump';
-import type { Anchor, SocketName, ThreadMode } from './ThreadTypes';
+import { Hitbox } from '../combat/Hitbox';
+import { wireSpinAttack } from '../combat/AttackData';
+import type { ThreadMovementHooks } from '../player/MovementController';
+import type { Anchor, SocketName, WireAbortReason, WirePhase } from './ThreadTypes';
 
+/** Frames the thread takes to shoot out before the body is pulled. */
+export const WIRE_FIRE_FRAMES = 3;
 const BLOCKED_STATES = new Set(['dead', 'hurt', 'locked']);
+const WIRE_STATES = new Set(['wireFire', 'wire', 'wireSpin']);
+
+export type WireTarget =
+  | { kind: 'terrain'; anchor: Anchor }
+  | { kind: 'enemy'; enemy: Enemy; point: { x: number; y: number } };
 
 /**
- * Thread layer. Decides when threads attach/release and integrates the
- * thread-driven move states (swing / wireDash) for the movement layer.
- * Independent of combat: attacking never touches this state.
+ * V: wire action (spec 11). Fires a thread in one of 8 directions (arrows; no
+ * arrow = facing). A terrain hit pulls the body to the anchor at high speed; an
+ * enemy hit chases the enemy and ends in an automatic spin slash that is
+ * invulnerable only while it spins. One cooldown is shared by both uses and
+ * starts when V is pressed.
  */
 export class ThreadController implements ThreadMovementHooks {
-  readonly swing: WebSwing;
-  readonly wire: WireDash;
-  mode: ThreadMode = 'none';
+  phase: WirePhase = 'idle';
+  phaseFrames = 0;
+  target: WireTarget | null = null;
+  /** Unit fire direction. */
+  dir = { x: 1, y: 0 };
+  /** Remaining / total cooldown in seconds. */
+  cooldown = 0;
+  cooldownTotal = 0;
+  /** Frames of the "ready again" HUD flash. */
+  readyFlash = 0;
+  /** Test switch (debug panel): no cooldown. */
+  noCooldown = false;
+  /** V pressed while an attack had not reached its cancel frame. */
+  private buffer = 0;
   /** Socket the thread is drawn from (visual). */
-  socket: SocketName = 'handL';
-  /** Frames since attach (attach flash). */
-  attachFrames = 0;
+  socket: SocketName = 'handR';
   /** Combat layer reports whether hands are busy; then threads come out of the back. */
   handsBusy = false;
-  /** Frames of the "thread leap" spring visual. */
-  leapFx = 0;
-  leapFrom = { x: 0, y: 0 };
-  /** Stats for debug panel / tests. */
-  attachCount = 0;
+  travelled = 0;
+  private hiddenFrames = 0;
+  private maxFrames = 0;
+  readonly spinHitbox = new Hitbox('player');
+  /** Statistics for tests and the debug panel. */
+  fired = 0;
+  spins = 0;
+  lastAbort: WireAbortReason | null = null;
+  lastResult: 'terrain' | 'enemy' | 'miss' | null = null;
 
-  constructor(private p: Player, private world: CollisionWorld, private t: Tuning,
-    private movement: MovementController, private fx: Effects, private aim: () => { x: number; y: number }) {
-    this.swing = new WebSwing(p, world, t);
-    this.wire = new WireDash(p, world, t);
-    movement.thread = this;
+  constructor(private w: GameWorld) {
+    w.movement.thread = this;
   }
 
-  get anchor(): Anchor | null {
-    return this.mode === 'swing' ? this.swing.anchor : this.mode === 'wire' ? this.wire.anchor : null;
-  }
-  get attached(): boolean { return this.mode !== 'none'; }
+  get active(): boolean { return this.phase !== 'idle'; }
+  get attached(): boolean { return this.phase === 'fire' || this.phase === 'travel' || this.phase === 'chase'; }
+  get ready(): boolean { return this.cooldown <= 0 && this.phase === 'idle'; }
 
-  /** Raycast toward the mouse for a valid anchor. */
-  findAnchor(range: number): { anchor: Anchor | null; end: { x: number; y: number } } {
-    const p = this.p, aim = this.aim();
-    const origin = { x: p.cx, y: p.cy - 6 };
-    let dx = aim.x - origin.x, dy = aim.y - origin.y;
-    if (Math.hypot(dx, dy) < 1) { dx = p.facing; dy = -1; }
-    const len = Math.hypot(dx, dy);
-    const end = { x: origin.x + (dx / len) * range, y: origin.y + (dy / len) * range };
-    const hit = raycast(this.world, origin, { x: dx, y: dy }, range, { includeOneWay: true });
-    if (!hit) return { anchor: null, end };
-    if (hit.solid.noThread) return { anchor: null, end: hit.point };
+  /** Current thread end point (anchor or chased enemy). */
+  get anchorPoint(): { x: number; y: number } | null {
+    const t = this.target;
+    if (!t || !this.attached) return null;
+    return t.kind === 'terrain' ? { x: t.anchor.x, y: t.anchor.y } : { x: t.enemy.cx, y: t.enemy.cy };
+  }
+
+  /** Thread extension progress 0..1 while firing. */
+  get extension(): number {
+    return this.phase === 'fire' ? Math.min(1, (this.phaseFrames + 1) / WIRE_FIRE_FRAMES) : 1;
+  }
+
+  /** Keep a V press that arrived during a hitstop. */
+  bufferPress(): void { this.buffer = 8; }
+
+  reset(): void {
+    this.phase = 'idle';
+    this.target = null;
+    this.cooldown = 0;
+    this.buffer = 0;
+    this.readyFlash = 0;
+  }
+
+  // ------------------------------------------------------------- targeting
+
+  /** Resolve what a thread fired from `origin` along `dir` would hit. */
+  findTarget(origin: { x: number; y: number }, dir: { x: number; y: number }, range: number):
+    { target: WireTarget | null; end: { x: number; y: number } } {
+    const w = this.w, tol = w.tuning.wireAimTolerance;
+    const hit = raycast(w.collision, origin, dir, range, { includeOneWay: dir.y > 0.3 });
+    const terrainDist = hit ? hit.distance : range;
+    let best: { e: Enemy; t: number } | null = null;
+    for (const e of w.enemies) {
+      if (e.down || !e.hurtbox.active) continue;
+      const box = { x: e.box.x - tol, y: e.box.y - tol, w: e.box.w + tol * 2, h: e.box.h + tol * 2 };
+      let t: number | null = null;
+      if (origin.x >= box.x && origin.x <= box.x + box.w && origin.y >= box.y && origin.y <= box.y + box.h) t = 0;
+      else t = rayAABB(origin.x, origin.y, dir.x, dir.y, terrainDist, box)?.t ?? null;
+      if (t === null || t > terrainDist) continue;
+      // never through terrain: the enemy itself must be visible from the origin
+      const p = { x: origin.x + dir.x * t, y: origin.y + dir.y * t };
+      const clamped = {
+        x: Math.min(e.box.x + e.box.w, Math.max(e.box.x, p.x)),
+        y: Math.min(e.box.y + e.box.h, Math.max(e.box.y, p.y)),
+      };
+      if (!lineOfSight(w.collision, origin, clamped) && !lineOfSight(w.collision, origin, { x: e.cx, y: e.cy })) continue;
+      if (!best || t < best.t) best = { e, t };
+    }
+    if (best) {
+      const p = { x: origin.x + dir.x * best.t, y: origin.y + dir.y * best.t };
+      return { target: { kind: 'enemy', enemy: best.e, point: p }, end: p };
+    }
+    const end = hit ? hit.point : { x: origin.x + dir.x * range, y: origin.y + dir.y * range };
+    if (!hit || hit.solid.noThread) return { target: null, end };
     return {
-      anchor: { x: hit.point.x, y: hit.point.y, nx: hit.normal.x, ny: hit.normal.y, solidId: hit.solid.id },
-      end: hit.point,
+      target: { kind: 'terrain', anchor: { x: hit.point.x, y: hit.point.y, nx: hit.normal.x, ny: hit.normal.y, solidId: hit.solid.id } },
+      end,
     };
   }
 
+  // ------------------------------------------------------------- per tick
+
   /** Called before the movement layer each tick. */
   preUpdate(input: InputState): void {
-    const p = this.p, t = this.t;
-    if (this.leapFx > 0) this.leapFx--;
-    this.attachFrames++;
+    const w = this.w, p = w.player;
+    if (this.cooldown > 0) {
+      this.cooldown = Math.max(0, this.cooldown - FIXED_DT);
+      if (this.cooldown === 0) this.readyFlash = 18;
+    }
+    if (this.noCooldown) this.cooldown = 0;
+    if (this.readyFlash > 0) this.readyFlash--;
+    if (p.spinInvuln > 0 && this.phase !== 'spin') p.spinInvuln = 0;
     if (BLOCKED_STATES.has(p.move)) {
-      if (this.mode !== 'none') this.release(false);
+      if (this.active) this.abort(p.move === 'hurt' ? 'hurt' : 'state');
+      this.buffer = 0;
       return;
     }
-    // state got changed by something else (e.g. landing logic) -> drop the thread
-    if (this.mode === 'swing' && p.move !== 'swing') this.release(false);
-    if (this.mode === 'wire' && p.move !== 'wireDash') this.release(false);
+    // something else changed the movement state (e.g. a respawn): drop the wire
+    if (this.active && !WIRE_STATES.has(p.move)) this.abort('state');
 
-    if (input.pressed('wire')) {
-      if (this.mode === 'wire') this.cancelWire();
-      else this.startWire();
+    if (input.pressed('wire')) this.buffer = 8;
+    else if (this.buffer > 0) this.buffer--;
+    if (this.buffer > 0 && this.phase === 'idle' && this.cooldown <= 0 && !p.actionLock) {
+      this.buffer = 0;
+      this.fire(input);
     }
-    if (input.pressed('swing')) this.startSwing();
-    if (this.mode === 'swing') {
-      if (!input.held('swing')) this.release(true);
-      else if (input.pressed('jump')) {
-        this.release(true);
-        p.vel.y = Math.min(p.vel.y - jumpVelocity(t) * 0.45, -jumpVelocity(t) * 0.55);
-        p.jumpBuffer = 0;
-        p.setMove('jump');
-      } else if (input.pressed('dash')) {
-        this.release(true); // movement layer starts the air dash this tick
+  }
+
+  /** V: shoot the thread. Starts the cooldown whether it hits or not. */
+  fire(input: InputState): void {
+    const w = this.w, p = w.player, t = w.tuning;
+    if (!w.movement.standUp()) return;
+    const dir = input.direction8() ?? { x: p.facing, y: 0 };
+    this.dir = dir;
+    if (dir.x !== 0) p.facing = dir.x > 0 ? 1 : -1;
+    const origin = { x: p.cx, y: p.cy - 6 };
+    const { target, end } = this.findTarget(origin, dir, t.wireRange);
+    this.fired++;
+    this.cooldownTotal = target ? t.wireCooldown : t.wireMissCooldown;
+    this.cooldown = this.noCooldown ? 0 : this.cooldownTotal;
+    this.socket = this.handsBusy ? 'back' : dir.y < -0.5 ? 'handL' : 'handR';
+    if (!target) {
+      // miss: the thread shoots to its full length and is pulled back
+      this.lastResult = 'miss';
+      w.fx.threadGhost(end.x, end.y, origin.x, origin.y, false, 0.22);
+      w.fx.burst(end.x, end.y, 3, '#ffb3dc', 50, 0.2, 0, 1);
+      return;
+    }
+    this.lastResult = target.kind;
+    this.lastAbort = null;
+    this.target = target;
+    this.phase = 'fire';
+    this.phaseFrames = 0;
+    this.travelled = 0;
+    this.hiddenFrames = 0;
+    p.dashJump = false;
+    p.jumpCutArmed = false;
+    if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
+    p.setMove('wireFire');
+  }
+
+  /** Stop the wire action. The body keeps part of its speed (no hard velocity reset). */
+  abort(reason: WireAbortReason): void {
+    const w = this.w, p = w.player;
+    if (!this.active) return;
+    const a = this.anchorPoint;
+    this.lastAbort = reason;
+    const wasSpin = this.phase === 'spin';
+    this.phase = 'idle';
+    this.target = null;
+    p.spinInvuln = 0;
+    if (a && reason !== 'hurt') w.fx.threadGhost(a.x, a.y, p.cx, p.cy - 6, reason === 'blocked' || reason === 'targetHidden', 0.18);
+    if (WIRE_STATES.has(p.move)) {
+      if (!wasSpin) {
+        p.vel.x *= w.tuning.wireExitSpeed;
+        p.vel.y *= w.tuning.wireExitSpeed;
       }
-    }
-    if (input.pressed('threadJump')) {
-      const wasAttached = this.mode !== 'none';
-      if (wasAttached) this.release(true);
-      const fromX = p.cx, fromY = p.feetY;
-      if (tryThreadJump(p, t, input)) {
-        this.leapFx = 14;
-        this.leapFrom = { x: fromX, y: fromY };
-        this.fx.ring(fromX, fromY, 18, 0.25);
-        this.fx.burst(fromX, fromY, 8, '#ff4fa8', 90, 0.3, 200, 2);
-      }
+      p.setMove(p.grounded ? 'idle' : p.vel.y < 0 ? 'jump' : 'fall');
     }
   }
 
-  private chooseSocket(kind: 'swing' | 'wire'): SocketName {
-    if (this.handsBusy) return 'back';
-    return kind === 'swing' ? 'handL' : 'handR';
-  }
-
-  startSwing(): boolean {
-    const p = this.p, t = this.t;
-    const { anchor, end } = this.findAnchor(t.swingMaxLength);
-    if (!anchor) {
-      this.fx.threadGhost(p.cx, p.cy - 6, end.x, end.y, true, 0.15);
-      return false;
-    }
-    if (this.mode === 'wire') this.wire.stop();
-    this.swing.attach(anchor);
-    this.mode = 'swing';
-    this.socket = this.chooseSocket('swing');
-    this.attachFrames = 0;
-    this.attachCount++;
-    if (t.swingResetsAirDash) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
-    p.crouching = false;
-    p.setMove('swing');
-    this.fx.burst(anchor.x, anchor.y, 6, '#ffb3dc', 70, 0.25, 0, 2);
-    this.fx.ring(anchor.x, anchor.y, 10, 0.2);
-    return true;
-  }
-
-  startWire(): boolean {
-    const p = this.p, t = this.t;
-    const { anchor, end } = this.findAnchor(t.wireRange);
-    if (!anchor) {
-      this.fx.threadGhost(p.cx, p.cy - 6, end.x, end.y, true, 0.15);
-      return false;
-    }
-    if (this.mode === 'swing') this.swing.detach();
-    this.wire.start(anchor);
-    this.mode = 'wire';
-    this.socket = this.chooseSocket('wire');
-    this.attachFrames = 0;
-    this.attachCount++;
-    if (t.wireResetsAirDash) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
-    p.crouching = false;
-    p.setMove('wireDash');
-    this.fx.burst(anchor.x, anchor.y, 8, '#ffb3dc', 90, 0.25, 0, 2);
-    this.fx.ring(anchor.x, anchor.y, 14, 0.2);
-    return true;
-  }
-
-  /** Cancel a wire dash mid-flight, keeping part of the speed. */
-  cancelWire(): void {
-    const p = this.p;
-    p.vel.x *= this.t.wireExitSpeedRatio;
-    p.vel.y *= this.t.wireExitSpeedRatio;
-    this.release(true);
-    p.setMove('fall');
-  }
-
-  /** Release whatever thread is attached. Velocity is preserved (optionally boosted for swings). */
-  release(withFx: boolean): void {
-    const p = this.p, a = this.anchor;
-    if (this.mode === 'swing' && p.move === 'swing') {
-      p.vel.x *= this.t.swingReleaseBoost;
-      p.vel.y *= this.t.swingReleaseBoost;
-    }
-    if (a && withFx) this.fx.threadGhost(a.x, a.y, p.cx, p.cy - 6, false, 0.16);
-    this.swing.detach();
-    this.wire.stop();
-    this.mode = 'none';
-    if (Math.abs(p.vel.x) > this.t.runSpeed) p.dashMomentum = true;
-    if (p.move === 'swing' || p.move === 'wireDash') p.setMove(p.vel.y < 0 ? 'jump' : 'fall');
-  }
-
-  // ----- ThreadMovementHooks -----
-
-  stepSwing(input: InputState): void {
-    const ok = this.swing.step(input, FIXED_DT);
-    this.movement.refreshContacts();
-    if (!ok) {
-      const a = this.swing.anchor!;
-      this.fx.threadGhost(a.x, a.y, this.p.cx, this.p.cy, true, 0.2);
-      this.release(false);
-    }
-  }
+  // ------------------------------------------------- ThreadMovementHooks
 
   stepWire(input: InputState): void {
-    const p = this.p;
-    if (input.pressed('jump')) {
-      // wire jump: keep most of the travel momentum and pop upward
-      p.vel.x *= this.t.wireExitSpeedRatio * 1.2;
-      p.vel.y = Math.min(p.vel.y * this.t.wireExitSpeedRatio, 0) - jumpVelocity(this.t) * 0.8;
-      this.release(true);
+    const w = this.w, p = w.player;
+    this.phaseFrames++;
+    switch (this.phase) {
+      case 'fire': this.stepFire(); break;
+      case 'travel': this.stepTravel(input); break;
+      case 'chase': this.stepChase(input); break;
+      case 'spin': this.stepSpin(); break;
+      default: p.setMove('fall');
+    }
+    w.movement.refreshContacts();
+  }
+
+  /** The thread shoots out; the body hangs for a moment, then the pull starts. */
+  private stepFire(): void {
+    const w = this.w, p = w.player, t = w.tuning;
+    p.vel.x *= 0.5;
+    p.vel.y *= 0.5;
+    w.collision.moveX(p.box, p.vel.x * FIXED_DT);
+    w.collision.moveY(p.box, p.vel.y * FIXED_DT);
+    if (this.phaseFrames < WIRE_FIRE_FRAMES) return;
+    const tg = this.target!;
+    const a = this.anchorPoint!;
+    w.fx.burst(a.x, a.y, 6, '#ffb3dc', 80, 0.22, 0, 2);
+    w.fx.ring(a.x, a.y, 12, 0.18);
+    if (tg.kind === 'enemy' && (tg.enemy.down || !w.enemies.includes(tg.enemy))) { this.abort('targetDown'); return; }
+    this.phase = tg.kind === 'terrain' ? 'travel' : 'chase';
+    this.phaseFrames = 0;
+    const d = Math.hypot(a.x - p.cx, a.y - p.cy);
+    this.maxFrames = Math.ceil((d / Math.max(1, t.wireSpeed)) * 60 * 1.6) + 20;
+    p.setMove('wire');
+  }
+
+  /** Shared: jump / dash out of a wire move. Returns true when the wire ended. */
+  private exitInputs(input: InputState): boolean {
+    const w = this.w, p = w.player;
+    if (p.jumpBuffer > 0 && !p.actionLock) {
+      this.abort('cancel');
+      p.vel.y = Math.min(p.vel.y, 0) - jumpVelocity(w.tuning) * 0.75;
       p.jumpBuffer = 0;
       p.jumpCutArmed = true;
       p.setMove('jump');
-      this.movement.integrate();
+      return true;
+    }
+    if (p.dashBuffer > 0 && !p.actionLock && (p.airDashesLeft > 0 || w.movement.flags.infiniteAirDash)) {
+      this.abort('cancel');
+      w.movement.startDash(input);
+      return true;
+    }
+    return false;
+  }
+
+  /** Move toward (tx, ty) at wire speed through the swept collision world. */
+  private pull(tx: number, ty: number, stopDist: number): { dist: number; hit: boolean; progress: number } {
+    const w = this.w, p = w.player, t = w.tuning;
+    const dx = tx - p.cx, dy = ty - p.cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1e-6) return { dist: 0, hit: false, progress: 1 };
+    const ramp = Math.min(1, 0.55 + this.phaseFrames * 0.15); // a yank, not a teleport
+    const speed = t.wireSpeed * ramp;
+    const ux = dx / dist, uy = dy / dist;
+    p.vel.x = ux * speed;
+    p.vel.y = uy * speed;
+    const step = Math.max(0, Math.min(speed * FIXED_DT, dist - stopDist));
+    const mx = w.collision.moveX(p.box, ux * step);
+    const my = w.collision.moveY(p.box, uy * step);
+    const got = Math.hypot(mx.moved, my.moved);
+    this.travelled += got;
+    if (ux !== 0) p.facing = ux > 0 ? 1 : -1;
+    return { dist: Math.hypot(tx - p.cx, ty - p.cy), hit: !!(mx.hit || my.hit), progress: step > 0 ? got / step : 1 };
+  }
+
+  private stepTravel(input: InputState): void {
+    const w = this.w, p = w.player;
+    if (this.exitInputs(input)) return;
+    const a = (this.target as { kind: 'terrain'; anchor: Anchor }).anchor;
+    const r = this.pull(a.x, a.y, 4);
+    if (r.dist <= 10 || (r.hit && r.dist < 48)) { this.arrive(a); return; }
+    if (r.hit && r.progress < 0.35) {
+      // something is in the way: stop safely in front of it
+      w.fx.threadGhost(a.x, a.y, p.cx, p.cy, true, 0.2);
+      this.abort('blocked');
       return;
     }
-    const r = this.wire.step(FIXED_DT);
-    this.movement.refreshContacts();
-    if (r === 'moving') {
-      if (this.wire.dirX !== 0) p.facing = this.wire.dirX > 0 ? 1 : -1;
-      return;
-    }
-    const a = this.wire.anchor!;
-    const exit = this.t.wireExitSpeedRatio;
-    p.vel.x *= exit;
-    p.vel.y *= exit;
-    this.release(r !== 'blocked');
-    if (r === 'blocked') {
-      this.fx.threadGhost(a.x, a.y, p.cx, p.cy, true, 0.2);
-      p.setMove('fall');
-      return;
-    }
-    // arrival: settle onto the surface we reached (collision-safe nudge), then grab it
-    this.world.moveX(p.box, -a.nx * 20);
-    this.world.moveY(p.box, -a.ny * 40);
-    p.coyote = 8; // jump right after arrival
-    this.movement.refreshContacts();
+    if (this.phaseFrames > this.maxFrames) this.abort('timeout');
+  }
+
+  /** Reached a terrain anchor: settle onto that surface without entering it. */
+  private arrive(a: Anchor): void {
+    const w = this.w, p = w.player, t = w.tuning;
+    this.phase = 'idle';
+    this.target = null;
+    w.collision.moveX(p.box, -a.nx * 12);
+    w.collision.moveY(p.box, -a.ny * 16);
+    p.vel.x *= 0.15;
+    p.vel.y = a.ny < -0.5 ? 0 : Math.min(p.vel.y * 0.1, 0);
+    w.movement.refreshContacts();
+    p.coyote = frames(0.12); // a jump right after arrival is always allowed
+    p.wireArriveFrames = 9;
+    if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     if (p.grounded) p.setMove('idle');
-    else if (a.ny > 0.5 && p.ceilingTouch) { p.vel.set(0, 0); p.setMove('ceilingHang'); }
-    else if (Math.abs(a.nx) > 0.5 && p.wallDir !== 0) { p.vel.set(0, 0); p.setMove('wallCling'); }
-    else p.setMove(p.vel.y < 0 ? 'jump' : 'fall');
-    this.fx.burst(p.cx, p.cy, 6, '#ffb3dc', 80, 0.2, 0, 2);
+    else if (Math.abs(a.nx) > 0.5 && p.wallDir !== 0) {
+      p.vel.set(0, 0);
+      p.facing = p.wallDir > 0 ? 1 : -1;
+      p.wallJumpArmed = true;
+      p.setMove('wallSlide');
+    } else p.setMove('fall');
+    w.fx.burst(p.cx, p.cy, 6, '#ffb3dc', 80, 0.2, 0, 2);
+  }
+
+  private stepChase(input: InputState): void {
+    const w = this.w, p = w.player, t = w.tuning;
+    const e = (this.target as { kind: 'enemy'; enemy: Enemy }).enemy;
+    if (e.down || !w.enemies.includes(e)) { this.abort('targetDown'); return; }
+    if (this.exitInputs(input)) return;
+    if (!lineOfSight(w.collision, { x: p.cx, y: p.cy }, { x: e.cx, y: e.cy })) {
+      if (++this.hiddenFrames > 3) { this.abort('targetHidden'); return; }
+    } else this.hiddenFrames = 0;
+    // stop right in front of the enemy, on the side we come from
+    const side = p.cx <= e.cx ? -1 : 1;
+    const tx = e.cx + side * (e.box.w / 2 + p.box.w / 2 + 4);
+    const ty = Math.min(e.cy, e.box.y + e.box.h - p.box.h / 2);
+    const r = this.pull(tx, ty, 0);
+    const close = this.nearEnemy(e, 10);
+    if (r.dist <= 8 || close) { this.startSpin(); return; }
+    if (r.hit && r.progress < 0.35) {
+      if (this.nearEnemy(e, t.spinRadius * 0.6)) { this.startSpin(); return; }
+      this.abort('blocked');
+      return;
+    }
+    if (this.travelled > t.wireMaxTrackDist) { this.abort('tooFar'); return; }
+    if (this.phaseFrames > this.maxFrames + 30) this.abort('timeout');
+  }
+
+  private nearEnemy(e: Enemy, gap: number): boolean {
+    const b = this.w.player.box;
+    return overlaps({ x: b.x - gap, y: b.y - gap, w: b.w + gap * 2, h: b.h + gap * 2 }, e.box);
+  }
+
+  // ------------------------------------------------------------- spin slash
+
+  private startSpin(): void {
+    const w = this.w, p = w.player, t = w.tuning;
+    this.phase = 'spin';
+    this.phaseFrames = 0;
+    this.spins++;
+    p.vel.set(0, 0);
+    p.spinInvuln = frames(t.spinInvuln);
+    this.spinHitbox.reset();
+    p.setMove('wireSpin');
+    w.fx.ring(p.cx, p.cy, t.spinRadius, frames(t.spinDuration) / 60);
+    w.fx.slash(0, -6, -90, 270, t.spinRadius * 0.8, p.facing, 4, frames(t.spinDuration) / 60, '#ff4fa8', true);
+  }
+
+  /** Circle (spin radius) vs enemy boxes. */
+  spinHitRect(): { x: number; y: number; w: number; h: number } {
+    const p = this.w.player, r = this.w.tuning.spinRadius;
+    return { x: p.cx - r, y: p.cy - r, w: r * 2, h: r * 2 };
+  }
+
+  private stepSpin(): void {
+    const w = this.w, p = w.player, t = w.tuning;
+    const total = frames(t.spinDuration);
+    // hover in place while spinning
+    p.vel.set(0, 0);
+    p.spinInvuln = Math.max(0, frames(t.spinInvuln) - this.phaseFrames);
+    const r = t.spinRadius;
+    this.spinHitbox.rects = [this.spinHitRect()];
+    for (const h of this.spinHitbox.collect(w.hurtboxes())) {
+      const e = w.enemies.find((en) => en.id === h.id);
+      if (!e) continue;
+      // circle test against the box
+      const qx = Math.max(e.box.x, Math.min(p.cx, e.box.x + e.box.w));
+      const qy = Math.max(e.box.y, Math.min(p.cy, e.box.y + e.box.h));
+      if (Math.hypot(qx - p.cx, qy - p.cy) > r) { this.spinHitbox.hit.delete(h.id); continue; }
+      w.combatSys.hitEnemy(e, wireSpinAttack(t.spinDamage), Math.sign(e.cx - p.cx) || p.facing);
+    }
+    if (this.phaseFrames >= total) {
+      this.spinHitbox.rects = [];
+      this.phase = 'idle';
+      this.target = null;
+      p.spinInvuln = 0;
+      w.movement.refreshContacts();
+      if (p.grounded) p.setMove('idle');
+      else { p.vel.y = -90; p.setMove('jump'); } // quick control return with a small hop
+    }
   }
 }

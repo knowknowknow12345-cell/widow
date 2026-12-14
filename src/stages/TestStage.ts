@@ -2,10 +2,17 @@ import type { Solid } from '../physics/Collision';
 import type { EnemySpawn, Interactable, Marker, StageData, Zone } from './StageData';
 
 export const TILE = 16;
+/** Main floor top (tile row). */
+export const FLOOR = 70;
 
 /**
- * One large connected sandbox. Geometry is authored in tile units (16px) and
- * laid out left to right: A (basic movement) .. G (boss arena).
+ * One large connected sandbox, authored in tile units (16px), laid out left to
+ * right: A basic movement, B dash, C wall jump, D wire movement, E combat,
+ * F wire combat, G stealth, H boss arena.
+ *
+ * Distances are chosen from the spec's temporary values: jump 140px (8.75
+ * tiles), normal jump distance ~12 tiles, dash jump ~26.5 tiles, air dash
+ * +7 tiles (measured in tests/stage.test.ts), wire range 420px (26 tiles).
  */
 export function buildTestStage(): StageData {
   const solids: Solid[] = [];
@@ -14,120 +21,126 @@ export function buildTestStage(): StageData {
     solids.push({ id: id++, x: x * TILE, y: y * TILE, w: w * TILE, h: flags.oneWay ? 6 : h * TILE, ...flags });
   };
   const ow = { oneWay: true };
+  const F = FLOOR;
 
-  // ---------- A: basic movement (0..100) ----------
-  r(0, 0, 2, 64); // left boundary
-  r(2, 50, 56, 14);
-  r(10, 46, 6, 1, ow); r(18, 43, 5, 1, ow); r(26, 40, 5, 1, ow); r(34, 44, 4, 1, ow); r(40, 36, 6, 1, ow);
-  r(46, 20, 8, 27); // low passage (crouch underneath)
-  // jump distance pits: 3, 5, 7 tiles
-  r(58, 58, 3, 6); r(61, 50, 6, 14); r(67, 58, 5, 6); r(72, 50, 6, 14); r(78, 58, 7, 6);
+  // ---------- A: basic movement (0..90) ----------
+  r(0, 0, 2, 78); // left boundary
+  r(2, F, 88, 8);
+  // step blocks of different heights (tiles): 3 5 7 8 reachable by a normal jump, 10 is not
+  r(20, F - 3, 4, 3); r(30, F - 5, 4, 5); r(40, F - 7, 4, 7); r(50, F - 8, 4, 8); r(60, F - 10, 4, 10);
+  r(70, F - 8, 6, 1, ow); r(79, F - 14, 6, 1, ow); // stacked one-way platforms (high jump chain)
 
-  // ---------- B: vertical (100..160) ----------
-  r(85, 50, 57, 14);
-  r(106, 12, 2, 32); r(98, 12, 8, 2); // wall-jump shaft left wall + top ledge
-  r(114, 8, 2, 42); // shaft right wall
-  r(116, 16, 6, 2); // ledge between shafts
-  r(122, 16, 2, 28); r(127, 10, 2, 40); // narrow climb shaft
-  r(132, 46, 4, 1, ow); // step to ceiling
-  r(134, 38, 22, 3); // ceiling run
-  r(142, 58, 14, 6); // shallow pit under ceiling
-  r(156, 50, 4, 14);
+  // ---------- B: dash (90..204) ----------
+  r(90, F, 40, 8);
+  r(100, F - 9, 30, 2); // low ceiling over the dash corridor (7 tiles clearance)
+  // gaps measured against the default values: normal jump ≈12 tiles, dash jump ≈26.5, dash jump + air dash ≈33
+  // 10 (normal jump), 18 (dash jump), 28 (dash jump + air dash required)
+  r(130, 76, 10, 2); r(140, F, 6, 8);
+  r(146, 76, 18, 2); r(164, F, 12, 8);
+  r(176, 76, 28, 2);
 
-  // ---------- C: web swing (160..260) ----------
-  r(160, 30, 8, 34); // cliff
-  // anchor beams spaced so the next one is always within thread range after a release
-  r(175, 20, 3, 2); r(188, 17, 3, 2); r(201, 21, 3, 2); r(214, 16, 3, 2); r(227, 19, 3, 2); r(240, 15, 3, 2);
-  r(207, 27, 2, 1); // low anchor for length adjustment
-  r(220, 26, 3, 3, { noThread: true }); // thread cannot attach here
-  r(234, 8, 8, 1, ow); // high inertia-leap target
-  r(250, 30, 10, 34); // landing
+  // ---------- C: wall jump (204..300) ----------
+  r(204, F, 96, 8);
+  r(220, 14, 3, F - 14); // very tall free-standing wall: climb one side only
+  r(240, 30, 2, F - 30); r(249, 20, 2, F - 20); // two-wall shaft, different heights
+  r(262, F - 20, 2, 20); r(270, F - 30, 2, 30); r(278, F - 38, 2, 38); // walls of increasing height
+  r(286, F - 6, 6, 1, ow);
 
-  // ---------- D: wire (260..360) ----------
-  r(260, 40, 12, 24); // start ledge
-  r(282, 34, 6, 2); // P1
-  r(292, 14, 4, 22); r(299, 18, 6, 2); // tall structure + high platform
-  r(306, 24, 2, 10); // mid-air obstacle in the direct wire path
-  r(314, 30, 6, 2); // P2
-  r(330, 36, 8, 2); // P3
-  r(340, 22, 6, 2); // diagonal target
+  // ---------- D: wire movement (300..430) ----------
+  r(300, F, 14, 8); // start ledge, chasm to the right
+  r(304, 44, 8, 2); // ceiling beam: straight-up wire
+  r(338, 64, 6, 5); // P1: horizontal wire target (side face)
+  r(330, 40, 6, 2, { noThread: true }); // thread cannot attach
+  r(356, 36, 4, 26); // tall structure: diagonal up-right from P1
+  r(374, 50, 8, 2); // far platform: diagonal down-right from the structure top
+  r(396, 40, 2, 12); // obstacle in the direct path
+  r(406, 56, 24, 22); // arrival ledge
 
-  // ---------- E: combat (360..480) & F: stealth (480..600) floor ----------
-  r(346, 50, 254, 14);
-  r(380, 42, 6, 1, ow); r(408, 38, 8, 1, ow); r(440, 42, 6, 1, ow);
-  r(395, 34, 3, 2); r(428, 31, 3, 2); r(462, 34, 3, 2);
+  // ---------- E: combat (430..540) ----------
+  r(430, F, 110, 8);
+  r(470, F - 8, 8, 1, ow); r(500, F - 10, 8, 1, ow);
 
-  // F: stealth hall
-  r(488, 33, 108, 4); // ceiling (hang path), bottom 208px above the floor
-  r(494, 46, 3, 4); r(500, 42, 3, 8); // crates to reach the ceiling
-  r(520, 47, 2, 3); r(560, 47, 2, 3); // low cover
+  // ---------- F: wire combat (540..650) ----------
+  r(540, F, 110, 8);
+  r(580, 52, 8, 2); // high platform (ranged enemy on top)
+  r(634, F - 12, 2, 12); // wall hiding an enemy behind it
 
-  // ---------- G: boss (600..682) ----------
-  r(600, 50, 80, 14);
-  r(680, 0, 2, 64);
-  r(600, 0, 80, 3);
-  r(612, 33, 3, 2); r(638, 29, 4, 2); r(664, 33, 3, 2);
-  r(616, 42, 6, 1, ow); r(654, 42, 6, 1, ow); r(633, 37, 8, 1, ow);
+  // ---------- G: stealth (650..770) ----------
+  r(650, F, 120, 8);
+  r(660, 52, 100, 3); // ceiling (test-only ceiling hang / ambush)
+  r(664, F - 4, 3, 4); r(670, F - 8, 3, 8); // crates up to the ceiling
+  r(700, F - 3, 2, 3); r(740, F - 3, 2, 3); // low cover
+
+  // ---------- H: boss arena (770..860) ----------
+  r(770, F, 90, 8);
+  r(770, 40, 2, 26); // left wall, 4 tile opening at the floor
+  r(858, 0, 2, 78); // right boundary
+  r(770, 36, 90, 4); // ceiling
+  r(785, F - 10, 8, 1, ow); r(835, F - 10, 8, 1, ow); r(808, F - 17, 12, 1, ow);
 
   const T = (t: number) => t * TILE;
   const zones: Zone[] = [
-    { id: 'A', name: 'A — 기본 이동', x0: 0, x1: T(100), spawn: { x: T(5), y: T(50) } },
-    { id: 'B', name: 'B — 수직 이동', x0: T(100), x1: T(160), spawn: { x: T(101), y: T(50) } },
-    { id: 'C', name: 'C — 웹스윙', x0: T(160), x1: T(260), spawn: { x: T(164), y: T(30) } },
-    { id: 'D', name: 'D — 와이어 이동', x0: T(260), x1: T(360), spawn: { x: T(263), y: T(40) } },
-    { id: 'E', name: 'E — 전투', x0: T(360), x1: T(480), spawn: { x: T(362), y: T(50) } },
-    { id: 'F', name: 'F — 잠입', x0: T(480), x1: T(600), spawn: { x: T(482), y: T(50) } },
-    { id: 'G', name: 'G — 보스전', x0: T(600), x1: T(682), spawn: { x: T(603), y: T(50) } },
+    { id: 'A', name: 'A — 기본 이동', x0: 0, x1: T(90), spawn: { x: T(6), y: T(F) } },
+    { id: 'B', name: 'B — 대시', x0: T(90), x1: T(204), spawn: { x: T(92), y: T(F) } },
+    { id: 'C', name: 'C — 벽차기', x0: T(204), x1: T(300), spawn: { x: T(207), y: T(F) } },
+    { id: 'D', name: 'D — 와이어 이동', x0: T(300), x1: T(430), spawn: { x: T(308), y: T(F) } },
+    { id: 'E', name: 'E — 전투', x0: T(430), x1: T(540), spawn: { x: T(433), y: T(F) } },
+    { id: 'F', name: 'F — 와이어 전투', x0: T(540), x1: T(650), spawn: { x: T(543), y: T(F) } },
+    { id: 'G', name: 'G — 잠입', x0: T(650), x1: T(770), spawn: { x: T(653), y: T(F) } },
+    { id: 'H', name: 'H — 보스전', x0: T(770), x1: T(860), spawn: { x: T(775), y: T(F) } },
   ];
 
   const e = (kind: EnemySpawn['kind'], x: number, y: number, extra: Partial<EnemySpawn> = {}): EnemySpawn =>
     ({ kind, x: T(x), y: T(y), ...extra });
   const enemies: EnemySpawn[] = [
-    // D: wire-attack practice
-    e('dummy', 317, 30), e('flyer', 326, 24),
     // E: combat
-    e('dummy', 368, 50), e('infiniteDummy', 374, 50),
-    e('melee', 392, 50, { patrol: [T(386), T(400)] }),
-    e('ranged', 420, 50, { facing: -1 }),
-    e('flyer', 432, 34),
-    e('elite', 458, 50, { patrol: [T(450), T(470)] }),
-    // F: stealth
-    e('patrol', 512, 50, { patrol: [T(504), T(540)] }),
-    e('patrol', 575, 50, { patrol: [T(566), T(594)], facing: -1 }),
-    e('elite', 545, 50, { patrol: [T(540), T(556)] }),
-    // G: boss
-    e('boss', 646, 50, { facing: -1 }),
+    e('dummy', 442, F), e('infiniteDummy', 450, F),
+    e('melee', 465, F, { patrol: [T(458), T(476)] }),
+    e('ranged', 492, F, { facing: -1 }),
+    e('flyer', 505, F - 12),
+    e('elite', 524, F, { patrol: [T(516), T(534)] }),
+    // F: wire combat
+    e('melee', 556, F, { facing: -1 }),
+    e('flyer', 568, F - 13),
+    e('ranged', 584, 52, { facing: -1 }),
+    e('melee', 602, F, { patrol: [T(594), T(614)] }),
+    e('dummy', 620, F), e('dummy', 623, F), e('dummy', 626, F),
+    e('dummy', 640, F),
+    e('ranged', 646, F, { facing: -1 }),
+    // G: stealth
+    e('patrol', 690, F, { patrol: [T(680), T(712)] }),
+    e('elite', 720, F, { patrol: [T(714), T(728)] }),
+    e('patrol', 748, F, { patrol: [T(734), T(762)], facing: -1 }),
+    // H: boss
+    e('boss', 830, F, { facing: -1 }),
   ];
-  // stealth enemies use the patrol kind; the elite in F also starts unaware
 
-  const interactables: Interactable[] = [
-    { id: 1, kind: 'lure', x: T(532), y: T(50) },
-    { id: 2, kind: 'lure', x: T(586), y: T(50) },
-  ];
+  const interactables: Interactable[] = [{ id: 1, kind: 'lure', x: T(706), y: T(F) }];
 
   const markers: Marker[] = [
-    { x: T(59.5), y: T(49), text: '3' }, { x: T(69.5), y: T(49), text: '5' }, { x: T(81.5), y: T(49), text: '7' },
-    { x: T(50), y: T(49.6), text: 'CROUCH' },
-    ...Array.from({ length: 8 }, (_, i) => ({ x: T(86 + i * 2), y: T(50.6), text: `${i * 2}` })),
-    { x: T(110), y: T(46), text: 'WALL JUMP' }, { x: T(125.5), y: T(46), text: 'CLIMB W' },
-    { x: T(145), y: T(44), text: 'CEILING' },
-    { x: T(221.5), y: T(25.5), text: 'NO THREAD' },
-    { x: T(208), y: T(29), text: 'REEL W/S' },
-    { x: T(238), y: T(7.5), text: 'LEAP' },
-    { x: T(307), y: T(23.5), text: 'OBSTACLE' },
-    { x: T(532), y: T(46), text: 'LURE [F]' }, { x: T(586), y: T(46), text: 'LURE [F]' },
+    { x: T(22), y: T(F - 4), text: '3' }, { x: T(32), y: T(F - 6), text: '5' }, { x: T(42), y: T(F - 8), text: '7' },
+    { x: T(52), y: T(F - 9), text: '8' }, { x: T(62), y: T(F - 11), text: '10' },
+    { x: T(115), y: T(F - 2), text: 'DASH CORRIDOR' },
+    { x: T(135), y: T(F - 1), text: '10' }, { x: T(155), y: T(F - 1), text: '18 DASH JUMP' },
+    { x: T(190), y: T(F - 1), text: '28 DASH JUMP + AIR DASH' },
+    { x: T(221.5), y: T(F - 2), text: 'ONE WALL' }, { x: T(245.5), y: T(F - 2), text: 'TWO WALLS' },
+    { x: T(308), y: T(43), text: '↑+V' }, { x: T(341), y: T(63), text: '→+V' },
+    { x: T(333), y: T(39), text: 'NO THREAD' }, { x: T(358), y: T(35), text: '↗+V' },
+    { x: T(378), y: T(49), text: '↘+V' }, { x: T(397), y: T(39), text: 'OBSTACLE' },
+    { x: T(637), y: T(F - 13), text: 'BEHIND WALL' },
+    { x: T(706), y: T(F - 2), text: 'LURE [F]' },
   ];
 
   return {
-    width: T(682),
-    height: T(64),
-    killY: T(64) + 48,
+    width: T(860),
+    height: T(78),
+    killY: T(78) + 48,
     tile: TILE,
     solids,
     zones,
     enemies,
     interactables,
     markers,
-    bossArena: { x0: T(604), x1: T(680) },
+    bossArena: { x0: T(772), x1: T(858), floorY: T(F) },
   };
 }

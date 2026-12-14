@@ -1,19 +1,23 @@
 import type { InputState } from '../core/Actions';
 import type { GameWorld } from '../core/GameWorld';
 import type { AABB } from '../physics/Collision';
-import { ATTACKS, totalFrames, type AttackData, type SpecialWeapon } from './AttackData';
+import { frames } from '../config/Tuning';
+import { ATTACKS, WEAPONS, WEAPON_MOVES, totalFrames, type AttackData, type WeaponId } from './AttackData';
 import { Hitbox } from './Hitbox';
 
-export type CombatState = 'none' | 'attack' | 'charging' | 'guard' | 'parry' | 'bind' | 'assassinate';
+export type CombatState = 'none' | 'attack' | 'assassinate';
 
-export const CHARGE_FULL_FRAMES = 42;
-const WALL_STATES = new Set(['wallSlide', 'wallCling', 'wallClimb']);
+const WIRE_MOVES = new Set(['wireFire', 'wire', 'wireSpin']);
 
 /**
- * Combat layer. Runs alongside the movement layer: starting an attack never
- * changes the movement state or zeroes velocity. The only coupling is
- * `player.speedMul` (ground attacks slow running) and `thread.handsBusy`
- * (threads switch to the back socket while the hands are swinging a weapon).
+ * Combat layer (spec 12-13). Runs alongside the movement layer:
+ * - X press: immediate basic attack of the equipped weapon (ground / air / dash / combo).
+ * - X held: charge builds (independently of attacks and movement). Releasing
+ *   after `chargeTime` fires the weapon's charge attack; an early release does nothing.
+ * - A / S: previous / next weapon, any time; resets the charge (temporary rule).
+ * - Attack, charge, weapon and movement states are separate fields.
+ * The only couplings to movement: `player.speedMul` (ground attacks slow the
+ * run) and `player.actionLock` (jump/dash/wire wait for the attack's cancel frame).
  */
 export class CombatController {
   state: CombatState = 'none';
@@ -21,154 +25,163 @@ export class CombatController {
   frame = 0;
   dir: 1 | -1 = 1;
   readonly hitbox = new Hitbox('player');
-  weapon: SpecialWeapon = 'whip';
+  weaponIndex = 0;
   attackBuffer = 0;
-  specialBuffer = 0;
+  /** Frames X has been held since the press (charge). */
   chargeFrames = 0;
-  guardFrames = 0;
-  stateFrames = 0;
-  /** Aim direction (unit) for needles / bind. */
+  charging = false;
+  /** Charge attack queued by an X release after a full charge. */
+  chargeRelease = 0;
+  /** Frames since the charge became full (for the completion flash). */
+  chargedFrames = 0;
+  /** Projectile direction for needle / bind (8-way arrows, else facing). */
   aimDir = { x: 1, y: 0 };
-  /** Set while bind / assassinate animations play (driven by skills). */
+  /** Set while the assassination animation plays (driven by skills). */
   scriptedClip: { clip: string; frames: number; total: number; ik?: { x: number; y: number } } | null = null;
   /** Statistics for tests / debug. */
   hitsLanded = 0;
+  attacksStarted = 0;
+  weaponSwitches = 0;
   private lastRehitSlot = -1;
 
   constructor(private world: GameWorld) {}
 
-  get charged(): boolean { return this.chargeFrames >= CHARGE_FULL_FRAMES; }
+  get weapon(): WeaponId { return WEAPONS[this.weaponIndex]; }
+  get prevWeapon(): WeaponId { return WEAPONS[(this.weaponIndex + WEAPONS.length - 1) % WEAPONS.length]; }
+  get nextWeapon(): WeaponId { return WEAPONS[(this.weaponIndex + 1) % WEAPONS.length]; }
+  get chargeMax(): number { return frames(this.world.tuning.chargeTime); }
+  get charged(): boolean { return this.charging && this.chargeFrames >= this.chargeMax; }
+  /** 0..1 charge progress. */
+  get chargeRatio(): number { return this.charging ? Math.min(1, this.chargeFrames / Math.max(1, this.chargeMax)) : 0; }
 
   cancel(): void {
     this.state = 'none';
     this.attack = null;
-    this.chargeFrames = 0;
+    this.hitbox.rects = [];
+    this.resetCharge();
     this.scriptedClip = null;
   }
 
+  resetCharge(): void {
+    this.charging = false;
+    this.chargeFrames = 0;
+    this.chargedFrames = 0;
+    this.chargeRelease = 0;
+  }
+
+  /** Cycle weapons; the running attack keeps its own data (spec 12.3). */
+  switchWeapon(delta: number): void {
+    this.weaponIndex = (this.weaponIndex + delta + WEAPONS.length) % WEAPONS.length;
+    this.weaponSwitches++;
+    this.resetCharge();
+  }
+
   update(input: InputState): void {
-    const w = this.world, p = w.player, t = w.tuning;
-    this.stateFrames++;
+    const w = this.world, p = w.player;
     if (p.dead || p.move === 'hurt') {
       this.cancel();
       p.speedMul = 1;
+      p.actionLock = false;
       w.thread.handsBusy = false;
       return;
     }
-    // aim
-    const ax = w.aim.x - p.cx, ay = w.aim.y - (p.cy - 8);
-    const al = Math.hypot(ax, ay) || 1;
-    this.aimDir = { x: ax / al, y: ay / al };
+    const d = input.direction8();
+    this.aimDir = d ?? { x: p.facing, y: 0 };
 
-    if (input.pressed('weapon1')) this.weapon = 'whip';
-    if (input.pressed('weapon2')) this.weapon = 'spear';
-    if (input.pressed('weapon3')) this.weapon = 'needle';
-    if (input.pressed('attack')) this.attackBuffer = 8;
-    if (input.pressed('special')) this.specialBuffer = 8;
-    if (this.attackBuffer > 0) this.attackBuffer--;
-    if (this.specialBuffer > 0) this.specialBuffer--;
+    if (input.pressed('prevWeapon')) this.switchWeapon(-1);
+    if (input.pressed('nextWeapon')) this.switchWeapon(1);
 
-    if (this.scriptedClip) {
-      if (--this.scriptedClip.frames <= 0) this.scriptedClip = null;
+    // ---- buffers ----
+    if (input.pressed('attack')) {
+      this.attackBuffer = 8;
+      this.charging = true; // charge counts from the press
+      this.chargeFrames = 0;
+      this.chargedFrames = 0;
+    } else if (this.attackBuffer > 0 && p.move !== 'wireSpin') this.attackBuffer--;
+    if (this.charging) {
+      if (input.held('attack')) {
+        this.chargeFrames++;
+        if (this.chargeFrames === this.chargeMax) {
+          w.fx.ring(p.cx, p.cy - 4, 26, 0.25);
+          w.fx.burst(p.cx, p.cy - 4, 10, '#ff8cc6', 90, 0.3, 0, 2);
+        }
+        if (this.charged) this.chargedFrames++;
+      } else {
+        if (this.chargeFrames >= this.chargeMax) this.chargeRelease = 10;
+        this.charging = false;
+        this.chargeFrames = 0;
+        this.chargedFrames = 0;
+      }
     }
+    if (this.chargeRelease > 0 && p.move !== 'wireSpin') this.chargeRelease--;
+
+    if (this.scriptedClip && --this.scriptedClip.frames <= 0) this.scriptedClip = null;
     if (p.move === 'locked') { // assassination owns the body
       this.state = 'assassinate';
       this.attack = null;
+      p.actionLock = false;
       return;
     }
     if (this.state === 'assassinate') this.state = 'none';
 
-    // ---- charge (hold attack) ----
-    let releaseCharge = false;
-    if (input.held('attack')) this.chargeFrames++;
-    else {
-      if (this.chargeFrames >= CHARGE_FULL_FRAMES) releaseCharge = true;
-      this.chargeFrames = 0;
+    // a ground attack is cancelled once movement leaves the ground (jump / dash / wire)
+    const a0 = this.attack;
+    if (a0 && this.state === 'attack' && (a0.kind === 'ground' || (a0.kind === 'charge' && !a0.lunge))) {
+      if (!p.grounded || p.move === 'dash' || WIRE_MOVES.has(p.move)) this.endAttack();
     }
+    // the wire spin replaces weapon attacks while it lasts
+    if (p.move === 'wireSpin' && this.attack) this.endAttack();
 
-    // ---- guard / parry ----
-    if (input.pressed('guard')) this.guardFrames = 0;
-    if (input.held('guard')) this.guardFrames++; // parry window counts from the press
-    const inRecovery = this.attack && this.frame >= this.attack.startup + this.attack.active;
-    if (input.held('guard') && (this.state === 'none' || this.state === 'guard' || this.state === 'charging' || inRecovery)) {
-      if (this.state !== 'guard') { this.state = 'guard'; this.attack = null; this.stateFrames = 0; }
-    } else if (this.state === 'guard') {
-      this.state = 'none';
-    }
-    if (this.state === 'parry' && this.stateFrames > 14) this.state = 'none';
-
-    if (this.state === 'guard' || this.state === 'parry') {
-      p.speedMul = p.grounded ? 0 : 1;
-      w.thread.handsBusy = true;
-      return;
-    }
-
-    // ---- running attack ----
     if (this.state === 'attack' && this.attack) this.stepAttack();
 
     // ---- start new attacks ----
     const a = this.attack;
-    const canChain = !a || this.state !== 'attack' || this.frame >= a.startup + a.active;
-    if (releaseCharge && canChain) {
-      const cost = ATTACKS.chargeSlash.mpCost ?? t.chargeCost;
-      if (this.spendMp(t.chargeCost ?? cost)) this.start(ATTACKS.chargeSlash);
-      void cost;
-    } else if (this.attackBuffer > 0 && canChain) {
-      const next = this.chooseSword();
-      if (next) { this.attackBuffer = 0; this.start(next); }
-    } else if (this.specialBuffer > 0 && canChain) {
-      const sp = this.chooseSpecial(input);
-      if (sp && (!sp.mpCost || this.spendMp(sp.mpCost))) { this.specialBuffer = 0; this.start(sp); }
-      else this.specialBuffer = 0;
+    const canChain = !a || this.state !== 'attack' || this.frame >= a.cancelFrom;
+    const blocked = p.move === 'wireSpin' || p.move === 'wireFire';
+    if (!blocked && canChain) {
+      if (this.chargeRelease > 0) {
+        const c = ATTACKS[WEAPON_MOVES[this.weapon].charge];
+        if (this.spendMp(c)) this.start(c);
+        this.chargeRelease = 0;
+        this.attackBuffer = 0;
+      } else if (this.attackBuffer > 0) {
+        const next = this.choose();
+        if (next && this.spendMp(next)) { this.attackBuffer = 0; this.start(next); }
+        else if (!next) { /* wait for the combo window */ }
+        else this.attackBuffer = 0;
+      }
     }
-
-    if (this.state === 'none' && this.chargeFrames > 14) this.state = 'charging';
-    if (this.state === 'charging' && this.chargeFrames === 0) this.state = 'none';
 
     const atk = this.state === 'attack' ? this.attack : null;
     p.speedMul = atk && p.grounded ? atk.speedMul : 1;
+    p.actionLock = !!atk && (atk.kind === 'ground' || atk.kind === 'charge') && this.frame < atk.cancelFrom;
     w.thread.handsBusy = !!atk;
   }
 
-  private spendMp(cost: number): boolean {
+  private spendMp(a: AttackData): boolean {
     const w = this.world, p = w.player;
-    if (w.flags.infiniteMp) return true;
-    if (p.mp < cost) {
+    if (!w.tuning.mpEnabled || !a.mpCost || w.flags.infiniteMp) return true;
+    if (p.mp < a.mpCost) {
       w.fx.text(p.cx, p.box.y - 6, 'MP 부족', '#9aa0ff');
       return false;
     }
-    p.mp -= cost;
+    p.mp -= a.mpCost;
     return true;
   }
 
-  private chooseSword(): AttackData | null {
+  /** Pick the attack for X in the current movement situation. */
+  private choose(): AttackData | null {
     const p = this.world.player;
-    const a = this.attack;
-    if (p.move === 'wireDash') return ATTACKS.wireSlash;
-    if (!p.grounded || p.move === 'swing') {
-      if (a && this.state === 'attack' && (a.id === 'airSlash' || a.id === 'wireSlash')) {
-        return this.frame >= totalFrames(a) - a.recovery * 0.5 ? ATTACKS.airSlash : null;
-      }
-      return ATTACKS.airSlash;
-    }
-    if (p.move === 'dash') return ATTACKS.dashSlash;
-    if (a && this.state === 'attack' && a.next) {
+    const moves = WEAPON_MOVES[this.weapon];
+    const a = this.state === 'attack' ? this.attack : null;
+    if (!p.grounded || p.move === 'wire') return ATTACKS[moves.air];
+    if (p.move === 'dash') return ATTACKS[moves.dash];
+    if (a && a.next && a.weapon === this.weapon) {
       const end = a.startup + a.active;
       if (this.frame >= end && this.frame <= end + (a.comboWindow ?? 0)) return ATTACKS[a.next];
-      return null;
+      if (this.frame < end) return null; // too early: keep the press buffered
     }
-    if (a && this.state === 'attack') return null;
-    return ATTACKS.slash1;
-  }
-
-  private chooseSpecial(input: InputState): AttackData | null {
-    const p = this.world.player;
-    if (input.held('down') && p.grounded) return ATTACKS.threadStorm;
-    switch (this.weapon) {
-      case 'whip': return ATTACKS.whip;
-      case 'spear': return p.move === 'dash' || !p.grounded ? ATTACKS.spearDash : ATTACKS.spear;
-      case 'needle': return ATTACKS.needle;
-    }
+    return ATTACKS[moves.ground];
   }
 
   private start(a: AttackData): void {
@@ -176,14 +189,29 @@ export class CombatController {
     this.attack = a;
     this.state = 'attack';
     this.frame = 0;
-    this.stateFrames = 0;
     this.lastRehitSlot = -1;
+    this.attacksStarted++;
     this.hitbox.reset();
-    // orientation: away from the wall when wall-sliding, otherwise toward the mouse
-    if (WALL_STATES.has(p.move) && p.wallDir !== 0) this.dir = p.wallDir > 0 ? -1 : 1;
-    else this.dir = this.aimDir.x >= 0 ? 1 : -1;
-    if (!WALL_STATES.has(p.move) && p.move !== 'wireDash') p.facing = this.dir;
-    if (a.id === 'chargeSlash') w.fx.ring(p.cx, p.cy, 30, 0.25);
+    // orientation: away from the wall when wall-sliding, otherwise facing
+    if (p.move === 'wallSlide' && p.wallDir !== 0) this.dir = p.wallDir > 0 ? -1 : 1;
+    else this.dir = p.facing;
+    if (p.move !== 'wallSlide') p.facing = this.dir;
+    if (a.kind === 'charge') w.fx.ring(p.cx, p.cy, 30, 0.25);
+  }
+
+  private endAttack(): void {
+    this.state = 'none';
+    this.attack = null;
+    this.hitbox.rects = [];
+  }
+
+  /** Direction for projectiles: 8-way arrows; on a wall, away from it. */
+  private shotDir(): { x: number; y: number } {
+    const p = this.world.player;
+    let d = this.aimDir;
+    if (p.move === 'wallSlide' && Math.sign(d.x) === p.wallDir) d = { x: -p.wallDir, y: 0 };
+    if (d.x === 0 && d.y === 0) d = { x: this.dir, y: 0 };
+    return d;
   }
 
   private stepAttack(): void {
@@ -197,12 +225,21 @@ export class CombatController {
       p.vel.x = this.dir * a.lunge;
       if (!p.grounded) p.vel.y = Math.min(p.vel.y, 30);
     }
-    if (a.projectile && prev < activeStart && this.frame >= activeStart) {
-      w.combatSys.spawnNeedle(p.cx + this.dir * 6, p.cy - 8, this.aimDir.x, this.aimDir.y, a);
-    }
-    if (prev < activeStart && this.frame >= activeStart && a.arc) {
-      const life = Math.max(0.1, (a.active / 60) / w.tuning.attackSpeed + 0.06);
-      w.fx.slash(0, -6, a.arc.from, a.arc.to, a.arc.r, this.dir, a.arc.width, life, '#ff4fa8', true);
+    if (prev < activeStart && this.frame >= activeStart) {
+      if (a.projectile) {
+        const d = this.shotDir();
+        const n = a.projectile.count ?? 1, spread = a.projectile.spread ?? 0;
+        for (let i = 0; i < n; i++) {
+          const ang = n > 1 ? ((i / (n - 1)) - 0.5) * spread * (Math.PI / 180) : 0;
+          const c = Math.cos(ang), s = Math.sin(ang);
+          w.combatSys.spawnPlayerProjectile(p.cx + d.x * 8, p.cy - 8 + d.y * 8, d.x * c - d.y * s, d.x * s + d.y * c, a);
+        }
+      }
+      if (a.bindRadius) w.combatSys.areaBind(p.cx, p.cy, a.bindRadius);
+      if (a.arc) {
+        const life = Math.max(0.1, (a.active / 60) / w.tuning.attackSpeed + 0.06);
+        w.fx.slash(0, -6, a.arc.from, a.arc.to, a.arc.r, this.dir, a.arc.width, life, '#ff4fa8', true);
+      }
     }
     if (this.frame >= activeStart && this.frame < activeEnd && a.hitboxes.length) {
       if (a.rehit && a.rehit > 1) {
@@ -212,16 +249,12 @@ export class CombatController {
       this.hitbox.rects = this.hitRects();
       for (const h of this.hitbox.collect(w.hurtboxes())) {
         const e = w.enemies.find((en) => en.id === h.id);
-        if (e) { w.combatSys.hitEnemy(e, a, this.dir); this.hitsLanded++; }
+        if (e) { w.combatSys.hitEnemy(e, a, a.omni ? (Math.sign(e.cx - p.cx) || this.dir) : this.dir); this.hitsLanded++; }
       }
     } else {
       this.hitbox.rects = [];
     }
-    if (this.frame >= total) {
-      this.state = 'none';
-      this.attack = null;
-      this.hitbox.rects = [];
-    }
+    if (this.frame >= total) this.endAttack();
   }
 
   /** World-space hitbox rectangles of the current attack. */
@@ -236,32 +269,22 @@ export class CombatController {
     }));
   }
 
-  /** Called by the combat system when a hit lands during the guard window. */
-  isParryWindow(): boolean {
-    return this.state === 'guard' && this.guardFrames <= this.world.tuning.parryWindowFrames;
-  }
-
-  onParry(): void {
-    this.state = 'parry';
-    this.stateFrames = 0;
-  }
-
   /** Upper-body animation request for the animation layer. */
   upperAnim(): { clip: string; t: number; ik?: { x: number; y: number } } | null {
+    const p = this.world.player;
     if (this.scriptedClip) {
       const s = this.scriptedClip;
       return { clip: s.clip, t: 1 - s.frames / s.total, ik: s.ik };
     }
-    switch (this.state) {
-      case 'attack': {
-        const a = this.attack!;
-        const ik = a.weapon === 'needle' ? { x: this.world.player.cx + this.aimDir.x * 40, y: this.world.player.cy - 8 + this.aimDir.y * 40 } : undefined;
-        return { clip: a.clip, t: this.frame / totalFrames(a), ik };
-      }
-      case 'charging': return { clip: 'charge', t: (this.chargeFrames % 24) / 24 };
-      case 'guard': return { clip: 'guard', t: 0 };
-      case 'parry': return { clip: 'parry', t: Math.min(1, this.stateFrames / 14) };
-      default: return null;
+    if (this.state === 'attack' && this.attack) {
+      const a = this.attack;
+      const d = this.shotDir();
+      const ik = a.projectile ? { x: p.cx + d.x * 40, y: p.cy - 8 + d.y * 40 } : undefined;
+      return { clip: a.clip, t: this.frame / totalFrames(a), ik };
     }
+    if (this.charging && this.chargeFrames > 10) {
+      return this.charged ? { clip: 'chargeFull', t: (this.chargedFrames % 20) / 20 } : { clip: 'charge', t: (this.chargeFrames % 24) / 24 };
+    }
+    return null;
   }
 }

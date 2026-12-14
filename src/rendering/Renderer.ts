@@ -3,7 +3,9 @@ import { StageRenderer } from './StageRenderer';
 import { PAL } from './Palette';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { ThreadRenderer } from './ThreadRenderer';
-import type { SocketName } from '../thread/ThreadTypes';
+import { CharacterRig } from '../animation/CharacterRig';
+import { WEAPON_LABELS } from '../combat/AttackData';
+import { ACTION_LABELS } from '../core/Actions';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
 import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
@@ -23,6 +25,8 @@ export class Renderer {
   private debugR: DebugRenderer;
   private stealthR: StealthRenderer;
   private frame = 0;
+  /** Bottom-line key guide (toggled from the debug panel). */
+  showKeyGuide = true;
   /** Supplied by the combat layer (Phase 5). */
   upperProvider: (() => AnimInput['upper']) | null = null;
 
@@ -63,9 +67,9 @@ export class Renderer {
     this.drawParticles();
     this.combatR.drawTexts(g);
     this.debugR.draw(g);
-    this.drawReticle();
+    this.drawWireHint();
+    if (w.flags.showBones) this.drawBones(pos.x, feetY);
     g.restore();
-    this.stealthR.drawHud(g);
     this.drawHud();
   }
 
@@ -77,22 +81,36 @@ export class Renderer {
     };
   }
 
-  /** Crosshair at the mouse: pink = swing+wire reachable, pale = wire only, grey = no anchor. */
-  private drawReticle(): void {
-    const g = this.g, w = this.world;
-    const aim = w.aim;
-    const res = w.thread.findAnchor(w.tuning.wireRange);
-    let color = 'rgba(200,200,200,0.5)';
-    if (res.anchor) {
-      const d = Math.hypot(res.anchor.x - w.player.cx, res.anchor.y - (w.player.cy - 6));
-      color = d <= w.tuning.swingMaxLength ? PAL.thread : PAL.threadBright;
-      g.fillStyle = color;
-      g.fillRect(Math.round(res.anchor.x) - 1, Math.round(res.anchor.y) - 1, 2, 2);
+  /** Where a wire fired now would go (8-way from the arrow keys, else facing). */
+  private drawWireHint(): void {
+    const w = this.world, p = w.player, th = w.thread;
+    if (th.active || p.move === 'dead') return;
+    const dir = w.lastInput.direction8() ?? { x: p.facing, y: 0 };
+    const origin = { x: p.cx, y: p.cy - 6 };
+    const res = th.findTarget(origin, dir, w.tuning.wireRange);
+    const g = this.g;
+    const ready = th.cooldown <= 0;
+    g.fillStyle = !ready ? 'rgba(160,160,160,0.35)' : res.target ? (res.target.kind === 'enemy' ? '#ff9ad0' : PAL.threadBright) : 'rgba(200,200,200,0.4)';
+    // short direction tick next to the body
+    for (let i = 0; i < 3; i++) g.fillRect(Math.round(origin.x + dir.x * (16 + i * 5)), Math.round(origin.y + dir.y * (16 + i * 5)), 1, 1);
+    if (res.target && ready) {
+      const e = res.end;
+      const x = Math.round(e.x), y = Math.round(e.y);
+      g.fillRect(x - 4, y, 3, 1); g.fillRect(x + 2, y, 3, 1);
+      g.fillRect(x, y - 4, 1, 3); g.fillRect(x, y + 2, 1, 3);
     }
-    const x = Math.round(aim.x), y = Math.round(aim.y);
-    g.fillStyle = color;
-    g.fillRect(x - 5, y, 3, 1); g.fillRect(x + 3, y, 3, 1);
-    g.fillRect(x, y - 5, 1, 3); g.fillRect(x, y + 3, 1, 3);
+  }
+
+  /** Debug: skeleton lines and joints. */
+  private drawBones(fx: number, fy: number): void {
+    const g = this.g, f = this.world.player.facing;
+    g.strokeStyle = '#40ff90'; g.fillStyle = '#ffffff'; g.lineWidth = 1;
+    for (const b of this.anim.rig.drawOrder()) {
+      const a = CharacterRig.toWorld({ x: b.worldX, y: b.worldY }, fx, fy, f);
+      const e = CharacterRig.toWorld(b.pointAt(b.length), fx, fy, f);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(e.x, e.y); g.stroke();
+      g.fillRect(Math.round(a.x) - 1, Math.round(a.y) - 1, 2, 2);
+    }
   }
 
   private drawAfterImages(): void {
@@ -100,7 +118,7 @@ export class Renderer {
     g.globalCompositeOperation = 'lighter';
     for (const a of this.world.fx.afterImages) {
       if (!a.pose) a.pose = this.charR.snapshot(); // capture the silhouette at spawn time
-      g.globalAlpha = Math.max(0, a.life / 0.15) * 0.45;
+      g.globalAlpha = Math.max(0, a.life / a.maxLife) * 0.5;
       g.drawImage(a.pose as HTMLCanvasElement, Math.round(a.x) - CharacterRenderer.OX, Math.round(a.y) - CharacterRenderer.OY);
     }
     g.globalCompositeOperation = 'source-over';
@@ -131,11 +149,12 @@ export class Renderer {
     this.lastTime = now;
     const w = this.world, p = w.player;
     if (w.time.paused || w.time.hitstopFrames > 0) dt = 0; // freeze poses during hitstop
-    const a = w.thread.anchor;
     this.anim.update(dt, {
       move: p.move, facing: p.facing, feetX: pos.x, feetY: pos.y + p.box.h / 2, vx: p.vel.x, vy: p.vel.y,
       runSpeed: w.tuning.runSpeed, landFrames: p.landFrames, crouching: p.crouching,
-      anchor: a ? { x: a.x, y: a.y } : null, threadSocket: w.thread.socket,
+      moveFrames: p.moveFrames, dashJump: p.dashJump, skidFrames: p.skidFrames, turnFrames: p.turnFrames,
+      wallKickFrames: p.wallKickFrames, wireArriveFrames: p.wireArriveFrames,
+      anchor: w.thread.anchorPoint, threadSocket: w.thread.socket,
       upper: this.upperProvider ? this.upperProvider() : null,
     });
   }
@@ -145,7 +164,7 @@ export class Renderer {
     const feetY = pos.y + p.box.h / 2;
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
     this.charR.paint(this.anim, pos.x, feetY, p.facing, { flash });
-    const blink = p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
+    const blink = p.spinInvuln <= 0 && p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1);
   }
 
@@ -162,37 +181,78 @@ export class Renderer {
   }
 
   private drawHud(): void {
-    const g = this.g, p = this.world.player, t = this.world.tuning;
-    g.fillStyle = 'rgba(10,6,18,0.7)';
-    g.fillRect(6, 6, 108, 22);
+    const g = this.g, w = this.world, p = w.player, t = w.tuning, th = w.thread, c = w.combat;
+    g.font = '8px monospace';
+    // HP / MP
+    g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(6, 6, 112, 27);
     g.fillStyle = '#3a1020'; g.fillRect(10, 10, 100, 6);
     g.fillStyle = '#ff5a7a'; g.fillRect(10, 10, Math.round(100 * Math.max(0, p.hp) / t.maxHp), 6);
-    g.fillStyle = '#20103a'; g.fillRect(10, 19, 100, 5);
-    g.fillStyle = PAL.thread; g.fillRect(10, 19, Math.round(100 * Math.max(0, p.mp) / t.maxMp), 5);
+    g.fillStyle = '#20103a'; g.fillRect(10, 19, 100, 4);
+    g.fillStyle = t.mpEnabled ? PAL.thread : 'rgba(255,79,168,0.35)';
+    g.fillRect(10, 19, Math.round(100 * Math.max(0, p.mp) / t.maxMp), 4);
+    g.textAlign = 'left'; g.fillStyle = PAL.ui;
+    g.fillText(`HP ${Math.ceil(p.hp)}`, 10, 31);
+    // weapons: prev / current / next
+    g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(6, 36, 112, 22);
+    g.textAlign = 'center';
+    g.fillStyle = 'rgba(233,227,245,0.45)';
+    g.fillText(`A ${WEAPON_LABELS[c.prevWeapon]}`, 26, 50);
+    g.fillText(`${WEAPON_LABELS[c.nextWeapon]} S`, 98, 50);
+    g.fillStyle = PAL.thread; g.font = '10px monospace';
+    g.fillText(WEAPON_LABELS[c.weapon], 62, 50);
     g.font = '8px monospace';
-    g.textAlign = 'right';
-    g.fillStyle = PAL.ui;
-    g.fillText(this.world.zone.name, VIEW_W - 6, 12);
-    // weapon
-    const c = this.world.combat;
-    g.textAlign = 'left';
-    const names = { whip: '1 채찍', spear: '2 창', needle: '3 바늘' } as const;
-    let x = 10;
-    for (const k of ['whip', 'spear', 'needle'] as const) {
-      g.fillStyle = c.weapon === k ? PAL.thread : 'rgba(233,227,245,0.4)';
-      g.fillText(names[k], x, 38);
-      x += 38;
+    // charge bar
+    if (c.charging) {
+      const k = c.chargeRatio;
+      g.fillStyle = '#20103a'; g.fillRect(10, 54, 100, 2);
+      g.fillStyle = k >= 1 ? (this.frame % 6 < 3 ? '#ffffff' : PAL.threadBright) : PAL.threadDark;
+      g.fillRect(10, 54, Math.round(100 * k), 2);
     }
-    const flags = [this.world.flags.god ? '무적' : '', this.world.flags.infiniteMp ? '무한MP' : ''].filter(Boolean).join(' ');
-    if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, 120, 14); }
+    // wire cooldown
+    const wx = 130, wy = 8;
+    g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(wx - 4, wy - 2, 56, 22);
+    g.textAlign = 'left';
+    const cdK = th.cooldownTotal > 0 ? Math.max(0, th.cooldown) / th.cooldownTotal : 0;
+    g.fillStyle = '#20103a'; g.fillRect(wx, wy + 12, 48, 4);
+    g.fillStyle = cdK > 0 ? '#7a6a90' : PAL.threadBright;
+    g.fillRect(wx, wy + 12, Math.round(48 * (1 - cdK)), 4);
+    g.fillStyle = th.readyFlash > 0 && th.readyFlash % 6 < 3 ? '#ffffff' : cdK > 0 ? '#9a8ab0' : PAL.thread;
+    g.fillText(cdK > 0 ? `V ${th.cooldown.toFixed(1)}s` : 'V 와이어', wx, wy + 8);
+    if (th.readyFlash > 0) { g.strokeStyle = '#ffffff'; g.strokeRect(wx - 3.5, wy - 1.5, 54, 20); }
+    // air dash pips
+    const ax = 192;
+    g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(ax - 4, wy - 2, 50, 22);
+    g.fillStyle = PAL.ui; g.fillText('공중대시', ax, wy + 8);
+    const total = Math.max(1, t.airDashCount);
+    for (let i = 0; i < total; i++) {
+      const on = w.flags.infiniteAirDash || i < p.airDashesLeft;
+      g.fillStyle = on ? '#80e0ff' : '#303048';
+      g.fillRect(ax + i * 8, wy + 12, 6, 4);
+    }
+    // zone + flags
+    g.textAlign = 'right'; g.fillStyle = PAL.ui;
+    g.fillText(w.zone.name, VIEW_W - 6, 12);
+    const flags = [w.flags.god ? '무적' : '', w.flags.infiniteHp ? '무한HP' : '', w.flags.noWireCooldown ? '쿨0' : '',
+      w.flags.infiniteAirDash ? '무한대시' : '', w.flags.aiStop ? 'AI정지' : '', w.timeScale !== 1 ? `x${w.timeScale.toFixed(2)}` : '']
+      .filter(Boolean).join(' ');
+    if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
+    // key guide
+    if (this.showKeyGuide) {
+      g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
+      g.fillText('←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지', 6, VIEW_H - 5);
+      g.fillStyle = 'rgba(255,226,122,0.45)';
+      g.fillText(`[테스트] ${ACTION_LABELS.testSneak.replace('[테스트] ', '')} D · ${ACTION_LABELS.testAssassinate.replace('[테스트] ', '')} F · ↓ 웅크리기 · 천장에서 ↑ 매달리기 · F1 디버그`, 6, VIEW_H - 15);
+    }
     this.drawBossBar(g);
-    if (this.world.time.paused) {
+    if (w.time.paused) {
       g.fillStyle = 'rgba(0,0,0,0.5)';
       g.fillRect(0, 0, VIEW_W, VIEW_H);
       g.textAlign = 'center';
       g.fillStyle = '#fff';
       g.font = '16px monospace';
       g.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2);
+      g.font = '8px monospace';
+      g.fillText('ESC 재개', VIEW_W / 2, VIEW_H / 2 + 14);
     }
   }
 }

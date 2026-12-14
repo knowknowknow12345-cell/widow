@@ -7,7 +7,8 @@ import { InputState } from '../src/core/Actions';
 import { makeWorld } from './helpers';
 
 const input = (over: Partial<AnimInput> = {}): AnimInput => ({
-  move: 'idle', facing: 1, feetX: 0, feetY: 0, vx: 0, vy: 0, runSpeed: 150, landFrames: 0, crouching: false,
+  move: 'idle', facing: 1, feetX: 0, feetY: 0, vx: 0, vy: 0, runSpeed: 280, landFrames: 0, crouching: false,
+  moveFrames: 10, dashJump: false, skidFrames: 0, turnFrames: 0, wallKickFrames: 99, wireArriveFrames: 0,
   anchor: null, threadSocket: 'handL', upper: null, ...over,
 });
 
@@ -62,6 +63,27 @@ describe('character rig', () => {
 });
 
 describe('animation controller', () => {
+  it('chooses the dedicated clips for the new movement states', () => {
+    const a = new AnimationController();
+    const pick = (o: Partial<AnimInput>) => a.chooseClip(input(o)).clip;
+    expect(pick({ move: 'skid', vx: 280, skidFrames: 4 })).toBe('skid');
+    expect(pick({ move: 'jump', vy: -800, moveFrames: 1 })).toBe('jumpStart');
+    expect(pick({ move: 'jump', vy: -600, moveFrames: 10, dashJump: true })).toBe('dashJump');
+    expect(pick({ move: 'jump', vy: -800, moveFrames: 2, wallKickFrames: 2 })).toBe('wallKick');
+    expect(pick({ move: 'wireFire' })).toBe('wireFire');
+    expect(pick({ move: 'wire' })).toBe('wire');
+    expect(pick({ move: 'wireSpin' })).toBe('wireSpin');
+    expect(pick({ move: 'airDash' })).toBe('airDash');
+    expect(pick({ move: 'idle', wireArriveFrames: 5 })).toBe('wireArrive');
+    for (const m of ['idle', 'run', 'jump', 'fall', 'dash', 'airDash', 'wallSlide', 'crouch', 'sneak', 'ceilingHang', 'wireFire', 'wire', 'wireSpin', 'hurt', 'dead'] as const) {
+      expect(CLIPS[pick({ move: m })], m).toBeDefined();
+    }
+  });
+
+  it('removed systems have no clips (no swing / guard / parry)', () => {
+    for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump', 'wallCling']) expect(CLIPS[k], k).toBeUndefined();
+  });
+
   it('upper overlay changes arms but not legs (layered animation)', () => {
     const a = new AnimationController(), b = new AnimationController();
     for (let i = 0; i < 10; i++) {
@@ -72,10 +94,10 @@ describe('animation controller', () => {
     expect(b.rig.bone('Thigh_L').angle).toBeCloseTo(a.rig.bone('Thigh_L').angle, 5);
   });
 
-  it('swing pose: body and near arm point toward the anchor', () => {
+  it('wire pose: the thread arm points toward the anchor', () => {
     const a = new AnimationController();
     const anchor = { x: 60, y: -180 };
-    for (let i = 0; i < 30; i++) a.update(1 / 60, input({ move: 'swing', anchor }));
+    for (let i = 0; i < 30; i++) a.update(1 / 60, input({ move: 'wire', anchor }));
     const hand = a.socketWorld('handL', 0, 0, 1);
     const shoulder = a.socketWorld('shoulder', 0, 0, 1);
     const toAnchor = Math.atan2(anchor.y - shoulder.y, anchor.x - shoulder.x);
@@ -98,7 +120,7 @@ describe('animation controller', () => {
     const w = makeWorld();
     const anim = new AnimationController();
     const box0 = { ...w.player.box };
-    for (const move of ['idle', 'dead', 'swing', 'crouch', 'wireDash', 'hurt'] as const) {
+    for (const move of ['idle', 'dead', 'wire', 'crouch', 'wireSpin', 'airDash', 'hurt'] as const) {
       anim.update(1 / 60, input({ move, upper: { clip: 'airSlash', t: 0.5 }, anchor: { x: 50, y: -100 } }));
     }
     expect(w.player.box).toEqual(box0);

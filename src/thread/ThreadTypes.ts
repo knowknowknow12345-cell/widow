@@ -10,4 +10,10 @@ export interface Anchor {
   solidId: number;
 }
 
-export type ThreadMode = 'none' | 'swing' | 'wire';
+/**
+ * Wire action phase (independent of the cooldown):
+ * idle -> fire (thread shoots out) -> travel (terrain) | chase (enemy) -> spin (enemy only) -> idle
+ */
+export type WirePhase = 'idle' | 'fire' | 'travel' | 'chase' | 'spin';
+
+export type WireAbortReason = 'targetDown' | 'targetHidden' | 'blocked' | 'tooFar' | 'timeout' | 'hurt' | 'cancel' | 'state';

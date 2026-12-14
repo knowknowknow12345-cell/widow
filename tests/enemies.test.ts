@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { InputState } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
 import { canSee } from '../src/enemies/EnemyAI';
-import { makeWorld, mouseAt } from './helpers';
+import { BOSS_ATTACKS, BOSS_PATTERN_IDS, bossHitRects, forceBossPattern } from '../src/enemies/BossAI';
+import { makeWorld } from './helpers';
 
-const tick = (w: GameWorld, n = 1, held: any[] = [], pressed: any[] = [], mouse?: { x: number; y: number }) => {
-  for (let i = 0; i < n; i++) w.update(InputState.of({ held, pressed: i === 0 ? pressed : [], mouse }));
+const tick = (w: GameWorld, n = 1, held: any[] = [], pressed: any[] = []) => {
+  for (let i = 0; i < n; i++) w.update(InputState.of({ held, pressed: i === 0 ? pressed : [] }));
 };
 
 describe('perception and alert states', () => {
@@ -33,7 +34,7 @@ describe('perception and alert states', () => {
       const w = makeWorld([], [{ kind: 'patrol', x: 330, y: 400, facing: -1 }]);
       const e = w.enemies[0];
       for (let i = 0; i < 300; i++) {
-        tick(w, 1, sneak ? ['sneak'] : []);
+        tick(w, 1, sneak ? ['testSneak'] : []);
         if (e.alert === 'alert' || e.alert === 'combat') return i;
       }
       return 999;
@@ -54,7 +55,7 @@ describe('perception and alert states', () => {
 
   it('hitting an enemy makes it aware; nearby allies get alerted', () => {
     const w = makeWorld([], [{ kind: 'patrol', x: 240, y: 400, facing: 1 }, { kind: 'patrol', x: 330, y: 400, facing: 1 }]);
-    tick(w, 1, [], ['attack'], mouseAt(w, 400, 380));
+    tick(w, 1, [], ['attack']);
     tick(w, 60);
     expect(w.enemies[0].alert === 'combat' || w.enemies[0].down).toBe(true);
     expect(['alert', 'combat']).toContain(w.enemies[1].alert);
@@ -67,7 +68,7 @@ describe('assassination', () => {
     const e = w.enemies[0];
     tick(w, 2);
     expect(w.skills.assassinTarget).toBe(e);
-    tick(w, 1, [], ['interact']);
+    tick(w, 1, [], ['testAssassinate']);
     expect(w.player.move).toBe('locked');
     tick(w, 50);
     expect(e.down).toBe(true);
@@ -87,7 +88,7 @@ describe('assassination', () => {
     const w = makeWorld([], [{ kind: 'elite', x: 225, y: 400, facing: 1 }, { kind: 'boss', x: 600, y: 400 }]);
     const elite = w.enemies[0];
     tick(w, 2);
-    tick(w, 1, [], ['interact']);
+    tick(w, 1, [], ['testAssassinate']);
     tick(w, 50);
     expect(elite.down).toBe(false);
     expect(elite.hp).toBeLessThan(elite.def.hp);
@@ -95,7 +96,7 @@ describe('assassination', () => {
     w.player.placeAt(boss.cx - 30, 400);
     tick(w, 2);
     expect(w.skills.assassinTarget).toBeNull();
-    tick(w, 1, [], ['interact']);
+    tick(w, 1, [], ['testAssassinate']);
     tick(w, 40);
     expect(boss.hp).toBe(boss.def.hp);
   });
@@ -107,67 +108,27 @@ describe('assassination', () => {
     tick(w, 20, ['up', 'jump']);
     expect(w.player.move).toBe('ceilingHang');
     expect(w.skills.assassinTarget).toBe(w.enemies[0]);
-    tick(w, 1, [], ['interact']);
+    tick(w, 1, [], ['testAssassinate']);
     tick(w, 50);
     expect(w.enemies[0].down).toBe(true);
   });
 });
 
-describe('bind, trap, sense, lure', () => {
-  it('bind stops a normal enemy for the configured time and costs MP', () => {
-    const w = makeWorld([], [{ kind: 'melee', x: 236, y: 400, facing: -1 }]);
-    const e = w.enemies[0];
-    tick(w, 1, [], ['bind'], mouseAt(w, 300, 380));
-    expect(e.bound).toBe(true);
-    expect(e.bindTimer).toBeCloseTo(w.tuning.bindDuration, 1);
-    expect(w.player.mp).toBeLessThanOrEqual(w.tuning.maxMp - w.tuning.bindCost + 1);
-    const x = e.cx;
-    tick(w, 60);
-    expect(e.cx).toBeCloseTo(x, 0);
-    expect(e.attack).toBeNull();
-    // can still be attacked while bound
-    tick(w, 1, [], ['attack'], mouseAt(w, 300, 380));
-    tick(w, 20);
-    expect(e.hp).toBeLessThan(e.def.hp);
-  });
-
-  it('elite and boss resist bind', () => {
-    const w = makeWorld([], [{ kind: 'elite', x: 300, y: 400 }]);
-    tick(w, 1, [], ['bind'], mouseAt(w, 300, 380));
-    expect(w.enemies[0].bindTimer).toBeLessThan(w.tuning.bindDuration * 0.6);
-  });
-
-  it('trap binds an enemy that walks into it', () => {
-    const w = makeWorld([], [{ kind: 'melee', x: 360, y: 400, facing: -1 }]);
-    tick(w, 1, [], ['trap']);
-    expect(w.skills.traps.length).toBe(1);
-    const e = w.enemies[0];
-    e.alert = 'combat'; e.awareness = 1.5;
-    for (let i = 0; i < 200 && !e.trapped; i++) tick(w);
-    expect(e.trapped).toBe(true);
-    expect(e.bound).toBe(true);
-  });
-
-  it('thread sense reveals enemies in range', () => {
-    const w = makeWorld([{ x: 260, y: 200, w: 20, h: 200 }], [{ kind: 'patrol', x: 400, y: 400 }]);
-    tick(w, 1, [], ['detect']);
-    expect(w.enemies[0].revealed).toBeGreaterThan(0);
-  });
-
+describe('lure (test input F near a lure post)', () => {
   it('lure draws unaware enemies to investigate', () => {
     const w = makeWorld([], [{ kind: 'patrol', x: 500, y: 400, facing: 1 }]);
     w.stage.interactables.push({ id: 9, kind: 'lure', x: 205, y: 400 });
-    tick(w, 1, [], ['interact']);
+    tick(w, 1, [], ['testAssassinate']);
     const e = w.enemies[0];
     expect(e.alert).toBe('suspicious');
     const x0 = e.cx;
-    tick(w, 60, ['sneak']);
+    tick(w, 60, ['testSneak']);
     expect(e.cx).toBeLessThan(x0 - 10);
   });
 });
 
 describe('enemy attacks', () => {
-  it('melee enemy telegraphs then damages; guard blocks', () => {
+  it('melee enemy telegraphs then damages (no guard exists)', () => {
     const w = makeWorld([], [{ kind: 'melee', x: 240, y: 400, facing: -1 }]);
     const e = w.enemies[0];
     e.alert = 'combat'; e.awareness = 1.5; e.cooldown = 0;
@@ -193,26 +154,84 @@ describe('enemy attacks', () => {
 describe('boss', () => {
   const bossWorld = () => {
     const w = new GameWorld();
-    w.teleport('G');
-    w.player.placeAt(w.stage.bossArena.x0 + 40, 800);
+    w.teleport('H');
     for (let i = 0; i < 3; i++) w.update();
     return w;
   };
-  it('activates in the arena, telegraphs attacks and is vulnerable afterwards', () => {
+  it('activates in the arena, uses several patterns with telegraphs, and is vulnerable afterwards', () => {
     const w = bossWorld();
     w.flags.god = true;
     const boss = w.enemies.find((e) => e.def.boss)!;
+    w.player.placeAt(w.stage.bossArena.x0 + 120, w.stage.bossArena.floorY);
     const attacks = new Set<string>();
     let telegraphed = 0, vulnerable = 0;
-    for (let i = 0; i < 60 * 25; i++) {
+    for (let i = 0; i < 60 * 40; i++) {
       tick(w);
       if (boss.attack) { attacks.add(boss.attack.id); if (boss.attack.frame === 1) telegraphed++; }
       if (boss.vulnerable) vulnerable++;
     }
     expect(boss.phase).toBeGreaterThan(0);
-    expect(attacks.size).toBeGreaterThanOrEqual(3);
-    expect(telegraphed).toBeGreaterThan(3);
-    expect(vulnerable).toBeGreaterThan(30);
+    expect(attacks.size).toBeGreaterThanOrEqual(4);
+    expect(telegraphed).toBeGreaterThan(5);
+    expect(vulnerable).toBeGreaterThan(60);
+  });
+
+  it('covers melee, ranged, dash, aerial and AoE patterns; every one has a windup ≥ 0.4s', () => {
+    for (const id of ['slam', 'orbs', 'rush', 'airSlam', 'nova'] as const) expect(BOSS_PATTERN_IDS).toContain(id);
+    for (const id of BOSS_PATTERN_IDS) expect(BOSS_ATTACKS[id].windup, id).toBeGreaterThanOrEqual(24);
+    for (const id of BOSS_PATTERN_IDS) expect(BOSS_ATTACKS[id].recovery, id).toBeGreaterThanOrEqual(30);
+  });
+
+  /** Force a pattern with the player at `dx` from the boss; `dodge` drives the player each frame. */
+  const runPattern = (id: (typeof BOSS_PATTERN_IDS)[number], dx: number, dodge: (w: GameWorld, f: number) => void) => {
+    const w = bossWorld();
+    const boss = w.enemies.find((e) => e.def.boss)!;
+    w.player.placeAt(boss.cx + dx, w.stage.bossArena.floorY);
+    tick(w, 2);
+    forceBossPattern(boss, w, id);
+    const hp = w.player.hp;
+    for (let f = 0; f < 240 && boss.attack; f++) dodge(w, f);
+    return { w, boss, hurt: w.player.hp < hp };
+  };
+  const idle = (w: GameWorld) => tick(w);
+
+  it('each pattern hits a player who does nothing (sanity)', () => {
+    expect(runPattern('slam', -40, idle).hurt).toBe(true);
+    expect(runPattern('rush', -160, idle).hurt).toBe(true);
+    expect(runPattern('nova', -120, idle).hurt).toBe(true);
+  });
+
+  it('patterns are avoidable without guard/parry: jump over the rush and the nova ring, back off from the slam', () => {
+    // rush: jump when the boss gets close
+    const rush = runPattern('rush', -170, (w, f) => {
+      const b = w.enemies.find((e) => e.def.boss)!;
+      const near = Math.abs(b.cx - w.player.cx) < 110 && b.attack && b.attack.frame >= b.attack.windup;
+      tick(w, 1, near ? ['jump'] : [], near && w.player.grounded ? ['jump'] : []);
+      void f;
+    });
+    expect(rush.hurt).toBe(false);
+    // nova: jump when a ring edge approaches
+    const nova = runPattern('nova', -110, (w) => {
+      const b = w.enemies.find((e) => e.def.boss)!;
+      const rects = bossHitRects(b, w);
+      const near = rects.some((r) => Math.abs(r.x + r.w / 2 - w.player.cx) < 60);
+      tick(w, 1, near ? ['jump'] : [], near && w.player.grounded ? ['jump'] : []);
+    });
+    expect(nova.hurt).toBe(false);
+    // slam: dash away during the windup
+    const slam = runPattern('slam', -40, (w, f) => tick(w, 1, ['left'], f === 2 ? ['dash'] : []));
+    expect(slam.hurt).toBe(false);
+  });
+
+  it('orbs are ranged projectiles (kind orb)', () => {
+    const r = runPattern('orbs', -150, (w) => tick(w));
+    void r;
+    const w = bossWorld();
+    const boss = w.enemies.find((e) => e.def.boss)!;
+    w.player.placeAt(boss.cx - 150, w.stage.bossArena.floorY);
+    forceBossPattern(boss, w, 'orbs');
+    tick(w, BOSS_ATTACKS.orbs.windup + 2);
+    expect(w.combatSys.projectiles.some((p) => p.kind === 'orb')).toBe(true);
   });
 
   it('gravity well pulls the player', () => {
@@ -227,6 +246,7 @@ describe('boss', () => {
   it('phase 2 below half HP and restart resets the fight', () => {
     const w = bossWorld();
     const boss = w.enemies.find((e) => e.def.boss)!;
+    w.player.placeAt(w.stage.bossArena.x0 + 120, w.stage.bossArena.floorY);
     tick(w, 5);
     boss.hp = boss.def.hp * 0.4;
     tick(w, 2);
@@ -249,7 +269,7 @@ describe('reset & robustness', () => {
   it('random play on the real stage never produces NaN or terrain overlap', () => {
     const w = new GameWorld();
     w.flags.god = true;
-    const actions: any[] = ['left', 'right', 'jump', 'dash', 'attack', 'special', 'swing', 'wire', 'up', 'down', 'threadJump', 'guard', 'bind', 'interact', 'trap', 'detect', 'sneak'];
+    const actions: any[] = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'wire', 'prevWeapon', 'nextWeapon', 'testSneak', 'testAssassinate'];
     let seed = 12345;
     const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     for (const z of w.stage.zones) {
@@ -258,7 +278,7 @@ describe('reset & robustness', () => {
       for (let i = 0; i < 900; i++) {
         if (i % 12 === 0) held = actions.filter(() => rnd() < 0.18);
         const pressed = held.filter(() => rnd() < 0.3);
-        w.update(InputState.of({ held, pressed, mouse: { x: rnd() * 640, y: rnd() * 360 } }));
+        w.update(InputState.of({ held, pressed }));
         const p = w.player;
         expect(Number.isFinite(p.box.x) && Number.isFinite(p.box.y) && Number.isFinite(p.vel.x)).toBe(true);
         expect(w.collision.overlapsSolid(p.box), `zone ${z.id} frame ${i} move ${p.move}`).toBe(false);

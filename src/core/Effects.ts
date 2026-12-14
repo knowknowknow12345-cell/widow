@@ -5,7 +5,8 @@ export interface Particle {
   color: string; size: number; gravity: number;
 }
 export interface FloatText { x: number; y: number; vy: number; life: number; text: string; color: string }
-export interface AfterImage { x: number; y: number; facing: number; life: number; pose: unknown; color: string }
+/** Pose snapshot of the player (no collision, no hurtbox: pure visuals). */
+export interface AfterImage { x: number; y: number; facing: number; life: number; maxLife: number; pose: unknown; color: string }
 export interface Slash {
   x: number; y: number;
   /** arc start/end in degrees (0 = forward, -90 = up), mirrored by facing */

@@ -12,7 +12,7 @@ export function flatStage(extra: Omit<Solid, 'id'>[] = [], enemies: EnemySpawn[]
   return {
     width: 4000, height: 600, killY: 2000, tile: 16, solids,
     zones: [{ id: 'T', name: 'test', x0: -1000, x1: 5000, spawn: { x: 200, y: 400 } }],
-    enemies, interactables: [], markers: [], bossArena: { x0: 99999, x1: 99999 },
+    enemies, interactables: [], markers: [], bossArena: { x0: 99999, x1: 99999, floorY: 0 },
   };
 }
 
@@ -27,13 +27,27 @@ export function settle(w: GameWorld, frames = 20): void {
 }
 
 /** Runs n frames holding actions; `pressFirst` actions are pressed on the first frame only. */
-export function run(w: GameWorld, n: number, held: Action[] = [], pressFirst: Action[] = [], mouse?: { x: number; y: number }): void {
+export function run(w: GameWorld, n: number, held: Action[] = [], pressFirst: Action[] = []): void {
   for (let i = 0; i < n; i++) {
-    w.update(InputState.of({ held, pressed: i === 0 ? pressFirst : [], mouse }));
+    w.update(InputState.of({ held: [...held, ...(i === 0 ? pressFirst : [])], pressed: i === 0 ? pressFirst : [] }));
   }
 }
 
-/** Mouse (internal screen px) that points at a world position for the current camera. */
-export function mouseAt(w: GameWorld, x: number, y: number): { x: number; y: number } {
-  return { x: x - w.camera.x, y: y - w.camera.y };
+/** One frame with explicit edges. */
+export function step(w: GameWorld, held: Action[] = [], pressed: Action[] = [], released: Action[] = []): void {
+  w.update(InputState.of({ held: [...held, ...pressed], pressed, released }));
+}
+
+/** Runs frames until `cond` or `max` frames; returns frames used (or -1). */
+export function until(w: GameWorld, cond: () => boolean, max = 600, held: Action[] = []): number {
+  for (let i = 0; i < max; i++) {
+    if (cond()) return i;
+    w.update(InputState.of({ held }));
+  }
+  return cond() ? max : -1;
+}
+
+/** Checks that the player box does not overlap any solid terrain. */
+export function playerInsideTerrain(w: GameWorld): boolean {
+  return w.collision.overlapsSolid(w.player.box);
 }
