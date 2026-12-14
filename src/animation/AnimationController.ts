@@ -69,6 +69,8 @@ export class AnimationController {
    * the state machine. `time` is normalised 0..1; frame stepping moves it by 1/60 s.
    */
   readonly preview = { clip: null as string | null, playing: true, loop: true, speed: 1, time: 0, flip: false };
+  /** Visual-only display options (debug panel): overall draw scale, reference side-by-side. Never touches the collider. */
+  readonly display = { scale: 1, showReference: false };
   /** Current keyframe info of the previewed / base clip (debug display). */
   get keyInfo(): string {
     const name = this.preview.clip ?? this.baseClip;
@@ -255,6 +257,9 @@ export class AnimationController {
    * A limb that cannot reach (the far side of the wide 3/4 body) straightens toward
    * the plane. Attacks keep their arms.
    */
+  /** rest height of the ankle above the soles (the boot sits between the ankle and a surface) */
+  private readonly ankleHeight = -this.rig.bone('FootNear').restWorld.f;
+
   private plantOnSurface(s: AnimInput): void {
     const wall = s.move === 'wallCling' || s.move === 'wallClimb';
     const ceil = s.move === 'ceilingCling' || s.move === 'ceilingMove';
@@ -271,7 +276,7 @@ export class AnimationController {
       const end = rig.bone(e);
       const p = arm ? end.pointAt(end.length) : { x: end.worldX, y: end.worldY };
       // feet: the ankle sits a boot-height away from the plane
-      const t = wall ? { x: planeX + (arm ? 0 : 1), y: p.y } : { x: p.x, y: planeY + (arm ? 0 : 6) };
+      const t = wall ? { x: planeX + (arm ? 0 : 1), y: p.y } : { x: p.x, y: planeY + (arm ? 0 : this.ankleHeight) };
       rig.solveTwoBoneIK(u, l, t, 0, 1, arm);
     }
   }

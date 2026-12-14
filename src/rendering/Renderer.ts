@@ -199,7 +199,9 @@ export class Renderer {
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
     this.charR.paint(this.anim, pos.x, feetY, this.anim.facing, { flash });
     const blink = p.spinInvuln <= 0 && p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
-    this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1);
+    const sc = this.anim.display.scale;
+    this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1, sc);
+    if (this.anim.display.showReference) this.charR.drawReference(this.g, pos.x, feetY, sc);
   }
 
   private drawBossBar(g: CanvasRenderingContext2D): void {

@@ -1,9 +1,24 @@
 import type { AnimationController } from '../animation/AnimationController';
+import { CharacterRig, RIG_DATA } from '../animation/CharacterRig';
 import { PAL } from './Palette';
 
-const SIZE = 128;
-const OX = 64; // offscreen x of the feet
-const OY = 92; // offscreen y of the feet (pelvis near the centre)
+/** Offscreen canvas: big enough for the 96px figure rotated about the pelvis (ponytail included). */
+const SIZE = 208;
+const OX = SIZE / 2; // offscreen x of the feet
+const OY = SIZE / 2 + CharacterRig.PELVIS_HEIGHT; // offscreen y of the feet (pelvis at the centre)
+
+/** Assembly target at game scale (debug side-by-side preview). */
+const REF_URL = (import.meta.glob('../../assets/characters/protagonist/source/reference_4head_game.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>);
+let refImage: HTMLImageElement | null = null;
+function referenceImage(): HTMLImageElement | null {
+  if (!refImage) {
+    const url = Object.values(REF_URL)[0];
+    if (!url || typeof Image === 'undefined') return null;
+    refImage = new Image();
+    refImage.src = url;
+  }
+  return refImage.complete && refImage.naturalWidth ? refImage : null;
+}
 
 /** Part images (assets/characters/protagonist/parts/*.png), bundled by Vite. */
 const PART_URLS = import.meta.glob('../../assets/characters/protagonist/parts/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -103,11 +118,22 @@ export class CharacterRenderer {
     this.g.putImageData(img, 0, 0);
   }
 
-  /** Blit at the (pixel-snapped) feet position. */
-  blit(target: CanvasRenderingContext2D, feetX: number, feetY: number, alpha = 1): void {
+  /** Blit at the (pixel-snapped) feet position. `scale` is the debug overall scale (visual only). */
+  blit(target: CanvasRenderingContext2D, feetX: number, feetY: number, alpha = 1, scale = 1): void {
     target.globalAlpha = alpha;
-    target.drawImage(this.canvas, Math.round(feetX) - OX, Math.round(feetY) - OY);
+    const fx = Math.round(feetX), fy = Math.round(feetY);
+    if (scale === 1) target.drawImage(this.canvas, fx - OX, fy - OY);
+    else target.drawImage(this.canvas, Math.round(fx - OX * scale), Math.round(fy - OY * scale), Math.round(SIZE * scale), Math.round(SIZE * scale));
     target.globalAlpha = 1;
+  }
+
+  /** Debug: the reference idle image (game scale) beside the character, feet aligned. */
+  drawReference(target: CanvasRenderingContext2D, feetX: number, feetY: number, scale = 1): void {
+    const im = referenceImage();
+    const r = RIG_DATA.reference;
+    if (!im || !r) return;
+    const x = Math.round(feetX + 70 * scale + r.x * scale), y = Math.round(feetY + r.y * scale);
+    target.drawImage(im, x, y, Math.round(im.width * scale), Math.round(im.height * scale));
   }
 
   /** Copy the current silhouette (for after-images). */

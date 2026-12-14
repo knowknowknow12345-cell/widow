@@ -9,7 +9,7 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host
 process.on('exit', () => server.kill('SIGKILL'));
 await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(String(PORT)) && r()));
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1400, height: 1100 } });
+const page = await browser.newPage({ viewport: { width: 1700, height: 1300 } });
 page.on('pageerror', (e) => console.log('ERR', e));
 await page.goto(`http://127.0.0.1:${PORT}/`);
 await page.waitForTimeout(800);
@@ -42,7 +42,7 @@ await page.evaluate(async () => {
     ['idle (left)', { facing: -1 }], ['run (left)', { move: 'run', vx: -280, facing: -1 }], ['ceiling (left)', { move: 'ceilingCling', facing: -1 }],
   ];
   const out = document.createElement('canvas');
-  const cols = 10, cw = 112, ch = 120;
+  const cols = 10, cw = 168, ch = 176;
   out.width = cols * cw; out.height = Math.ceil(moves.length / cols) * ch;
   const g = out.getContext('2d');
   g.imageSmoothingEnabled = false;
@@ -59,11 +59,11 @@ await page.evaluate(async () => {
     const r = new CharacterRenderer();
     r.paint(a, fx, fy, a.facing);
     const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
-    g.drawImage(r.canvas, x - 10, y - 10);
+    g.drawImage(r.canvas, x + cw / 2 - CharacterRenderer.OX, y + ch - 18 - CharacterRenderer.OY);
     g.fillStyle = '#fff'; g.font = '9px monospace';
     g.fillText(move, x + 4, y + ch - 6);
   });
-  out.style.cssText = 'position:fixed;left:0;top:0;z-index:99;image-rendering:pixelated;width:' + out.width * 1.25 + 'px';
+  out.style.cssText = 'position:fixed;left:0;top:0;z-index:99;image-rendering:pixelated;width:' + out.width + 'px';
   out.id = 'gallery';
   document.body.appendChild(out);
 });

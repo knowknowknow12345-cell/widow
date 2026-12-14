@@ -1,3 +1,4 @@
+import { RIG_DATA } from '../animation/CharacterRig';
 import type { InputManager } from '../core/InputManager';
 import type { GameWorld, WorldFlags } from '../core/GameWorld';
 import type { GameLoop } from '../core/GameLoop';
@@ -197,6 +198,8 @@ export class DebugPanel {
           { kind: 'button', label: '프레임 이동 ◀ (1/60s)', run: () => this.stepPreview(-1) },
           { kind: 'num', label: '클립 시간 (0~1)', get: () => pv.time, set: (v) => { pv.time = v; pv.playing = false; }, min: 0, max: 1, step: 0.01, def: 0 },
           { kind: 'flag', label: '좌우 반전 테스트', get: () => pv.flip, set: (v) => { pv.flip = v; } },
+          { kind: 'flag', label: '원본 이미지와 나란히 비교', get: () => anim.display.showReference, set: (v) => { anim.display.showReference = v; } },
+          { kind: 'num', label: '전체 표시 스케일 (시각 전용)', get: () => anim.display.scale, set: (v) => { anim.display.scale = v; }, min: 0.5, max: 2, step: 0.05, def: 1 },
           { kind: 'button', label: '포즈 초기화', run: () => { pv.clip = null; pv.time = 0; pv.playing = true; pv.flip = false; applySettings(anim, { parts: {}, physics: anim.physics.params }); save(); this.flash('포즈 초기화'); } },
         ],
       },
@@ -428,6 +431,7 @@ export class DebugPanel {
     if (anim) {
       const ph = anim.physics;
       this.animInfo.textContent = [
+        `크기       직립 ${RIG_DATA.height}px  머리 ${RIG_DATA.headHeight}px (${(RIG_DATA.height / RIG_DATA.headHeight).toFixed(1)}등신)  표시 ×${anim.display.scale}`,
         `클립       ${anim.keyInfo}${anim.preview.clip ? '  [미리보기]' : ''}`,
         `표정       ${anim.face.expression}${anim.face.eyesClosed ? ' (눈 감음)' : ''}  깜빡임 ${anim.face.blinks}회`,
         `포니테일   ${ph.ponytail.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}  매달림 ${ph.ponytail.hang.toFixed(2)}`,

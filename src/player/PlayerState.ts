@@ -1,3 +1,4 @@
+import { PLAYER_COLLIDER } from '../config/CharacterScale';
 /**
  * Movement layer state. Combat (attack / charge / weapon) and the wire cooldown
  * are tracked separately so they never overwrite each other:
@@ -23,9 +24,9 @@ export const AIR_STATES: ReadonlySet<MoveState> = new Set<MoveState>([
   'jump', 'fall', 'airDash', 'wireFire', 'wire', 'wireSpin',
 ]);
 
-export const STAND_W = 14;
-export const STAND_H = 54;
-export const CROUCH_H = 34;
+export const STAND_W = PLAYER_COLLIDER.w;
+export const STAND_H = PLAYER_COLLIDER.h;
+export const CROUCH_H = PLAYER_COLLIDER.crouchH;
 
 export const WALL_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb']);
 export const CEILING_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['ceilingCling', 'ceilingMove']);
@@ -34,4 +35,4 @@ export const SURFACE_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallC
 export const isWallMove = (m: MoveState): boolean => WALL_STATES.has(m);
 export const isCeilingMove = (m: MoveState): boolean => CEILING_STATES.has(m);
 /** Pixels from the box top to the hands (the wall grip point). */
-export const GRIP = 10;
+export const GRIP = PLAYER_COLLIDER.grip;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AnimationController, type AnimInput } from '../src/animation/AnimationController';
 import { CharacterRig } from '../src/animation/CharacterRig';
+import { STAND_H, STAND_W } from '../src/player/PlayerState';
 import { CharacterPhysics, defaultPhysics } from '../src/animation/SpringPhysics';
 
 const input = (over: Partial<AnimInput> = {}): AnimInput => ({
@@ -29,7 +30,8 @@ describe('secondary physics (ponytail / bust / jacket)', () => {
   it('loads the spec parameters from physics.json', () => {
     const p = defaultPhysics();
     expect(p.ponytail.joints.map((j) => [j.stiffness, j.damping, j.maxAngle])).toEqual([[140, 16, 25], [100, 12, 40], [70, 9, 55]]);
-    expect([p.bust.stiffness, p.bust.damping, p.bust.maxX, p.bust.maxY, p.bust.maxRotation]).toEqual([120, 11, 0.6, 1.2, 3]);
+    // 96px figure: bust limits from the 4-head spec (1px / 2px / 3-5°)
+    expect([p.bust.stiffness, p.bust.damping, p.bust.maxX, p.bust.maxY, p.bust.maxRotation]).toEqual([120, 11, 1, 2, 4]);
   });
 
   it('is framerate independent (30 / 60 / 144 fps give the same settled offsets)', () => {
@@ -139,16 +141,18 @@ describe('surface IK', () => {
       expect(Math.abs(p.x - planeX)).toBeLessThan(1.5 + short);
       return short;
     };
-    expect(limb('UpperArmNear', 'ForearmNear', 'HandNear', true, -7)).toBe(0);
-    expect(limb('ThighNear', 'ShinNear', 'FootNear', false, -6)).toBe(0);
-    limb('UpperArmFar', 'ForearmFar', 'HandFar', true, -7);
-    limb('ThighFar', 'ShinFar', 'FootFar', false, -6);
+    expect(limb('UpperArmNear', 'ForearmNear', 'HandNear', true, -STAND_W / 2)).toBe(0);
+    expect(limb('ThighNear', 'ShinNear', 'FootNear', false, -STAND_W / 2 + 1)).toBe(0);
+    limb('UpperArmFar', 'ForearmFar', 'HandFar', true, -STAND_W / 2);
+    limb('ThighFar', 'ShinFar', 'FootFar', false, -STAND_W / 2 + 1);
   });
   it('ceiling cling plants the boots on the ceiling plane (she hangs by the feet)', () => {
     const a = new AnimationController();
     for (let i = 0; i < 20; i++) a.update(1 / 60, base('ceilingCling'));
     const r = a.rig;
-    for (const f of ['FootNear', 'FootFar'] as const) expect(Math.abs(r.bone(f).worldY - -48)).toBeLessThan(1.5);
+    // ankle = ceiling plane (top of the collider) + the boot height below the ankle
+    const plane = -STAND_H + -r.bone('FootNear').restWorld.f;
+    for (const f of ['FootNear', 'FootFar'] as const) expect(Math.abs(r.bone(f).worldY - plane)).toBeLessThan(1.5);
     // the head hangs toward the floor
     expect(r.bone('Head').pointAt(r.bone('Head').length).y).toBeGreaterThan(0);
   });

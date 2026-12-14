@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the protagonist rest pose from rig.json (review tool, stage 2).
 
-Writes screenshots/rig-rest.png: the rest pose at 1x and 8x with a 64px / 16px
+Writes screenshots/rig-rest.png: the rest pose at 1x and 8x with a head-height
 (head) guide and the bone joints. Usage: python3 scripts/compose_rig.py
 """
 import json
@@ -13,7 +13,7 @@ BASE = os.path.join(ROOT, 'assets/characters/protagonist')
 
 
 def compose(rig, hidden=()):
-    W, H, OX, OY = 64, 80, 32, 72
+    W, H, OX, OY = 110, 120, 55, 112
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     for p in sorted(rig['parts'], key=lambda p: p['z']):
         if p['name'] in hidden or not p.get('visible', True):
@@ -31,7 +31,7 @@ def main():
     big.alpha_composite(im.resize((im.width * z, im.height * z), Image.NEAREST))
     d = ImageDraw.Draw(big)
     for k in range(5):
-        y = (OY - 16 * k) * z
+        y = (OY - rig['headHeight'] * k) * z
         d.line([(0, y), (big.width, y)], fill=(255, 255, 0, 120))
     for b in rig['bones']:
         x, y = (OX + b['x']) * z, (OY + b['y']) * z
