@@ -4,11 +4,18 @@ import { PAL } from './Palette';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { ThreadRenderer } from './ThreadRenderer';
 import type { SocketName } from '../thread/ThreadTypes';
+import { AnimationController, type AnimInput } from '../animation/AnimationController';
+import { CharacterRenderer } from './CharacterRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
   private stageR: StageRenderer;
   private threadR: ThreadRenderer;
+  readonly anim = new AnimationController();
+  private charR = new CharacterRenderer();
+  private lastTime = 0;
+  /** Supplied by the combat layer (Phase 5). */
+  upperProvider: (() => AnimInput['upper']) | null = null;
 
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld) {
     g.imageSmoothingEnabled = false;
@@ -27,9 +34,11 @@ export class Renderer {
     this.stageR.drawMarkers(g);
     this.stageR.drawTerrain(g, cx, cy);
     const pos = this.playerPos(alpha);
+    this.updateAnimation(pos);
     this.drawAfterImages();
-    this.drawPlayer(alpha);
-    this.threadR.draw(g, (n) => this.socket(n, pos), pos);
+    this.drawPlayer(pos);
+    const p = w.player;
+    this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, pos.y + p.box.h / 2, p.facing), pos);
     this.drawParticles();
     this.drawReticle();
     g.restore();
@@ -42,19 +51,6 @@ export class Renderer {
       x: p.prevX + (p.box.x - p.prevX) * alpha + p.box.w / 2,
       y: p.prevY + (p.box.y - p.prevY) * alpha + p.box.h / 2,
     };
-  }
-
-  /** Approximate socket positions (Phase 4 replaces with rig sockets). */
-  private socket(name: SocketName, c: { x: number; y: number }): { x: number; y: number } {
-    const f = this.world.player.facing;
-    switch (name) {
-      case 'handL': return { x: c.x - f * 6, y: c.y - 2 };
-      case 'handR': return { x: c.x + f * 8, y: c.y - 2 };
-      case 'back': return { x: c.x - f * 5, y: c.y - 10 };
-      case 'shoulder': return { x: c.x + f * 3, y: c.y - 12 };
-      case 'torso': return { x: c.x, y: c.y - 4 };
-      case 'foot': return { x: c.x, y: c.y + 27 };
-    }
   }
 
   /** Crosshair at the mouse: pink = swing+wire reachable, pale = wire only, grey = no anchor. */
@@ -77,11 +73,13 @@ export class Renderer {
 
   private drawAfterImages(): void {
     const g = this.g;
+    g.globalCompositeOperation = 'lighter';
     for (const a of this.world.fx.afterImages) {
-      g.globalAlpha = Math.max(0, a.life / 0.15) * 0.4;
-      g.fillStyle = a.color;
-      g.fillRect(Math.round(a.x) - 6, Math.round(a.y) - 50, 12, 46);
+      if (!a.pose) a.pose = this.charR.snapshot(); // capture the silhouette at spawn time
+      g.globalAlpha = Math.max(0, a.life / 0.15) * 0.45;
+      g.drawImage(a.pose as HTMLCanvasElement, Math.round(a.x) - CharacterRenderer.OX, Math.round(a.y) - CharacterRenderer.OY);
     }
+    g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
   }
 
@@ -103,20 +101,28 @@ export class Renderer {
     g.globalAlpha = 1;
   }
 
-  private drawPlayer(alpha: number): void {
-    const g = this.g, p = this.world.player;
-    const x = Math.round(p.prevX + (p.box.x - p.prevX) * alpha + p.box.w / 2);
-    const y = Math.round(p.prevY + (p.box.y - p.prevY) * alpha + p.box.h);
-    const f = p.facing;
-    // Phase 1 placeholder (separate parts). Replaced by the rig in Phase 4.
-    g.fillStyle = PAL.shoes; g.fillRect(x - 6, y - 4, 5, 4); g.fillRect(x + 1, y - 4, 5, 4);
-    g.fillStyle = PAL.pants; g.fillRect(x - 5, y - 22, 4, 18); g.fillRect(x + 1, y - 22, 4, 18);
-    g.fillStyle = PAL.jacket; g.fillRect(x - 7, y - 40, 14, 19);
-    g.fillStyle = PAL.shirt; g.fillRect(x - 2, y - 40, 4, 12);
-    g.fillStyle = PAL.skin; g.fillRect(x - 7, y - 58, 14, 14);
-    g.fillStyle = PAL.hair; g.fillRect(x - 8, y - 62, 16, 7); g.fillRect(x - 8 - f * 2, y - 58, 4, 10);
-    g.fillRect(x - f * 14, y - 58, 6, 4); g.fillRect(x - f * 18, y - 55, 5, 10);
-    g.fillStyle = PAL.eye; g.fillRect(x + f * 3 - 1, y - 52, 2, 3);
+  private updateAnimation(pos: { x: number; y: number }): void {
+    const now = performance.now() / 1000;
+    let dt = this.lastTime ? Math.min(1 / 30, now - this.lastTime) : 1 / 60;
+    this.lastTime = now;
+    const w = this.world, p = w.player;
+    if (w.time.paused || w.time.hitstopFrames > 0) dt = 0; // freeze poses during hitstop
+    const a = w.thread.anchor;
+    this.anim.update(dt, {
+      move: p.move, facing: p.facing, feetX: pos.x, feetY: pos.y + p.box.h / 2, vx: p.vel.x, vy: p.vel.y,
+      runSpeed: w.tuning.runSpeed, landFrames: p.landFrames, crouching: p.crouching,
+      anchor: a ? { x: a.x, y: a.y } : null, threadSocket: w.thread.socket,
+      upper: this.upperProvider ? this.upperProvider() : null,
+    });
+  }
+
+  private drawPlayer(pos: { x: number; y: number }): void {
+    const p = this.world.player;
+    const feetY = pos.y + p.box.h / 2;
+    const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
+    this.charR.paint(this.anim, pos.x, feetY, p.facing, { flash });
+    const blink = p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
+    this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1);
   }
 
   private drawHud(): void {

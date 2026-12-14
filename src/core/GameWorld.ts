@@ -84,10 +84,20 @@ export class GameWorld {
     if (!this.time.tick()) return; // hitstop: gameplay frozen, input edges are dropped intentionally
     this.thread.preUpdate(input);
     this.movement.update(input);
+    this.spawnAfterImages();
     this.updateZone();
     if (p.box.y > this.stage.killY) this.respawn();
     this.fx.update(FIXED_DT);
     this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.attached);
+  }
+
+  private spawnAfterImages(): void {
+    const p = this.player;
+    const fast = p.move === 'dash' || p.move === 'airDash' || p.move === 'wireDash'
+      || (p.move === 'swing' && p.vel.length() > 380);
+    if (fast && this.time.frame % 3 === 0) {
+      this.fx.afterImages.push({ x: p.cx, y: p.feetY, facing: p.facing, life: 0.15, pose: null, color: '#ff4fa8' });
+    }
   }
 
   private updateZone(): void {

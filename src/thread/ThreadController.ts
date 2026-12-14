@@ -205,7 +205,6 @@ export class ThreadController implements ThreadMovementHooks {
     const r = this.wire.step(FIXED_DT);
     this.movement.refreshContacts();
     if (r === 'moving') {
-      if (this.attachFrames % 2 === 0) this.fx.afterImages.push({ x: p.cx, y: p.feetY, facing: p.facing, life: 0.15, pose: null, color: '#ff4fa8' });
       if (this.wire.dirX !== 0) p.facing = this.wire.dirX > 0 ? 1 : -1;
       return;
     }

@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { CharacterRig } from '../src/animation/CharacterRig';
+import { AnimationController, type AnimInput } from '../src/animation/AnimationController';
+import { CLIPS, samplePose } from '../src/animation/Clips';
+import { BONE_NAMES } from '../src/animation/Bone';
+import { InputState } from '../src/core/Actions';
+import { makeWorld } from './helpers';
+
+const input = (over: Partial<AnimInput> = {}): AnimInput => ({
+  move: 'idle', facing: 1, feetX: 0, feetY: 0, vx: 0, vy: 0, runSpeed: 150, landFrames: 0, crouching: false,
+  anchor: null, threadSocket: 'handL', upper: null, ...over,
+});
+
+describe('character rig', () => {
+  it('has the full bone hierarchy from the spec', () => {
+    const rig = new CharacterRig();
+    for (const n of BONE_NAMES) expect(rig.bones.has(n)).toBe(true);
+    expect(rig.bone('Hand_L').parent!.name).toBe('Forearm_L');
+    expect(rig.bone('Ponytail_03').parent!.name).toBe('Ponytail_02');
+    expect(rig.bone('Ponytail_01').parent!.name).toBe('Head');
+    expect(rig.bone('Thigh_R').parent!.name).toBe('Pelvis');
+    expect(rig.bone('UpperArm_L').parent!.name).toBe('Spine');
+  });
+
+  it('rest pose is ~4 heads tall, standing on the origin', () => {
+    const rig = new CharacterRig();
+    const top = rig.bone('Head').pointAt(15).y;
+    expect(top).toBeLessThan(-55);
+    expect(top).toBeGreaterThan(-64);
+    const foot = rig.bone('Foot_L').worldY;
+    expect(Math.abs(foot)).toBeLessThan(2);
+  });
+
+  it('parent rotation propagates to children', () => {
+    const rig = new CharacterRig();
+    const before = rig.bone('Hand_L').worldX;
+    rig.bone('Spine').angle = 0.6;
+    rig.update();
+    expect(rig.bone('Hand_L').worldX).not.toBeCloseTo(before, 1);
+    expect(rig.bone('Head').worldRotation).toBeCloseTo(rig.bone('Spine').worldRotation, 5);
+    rig.bodyRotation = Math.PI / 2;
+    rig.update();
+    // pelvis stays in place when the whole body rotates around it
+    expect(rig.bone('Pelvis').worldY).toBeCloseTo(-CharacterRig.PELVIS_HEIGHT, 5);
+  });
+
+  it('two-bone IK puts the hand on a reachable target', () => {
+    const rig = new CharacterRig();
+    const target = { x: 8, y: -55 };
+    rig.solveTwoBoneIK('UpperArm_L', 'Forearm_L', target);
+    const hand = rig.bone('Hand_L').pointAt(4);
+    expect(Math.hypot(hand.x - target.x, hand.y - target.y)).toBeLessThan(0.5);
+  });
+
+  it('every clip samples finite angles', () => {
+    for (const c of Object.values(CLIPS)) {
+      for (const u of [0, 0.3, 0.77, 1]) {
+        for (const v of Object.values(samplePose(c, u))) expect(Number.isFinite(v)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('animation controller', () => {
+  it('upper overlay changes arms but not legs (layered animation)', () => {
+    const a = new AnimationController(), b = new AnimationController();
+    for (let i = 0; i < 10; i++) {
+      a.update(1 / 60, input({ move: 'run', vx: 150 }));
+      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'slash2', t: 0.4 } }));
+    }
+    expect(b.rig.bone('UpperArm_R').angle).not.toBeCloseTo(a.rig.bone('UpperArm_R').angle, 2);
+    expect(b.rig.bone('Thigh_L').angle).toBeCloseTo(a.rig.bone('Thigh_L').angle, 5);
+  });
+
+  it('swing pose: body and near arm point toward the anchor', () => {
+    const a = new AnimationController();
+    const anchor = { x: 60, y: -180 };
+    for (let i = 0; i < 30; i++) a.update(1 / 60, input({ move: 'swing', anchor }));
+    const hand = a.socketWorld('handL', 0, 0, 1);
+    const shoulder = a.socketWorld('shoulder', 0, 0, 1);
+    const toAnchor = Math.atan2(anchor.y - shoulder.y, anchor.x - shoulder.x);
+    const toHand = Math.atan2(hand.y - shoulder.y, hand.x - shoulder.x);
+    expect(Math.abs(toAnchor - toHand)).toBeLessThan(0.35);
+  });
+
+  it('ponytail lags behind when the body accelerates (secondary motion)', () => {
+    const a = new AnimationController();
+    for (let i = 0; i < 60; i++) a.update(1 / 60, input());
+    const restTip = a.ponytail.points[3].x - a.ponytail.points[0].x;
+    // body suddenly moves right 4px per frame
+    for (let i = 0; i < 6; i++) a.update(1 / 60, input({ feetX: (i + 1) * 4 }));
+    const movingTip = a.ponytail.points[3].x - a.ponytail.points[0].x;
+    expect(movingTip).toBeLessThan(restTip - 1);
+    for (const p of a.ponytail.points) expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
+  });
+
+  it('visual poses never touch the physics collider', () => {
+    const w = makeWorld();
+    const anim = new AnimationController();
+    const box0 = { ...w.player.box };
+    for (const move of ['idle', 'dead', 'swing', 'crouch', 'wireDash', 'hurt'] as const) {
+      anim.update(1 / 60, input({ move, upper: { clip: 'airSlash', t: 0.5 }, anchor: { x: 50, y: -100 } }));
+    }
+    expect(w.player.box).toEqual(box0);
+    w.update(InputState.EMPTY);
+    expect(w.player.box.h).toBe(box0.h);
+  });
+});
