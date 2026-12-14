@@ -46,8 +46,8 @@ export class Effects {
   dust(x: number, y: number, dir: number, count = 4): void {
     for (let i = 0; i < count; i++) {
       this.particles.push({
-        x: x + (this.rand() - 0.5) * 8, y, vx: -dir * (20 + this.rand() * 50), vy: -10 - this.rand() * 30,
-        life: 0.3, maxLife: 0.3, color: '#8a8598', size: 2, gravity: 50,
+        x: x + (this.rand() - 0.5) * 12, y, vx: -dir * (25 + this.rand() * 65), vy: -12 - this.rand() * 40,
+        life: 0.32, maxLife: 0.32, color: '#8a8598', size: this.rand() < 0.4 ? 3 : 2, gravity: 50,
       });
     }
   }
@@ -61,7 +61,7 @@ export class Effects {
   }
 
   /** Short pink cut mark at a hit point. */
-  cut(x: number, y: number, angle: number, len = 18): void {
+  cut(x: number, y: number, angle: number, len = 24): void {
     this.slashes.push({ x, y, from: angle - 4, to: angle + 4, radius: len, width: 2, life: 0.12, maxLife: 0.12, color: '#ffffff', facing: 1 });
   }
 

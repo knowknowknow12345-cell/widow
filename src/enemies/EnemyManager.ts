@@ -14,7 +14,7 @@ export class EnemyManager {
   }
 
   reset(onlyBoss = false): void {
-    for (const e of this.list) if (!onlyBoss || e.def.boss) e.reset();
+    for (const e of this.list) if (!onlyBoss || e.def.boss) e.reset(this.w.tuning.enemySizeScale);
   }
 
   /** @param aiStop debug: enemies keep physics and hit reactions but make no decisions. */

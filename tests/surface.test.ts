@@ -254,7 +254,7 @@ describe('corner transitions', () => {
     expect(w.player.corner?.kind).toBe('innerCeilingToWall');
     goUntil(w, () => w.player.move === 'wallCling', ['right'], 10);
     expect(w.player.clingDir).toBe(1);
-    go(w, 20, ['down']);
+    go(w, 6, ['down']); // short: the 80px collider leaves only 50px between the slab and the floor
     expect(w.player.move).toBe('wallClimb');
     goUntil(w, () => w.player.move === 'corner', ['up']);
     expect(w.player.corner?.kind).toBe('innerWallToCeiling');

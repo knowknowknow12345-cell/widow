@@ -62,7 +62,7 @@ export const DEFAULT_TUNING = {
   spinDamage: 25,
   spinDuration: 0.25,
   spinInvuln: 0.25,
-  spinRadius: 45,
+  spinRadius: 62,
   // --- Combat / stats ---
   maxHp: 100,
   maxMp: 100,
@@ -82,12 +82,20 @@ export const DEFAULT_TUNING = {
   cameraSmoothing: 10,
   cameraDeadzoneX: 16,
   cameraDeadzoneY: 24,
+  /** Manual zoom (1 = native 640x360). Never changed automatically. */
+  /** Debug: enemy body size multiplier, applied on enemy reset (HP/damage unchanged). */
+  enemySizeScale: 1,
+  /** Debug: player attack hitbox multiplier (damage unchanged). */
+  attackRangeScale: 1,
+  cameraZoom: 1,
+  /** Vertical framing offset of the focus point (negative = player lower on screen). */
+  cameraFramingY: -20,
 };
 
 export type TuningKey = keyof typeof DEFAULT_TUNING;
 export type Tuning = { [K in TuningKey]: number };
 
-export type TuningGroup = 'Movement' | 'Dash' | 'Wall' | 'Surface' | 'Wire' | 'Combat' | 'Effects' | 'Camera';
+export type TuningGroup = 'Movement' | 'Dash' | 'Wall' | 'Surface' | 'Wire' | 'Combat' | 'Effects' | 'Camera' | 'Scale';
 
 export interface TuningMeta {
   key: TuningKey;
@@ -103,7 +111,7 @@ const m = (key: TuningKey, label: string, group: TuningGroup, min: number, max: 
   ({ key, label, group, min, max, step, bool });
 
 export const GROUP_LABELS: Record<TuningGroup, string> = {
-  Movement: '이동', Dash: '대시', Wall: '벽차기', Surface: '벽·천장', Wire: '와이어', Combat: '전투', Effects: '연출', Camera: '카메라',
+  Movement: '이동', Dash: '대시', Wall: '벽차기', Surface: '벽·천장', Wire: '와이어', Combat: '전투', Effects: '연출', Camera: '카메라', Scale: '크기·판정',
 };
 
 /** Metadata used by the debug panel to build sliders. */
@@ -157,9 +165,13 @@ export const TUNING_META: TuningMeta[] = [
   m('cameraSmoothing', '카메라 추적 속도', 'Camera', 1, 30, 0.5),
   m('cameraDeadzoneX', '데드존 X', 'Camera', 0, 120, 1),
   m('cameraDeadzoneY', '데드존 Y', 'Camera', 0, 120, 1),
+  m('cameraZoom', '카메라 줌 (수동)', 'Camera', 0.5, 2, 0.05),
+  m('cameraFramingY', '세로 프레이밍', 'Camera', -120, 60, 1),
+  m('enemySizeScale', '적 크기 배율 (적 초기화 시 적용)', 'Scale', 0.5, 1.5, 0.05),
+  m('attackRangeScale', '공격 판정 범위 배율', 'Scale', 0.5, 1.5, 0.05),
 ];
 
-export const TUNING_STORAGE_KEY = 'wft.tuning.v3';
+export const TUNING_STORAGE_KEY = 'wft.tuning.v4';
 
 export function createTuning(): Tuning {
   return { ...DEFAULT_TUNING };

@@ -33,7 +33,7 @@ export function buildTestStage(): StageData {
 
   // ---------- B: dash (90..204) ----------
   r(90, F, 40, 8);
-  r(100, F - 9, 30, 2); // low ceiling over the dash corridor (7 tiles clearance)
+  r(100, F - 11, 30, 2); // low ceiling over the dash corridor (9 tiles clearance: ~4 tiles of headroom for the 80px collider)
   // gaps measured against the default values: normal jump ≈12 tiles, dash jump ≈19, dash jump + air dash ≈26
   // 10 (normal jump), 16 (dash jump), 23 (dash jump + air dash required)
   r(130, 76, 10, 2); r(140, F, 6, 8);
@@ -70,17 +70,17 @@ export function buildTestStage(): StageData {
   r(650, F, 120, 8);
   r(660, 52, 100, 3); // ceiling (test-only ceiling hang / ambush)
   r(664, F - 4, 3, 4); r(670, F - 8, 3, 8); // crates up to the ceiling
-  r(700, F - 3, 2, 3); r(740, F - 3, 2, 3); // low cover
+  r(700, F - 4, 2, 4); r(740, F - 4, 2, 4); // low cover (4 tiles: hides the 50px crouching collider from the 90px enemies' eyes)
 
   // ---------- H: boss arena (770..860) ----------
   r(770, F, 90, 8);
-  r(770, 40, 2, 26); // left wall, 4 tile opening at the floor
+  r(770, 40, 2, 24); // left wall, 6 tile opening at the floor (80px collider)
   r(858, 0, 2, 78); // arena right wall (zone I lies behind it)
   r(770, 36, 90, 4); // ceiling
   r(785, F - 10, 8, 1, ow); r(835, F - 10, 8, 1, ow); r(808, F - 17, 12, 1, ow);
 
   // ---------- I: wall / ceiling surfaces (860..1006) ----------
-  // jump reach: the head touches anything whose underside is at or below tile row 57.9
+  // jump reach (140px jump, 80px collider): the head touches anything whose underside is at or below tile row 56.3
   r(860, F, 146, 8);
   r(868, 22, 3, F - 22); // I1 tall single wall (48 tiles): climb to the top and stand on it
   r(880, 56, 30, 3); // I2 long ceiling slab (jump + ↑ to hang); its ends wrap onto 3-tile outer walls and the roof

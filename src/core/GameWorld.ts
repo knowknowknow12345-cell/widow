@@ -80,6 +80,8 @@ export class GameWorld {
     this.enemyMgr = new EnemyManager(this);
     this.skills = new ThreadSkills(this);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
+    this.camera.setZoom(this.tuning.cameraZoom);
+    this.camera.framingY = this.tuning.cameraFramingY;
     this.camera.snapTo(this.player.cx, this.player.cy);
   }
 
@@ -100,6 +102,8 @@ export class GameWorld {
     this.fx.clear();
     this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
+    this.camera.setZoom(this.tuning.cameraZoom);
+    this.camera.framingY = this.tuning.cameraFramingY;
     this.camera.snapTo(this.player.cx, this.player.cy);
   }
 

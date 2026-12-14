@@ -50,7 +50,7 @@ export class CombatSystem {
     w.time.hitstop(a.hitstop * t.hitstopScale);
     w.camera.shake(a.shake * t.shakeScale, 10);
     w.fx.text(e.cx, e.box.y - 4, e.def.infinite ? `${dmg}` : `${dmg}`, dmg >= 30 ? '#ffd0ea' : '#ffffff');
-    w.fx.burst(e.cx, e.cy, 8, '#ff4fa8', 160, 0.3, 300, 2);
+    w.fx.burst(e.cx, e.cy, 10, '#ff4fa8', 190, 0.3, 300, 2);
     w.fx.cut(e.cx, e.cy - 4, dir > 0 ? -25 : 205, 22);
     p.mp = Math.min(t.maxMp, p.mp + 2);
     if (e.hp <= 0 && !e.def.infinite) this.defeat(e);
@@ -60,7 +60,7 @@ export class CombatSystem {
     e.hp = 0;
     e.incapacitate();
     e.vel.y = -160;
-    this.w.fx.burst(e.cx, e.cy, 20, '#ff4fa8', 220, 0.6, 300, 2);
+    this.w.fx.burst(e.cx, e.cy, 26, '#ff4fa8', 260, 0.6, 300, 2);
     this.w.camera.shake(3 * this.w.tuning.shakeScale, 12);
   }
 

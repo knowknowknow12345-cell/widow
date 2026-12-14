@@ -249,7 +249,7 @@ export class MovementController {
     p.coyote = 0;
     p.jumpCutArmed = true;
     p.setMove('jump');
-    this.fx?.dust(p.cx + wallDir * 7, p.cy + 10, -wallDir, 4);
+    this.fx?.dust(p.cx + wallDir * p.box.w / 2, p.cy + 14, -wallDir, 4);
   }
 
   /**

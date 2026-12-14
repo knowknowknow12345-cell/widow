@@ -269,12 +269,17 @@ export class CombatController {
   hitRects(): AABB[] {
     const a = this.attack, p = this.world.player;
     if (!a) return [];
-    return a.hitboxes.map((b) => ({
-      x: a.omni ? p.cx + b.x : this.dir > 0 ? p.cx + b.x : p.cx - b.x - b.w,
-      y: p.cy + b.y,
-      w: b.w,
-      h: b.h,
-    }));
+    // debug multiplier (1 = AttackData values); scales the box about the player centre
+    const k = this.world.tuning.attackRangeScale;
+    return a.hitboxes.map((b) => {
+      const bx = b.x * k, bw = b.w * k;
+      return {
+        x: a.omni ? p.cx + bx : this.dir > 0 ? p.cx + bx : p.cx - bx - bw,
+        y: p.cy + b.y * k,
+        w: bw,
+        h: b.h * k,
+      };
+    });
   }
 
   /** Upper-body animation request for the animation layer. */

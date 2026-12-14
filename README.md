@@ -99,19 +99,23 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
   - 무적, 무한 체력, 와이어 쿨타임 제거, 무한 공중 대시, 적 AI 정지
   - 적 초기화, 플레이어 초기화, 보스전 재시작
   - 충돌 범위·공격 판정·본·시야 표시, 게임 속도(0.1~2배), 키 안내 표시, 일시정지
-- **구역 이동:** A~H
-- **조작감 수치:** `TUNING_META`에 있는 모든 값. 바꾸면 LocalStorage(`wft.tuning.v3`)에 자동 저장되고, 기본값으로 복원할 수 있습니다.
+- **구역 이동:** A~I
+- **카메라 · 크기·판정:** 카메라 줌(수동, 기본 1), 세로 프레이밍, 추적 속도, 데드존 / 적 크기 배율(적 초기화 시 적용), 공격 판정 범위 배율
+- **캐릭터:** 전체 표시 스케일(시각 전용), 원본 레퍼런스 나란히 비교, 직립 높이·머리 크기 표시
+- **조작감 수치:** `TUNING_META`에 있는 모든 값. 바꾸면 LocalStorage(`wft.tuning.v4`)에 자동 저장되고, 기본값으로 복원할 수 있습니다.
 - **캐릭터 애니메이션** 섹션들 (PgUp/PgDn으로 이동):
   - 재생: 관절·관절선·피벗 표시, 애니메이션 선택(←/→), 재생/일시정지, 반복, 재생 속도, 프레임 단위 이동(▶/◀ 1/60s), 클립 시간, 좌우 반전 테스트, 포즈 초기화. 상단 상태 블록에 현재 클립·키프레임·표정·물리 값이 표시됩니다.
   - 파츠: 파츠 선택, X/Y 오프셋, 회전, 크기, 그리기 순서(z), 표시
   - 포니테일 물리(관절별 강성·감쇠·최대 회전, 중력, 관성, 공기 저항), 가슴 물리(사용, 강성, 감쇠, 수평/수직 강도, 회전 강도, 착지 반동, 최대 이동, 최대 회전, 호흡), 재킷 물리
-  - 저장: LocalStorage(`wft.character.v1`) 자동 저장, 기본값, JSON 내보내기(파일 + 클립보드), JSON 가져오기(파일 / 붙여넣기)
+  - 저장: LocalStorage(`wft.character.v2`) 자동 저장, 기본값, JSON 내보내기(파일 + 클립보드), JSON 가져오기(파일 / 붙여넣기)
 
 ## 주인공 스프라이트와 관절 애니메이션
 
 ```
 assets/characters/protagonist/
-  source/original_sprite_sheet.webp   원본 (수정하지 않음)
+  source/parts_sheet_4head.webp       4등신 파츠 시트 원본 (수정하지 않음)
+  source/reference_4head.webp         4등신 전신 레퍼런스 원본 (수정하지 않음), reference_4head_game.png = 게임 배율 비교용
+  backup/v2_2.8head/                  이전 2.8등신 파츠·rig·클립·물리 백업
   parts/*.png                         전처리된 파츠 (모두 같은 픽셀 배율), manifest.json, EDITS.md(수작업 수정 기록)
   rig.json                            본 계층, 관절 위치(피벗), 휴지 각도, 파츠 위치, 기본 그리기 순서
   animations.json                     키프레임 클립 (+ 클립별 그리기 순서 변경, 표정)
@@ -119,8 +123,9 @@ assets/characters/protagonist/
   physics.json                        포니테일·가슴·재킷 2차 물리 수치
 ```
 
-- 서 있는 높이 64px, 머리 23px(레퍼런스 그대로 약 2.8등신 — 스펙의 4등신과 다름, DEVELOPMENT_LOG 참고). 640×360 화면, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅.
-- 전처리 다시 하기: `python3 scripts/build_from_reference.py` (Pillow, numpy, scipy 필요; 파츠 PNG + rig.json 피벗/위치 재생성). 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
+- 서 있는 높이 96px(포니테일 제외), 머리 24px, 4등신. 640×360 화면 그대로, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅. 충돌체는 20×80(웅크림 50)으로 그림과 독립적입니다.
+- 적은 같은 비율로 커졌습니다(인간형 약 90px, 엘리트 108px, 보스 117px). 크기 기준값은 `src/config/CharacterScale.ts`에 있습니다.
+- 전처리 다시 하기: `python3 scripts/build_4head.py` (Pillow, numpy, scipy 필요; 파츠 PNG + rig.json 피벗/위치 재생성). 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
 - 왼쪽을 볼 때는 리그 전체를 좌우 반전합니다(near/far 이름은 바뀌지 않음).
 - 2차 물리는 고정 스텝(1/240s)으로 돌고, 프레임레이트와 무관하며, 충돌체와 이동에 영향을 주지 않습니다.
 
@@ -140,11 +145,11 @@ src/
   rendering/  Renderer(HUD 포함) 및 Stage/Character/Thread/Enemy/Combat/Stealth/Debug 렌더러, Screen
   camera/     Camera
   stages/     StageData, TestStage(A~I)
-  config/     Tuning(값 + 메타데이터), Storage
+  config/     Tuning(값 + 메타데이터), CharacterScale(96px 기준 크기·충돌체·적 배율), Storage
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)
 assets/       characters/protagonist (스프라이트 파츠와 데이터)
-scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_from_reference.py, compose_rig.py (extract_sprites.py는 구 시트용), anim_json.py
+scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_4head.py, compose_rig.py (build_from_reference.py / extract_sprites.py는 구버전), anim_json.py
 ```
 
 상태는 레이어마다 따로 관리합니다.

@@ -4,6 +4,7 @@ import { GameWorld } from '../src/core/GameWorld';
 import { canSee } from '../src/enemies/EnemyAI';
 import { BOSS_ATTACKS, BOSS_PATTERN_IDS, bossHitRects, forceBossPattern } from '../src/enemies/BossAI';
 import { makeWorld } from './helpers';
+import { bs } from '../src/config/CharacterScale';
 
 const tick = (w: GameWorld, n = 1, held: any[] = [], pressed: any[] = []) => {
   for (let i = 0; i < n; i++) w.update(InputState.of({ held, pressed: i === 0 ? pressed : [] }));
@@ -102,8 +103,9 @@ describe('assassination', () => {
   });
 
   it('ceiling ambush: assassinate an enemy below while hanging', () => {
-    const w = makeWorld([{ x: 0, y: 290, w: 600, h: 10 }], [{ kind: 'patrol', x: 210, y: 400, facing: 1 }]);
-    w.player.placeAt(200, 360);
+    // ceiling 150px above the floor (x1.5 of the former 100px room for the 96px heroine)
+    const w = makeWorld([{ x: 0, y: 240, w: 600, h: 10 }], [{ kind: 'patrol', x: 210, y: 400, facing: 1 }]);
+    w.player.placeAt(200, 400);
     tick(w, 1, ['up', 'jump'], ['jump']);
     tick(w, 20, ['up', 'jump']);
     expect(w.player.move).toBe('ceilingCling');
@@ -196,7 +198,7 @@ describe('boss', () => {
   const idle = (w: GameWorld) => tick(w);
 
   it('each pattern hits a player who does nothing (sanity)', () => {
-    expect(runPattern('slam', -40, idle).hurt).toBe(true);
+    expect(runPattern('slam', -bs(40), idle).hurt).toBe(true); // bigger boss body: -40 would overlap it
     expect(runPattern('rush', -160, idle).hurt).toBe(true);
     expect(runPattern('nova', -120, idle).hurt).toBe(true);
   });
@@ -205,7 +207,7 @@ describe('boss', () => {
     // rush: jump when the boss gets close
     const rush = runPattern('rush', -170, (w, f) => {
       const b = w.enemies.find((e) => e.def.boss)!;
-      const near = Math.abs(b.cx - w.player.cx) < 110 && b.attack && b.attack.frame >= b.attack.windup;
+      const near = Math.abs(b.cx - w.player.cx) < 150 && b.attack && b.attack.frame >= b.attack.windup;
       tick(w, 1, near ? ['jump'] : [], near && w.player.grounded ? ['jump'] : []);
       void f;
     });
@@ -219,7 +221,7 @@ describe('boss', () => {
     });
     expect(nova.hurt).toBe(false);
     // slam: dash away during the windup
-    const slam = runPattern('slam', -40, (w, f) => tick(w, 1, ['left'], f === 2 ? ['dash'] : []));
+    const slam = runPattern('slam', -bs(40), (w, f) => tick(w, 1, ['left'], f === 2 ? ['dash'] : []));
     expect(slam.hurt).toBe(false);
   });
 

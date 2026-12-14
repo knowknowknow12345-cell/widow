@@ -22,6 +22,17 @@ export class Camera {
   private focusX = 0;
   private focusY = 0;
   private seed = 1;
+  /** Visible world size (VIEW / zoom). Zoom is a manual debug/tuning value only: never automatic. */
+  viewW = VIEW_W;
+  viewH = VIEW_H;
+  zoom = 1;
+  framingY = -20;
+
+  setZoom(zoom: number): void {
+    this.zoom = clamp(zoom, 0.5, 2);
+    this.viewW = VIEW_W / this.zoom;
+    this.viewH = VIEW_H / this.zoom;
+  }
 
   constructor(public bounds = { x0: 0, y0: 0, x1: 4000, y1: 1000 }) {}
 
@@ -30,8 +41,8 @@ export class Camera {
     this.focusY = ty;
     this.lookX = 0;
     this.lookY = 0;
-    this.x = tx - VIEW_W / 2;
-    this.y = ty - VIEW_H / 2 - 20;
+    this.x = tx - this.viewW / 2;
+    this.y = ty - this.viewH / 2 + this.framingY;
     this.clampToBounds();
   }
 
@@ -50,6 +61,8 @@ export class Camera {
    * @param fastMove true during wire / dash / air dash: tighter tracking
    */
   update(tx: number, ty: number, vx: number, vy: number, t: Tuning, dt: number, fastMove: boolean): void {
+    this.setZoom(t.cameraZoom);
+    this.framingY = t.cameraFramingY;
     // dead zone around the focus point
     const dzx = t.cameraDeadzoneX, dzy = t.cameraDeadzoneY;
     if (tx > this.focusX + dzx) this.focusX = tx - dzx;
@@ -64,16 +77,16 @@ export class Camera {
     this.lookX += (targetLookX - this.lookX) * damp(3.5 + speedFactor * 2, dt);
     this.lookY += (targetLookY - this.lookY) * damp(2.5, dt);
 
-    const desiredX = this.focusX + this.lookX - VIEW_W / 2;
-    const desiredY = this.focusY + this.lookY - VIEW_H / 2 - 20;
+    const desiredX = this.focusX + this.lookX - this.viewW / 2;
+    const desiredY = this.focusY + this.lookY - this.viewH / 2 + this.framingY;
     const rate = t.cameraSmoothing * (fastMove ? 1.8 : 1) * (1 + speedFactor * 0.6);
     this.x += (desiredX - this.x) * damp(rate, dt);
     this.y += (desiredY - this.y) * damp(rate * 0.9, dt);
 
     // never let the target leave the screen even at extreme speed
     const margin = 48;
-    this.x = clamp(this.x, tx - VIEW_W + margin, tx - margin);
-    this.y = clamp(this.y, ty - VIEW_H + margin, ty - margin);
+    this.x = clamp(this.x, tx - this.viewW + margin, tx - margin);
+    this.y = clamp(this.y, ty - this.viewH + margin, ty - margin);
     this.clampToBounds();
     this.updateShake();
   }
@@ -98,8 +111,8 @@ export class Camera {
 
   private clampToBounds(): void {
     const b = this.bounds;
-    this.x = clamp(this.x, b.x0, Math.max(b.x0, b.x1 - VIEW_W));
-    this.y = clamp(this.y, b.y0, Math.max(b.y0, b.y1 - VIEW_H));
+    this.x = clamp(this.x, b.x0, Math.max(b.x0, b.x1 - this.viewW));
+    this.y = clamp(this.y, b.y0, Math.max(b.y0, b.y1 - this.viewH));
   }
 
   /** Integer render offset (pixel snap happens only here). */
@@ -108,6 +121,6 @@ export class Camera {
 
   /** Internal screen pixel -> world (uses the unshaken camera). */
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
-    return { x: this.x + sx, y: this.y + sy };
+    return { x: this.x + sx / this.zoom, y: this.y + sy / this.zoom };
   }
 }

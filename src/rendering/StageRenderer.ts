@@ -108,9 +108,9 @@ export class StageRenderer {
     }
   }
 
-  drawTerrain(g: CanvasRenderingContext2D, camX: number, camY: number): void {
-    const x0 = Math.floor(camX / CHUNK), x1 = Math.floor((camX + VIEW_W) / CHUNK);
-    const y0 = Math.floor(camY / CHUNK), y1 = Math.floor((camY + VIEW_H) / CHUNK);
+  drawTerrain(g: CanvasRenderingContext2D, camX: number, camY: number, viewW = VIEW_W, viewH = VIEW_H): void {
+    const x0 = Math.floor(camX / CHUNK), x1 = Math.floor((camX + viewW) / CHUNK);
+    const y0 = Math.floor(camY / CHUNK), y1 = Math.floor((camY + viewH) / CHUNK);
     for (let cy = y0; cy <= y1; cy++) {
       for (let cx = x0; cx <= x1; cx++) {
         const key = `${cx},${cy}`;

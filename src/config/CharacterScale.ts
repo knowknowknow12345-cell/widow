@@ -16,12 +16,28 @@ export const SIZE_SCALE = STAND_HEIGHT / LEGACY_HEIGHT;
 
 /** Player collider (feet at the bottom centre). Hair and the coat tails are outside it. */
 export const PLAYER_COLLIDER = {
-  w: 14,
-  h: 54,
-  crouchH: 34,
+  w: 20,
+  h: 80, // 0.83 of the figure, the same share as the former 54 / 64
+  crouchH: 50,
   /** pixels from the box top to the hands (wall grip point) */
-  grip: 10,
+  grip: 15,
 };
 
 /** Scale a body-size length authored for the 64px figure. */
 export const sz = (v: number): number => Math.round(v * SIZE_SCALE);
+
+/**
+ * Enemy body scale. Former humanoid enemies were 50px boxes next to the 54px player
+ * collider; with the 96px heroine they become ~90px (spec: humanoids 90-105, large
+ * 115-145, boss its own). One factor for every enemy keeps their size relations.
+ */
+export const ENEMY_SCALE = 1.8;
+export const es = (v: number): number => Math.round(v * ENEMY_SCALE);
+
+/**
+ * The boss is sized on its own (spec: 보스 개별 설계): x1.5 -> 117px. At x1.8 (140px)
+ * it would be taller than the unchanged 140px jump and the rush could no longer be
+ * jumped over. Still the largest body on screen (large humanoid range 115-145).
+ */
+export const BOSS_SCALE = 1.5;
+export const bs = (v: number): number => Math.round(v * BOSS_SCALE);

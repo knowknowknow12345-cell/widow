@@ -1,3 +1,4 @@
+import { sz } from '../config/CharacterScale';
 /** A box relative to the attacker's centre; x is mirrored by facing. */
 export interface RelBox { x: number; y: number; w: number; h: number }
 
@@ -64,7 +65,7 @@ export interface AttackData {
 const A = (a: Omit<AttackData, 'cancelFrom'> & { cancelFrom?: number }): AttackData =>
   ({ ...a, cancelFrom: a.cancelFrom ?? a.startup + a.active + 2 });
 
-export const ATTACKS: Record<string, AttackData> = {
+const RAW_ATTACKS: Record<string, AttackData> = {
   // ---------------------------------------------------------------- sword
   sword1: A({
     id: 'sword1', weapon: 'sword', kind: 'ground', clip: 'slash1', startup: 3, active: 4, recovery: 11, damage: 10,
@@ -193,6 +194,20 @@ export const ATTACKS: Record<string, AttackData> = {
 };
 
 /** Attack id per weapon and situation. */
+/**
+ * Hit shapes were authored for the 64px figure; scale them with the body (96px, x1.5)
+ * so the reach matches the longer arms and the weapon trails. Damage, frame data,
+ * knockback and projectile speed / life stay as authored.
+ */
+const scaleBox = (b: RelBox): RelBox => ({ x: sz(b.x), y: sz(b.y), w: sz(b.w), h: sz(b.h) });
+export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.entries(RAW_ATTACKS).map(([k, a]) => [k, {
+  ...a,
+  hitboxes: a.hitboxes.map(scaleBox),
+  arc: a.arc ? { ...a.arc, r: sz(a.arc.r), width: sz(a.arc.width) } : undefined,
+  bindRadius: a.bindRadius !== undefined ? sz(a.bindRadius) : undefined,
+  projectile: a.projectile ? { ...a.projectile, radius: sz(a.projectile.radius) } : undefined,
+}]));
+
 export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; dash: string; charge: string }> = {
   sword: { ground: 'sword1', air: 'swordAir', dash: 'swordDash', charge: 'swordCharge' },
   whip: { ground: 'whip1', air: 'whipAir', dash: 'whipDash', charge: 'whipCharge' },

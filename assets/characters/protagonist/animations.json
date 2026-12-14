@@ -80,28 +80,28 @@
    [1, {"Spine": 18, "Head": -8, "UpperArmNear": 10, "ForearmNear": -20, "UpperArmFar": 0, "ForearmFar": -20, "ThighNear": -40, "ShinNear": 60, "ThighFar": -20, "ShinFar": 50, "rootY": 8}]
   ]},
   "ceilingCling": {"duration": 1.4, "loop": true, "keys": [
-   [0, {"body": 180, "rootY": 12, "Spine": 6, "Head": -12, "UpperArmNear": -150, "ForearmNear": -15, "UpperArmFar": -165, "ForearmFar": -10, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}],
-   [0.5, {"body": 180, "rootY": 12, "Spine": 8, "Head": -14, "UpperArmNear": -156, "ForearmNear": -18, "UpperArmFar": -160, "ForearmFar": -8, "ThighNear": -12, "ShinNear": 27, "ThighFar": 14, "ShinFar": 32}],
-   [1, {"body": 180, "rootY": 12, "Spine": 6, "Head": -12, "UpperArmNear": -150, "ForearmNear": -15, "UpperArmFar": -165, "ForearmFar": -10, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}]
+   [0, {"body": 180, "rootY": 7, "Spine": 6, "Head": -12, "UpperArmNear": -150, "ForearmNear": -15, "UpperArmFar": -165, "ForearmFar": -10, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}],
+   [0.5, {"body": 180, "rootY": 7, "Spine": 8, "Head": -14, "UpperArmNear": -156, "ForearmNear": -18, "UpperArmFar": -160, "ForearmFar": -8, "ThighNear": -12, "ShinNear": 27, "ThighFar": 14, "ShinFar": 32}],
+   [1, {"body": 180, "rootY": 7, "Spine": 6, "Head": -12, "UpperArmNear": -150, "ForearmNear": -15, "UpperArmFar": -165, "ForearmFar": -10, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}]
   ]},
   "ceilingMove": {"duration": 0.42, "loop": true, "keys": [
-   [0, {"body": 180, "rootY": 12, "Spine": 14, "Head": -18, "UpperArmNear": -130, "ForearmNear": -20, "UpperArmFar": -175, "ForearmFar": -5, "ThighNear": -40, "ShinNear": 45, "ThighFar": 30, "ShinFar": 35}],
-   [0.5, {"body": 180, "rootY": 18, "Spine": 14, "Head": -18, "UpperArmNear": -175, "ForearmNear": -5, "UpperArmFar": -130, "ForearmFar": -20, "ThighNear": 30, "ShinNear": 35, "ThighFar": -40, "ShinFar": 45}],
-   [1, {"body": 180, "rootY": 12, "Spine": 14, "Head": -18, "UpperArmNear": -130, "ForearmNear": -20, "UpperArmFar": -175, "ForearmFar": -5, "ThighNear": -40, "ShinNear": 45, "ThighFar": 30, "ShinFar": 35}]
+   [0, {"body": 180, "rootY": 7, "Spine": 14, "Head": -18, "UpperArmNear": -130, "ForearmNear": -20, "UpperArmFar": -175, "ForearmFar": -5, "ThighNear": -40, "ShinNear": 45, "ThighFar": 30, "ShinFar": 35}],
+   [0.5, {"body": 180, "rootY": 13, "Spine": 14, "Head": -18, "UpperArmNear": -175, "ForearmNear": -5, "UpperArmFar": -130, "ForearmFar": -20, "ThighNear": 30, "ShinNear": 35, "ThighFar": -40, "ShinFar": 45}],
+   [1, {"body": 180, "rootY": 7, "Spine": 14, "Head": -18, "UpperArmNear": -130, "ForearmNear": -20, "UpperArmFar": -175, "ForearmFar": -5, "ThighNear": -40, "ShinNear": 45, "ThighFar": 30, "ShinFar": 35}]
   ]},
   "ceilingWire": {"duration": 0.05, "loop": false, "keys": [
-   [0, {"body": 180, "rootY": 12, "Spine": 6, "Head": -12, "UpperArmNear": -150, "UpperArmFar": -40, "ForearmFar": -40, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}],
-   [1, {"body": 180, "rootY": 12, "Spine": 10, "Head": -12, "UpperArmNear": -150, "UpperArmFar": -95, "ForearmFar": 0, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}]
+   [0, {"body": 180, "rootY": 7, "Spine": 6, "Head": -12, "UpperArmNear": -150, "UpperArmFar": -40, "ForearmFar": -40, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}],
+   [1, {"body": 180, "rootY": 7, "Spine": 10, "Head": -12, "UpperArmNear": -150, "UpperArmFar": -95, "ForearmFar": 0, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}]
   ]},
   "cornerCeilToWall": {"duration": 0.08, "loop": false, "keys": [
-   [0, {"body": -120, "Spine": 20, "Head": -10, "UpperArmNear": 150, "ForearmNear": -30, "UpperArmFar": 120, "ForearmFar": -30, "ThighNear": -80, "ShinNear": 110, "ThighFar": -60, "ShinFar": 120, "rootY": 9}],
-   [0.5, {"body": -60, "Spine": 10, "Head": -4, "UpperArmNear": 150, "ForearmNear": -25, "UpperArmFar": 110, "ForearmFar": -30, "ThighNear": -60, "ShinNear": 100, "ThighFar": -30, "ShinFar": 110, "rootY": 3}],
+   [0, {"body": -120, "Spine": 20, "Head": -10, "UpperArmNear": 150, "ForearmNear": -30, "UpperArmFar": 120, "ForearmFar": -30, "ThighNear": -80, "ShinNear": 110, "ThighFar": -60, "ShinFar": 120, "rootY": 5}],
+   [0.5, {"body": -60, "Spine": 10, "Head": -4, "UpperArmNear": 150, "ForearmNear": -25, "UpperArmFar": 110, "ForearmFar": -30, "ThighNear": -60, "ShinNear": 100, "ThighFar": -30, "ShinFar": 110, "rootY": 2}],
    [1, {"body": 0, "rootX": 4, "Spine": -8, "Head": 4, "UpperArmNear": 150, "ForearmNear": -105, "UpperArmFar": 110, "ForearmFar": -105, "ThighNear": 38, "ShinNear": 30, "ThighFar": -15, "ShinFar": 110, "rootY": 0}]
   ]},
   "cornerWallToCeil": {"duration": 0.08, "loop": false, "keys": [
-   [0, {"body": 60, "rootY": 0, "Spine": 20, "Head": -10, "UpperArmNear": -120, "ForearmNear": -30, "UpperArmFar": -150, "ForearmFar": -20, "ThighNear": -80, "ShinNear": 110, "ThighFar": -60, "ShinFar": 120}],
-   [0.5, {"body": 120, "rootY": 6, "Spine": 12, "Head": -12, "UpperArmNear": -140, "ForearmNear": -20, "UpperArmFar": -160, "ForearmFar": -10, "ThighNear": -40, "ShinNear": 70, "ThighFar": -10, "ShinFar": 60}],
-   [1, {"body": 180, "rootY": 9, "Spine": 6, "Head": -12, "UpperArmNear": -150, "ForearmNear": -15, "UpperArmFar": -165, "ForearmFar": -10, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}]
+   [0, {"body": 60, "rootY": -1, "Spine": 20, "Head": -10, "UpperArmNear": -120, "ForearmNear": -30, "UpperArmFar": -150, "ForearmFar": -20, "ThighNear": -80, "ShinNear": 110, "ThighFar": -60, "ShinFar": 120}],
+   [0.5, {"body": 120, "rootY": 2, "Spine": 12, "Head": -12, "UpperArmNear": -140, "ForearmNear": -20, "UpperArmFar": -160, "ForearmFar": -10, "ThighNear": -40, "ShinNear": 70, "ThighFar": -10, "ShinFar": 60}],
+   [1, {"body": 180, "rootY": 4, "Spine": 6, "Head": -12, "UpperArmNear": -150, "ForearmNear": -15, "UpperArmFar": -165, "ForearmFar": -10, "ThighNear": -12, "ShinNear": 25, "ThighFar": 14, "ShinFar": 30}]
   ]},
   "skid": {"duration": 0.2, "loop": true, "keys": [
    [0, {"Spine": -16, "Head": 8, "ThighNear": 25, "ShinNear": 20, "FootNear": -20, "ThighFar": -45, "ShinFar": 85, "FootFar": -20, "UpperArmNear": -55, "ForearmNear": -30, "UpperArmFar": -35, "ForearmFar": -40, "rootY": 8}],

@@ -285,7 +285,7 @@ try {
   await page.evaluate(() => window.__game.debug.select('달리기 속도'));
   await page.keyboard.press('ArrowRight');
   await wait(400);
-  const rs = await page.evaluate(() => ({ v: window.__game.world.tuning.runSpeed, saved: JSON.parse(localStorage.getItem('wft.tuning.v3') || '{}').runSpeed }));
+  const rs = await page.evaluate(() => ({ v: window.__game.world.tuning.runSpeed, saved: JSON.parse(localStorage.getItem('wft.tuning.v4') || '{}').runSpeed }));
   check('→ on a tuning row changes it live and saves to LocalStorage', rs.v > 280 && rs.saved === rs.v, JSON.stringify(rs));
   await page.keyboard.press('KeyZ');
   await wait(400);

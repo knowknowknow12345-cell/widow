@@ -1,3 +1,4 @@
+import { es } from '../config/CharacterScale';
 import type { GameWorld } from '../core/GameWorld';
 import { FIXED_DT } from '../core/GameTime';
 import { lineOfSight } from '../physics/Raycast';
@@ -7,11 +8,11 @@ import { updateBoss, bossHitRects } from './BossAI';
 
 /** Enemy attack table: frames + damage + hitbox (relative to centre, x mirrored by facing). */
 export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; recovery: number; damage: number; box?: { x: number; y: number; w: number; h: number } }> = {
-  meleeSwing: { windup: 22, active: 6, recovery: 26, damage: 12, box: { x: 2, y: -26, w: 32, h: 34 } },
-  eliteSwing: { windup: 18, active: 6, recovery: 14, damage: 15, box: { x: 2, y: -32, w: 38, h: 44 } },
-  eliteDash: { windup: 30, active: 18, recovery: 34, damage: 18, box: { x: -4, y: -28, w: 34, h: 50 } },
+  meleeSwing: { windup: 22, active: 6, recovery: 26, damage: 12, box: { x: es(2), y: es(-26), w: es(32), h: es(34) } },
+  eliteSwing: { windup: 18, active: 6, recovery: 14, damage: 15, box: { x: es(2), y: es(-32), w: es(38), h: es(44) } },
+  eliteDash: { windup: 30, active: 18, recovery: 34, damage: 18, box: { x: es(-4), y: es(-28), w: es(34), h: es(50) } },
   shoot: { windup: 30, active: 1, recovery: 34, damage: 8 },
-  dive: { windup: 26, active: 32, recovery: 30, damage: 10, box: { x: -10, y: -9, w: 20, h: 18 } },
+  dive: { windup: 26, active: 32, recovery: 30, damage: 10, box: { x: es(-10), y: es(-9), w: es(20), h: es(18) } },
 };
 
 const SIGHT_RATE = 1.7; // awareness per second at full visibility

@@ -1,3 +1,4 @@
+import { bs } from '../config/CharacterScale';
 import type { GameWorld } from '../core/GameWorld';
 import { FIXED_DT } from '../core/GameTime';
 import { approach } from '../math/Vector2';
@@ -195,15 +196,15 @@ function processBossAttack(e: Enemy, w: GameWorld): void {
 export function bossHitRects(e: Enemy, w: GameWorld): { x: number; y: number; w: number; h: number }[] {
   const a = e.attack;
   if (!a || a.frame < a.windup || a.frame >= a.windup + a.active) return [];
-  if (a.id === 'slam') return [{ x: e.cx - 56, y: e.feetY - 46, w: 112, h: 46 }];
+  if (a.id === 'slam') return [{ x: e.cx - bs(56), y: e.feetY - bs(46), w: bs(112), h: bs(46) }];
   if (a.id === 'rush') return [{ x: e.box.x - 4, y: e.box.y + 8, w: e.box.w + 8, h: e.box.h - 8 }];
   if (a.id === 'nova') {
     const k = (a.frame - a.windup + 1) / a.active;
-    const r = NOVA_RADIUS * k, cx = a.tx ?? e.cx, y = w.stage.bossArena.floorY - 16;
-    return [{ x: cx - r - 6, y, w: 12, h: 16 }, { x: cx + r - 6, y, w: 12, h: 16 }];
+    const r = NOVA_RADIUS * k, cx = a.tx ?? e.cx, y = w.stage.bossArena.floorY - bs(16);
+    return [{ x: cx - r - 6, y, w: 12, h: bs(16) }, { x: cx + r - 6, y, w: 12, h: bs(16) }];
   }
   if (a.id === 'airSlam') {
-    if (a.ty === -1) return [{ x: e.cx - 70, y: e.feetY - 22, w: 140, h: 22 }];
+    if (a.ty === -1) return [{ x: e.cx - bs(70), y: e.feetY - bs(22), w: bs(140), h: bs(22) }];
     return [{ x: e.box.x, y: e.box.y, w: e.box.w, h: e.box.h }];
   }
   return [];

@@ -138,7 +138,7 @@ describe('surface IK', () => {
       const root = r.bone(u);
       const reach = Math.hypot(r.bone(l).localX, r.bone(l).localY) + Math.hypot(end.localX, end.localY) + (arm ? end.length : 0);
       const short = Math.max(0, Math.hypot(planeX - root.worldX, p.y - root.worldY) - reach);
-      expect(Math.abs(p.x - planeX)).toBeLessThan(1.5 + short);
+      expect(Math.abs(p.x - planeX)).toBeLessThan(2 + short); // 96px body: 1.5px tolerance x 1.5
       return short;
     };
     expect(limb('UpperArmNear', 'ForearmNear', 'HandNear', true, -STAND_W / 2)).toBe(0);

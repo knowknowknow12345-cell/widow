@@ -50,9 +50,10 @@ export class Renderer {
     const cx = cam.renderX(), cy = cam.renderY();
     this.stageR.drawBackground(g, cx, cy);
     g.save();
+    if (cam.zoom !== 1) g.scale(cam.zoom, cam.zoom);
     g.translate(-cx, -cy);
     this.stageR.drawMarkers(g);
-    this.stageR.drawTerrain(g, cx, cy);
+    this.stageR.drawTerrain(g, cx, cy, cam.viewW, cam.viewH);
     this.frame++;
     const pos = this.playerPos(alpha);
     const p = w.player;

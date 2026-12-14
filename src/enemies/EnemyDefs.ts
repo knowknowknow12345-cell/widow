@@ -1,3 +1,4 @@
+import { bs, es } from '../config/CharacterScale';
 import type { EnemyKind } from '../stages/StageData';
 
 export interface EnemyDef {
@@ -29,7 +30,7 @@ export interface EnemyDef {
   ai: boolean;
 }
 
-export const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = {
+const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   dummy: { kind: 'dummy', name: '훈련 표적', w: 18, h: 44, hp: 120, stationary: true, speed: 0, bindResist: 1, assassinate: 'kill', weight: 0.3, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#8a6d4a', ai: false },
   infiniteDummy: { kind: 'infiniteDummy', name: '무한 체력 표적', w: 18, h: 44, hp: 9999, infinite: true, stationary: true, speed: 0, bindResist: 1, assassinate: 'damage', weight: 0.3, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#6a8a4a', ai: false },
   melee: { kind: 'melee', name: '근접형', w: 16, h: 50, hp: 60, speed: 85, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 200, sightAngle: 50, contactDamage: 0, color: '#5c6a7a', ai: true },
@@ -39,3 +40,8 @@ export const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = {
   elite: { kind: 'elite', name: '엘리트', w: 22, h: 60, hp: 220, elite: true, speed: 70, bindResist: 0.45, assassinate: 'damage', weight: 0.4, sightRange: 230, sightAngle: 55, contactDamage: 0, color: '#8a3a3a', ai: true },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };
+
+/** Body sizes scaled for the 96px heroine (ENEMY_SCALE); everything else unchanged. */
+export const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = Object.fromEntries(
+  Object.entries(RAW_DEFS).map(([k, d]) => [k, d.boss ? { ...d, w: bs(d.w), h: bs(d.h) } : { ...d, w: es(d.w), h: es(d.h) }]),
+) as Record<EnemyKind, EnemyDef>;

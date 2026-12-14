@@ -67,6 +67,8 @@ export class Enemy {
   patternIndex = 0;
   readonly hurtbox: Hurtbox;
 
+  sizeScale = 1;
+
   constructor(public readonly spawn: EnemySpawn) {
     this.def = ENEMY_DEFS[spawn.kind];
     this.box = { x: 0, y: 0, w: this.def.w, h: this.def.h };
@@ -87,10 +89,17 @@ export class Enemy {
   /** Can act this frame. */
   get canAct(): boolean { return !this.down && this.hitstun <= 0 && this.bindTimer <= 0 && this.stagger <= 0; }
 
-  reset(): void {
+  /**
+   * @param sizeScale debug body-size multiplier (1 = EnemyDefs size). Collider and drawing
+   *   scale together; HP, damage and attack data are unchanged.
+   */
+  reset(sizeScale = this.sizeScale): void {
+    this.sizeScale = sizeScale;
+    this.box.w = Math.round(this.def.w * sizeScale);
+    this.box.h = Math.round(this.def.h * sizeScale);
     const s = this.spawn;
-    this.box.x = s.x - this.def.w / 2;
-    this.box.y = (this.def.flying ? s.y - 40 : s.y) - this.def.h;
+    this.box.x = s.x - this.box.w / 2;
+    this.box.y = (this.def.flying ? s.y - 40 : s.y) - this.box.h;
     this.vel.set(0, 0);
     this.facing = s.facing ?? -1;
     this.hp = this.def.hp;
