@@ -82,3 +82,38 @@ export async function combat(page, { check }) {
   check('E: mouse click attacks hit the dummy', after.hp < before.hp, `hp ${before.hp} -> ${after.hp}, hits ${after.hits}`);
   await page.evaluate(() => { window.__game.world.flags.showHitboxes = false; });
 }
+
+export async function stealth(page, { check }) {
+  // place the player right behind the first patroller in F and press F
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    w.teleport('F');
+    w.resetEnemies();
+    const e = w.enemies.find((en) => en.def.kind === 'patrol');
+    e.facing = 1; e.patrolDir = 1;
+    w.player.placeAt(e.cx - 24, e.feetY);
+    w.flags.showVision = true;
+  });
+  await page.waitForTimeout(80);
+  const prompt = await page.evaluate(() => !!window.__game.world.skills.assassinTarget);
+  check('F: assassination prompt appears behind unaware enemy', prompt);
+  await page.screenshot({ path: 'screenshots/stealth.png' });
+  await page.keyboard.press('KeyF');
+  await page.waitForTimeout(800);
+  const down = await page.evaluate(() => window.__game.world.enemies.find((en) => en.def.kind === 'patrol').down);
+  check('F: assassination incapacitates the patroller', down);
+  await page.evaluate(() => { window.__game.world.flags.showVision = false; });
+
+  // boss fight smoke test
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    w.restartBoss();
+    w.flags.god = true;
+    w.player.placeAt(w.stage.bossArena.x0 + 60, 800);
+  });
+  await page.waitForTimeout(3500);
+  await page.screenshot({ path: 'screenshots/boss.png' });
+  const boss = await page.evaluate(() => { const b = window.__game.world.enemies.find((e) => e.def.boss); return { phase: b.phase, attack: b.attack?.id ?? null }; });
+  check('G: boss activates in the arena', boss.phase > 0, JSON.stringify(boss));
+  await page.evaluate(() => { const w = window.__game.world; w.flags.god = false; w.restartBoss(); });
+}

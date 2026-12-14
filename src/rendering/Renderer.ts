@@ -9,6 +9,7 @@ import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
 import { CombatRenderer } from './CombatRenderer';
 import { DebugRenderer } from './DebugRenderer';
+import { StealthRenderer } from './StealthRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
@@ -20,6 +21,7 @@ export class Renderer {
   private enemyR: EnemyRenderer;
   private combatR: CombatRenderer;
   private debugR: DebugRenderer;
+  private stealthR: StealthRenderer;
   private frame = 0;
   /** Supplied by the combat layer (Phase 5). */
   upperProvider: (() => AnimInput['upper']) | null = null;
@@ -31,6 +33,7 @@ export class Renderer {
     this.enemyR = new EnemyRenderer(world);
     this.combatR = new CombatRenderer(world);
     this.debugR = new DebugRenderer(world);
+    this.stealthR = new StealthRenderer(world);
     this.upperProvider = () => world.combat.upperAnim();
   }
 
@@ -54,6 +57,7 @@ export class Renderer {
     this.drawPlayer(pos);
     this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, p.facing), pos);
+    this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, p.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawSlashes(g);
     this.drawParticles();
@@ -61,6 +65,7 @@ export class Renderer {
     this.debugR.draw(g);
     this.drawReticle();
     g.restore();
+    this.stealthR.drawHud(g);
     this.drawHud();
   }
 

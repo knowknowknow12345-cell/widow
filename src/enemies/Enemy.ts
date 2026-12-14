@@ -59,6 +59,10 @@ export class Enemy {
   revealed = 0;
   /** Boss phase / misc state for AI. */
   phase = 0;
+  /** Boss: recovering after an attack (takes hitstun). */
+  vulnerable = false;
+  /** Gravity disabled (boss rising). */
+  floating = false;
   readonly hurtbox: Hurtbox;
 
   constructor(public readonly spawn: EnemySpawn) {
@@ -98,6 +102,8 @@ export class Enemy {
     this.patrolDir = this.facing;
     this.revealed = 0;
     this.phase = 0;
+    this.vulnerable = false;
+    this.floating = false;
     this.hurtbox.active = true;
   }
 

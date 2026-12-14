@@ -5,6 +5,7 @@ import type { Projectile } from './Projectile';
 import type { Hurtbox } from './Hurtbox';
 import { raycast } from '../physics/Raycast';
 import { FIXED_DT } from '../core/GameTime';
+import { alertNearby } from '../enemies/EnemyAI';
 
 let PROJ_ID = 1;
 
@@ -38,7 +39,7 @@ export class CombatSystem {
     e.flash = 6;
     const boss = !!e.def.boss;
     // bosses have super armour except during their recovery window (stagger > 0)
-    if (!boss || e.stagger > 0 || e.phase === -1) e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
+    if (!boss || e.stagger > 0 || e.vulnerable) e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
     if (!e.def.stationary) {
       if (a.pull) {
         const dx = p.cx - e.cx;
@@ -51,7 +52,7 @@ export class CombatSystem {
       if (e.vel.y < 0) e.grounded = false;
     }
     // getting hit makes anyone aware
-    if (e.def.ai && e.alert !== 'combat') { e.alert = 'combat'; e.awareness = 1.5; }
+    if (e.def.ai && e.alert !== 'combat') { e.alert = 'combat'; e.awareness = 1.5; e.aiTimer = 0; alertNearby(w, e); }
     e.lastSeen = { x: p.cx, y: p.cy };
     if (e.attack && !boss) e.attack = null; // interrupt
     // feedback

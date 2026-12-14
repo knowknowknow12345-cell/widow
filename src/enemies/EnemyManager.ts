@@ -35,7 +35,8 @@ export class EnemyManager {
         continue;
       }
       if (e.def.ai && e.canAct) updateEnemyAI(e, w);
-      else if (e.bound) {
+      else if (!e.canAct) e.floating = false;
+      if (e.bound) {
         e.vel.x = 0;
         if (e.def.flying) e.vel.y = 0;
       }
@@ -53,7 +54,7 @@ export class EnemyManager {
       e.vel.set(0, 0);
       return;
     }
-    const flyingActive = e.def.flying && !e.down;
+    const flyingActive = (e.def.flying || e.floating) && !e.down;
     if (gravity && !flyingActive) {
       e.vel.y = Math.min(e.vel.y + w.tuning.gravity * dt, 600);
     } else if (flyingActive && e.hitstun > 0) {

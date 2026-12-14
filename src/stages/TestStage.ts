@@ -58,7 +58,7 @@ export function buildTestStage(): StageData {
   r(395, 34, 3, 2); r(428, 31, 3, 2); r(462, 34, 3, 2);
 
   // F: stealth hall
-  r(488, 30, 108, 4); // ceiling (hang path)
+  r(488, 33, 108, 4); // ceiling (hang path), bottom 208px above the floor
   r(494, 46, 3, 4); r(500, 42, 3, 8); // crates to reach the ceiling
   r(520, 47, 2, 3); r(560, 47, 2, 3); // low cover
 
@@ -96,7 +96,7 @@ export function buildTestStage(): StageData {
     e('patrol', 575, 50, { patrol: [T(566), T(594)], facing: -1 }),
     e('elite', 545, 50, { patrol: [T(540), T(556)] }),
     // G: boss
-    e('boss', 660, 50, { facing: -1 }),
+    e('boss', 646, 50, { facing: -1 }),
   ];
   // stealth enemies use the patrol kind; the elite in F also starts unaware
 

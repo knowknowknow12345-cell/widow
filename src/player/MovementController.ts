@@ -72,10 +72,12 @@ export class MovementController {
   /** Integrate velocity with swept collision and refresh contact flags. */
   integrate(): { hitX: boolean; hitY: boolean } {
     const p = this.p, w = this.world;
-    const rx = w.moveX(p.box, p.vel.x * this.dt);
-    const ry = w.moveY(p.box, p.vel.y * this.dt, p.dropThrough > 0);
-    if (rx.hit) p.vel.x = 0;
-    if (ry.hit) p.vel.y = 0;
+    p.extVel.x = (p.extVel.x + p.extForce.x * this.dt) * 0.88;
+    p.extVel.y = (p.extVel.y + p.extForce.y * this.dt) * 0.88;
+    const rx = w.moveX(p.box, (p.vel.x + p.extVel.x) * this.dt);
+    const ry = w.moveY(p.box, (p.vel.y + p.extVel.y) * this.dt, p.dropThrough > 0);
+    if (rx.hit) { p.vel.x = 0; p.extVel.x = 0; }
+    if (ry.hit) { p.vel.y = 0; p.extVel.y = 0; }
     this.refreshContacts();
     return { hitX: !!rx.hit, hitY: !!ry.hit };
   }
@@ -108,8 +110,7 @@ export class MovementController {
 
   private applyGravity(scale = 1): void {
     const p = this.p, t = this.t;
-    p.vel.y += (t.gravity * scale + p.extForce.y) * this.dt;
-    p.vel.x += p.extForce.x * this.dt;
+    p.vel.y += t.gravity * scale * this.dt;
     if (p.vel.y > t.maxFallSpeed) p.vel.y = t.maxFallSpeed;
   }
 

@@ -53,6 +53,8 @@ export class Player {
   speedMul = 1;
   /** External acceleration (gravity wells etc.), cleared every tick. */
   extForce = new Vec2();
+  /** Velocity from external forces, integrated separately so run friction can't cancel it. */
+  extVel = new Vec2();
 
   /** Acceleration estimate used by secondary motion (ponytail). */
   accel = new Vec2();
@@ -75,6 +77,7 @@ export class Player {
   reset(x: number, y: number, t: Tuning): void {
     this.placeAt(x, y);
     this.vel.set(0, 0);
+    this.extVel.set(0, 0);
     this.facing = 1;
     this.move = 'idle';
     this.moveFrames = 0;

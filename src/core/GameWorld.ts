@@ -14,6 +14,8 @@ import { CombatSystem } from '../combat/CombatSystem';
 import { EnemyManager } from '../enemies/EnemyManager';
 import type { Enemy } from '../enemies/Enemy';
 import type { Hurtbox } from '../combat/Hurtbox';
+import { ThreadSkills } from '../thread/ThreadSkills';
+import { updateHazards, type GravityWell } from '../enemies/BossAI';
 
 export interface WorldFlags {
   god: boolean;
@@ -38,6 +40,8 @@ export class GameWorld {
   readonly combat: CombatController;
   readonly combatSys: CombatSystem;
   readonly enemyMgr: EnemyManager;
+  readonly skills: ThreadSkills;
+  hazards: GravityWell[] = [];
   /** Deaths / respawns (tests + debug). */
   deaths = 0;
   flags: WorldFlags = { god: false, infiniteMp: false, showHitboxes: false, showVision: false };
@@ -57,6 +61,7 @@ export class GameWorld {
     this.combat = new CombatController(this);
     this.combatSys = new CombatSystem(this);
     this.enemyMgr = new EnemyManager(this);
+    this.skills = new ThreadSkills(this);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.snapTo(this.player.cx, this.player.cy);
   }
@@ -73,6 +78,8 @@ export class GameWorld {
     this.thread?.release(false);
     this.combat?.cancel();
     this.combatSys?.clear();
+    this.skills?.reset();
+    this.hazards = [];
     this.fx.clear();
     this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
@@ -90,6 +97,7 @@ export class GameWorld {
   resetEnemies(): void {
     this.enemyMgr.reset();
     this.combatSys.clear();
+    this.hazards = [];
   }
 
   /** Handle debug/system actions that also work while paused. */
@@ -109,8 +117,10 @@ export class GameWorld {
     this.aim = this.camera.screenToWorld(input.mouse.x, input.mouse.y);
     if (!this.time.tick()) return; // hitstop: gameplay frozen, input edges are dropped intentionally
     this.thread.preUpdate(input);
+    updateHazards(this);
     this.movement.update(input);
     this.combat.update(input);
+    this.skills.update(input);
     this.enemyMgr.update();
     this.combatSys.updateProjectiles();
     this.updatePlayerStatus();
@@ -131,10 +141,17 @@ export class GameWorld {
       p.deadFrames++;
       if (p.deadFrames > 110) {
         this.deaths++;
-        if (this.inBossArena()) this.enemyMgr.reset(true);
+        if (this.inBossArena()) { this.enemyMgr.reset(true); this.hazards = []; }
         this.respawn();
       }
     }
+  }
+
+  /** Restart the boss fight from the arena entrance. */
+  restartBoss(): void {
+    this.enemyMgr.reset(true);
+    this.hazards = [];
+    this.teleport('G');
   }
 
   inBossArena(): boolean {
