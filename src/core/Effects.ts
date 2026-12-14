@@ -1,0 +1,89 @@
+/** Logic-side visual effect records. Renderers draw them; nothing here touches the DOM. */
+export interface Particle {
+  x: number; y: number; vx: number; vy: number;
+  life: number; maxLife: number;
+  color: string; size: number; gravity: number;
+}
+export interface FloatText { x: number; y: number; vy: number; life: number; text: string; color: string }
+export interface AfterImage { x: number; y: number; facing: number; life: number; pose: unknown; color: string }
+export interface Slash {
+  x: number; y: number; angle: number; radius: number; arc: number; width: number;
+  life: number; maxLife: number; color: string; facing: number;
+}
+export interface Ring { x: number; y: number; r: number; maxR: number; life: number; maxLife: number; color: string }
+export interface ThreadGhost {
+  ax: number; ay: number; bx: number; by: number; life: number; maxLife: number; snap: boolean;
+}
+
+export class Effects {
+  particles: Particle[] = [];
+  texts: FloatText[] = [];
+  afterImages: AfterImage[] = [];
+  slashes: Slash[] = [];
+  rings: Ring[] = [];
+  threadGhosts: ThreadGhost[] = [];
+  private seed = 7;
+
+  rand(): number {
+    this.seed = (this.seed * 16807) % 2147483647;
+    return this.seed / 2147483647;
+  }
+
+  burst(x: number, y: number, count: number, color: string, speed = 120, life = 0.4, gravity = 300, size = 2): void {
+    for (let i = 0; i < count; i++) {
+      const a = this.rand() * Math.PI * 2;
+      const s = speed * (0.3 + this.rand() * 0.7);
+      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, maxLife: life, color, size, gravity });
+    }
+  }
+
+  dust(x: number, y: number, dir: number, count = 4): void {
+    for (let i = 0; i < count; i++) {
+      this.particles.push({
+        x: x + (this.rand() - 0.5) * 8, y, vx: -dir * (20 + this.rand() * 50), vy: -10 - this.rand() * 30,
+        life: 0.3, maxLife: 0.3, color: '#8a8598', size: 2, gravity: 50,
+      });
+    }
+  }
+
+  text(x: number, y: number, text: string, color = '#ffffff'): void {
+    this.texts.push({ x, y, vy: -50, life: 0.8, text, color });
+  }
+
+  slash(x: number, y: number, angle: number, radius: number, arc: number, facing: number, width = 4, life = 0.14, color = '#ff4fa8'): void {
+    this.slashes.push({ x, y, angle, radius, arc, width, life, maxLife: life, color, facing });
+  }
+
+  ring(x: number, y: number, maxR: number, life = 0.3, color = '#ff4fa8'): void {
+    this.rings.push({ x, y, r: 0, maxR, life, maxLife: life, color });
+  }
+
+  threadGhost(ax: number, ay: number, bx: number, by: number, snap = false, life = 0.18): void {
+    this.threadGhosts.push({ ax, ay, bx, by, life, maxLife: life, snap });
+  }
+
+  update(dt: number): void {
+    for (const p of this.particles) {
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+    for (const t of this.texts) { t.y += t.vy * dt; t.vy *= 0.92; t.life -= dt; }
+    this.texts = this.texts.filter((t) => t.life > 0);
+    for (const a of this.afterImages) a.life -= dt;
+    this.afterImages = this.afterImages.filter((a) => a.life > 0);
+    for (const s of this.slashes) s.life -= dt;
+    this.slashes = this.slashes.filter((s) => s.life > 0);
+    for (const r of this.rings) { r.life -= dt; r.r = r.maxR * (1 - r.life / r.maxLife); }
+    this.rings = this.rings.filter((r) => r.life > 0);
+    for (const g of this.threadGhosts) g.life -= dt;
+    this.threadGhosts = this.threadGhosts.filter((g) => g.life > 0);
+    if (this.particles.length > 600) this.particles.splice(0, this.particles.length - 600);
+  }
+
+  clear(): void {
+    this.particles = []; this.texts = []; this.afterImages = []; this.slashes = []; this.rings = []; this.threadGhosts = [];
+  }
+}
