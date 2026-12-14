@@ -18,7 +18,6 @@ export const DEFAULT_TUNING = {
   jumpBuffer: 0.10,
   crouchSpeed: 110,
   sneakSpeed: 120,
-  ceilingMoveSpeed: 150,
   // --- Dash ---
   dashSpeed: 620,
   /** Ground dash length: not specified in the spec, temporary. */
@@ -28,11 +27,16 @@ export const DEFAULT_TUNING = {
   airDashCount: 1,
   airDashResetOnWall: 1,
   airDashResetOnWire: 1,
-  /** Horizontal dash speed kept by a dash jump (1 = full dash speed). */
   /** Horizontal speed of a dash jump (px/s). Lower than the ground dash so it stays controllable. */
   dashJumpSpeed: 450,
-  // --- Wall ---
-  wallSlideSpeed: 130,
+  // --- Wall / ceiling surfaces (SurfaceClimbController) ---
+  /** Climbing up a wall (px/s). Repeated wall kicks are faster on purpose. */
+  wallClimbUpSpeed: 180,
+  wallClimbDownSpeed: 220,
+  ceilingMoveSpeed: 240,
+  /** Corner transition between connected surfaces (s). */
+  cornerTime: 0.08,
+  // --- Wall jump ---
   wallJumpHeight: 160,
   wallJumpSpeedX: 240,
   /** Input restriction right after a wall jump (spec 10.3: about 0.04s). */
@@ -44,7 +48,10 @@ export const DEFAULT_TUNING = {
   // --- Wire (spec 11.7 temporary values) ---
   wireRange: 420,
   wireSpeed: 1100,
+  /** Cooldown after a wire that caught an ENEMY (s). */
   wireCooldown: 1.5,
+  /** Cooldown after a wire that caught TERRAIN (s): none by default (surface requirement). */
+  wireTerrainCooldown: 0,
   wireMissCooldown: 0.5,
   /** Extra radius around enemy hurtboxes when testing the wire ray (aim tolerance). */
   wireAimTolerance: 14,
@@ -79,7 +86,7 @@ export const DEFAULT_TUNING = {
 export type TuningKey = keyof typeof DEFAULT_TUNING;
 export type Tuning = { [K in TuningKey]: number };
 
-export type TuningGroup = 'Movement' | 'Dash' | 'Wall' | 'Wire' | 'Combat' | 'Effects' | 'Camera';
+export type TuningGroup = 'Movement' | 'Dash' | 'Wall' | 'Surface' | 'Wire' | 'Combat' | 'Effects' | 'Camera';
 
 export interface TuningMeta {
   key: TuningKey;
@@ -95,7 +102,7 @@ const m = (key: TuningKey, label: string, group: TuningGroup, min: number, max: 
   ({ key, label, group, min, max, step, bool });
 
 export const GROUP_LABELS: Record<TuningGroup, string> = {
-  Movement: '이동', Dash: '대시', Wall: '벽차기', Wire: '와이어', Combat: '전투', Effects: '연출', Camera: '카메라',
+  Movement: '이동', Dash: '대시', Wall: '벽차기', Surface: '벽·천장', Wire: '와이어', Combat: '전투', Effects: '연출', Camera: '카메라',
 };
 
 /** Metadata used by the debug panel to build sliders. */
@@ -118,10 +125,14 @@ export const TUNING_META: TuningMeta[] = [
   m('wallJumpHeight', '벽차기 높이', 'Wall', 32, 320, 2),
   m('wallJumpSpeedX', '벽차기 수평 속도', 'Wall', 0, 800, 10),
   m('wallJumpLock', '벽차기 입력 제한(s)', 'Wall', 0, 0.3, 0.01),
-  m('wallSlideSpeed', '벽 슬라이딩 속도', 'Wall', 20, 600, 5),
+  m('wallClimbUpSpeed', '벽 기어오르기 속도', 'Surface', 20, 800, 5),
+  m('wallClimbDownSpeed', '벽 기어내려가기 속도', 'Surface', 20, 800, 5),
+  m('ceilingMoveSpeed', '천장 이동 속도', 'Surface', 20, 800, 5),
+  m('cornerTime', '모서리 전환 시간(s)', 'Surface', 0.01, 0.5, 0.01),
   m('wireSpeed', '와이어 이동 속도', 'Wire', 300, 2500, 10),
   m('wireRange', '와이어 최대 사거리', 'Wire', 100, 900, 10),
-  m('wireCooldown', '와이어 쿨타임(s)', 'Wire', 0, 5, 0.05),
+  m('wireCooldown', '적 와이어 쿨타임(s)', 'Wire', 0, 5, 0.05),
+  m('wireTerrainCooldown', '지형 와이어 쿨타임(s)', 'Wire', 0, 5, 0.05),
   m('wireMissCooldown', '빗나감 쿨타임(s)', 'Wire', 0, 5, 0.05),
   m('wireAimTolerance', '적 조준 허용 범위', 'Wire', 0, 48, 1),
   m('wireExitSpeed', '와이어 중단 시 수직 속도 유지', 'Wire', 0, 1, 0.05),
@@ -146,7 +157,7 @@ export const TUNING_META: TuningMeta[] = [
   m('cameraDeadzoneY', '데드존 Y', 'Camera', 0, 120, 1),
 ];
 
-export const TUNING_STORAGE_KEY = 'wft.tuning.v2';
+export const TUNING_STORAGE_KEY = 'wft.tuning.v3';
 
 export function createTuning(): Tuning {
   return { ...DEFAULT_TUNING };

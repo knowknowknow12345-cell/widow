@@ -75,13 +75,13 @@ describe('animation controller', () => {
     expect(pick({ move: 'wireSpin' })).toBe('wireSpin');
     expect(pick({ move: 'airDash' })).toBe('airDash');
     expect(pick({ move: 'idle', wireArriveFrames: 5 })).toBe('wireArrive');
-    for (const m of ['idle', 'run', 'jump', 'fall', 'dash', 'airDash', 'wallSlide', 'crouch', 'sneak', 'ceilingHang', 'wireFire', 'wire', 'wireSpin', 'hurt', 'dead'] as const) {
+    for (const m of ['idle', 'run', 'jump', 'fall', 'dash', 'airDash', 'wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'crouch', 'sneak', 'wireFire', 'wire', 'wireSpin', 'hurt', 'dead'] as const) {
       expect(CLIPS[pick({ move: m })], m).toBeDefined();
     }
   });
 
   it('removed systems have no clips (no swing / guard / parry)', () => {
-    for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump', 'wallCling']) expect(CLIPS[k], k).toBeUndefined();
+    for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump']) expect(CLIPS[k], k).toBeUndefined();
   });
 
   it('upper overlay changes arms but not legs (layered animation)', () => {

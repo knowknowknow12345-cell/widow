@@ -4,9 +4,10 @@ import type { BoneName } from './Bone';
  * Keyframe animation data. Angles are DEGREES relative to the rest pose,
  * authored for a character facing +x (positive = clockwise on screen:
  * limbs swing backward, spine leans forward, shin bends the knee).
- * rootY moves the body down (+) / up (-); body rotates the whole body.
+ * rootY moves the body down (+) / up (-); rootX forward (+) / back (-);
+ * body rotates the whole body.
  */
-export type Pose = Partial<Record<BoneName, number>> & { rootY?: number; body?: number };
+export type Pose = Partial<Record<BoneName, number>> & { rootX?: number; rootY?: number; body?: number };
 
 export interface Keyframe { t: number; pose: Pose }
 
@@ -78,19 +79,59 @@ export const CLIPS: Record<string, Clip> = {
     [0, { Spine: 22, Head: -16, Thigh_L: -35, Shin_L: 95, Thigh_R: 25, Shin_R: 85, Foot_R: 30, UpperArm_L: 75, Forearm_L: -10, UpperArm_R: 65, Forearm_R: -20, body: 8 }],
     [1, { Spine: 22, Head: -16, Thigh_L: -35, Shin_L: 95, Thigh_R: 25, Shin_R: 85, Foot_R: 30, UpperArm_L: 80, Forearm_L: -10, UpperArm_R: 70, Forearm_R: -20, body: 8 }],
   ]),
-  wallSlide: clip('wallSlide', 0.4, true, [
-    [0, { UpperArm_L: -125, Forearm_L: -25, UpperArm_R: -60, Forearm_R: -60, Thigh_L: -50, Shin_L: 75, Foot_L: -30, Thigh_R: 0, Shin_R: 30, Spine: -6, Head: 6 }],
-    [1, { UpperArm_L: -128, Forearm_L: -25, UpperArm_R: -62, Forearm_R: -60, Thigh_L: -50, Shin_L: 75, Foot_L: -30, Thigh_R: 0, Shin_R: 30, Spine: -6, Head: 6 }],
+  // ---------------- walls (facing away from the wall: the wall is behind, rig -x) ----------------
+  wallCling: clip('wallCling', 1.4, true, [
+    [0, { rootX: 3, Spine: -8, Head: 4, UpperArm_L: 150, Forearm_L: -105, UpperArm_R: 110, Forearm_R: -105, Thigh_L: 38, Shin_L: 30, Foot_L: -10, Thigh_R: -15, Shin_R: 110, Foot_R: -20 }],
+    [0.5, { rootX: 3, Spine: -9, Head: 5, UpperArm_L: 152, Forearm_L: -107, UpperArm_R: 112, Forearm_R: -105, Thigh_L: 38, Shin_L: 32, Foot_L: -10, Thigh_R: -15, Shin_R: 112, Foot_R: -20, rootY: 1 }],
+    [1, { rootX: 3, Spine: -8, Head: 4, UpperArm_L: 150, Forearm_L: -105, UpperArm_R: 110, Forearm_R: -105, Thigh_L: 38, Shin_L: 30, Foot_L: -10, Thigh_R: -15, Shin_R: 110, Foot_R: -20 }],
   ]),
-  ceilingHang: clip('ceilingHang', 1.2, true, [
-    [0, { UpperArm_L: -178, Forearm_L: 0, UpperArm_R: -178, Forearm_R: 0, Thigh_L: -20, Shin_L: 40, Thigh_R: 10, Shin_R: 50, Spine: 0, Head: -10 }],
-    [0.5, { UpperArm_L: -176, Forearm_L: 0, UpperArm_R: -176, Forearm_R: 0, Thigh_L: -10, Shin_L: 45, Thigh_R: 15, Shin_R: 55, Spine: 2, Head: -10 }],
-    [1, { UpperArm_L: -178, Forearm_L: 0, UpperArm_R: -178, Forearm_R: 0, Thigh_L: -20, Shin_L: 40, Thigh_R: 10, Shin_R: 50, Spine: 0, Head: -10 }],
+  wallClimbUp: clip('wallClimbUp', 0.42, true, [
+    [0, { rootX: 3, Spine: -10, Head: 2, UpperArm_L: 165, Forearm_L: -85, UpperArm_R: 95, Forearm_R: -105, Thigh_L: 35, Shin_L: 30, Thigh_R: -40, Shin_R: 120, Foot_R: -20 }],
+    [0.5, { rootX: 3, Spine: -10, Head: 2, UpperArm_L: 95, Forearm_L: -80, UpperArm_R: 165, Forearm_R: -45, Thigh_L: -40, Shin_L: 120, Foot_L: -20, Thigh_R: 35, Shin_R: 30 }],
+    [1, { rootX: 3, Spine: -10, Head: 2, UpperArm_L: 165, Forearm_L: -85, UpperArm_R: 95, Forearm_R: -105, Thigh_L: 35, Shin_L: 30, Thigh_R: -40, Shin_R: 120, Foot_R: -20 }],
   ]),
-  ceilingMove: clip('ceilingMove', 0.6, true, [
-    [0, { UpperArm_L: -170, Forearm_L: -10, UpperArm_R: -185, Forearm_R: 5, Thigh_L: -35, Shin_L: 30, Thigh_R: 25, Shin_R: 40, Head: -10 }],
-    [0.5, { UpperArm_L: -185, Forearm_L: 5, UpperArm_R: -170, Forearm_R: -10, Thigh_L: 25, Shin_L: 40, Thigh_R: -35, Shin_R: 30, Head: -10 }],
-    [1, { UpperArm_L: -170, Forearm_L: -10, UpperArm_R: -185, Forearm_R: 5, Thigh_L: -35, Shin_L: 30, Thigh_R: 25, Shin_R: 40, Head: -10 }],
+  wallClimbDown: clip('wallClimbDown', 0.36, true, [
+    [0, { rootX: 3, Spine: -4, Head: 8, UpperArm_L: 125, Forearm_L: -95, UpperArm_R: 80, Forearm_R: -95, Thigh_L: 38, Shin_L: 20, Thigh_R: -5, Shin_R: 90 }],
+    [0.5, { rootX: 3, Spine: -4, Head: 8, UpperArm_L: 80, Forearm_L: -95, UpperArm_R: 125, Forearm_R: -95, Thigh_L: -5, Shin_L: 90, Thigh_R: 38, Shin_R: 20 }],
+    [1, { rootX: 3, Spine: -4, Head: 8, UpperArm_L: 125, Forearm_L: -95, UpperArm_R: 80, Forearm_R: -95, Thigh_L: 38, Shin_L: 20, Thigh_R: -5, Shin_R: 90 }],
+  ]),
+  wallWire: clip('wallWire', 0.05, false, [
+    [0, { rootX: 3, Spine: -6, UpperArm_L: 150, Forearm_L: -105, UpperArm_R: -40, Forearm_R: -40, Thigh_L: 38, Shin_L: 30, Thigh_R: -15, Shin_R: 110 }],
+    [1, { rootX: 3, Spine: 0, UpperArm_L: 150, Forearm_L: -105, UpperArm_R: -95, Forearm_R: 0, Thigh_L: 38, Shin_L: 30, Thigh_R: -15, Shin_R: 110 }],
+  ]),
+  /** Climbing over the top of a wall onto the roof (t = corner progress). */
+  mantle: clip('mantle', 0.08, false, [
+    [0, { Spine: 30, Head: -10, UpperArm_L: -40, Forearm_L: -60, UpperArm_R: -30, Forearm_R: -70, Thigh_L: -95, Shin_L: 120, Thigh_R: -20, Shin_R: 90, rootY: 4 }],
+    [0.6, { Spine: 40, Head: -16, UpperArm_L: 10, Forearm_L: -40, UpperArm_R: 20, Forearm_R: -40, Thigh_L: -100, Shin_L: 125, Thigh_R: -80, Shin_R: 125, rootY: 12 }],
+    [1, { Spine: 18, Head: -8, UpperArm_L: 10, Forearm_L: -20, UpperArm_R: 0, Forearm_R: -20, Thigh_L: -40, Shin_L: 60, Thigh_R: -20, Shin_R: 50, rootY: 5 }],
+  ]),
+  // ---------------- ceiling (authored upright, drawn rotated 180° about the pelvis: feet on the ceiling) ----------------
+  ceilingCling: clip('ceilingCling', 1.4, true, [
+    [0, { body: 180, rootY: -2, Spine: 6, Head: -12, UpperArm_L: -150, Forearm_L: -15, UpperArm_R: -165, Forearm_R: -10, Thigh_L: -12, Shin_L: 25, Thigh_R: 14, Shin_R: 30 }],
+    [0.5, { body: 180, rootY: -2, Spine: 8, Head: -14, UpperArm_L: -156, Forearm_L: -18, UpperArm_R: -160, Forearm_R: -8, Thigh_L: -12, Shin_L: 27, Thigh_R: 14, Shin_R: 32 }],
+    [1, { body: 180, rootY: -2, Spine: 6, Head: -12, UpperArm_L: -150, Forearm_L: -15, UpperArm_R: -165, Forearm_R: -10, Thigh_L: -12, Shin_L: 25, Thigh_R: 14, Shin_R: 30 }],
+  ]),
+  ceilingMove: clip('ceilingMove', 0.42, true, [
+    [0, { body: 180, rootY: -2, Spine: 14, Head: -18, UpperArm_L: -130, Forearm_L: -20, UpperArm_R: -175, Forearm_R: -5, Thigh_L: -40, Shin_L: 45, Thigh_R: 30, Shin_R: 35 }],
+    [0.5, { body: 180, rootY: 0, Spine: 14, Head: -18, UpperArm_L: -175, Forearm_L: -5, UpperArm_R: -130, Forearm_R: -20, Thigh_L: 30, Shin_L: 35, Thigh_R: -40, Shin_R: 45 }],
+    [1, { body: 180, rootY: -2, Spine: 14, Head: -18, UpperArm_L: -130, Forearm_L: -20, UpperArm_R: -175, Forearm_R: -5, Thigh_L: -40, Shin_L: 45, Thigh_R: 30, Shin_R: 35 }],
+  ]),
+  ceilingWire: clip('ceilingWire', 0.05, false, [
+    [0, { body: 180, rootY: -2, Spine: 6, Head: -12, UpperArm_L: -150, UpperArm_R: -40, Forearm_R: -40, Thigh_L: -12, Shin_L: 25, Thigh_R: 14, Shin_R: 30 }],
+    [1, { body: 180, rootY: -2, Spine: 10, Head: -12, UpperArm_L: -150, UpperArm_R: -95, Forearm_R: 0, Thigh_L: -12, Shin_L: 25, Thigh_R: 14, Shin_R: 30 }],
+  ]),
+  // ---------------- corners (t = corner progress) ----------------
+  /** Ceiling -> wall: swing from hanging upside down to upright against the wall. */
+  cornerCeilToWall: clip('cornerCeilToWall', 0.08, false, [
+    [0, { body: -120, Spine: 20, Head: -10, UpperArm_L: 150, Forearm_L: -30, UpperArm_R: 120, Forearm_R: -30, Thigh_L: -80, Shin_L: 110, Thigh_R: -60, Shin_R: 120 }],
+    [0.5, { body: -60, Spine: 10, Head: -4, UpperArm_L: 150, Forearm_L: -25, UpperArm_R: 110, Forearm_R: -30, Thigh_L: -60, Shin_L: 100, Thigh_R: -30, Shin_R: 110 }],
+    [1, { body: 0, rootX: 3, Spine: -8, Head: 4, UpperArm_L: 150, Forearm_L: -105, UpperArm_R: 110, Forearm_R: -105, Thigh_L: 38, Shin_L: 30, Thigh_R: -15, Shin_R: 110 }],
+  ]),
+  /** Wall -> ceiling: tuck and roll under the block until hanging upside down. */
+  cornerWallToCeil: clip('cornerWallToCeil', 0.08, false, [
+    [0, { body: 60, rootY: -2, Spine: 20, Head: -10, UpperArm_L: -120, Forearm_L: -30, UpperArm_R: -150, Forearm_R: -20, Thigh_L: -80, Shin_L: 110, Thigh_R: -60, Shin_R: 120 }],
+    [0.5, { body: 120, rootY: -2, Spine: 12, Head: -12, UpperArm_L: -140, Forearm_L: -20, UpperArm_R: -160, Forearm_R: -10, Thigh_L: -40, Shin_L: 70, Thigh_R: -10, Shin_R: 60 }],
+    [1, { body: 180, rootY: -2, Spine: 6, Head: -12, UpperArm_L: -150, Forearm_L: -15, UpperArm_R: -165, Forearm_R: -10, Thigh_L: -12, Shin_L: 25, Thigh_R: 14, Shin_R: 30 }],
   ]),
   skid: clip('skid', 0.2, true, [
     [0, { Spine: -16, Head: 8, Thigh_L: 25, Shin_L: 20, Foot_L: -20, Thigh_R: -45, Shin_R: 85, Foot_R: -20, UpperArm_L: -55, Forearm_L: -30, UpperArm_R: -35, Forearm_R: -40, rootY: 5 }],
@@ -162,6 +203,18 @@ export const CLIPS: Record<string, Clip> = {
     [0, { Spine: 24, Head: -6, UpperArm_R: 40, Forearm_R: -30, UpperArm_L: -20, Forearm_L: -40 }],
     [0.35, { Spine: -12, Head: 6, UpperArm_R: -175, Forearm_R: 0, UpperArm_L: 40, Forearm_L: -30 }],
     [1, { Spine: -10, Head: 4, UpperArm_R: -165, Forearm_R: -10, UpperArm_L: 40, Forearm_L: -30 }],
+  ]),
+  /** Sword slash on a wall (lower body keeps the wall pose). */
+  wallSlash: clip('wallSlash', 1, false, [
+    [0, { Spine: -14, Head: 4, UpperArm_R: 130, Forearm_R: -30 }],
+    [0.3, { Spine: 14, Head: -6, UpperArm_R: -100, Forearm_R: -5 }],
+    [1, { Spine: 10, Head: -4, UpperArm_R: -50, Forearm_R: -20 }],
+  ]),
+  /** Sword slash hanging from the ceiling (in the upright authoring frame; the body is flipped). */
+  ceilingSlash: clip('ceilingSlash', 1, false, [
+    [0, { Spine: 10, UpperArm_R: -175, Forearm_R: -20 }],
+    [0.3, { Spine: -10, UpperArm_R: -70, Forearm_R: 0 }],
+    [1, { Spine: -6, UpperArm_R: -20, Forearm_R: -20 }],
   ]),
   airSlash: clip('airSlash', 1, false, [
     [0, { UpperArm_R: -150, Forearm_R: -10, UpperArm_L: -40, Spine: 10, body: 0 }],

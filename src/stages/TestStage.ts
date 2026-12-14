@@ -8,7 +8,8 @@ export const FLOOR = 70;
 /**
  * One large connected sandbox, authored in tile units (16px), laid out left to
  * right: A basic movement, B dash, C wall jump, D wire movement, E combat,
- * F wire combat, G stealth, H boss arena.
+ * F wire combat, G stealth, H boss arena, I wall / ceiling surfaces (behind the
+ * arena's right wall: reach it with the debug panel's zone jump).
  *
  * Distances are chosen from the spec's temporary values: jump 140px (8.75
  * tiles), normal jump distance ~12 tiles, dash jump ~19 tiles, air dash
@@ -74,9 +75,20 @@ export function buildTestStage(): StageData {
   // ---------- H: boss arena (770..860) ----------
   r(770, F, 90, 8);
   r(770, 40, 2, 26); // left wall, 4 tile opening at the floor
-  r(858, 0, 2, 78); // right boundary
+  r(858, 0, 2, 78); // arena right wall (zone I lies behind it)
   r(770, 36, 90, 4); // ceiling
   r(785, F - 10, 8, 1, ow); r(835, F - 10, 8, 1, ow); r(808, F - 17, 12, 1, ow);
+
+  // ---------- I: wall / ceiling surfaces (860..1006) ----------
+  // jump reach: the head touches anything whose underside is at or below tile row 57.9
+  r(860, F, 146, 8);
+  r(868, 22, 3, F - 22); // I1 tall single wall (48 tiles): climb to the top and stand on it
+  r(880, 56, 30, 3); // I2 long ceiling slab (jump + ↑ to hang); its ends wrap onto 3-tile outer walls and the roof
+  r(926, 36, 6, F - 36); r(916, 36, 10, 3); // I3 tower with an overhang: wall -> inner corner -> overhang -> outer corner -> roof
+  r(940, 58, 14, 2); r(954, 58, 3, 12); // I4 inner corner: low ceiling meeting a wall
+  r(964, 50, 12, F - 50); // I5 building: climb the wall, step onto the roof
+  r(984, 53, 8, 6); // I6 floating block: go all the way around it (4 corners in a row)
+  r(1006, 0, 2, 78); // right boundary
 
   const T = (t: number) => t * TILE;
   const zones: Zone[] = [
@@ -88,6 +100,7 @@ export function buildTestStage(): StageData {
     { id: 'F', name: 'F — 와이어 전투', x0: T(540), x1: T(650), spawn: { x: T(543), y: T(F) } },
     { id: 'G', name: 'G — 잠입', x0: T(650), x1: T(770), spawn: { x: T(653), y: T(F) } },
     { id: 'H', name: 'H — 보스전', x0: T(770), x1: T(860), spawn: { x: T(775), y: T(F) } },
+    { id: 'I', name: 'I — 벽·천장 이동', x0: T(860), x1: T(1008), spawn: { x: T(863), y: T(F) } },
   ];
 
   const e = (kind: EnemySpawn['kind'], x: number, y: number, extra: Partial<EnemySpawn> = {}): EnemySpawn =>
@@ -126,13 +139,16 @@ export function buildTestStage(): StageData {
     { x: T(221.5), y: T(F - 2), text: 'ONE WALL' }, { x: T(245.5), y: T(F - 2), text: 'TWO WALLS' },
     { x: T(308), y: T(43), text: '↑+V' }, { x: T(341), y: T(63), text: '→+V' },
     { x: T(333), y: T(39), text: 'NO THREAD' }, { x: T(358), y: T(35), text: '↗+V' },
-    { x: T(378), y: T(49), text: '↘+V' }, { x: T(397), y: T(39), text: 'OBSTACLE' },
+    { x: T(378), y: T(49), text: '→+V / DROP' }, { x: T(397), y: T(39), text: 'OBSTACLE' },
     { x: T(637), y: T(F - 13), text: 'BEHIND WALL' },
     { x: T(706), y: T(F - 2), text: 'LURE [F]' },
+    { x: T(869.5), y: T(F - 2), text: 'TALL WALL ↑' }, { x: T(895), y: T(F - 2), text: 'CEILING (Z + ↑)' },
+    { x: T(920), y: T(F - 2), text: 'OVERHANG' }, { x: T(946), y: T(F - 2), text: 'INNER CORNER' },
+    { x: T(970), y: T(F - 2), text: 'ROOF' }, { x: T(988), y: T(F - 2), text: 'AROUND' },
   ];
 
   return {
-    width: T(860),
+    width: T(1008),
     height: T(78),
     killY: T(78) + 48,
     tile: TILE,

@@ -8,13 +8,23 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
 - 외부 이미지나 유료 에셋을 쓰지 않는다. 그래픽은 모두 코드로 그린다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
-- 미확정 시스템(암살, 잠입, 천장)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다.
+- 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
 - 이동은 즉각 조작이다(미끄러짐 제거 요구사항, 기존 가속/감속 설정보다 우선한다).
   - 수평 속도는 `방향키 × 속도`로 매 틱 직접 대입한다. 지상과 공중 모두 가속, 감속, 마찰, 관성을 넣지 않는다.
   - 예외는 대시, 공중 대시, 대시 점프(대시 속도 유지), 벽차기 잠금 0.04초, 와이어, 공격 돌진(`player.forceVelX`), 피격 넉백뿐이다. 끝나면 다음 틱에 바로 조작권을 돌려준다.
   - 시각적 관성(포니테일, 잔상)은 허용하지만 좌표와 충돌체에는 영향이 없어야 한다.
   - 관련 테스트: `movement.test.ts`의 "instant control", e2e의 즉시 정지/반전.
+- 와이어 쿨타임: 적 `wireCooldown` 1.5초, 지형 `wireTerrainCooldown` 0(없음), 빗나감 `wireMissCooldown`.
+- 와이어는 5방향(←, →, ↑, ↖, ↗)만 쏜다. 아래쪽(↓, ↙, ↘)은 금지이고 ↓는 방향 계산에서 뺀다. 방향은 `wireDirection()` 한 곳에서 계산한다(렌더러 조준 표시도 같은 함수를 쓴다).
+- 벽·천장 이동은 `SurfaceClimbController`가 맡는다(벽 슬라이드는 없다).
+  - 상태: `wallCling`/`wallClimb`/`ceilingCling`/`ceilingMove`/`corner`. 표면에 붙어 있는 동안 중력이 없고, 속도는 매 틱 방향키로 대입한다(미끄러짐·관성 없음).
+  - 벽에서는 벽을 등진다(`facing = -clingDir`). 벽 방향 수평 와이어는 바깥쪽으로 바뀐다.
+  - 모서리 전환은 `player.corner`의 두 축 경로를 `moveX/moveY`로 따라간다. 목표 위치와 중간 위치가 비어 있는지 먼저 확인하고, 막히면 공중 상태로 돌아간다. 전환 중 무적은 없다.
+  - 연결 표면 탐색은 `CollisionWorld.solidAt/spanX/spanY`를 쓴다. 붙은 고체들은 하나의 면으로 합쳐진다. `noThread` 면에는 매달릴 수 없다.
+  - 연속 벽차기가 벽 기어오르기보다 빨라야 한다(`surface.test.ts`가 검사). 벽 매달리기는 낙하 중(`vel.y >= 0`)에만 시작해서 상승 중의 벽차기를 끊지 않는다.
+  - 포니테일과 재킷은 표면 상태에서 휴지 방향이 월드 아래쪽이다. 거꾸로 그리는 클립(`INVERTED_CLIPS`)은 `anim.facing`(반전된 facing)으로 그려야 하므로, 렌더러는 `player.facing` 대신 `anim.facing`을 쓴다.
+  - 관련 테스트: `tests/surface.test.ts`, e2e의 I구역 항목.
 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`
@@ -37,7 +47,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## 테스트 작성
 - `tests/helpers.ts`의 `makeWorld(extraSolids, enemies)`로 평지 테스트 월드(바닥 y=400, 플레이어 x=200)를 만든다. 입력은 `run(w, frames, held, pressedFirst)`, `step(w, held, pressed, released)`, `until(w, cond, max)`로 넣는다.
-- 실제 스테이지가 필요하면 `new GameWorld()`를 만들고 `teleport('C')` 등으로 이동한다. 스테이지 거리(구덩이 폭, 벽 높이)를 바꾸면 `tests/stage.test.ts`로 경로가 성립하는지 확인한다.
+- 실제 스테이지가 필요하면 `new GameWorld()`를 만들고 `teleport('C')` 등으로 이동한다(벽·천장 구조물은 `teleport('I')`). 스테이지 거리(구덩이 폭, 벽 높이)를 바꾸면 `tests/stage.test.ts`로 경로가 성립하는지 확인한다.
 - 무작위 입력 견고성 테스트(enemies, phase7)는 NaN이 없는지, 지형에 겹치지 않는지 검사한다. 물리를 바꾼 뒤에는 반드시 이 테스트를 통과시킨다.
 
 ## 커밋

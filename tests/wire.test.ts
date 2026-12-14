@@ -13,17 +13,19 @@ describe('wire: direction and targeting', () => {
     expect(w.thread.dir).toEqual({ x: 1, y: 0 });
   });
 
-  it('8 directions; diagonals are normalised', () => {
+  it('5 directions only (←, →, ↑, ↖, ↗); ↓ is ignored, never fires downward', () => {
     const cases: [Action[], number, number][] = [
-      [['up'], 0, -1], [['down'], 0, 1], [['left'], -1, 0], [['right'], 1, 0],
+      [['up'], 0, -1], [['left'], -1, 0], [['right'], 1, 0],
       [['up', 'right'], Math.SQRT1_2, -Math.SQRT1_2], [['up', 'left'], -Math.SQRT1_2, -Math.SQRT1_2],
-      [['down', 'right'], Math.SQRT1_2, Math.SQRT1_2], [['down', 'left'], -Math.SQRT1_2, Math.SQRT1_2],
+      // ↓ is dropped from the direction: ↓ alone = forward (facing right), ↘ = →, ↙ = ←
+      [['down'], 1, 0], [['down', 'right'], 1, 0], [['down', 'left'], -1, 0],
     ];
     for (const [keys, x, y] of cases) {
       const w = makeWorld();
       fire(w, keys);
       expect(w.thread.dir.x, keys.join('+')).toBeCloseTo(x, 6);
       expect(w.thread.dir.y, keys.join('+')).toBeCloseTo(y, 6);
+      expect(w.thread.dir.y, keys.join('+')).toBeLessThanOrEqual(0);
     }
   });
 
@@ -225,15 +227,34 @@ describe('wire: enemy chase + spin slash', () => {
 });
 
 describe('wire: cooldown', () => {
-  it('1.5s shared cooldown starts on press; HUD ready flash when it ends', () => {
-    const w = makeWorld([{ x: 400, y: 200, w: 40, h: 200 }]);
+  it('enemy wire: 1.5s cooldown starts on press; HUD ready flash when it ends', () => {
+    const w = makeWorld([], [{ kind: 'dummy', x: 320, y: 400 }]);
+    w.flags.aiStop = true;
     fire(w, []);
+    expect(w.thread.lastResult).toBe('enemy');
     expect(w.thread.cooldown).toBeCloseTo(1.5 - 0, 1);
     until(w, () => w.thread.phase === 'idle', 120);
     let flashed = false;
     for (let i = 0; i < 100; i++) { run(w, 1); if (w.thread.readyFlash > 0) flashed = true; }
     expect(w.thread.cooldown).toBe(0);
     expect(flashed).toBe(true);
+  });
+
+  it('terrain wire: no cooldown (fire again as soon as the last one ends)', () => {
+    const w = makeWorld([{ x: 400, y: 200, w: 40, h: 200 }]);
+    fire(w, []);
+    expect(w.thread.lastResult).toBe('terrain');
+    expect(w.thread.cooldown).toBe(0);
+    fire(w, ['left']); // still travelling: a second wire cannot start mid-move
+    expect(w.thread.fired).toBe(1);
+    until(w, () => w.thread.phase === 'idle', 120);
+    fire(w, ['up']);
+    expect(w.thread.fired).toBe(2);
+    // the terrain cooldown stays tunable (debug panel)
+    const t = makeWorld([{ x: 400, y: 200, w: 40, h: 200 }]);
+    t.tuning.wireTerrainCooldown = 1.5;
+    fire(t, []);
+    expect(t.thread.cooldown).toBeCloseTo(1.5, 1);
   });
 
   it('a miss uses the shorter miss cooldown', () => {
@@ -244,7 +265,8 @@ describe('wire: cooldown', () => {
   });
 
   it('pressing V during the cooldown does nothing', () => {
-    const w = makeWorld([{ x: 400, y: 200, w: 40, h: 200 }]);
+    const w = makeWorld([], [{ kind: 'dummy', x: 320, y: 400 }]);
+    w.flags.aiStop = true;
     fire(w, []);
     until(w, () => w.thread.phase === 'idle', 120);
     const fired = w.thread.fired;
@@ -254,7 +276,8 @@ describe('wire: cooldown', () => {
   });
 
   it('debug: no cooldown flag', () => {
-    const w = makeWorld([{ x: 400, y: 200, w: 40, h: 200 }]);
+    const w = makeWorld([], [{ kind: 'dummy', x: 320, y: 400 }]);
+    w.flags.aiStop = true;
     w.flags.noWireCooldown = true;
     fire(w, []);
     until(w, () => w.thread.phase === 'idle', 120);

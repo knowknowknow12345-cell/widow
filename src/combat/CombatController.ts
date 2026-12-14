@@ -4,6 +4,7 @@ import type { AABB } from '../physics/Collision';
 import { frames } from '../config/Tuning';
 import { ATTACKS, WEAPONS, WEAPON_MOVES, totalFrames, type AttackData, type WeaponId } from './AttackData';
 import { Hitbox } from './Hitbox';
+import { isCeilingMove, isWallMove } from '../player/PlayerState';
 
 export type CombatState = 'none' | 'attack' | 'assassinate';
 
@@ -193,10 +194,10 @@ export class CombatController {
     this.lastRehitSlot = -1;
     this.attacksStarted++;
     this.hitbox.reset();
-    // orientation: away from the wall when wall-sliding, otherwise facing
-    if (p.move === 'wallSlide' && p.wallDir !== 0) this.dir = p.wallDir > 0 ? -1 : 1;
+    // orientation: away from the wall when clinging to one, otherwise facing
+    if (isWallMove(p.move)) this.dir = p.clingDir > 0 ? -1 : 1;
     else this.dir = p.facing;
-    if (p.move !== 'wallSlide') p.facing = this.dir;
+    p.facing = this.dir;
     if (a.kind === 'charge') w.fx.ring(p.cx, p.cy, 30, 0.25);
   }
 
@@ -211,7 +212,7 @@ export class CombatController {
   private shotDir(): { x: number; y: number } {
     const p = this.world.player;
     let d = this.aimDir;
-    if (p.move === 'wallSlide' && Math.sign(d.x) === p.wallDir) d = { x: -p.wallDir, y: 0 };
+    if (isWallMove(p.move) && Math.sign(d.x) === p.clingDir) d = { x: -p.clingDir, y: 0 };
     if (d.x === 0 && d.y === 0) d = { x: this.dir, y: 0 };
     return d;
   }
@@ -283,7 +284,11 @@ export class CombatController {
       const a = this.attack;
       const d = this.shotDir();
       const ik = a.projectile ? { x: p.cx + d.x * 40, y: p.cy - 8 + d.y * 40 } : undefined;
-      return { clip: a.clip, t: this.frame / totalFrames(a), ik };
+      // sword air slash on a wall / ceiling uses the surface variants (no body flip)
+      let clip = a.clip;
+      if (clip === 'airSlash' && isWallMove(p.move)) clip = 'wallSlash';
+      else if (clip === 'airSlash' && (isCeilingMove(p.move) || p.move === 'corner')) clip = 'ceilingSlash';
+      return { clip, t: this.frame / totalFrames(a), ik };
     }
     if (this.charging && this.chargeFrames > 10) {
       return this.charged ? { clip: 'chargeFull', t: (this.chargedFrames % 20) / 20 } : { clip: 'charge', t: (this.chargeFrames % 24) / 24 };

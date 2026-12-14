@@ -287,6 +287,7 @@ export function debugStatsText(w: GameWorld, fps: number): string {
     `무기       ${WEAPON_LABELS[c.prevWeapon]} < [${WEAPON_LABELS[c.weapon]}] > ${WEAPON_LABELS[c.nextWeapon]}`,
     `차지       ${c.charging ? `${(c.chargeFrames / 60).toFixed(2)}s / ${t.chargeTime.toFixed(2)}s${c.charged ? ' 완료' : ''}` : '-'}`,
     `지면 ${yes(p.grounded)}  벽 ${p.wallDir === 0 ? '-' : p.wallDir < 0 ? '좌' : '우'}  벽점프범위 ${p.wallNear === 0 ? '-' : p.wallNear < 0 ? '좌' : '우'}  천장 ${yes(p.ceilingTouch)}`,
+    `표면       ${w.movement.surface.state(th.phase)}  법선 ${p.surfaceNormal.x.toFixed(2)},${p.surfaceNormal.y.toFixed(2)}  접선 ${p.surfaceTangent.x.toFixed(2)},${p.surfaceTangent.y.toFixed(2)}${p.corner ? `  모서리 ${p.corner.kind} ${p.corner.frame}/${p.corner.total}f` : ''}`,
     `공중 대시  ${w.flags.infiniteAirDash ? '∞' : `${p.airDashesLeft} / ${t.airDashCount}`}`,
     `와이어     ${th.phase}  방향 ${th.dir.x.toFixed(2)},${th.dir.y.toFixed(2)}  대상 ${tgtText}`,
     `와이어 쿨  ${Math.max(0, th.cooldown).toFixed(2)}s${th.ready ? ' 준비' : ''}  최근 ${th.lastResult ?? '-'} / 중단 ${th.lastAbort ?? '-'}`,

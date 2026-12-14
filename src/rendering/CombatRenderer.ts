@@ -16,7 +16,7 @@ export class CombatRenderer {
 
   drawWeapon(g: CanvasRenderingContext2D, anim: AnimationController, feetX: number, feetY: number, frame: number): void {
     const w = this.w, c = w.combat, p = w.player;
-    const h = this.handWorld(anim, feetX, feetY, p.facing);
+    const h = this.handWorld(anim, feetX, feetY, anim.facing);
     const line = (len: number, width: number, color: string, ang = h.ang) => {
       g.strokeStyle = color; g.lineWidth = width;
       g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(h.x + Math.cos(ang) * len, h.y + Math.sin(ang) * len); g.stroke();

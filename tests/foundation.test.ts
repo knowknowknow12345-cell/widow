@@ -131,7 +131,7 @@ describe('tuning + bindings persistence', () => {
   });
   it('ignores corrupt data', () => {
     const st = new MemoryStorage();
-    st.setItem('wft.tuning.v2', '{bad json');
+    st.setItem('wft.tuning.v3', '{bad json');
     const t = createTuning();
     expect(loadTuning(t, st)).toBe(false);
     expect(t.runSpeed).toBe(DEFAULT_TUNING.runSpeed);

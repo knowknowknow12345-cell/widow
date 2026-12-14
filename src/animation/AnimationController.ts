@@ -3,6 +3,7 @@ import { CLIPS, LOWER_BONES, UPPER_BONES, samplePose, type Pose } from './Clips'
 import { SecondaryChain } from './SecondaryMotion';
 import type { BoneName } from './Bone';
 import type { MoveState } from '../player/PlayerState';
+import type { CornerKind } from '../player/Player';
 import type { SocketName } from '../thread/ThreadTypes';
 
 const D = Math.PI / 180;
@@ -27,8 +28,24 @@ export interface AnimInput {
   /** world-space thread anchor when attached */
   anchor: { x: number; y: number } | null;
   threadSocket: SocketName;
+  /** corner transition (move 'corner'): kind and progress 0..1 */
+  corner?: { kind: CornerKind; t: number } | null;
+  /** surface the current wire was fired from */
+  wireFrom?: 'wall' | 'ceiling' | null;
   /** upper-body overlay from the combat layer */
   upper: { clip: string; t: number; ik?: { x: number; y: number } } | null;
+}
+
+/** Clips drawn upside down (head toward the floor): ceiling hang / move / ceiling attacks. */
+export const INVERTED_CLIPS: ReadonlySet<string> = new Set(['ceilingCling', 'ceilingMove', 'ceilingWire', 'cornerWallToCeil']);
+
+/**
+ * The rig is authored facing +x. An upside-down pose is the upright pose
+ * rotated 180° about the pelvis; mirroring it as well keeps the face pointing
+ * in the movement direction, so inverted clips are drawn with -facing.
+ */
+export function visualFacing(clip: string, facing: number): number {
+  return INVERTED_CLIPS.has(clip) ? -facing : facing;
 }
 
 /**
@@ -48,6 +65,8 @@ export class AnimationController {
   private upperWeight = 0;
   private lastUpper: Pose = {};
   private bodyRot = 0;
+  /** Facing the rig is drawn with this frame (flipped for upside-down clips). Use it for painting / sockets. */
+  facing = 1;
 
   /** Lower-body / whole-body clip from the movement state (spec 6.2). */
   chooseClip(s: AnimInput): { clip: string; rate: number } {
@@ -71,11 +90,19 @@ export class AnimationController {
         return { clip: s.vy < 0 ? 'jump' : 'fall', rate: 1 };
       case 'dash': return { clip: 'dash', rate: 1 };
       case 'airDash': return { clip: 'airDash', rate: 1 };
-      case 'wallSlide': return { clip: s.wireArriveFrames > 0 ? 'wireArrive' : 'wallSlide', rate: 1 };
-      case 'ceilingHang': return { clip: moving ? 'ceilingMove' : 'ceilingHang', rate: 1 };
+      case 'wallCling': return { clip: 'wallCling', rate: 1 };
+      case 'wallClimb': return { clip: s.vy > 0 ? 'wallClimbDown' : 'wallClimbUp', rate: 1 };
+      case 'ceilingCling': return { clip: 'ceilingCling', rate: 1 };
+      case 'ceilingMove': return { clip: moving ? 'ceilingMove' : 'ceilingCling', rate: 1 };
+      case 'corner': {
+        const k = s.corner?.kind;
+        if (k === 'wallToRoof') return { clip: 'mantle', rate: 1 };
+        if (k === 'ceilingToWall' || k === 'innerCeilingToWall') return { clip: 'cornerCeilToWall', rate: 1 };
+        return { clip: 'cornerWallToCeil', rate: 1 };
+      }
       case 'crouch': return { clip: moving ? 'crouchWalk' : 'crouch', rate: 1 };
       case 'sneak': return { clip: moving ? 'sneak' : 'sneakIdle', rate: 1 };
-      case 'wireFire': return { clip: 'wireFire', rate: 1 };
+      case 'wireFire': return { clip: s.wireFrom === 'wall' ? 'wallWire' : s.wireFrom === 'ceiling' ? 'ceilingWire' : 'wireFire', rate: 1 };
       case 'wire': return { clip: 'wire', rate: 1 };
       case 'wireSpin': return { clip: 'wireSpin', rate: 1 };
       case 'hurt': return { clip: 'hurt', rate: 1 };
@@ -87,6 +114,7 @@ export class AnimationController {
 
   update(dt: number, s: AnimInput): void {
     const { clip, rate } = this.chooseClip(s);
+    this.facing = visualFacing(clip, s.facing);
     if (clip !== this.baseClip) {
       this.blendFrom = this.lastPose;
       this.blendT = 0;
@@ -98,6 +126,7 @@ export class AnimationController {
     const u = c.loop ? (this.baseTime / c.duration) % 1 : Math.min(1, this.baseTime / c.duration);
     let pose = samplePose(c, u);
     if (clip === 'land') pose = samplePose(c, 1 - s.landFrames / 8);
+    if (s.move === 'corner' && s.corner) pose = samplePose(c, s.corner.t);
 
     // cross-fade between clips (80ms)
     if (this.blendFrom && this.blendT < 1) {
@@ -126,13 +155,14 @@ export class AnimationController {
       rig.bone(n).angle = (base + (over - base) * this.upperWeight) * D;
     }
     rig.rootOffsetY = pose.rootY ?? 0;
+    rig.rootOffsetX = pose.rootX ?? 0;
 
     // whole-body orientation for the wire (head toward the anchor)
     let targetBody = (pose.body ?? 0) * D;
     if (s.anchor && s.move === 'wire') {
       // lean the whole body along the wire, head toward the target (limited)
       const pelvisY = s.feetY - CharacterRig.PELVIS_HEIGHT;
-      const dx = (s.anchor.x - s.feetX) * s.facing, dy = s.anchor.y - pelvisY;
+      const dx = (s.anchor.x - s.feetX) * this.facing, dy = s.anchor.y - pelvisY;
       targetBody = Math.max(-1.4, Math.min(1.4, Math.atan2(dy, dx) + Math.PI / 2)) * 0.8;
     }
     const overBody = this.upperWeight > 0.5 && this.lastUpper.body !== undefined ? this.lastUpper.body * D : null;
@@ -148,35 +178,38 @@ export class AnimationController {
 
     // arm IK: near hand follows the thread unless the hands are busy attacking
     if (s.anchor && s.threadSocket.startsWith('hand') && (s.move === 'wire' || s.move === 'wireFire')) {
-      const t = CharacterRig.toRig(s.anchor, s.feetX, s.feetY, s.facing);
+      const t = CharacterRig.toRig(s.anchor, s.feetX, s.feetY, this.facing);
       const arm: [BoneName, BoneName] = s.threadSocket === 'handL' ? ['UpperArm_L', 'Forearm_L'] : ['UpperArm_R', 'Forearm_R'];
       rig.solveTwoBoneIK(arm[0], arm[1], t, -1, 1);
     }
     if (s.upper?.ik) {
-      const t = CharacterRig.toRig(s.upper.ik, s.feetX, s.feetY, s.facing);
+      const t = CharacterRig.toRig(s.upper.ik, s.feetX, s.feetY, this.facing);
       rig.solveTwoBoneIK('UpperArm_R', 'Forearm_R', t, -1, this.upperWeight);
     }
 
     // secondary motion in world space
     const head = rig.bone('Head');
     const tieRig = head.pointAt(12, -6);
-    const tie = CharacterRig.toWorld(tieRig, s.feetX, s.feetY, s.facing);
+    const tie = CharacterRig.toWorld(tieRig, s.feetX, s.feetY, this.facing);
     const headAngleRig = head.worldRotation + 225 * D;
-    const toWorldAngle = (a: number) => (s.facing > 0 ? a : Math.PI - a);
-    // blend the hair's rest direction with straight down so gravity dominates
-    const hairRest = toWorldAngle(headAngleRig);
+    const toWorldAngle = (a: number) => (this.facing > 0 ? a : Math.PI - a);
+    // Hair and coat hang in WORLD space: on walls / ceilings (any posture) their
+    // rest direction is straight down, so upside down the ponytail falls to the floor.
+    const surface = s.move === 'wallCling' || s.move === 'wallClimb' || s.move === 'ceilingCling' || s.move === 'ceilingMove' || s.move === 'corner'
+      || INVERTED_CLIPS.has(clip);
+    const hairRest = surface ? Math.PI / 2 : toWorldAngle(headAngleRig);
     this.ponytail.update(tie.x, tie.y, hairRest, dt);
     const spine = rig.bone('Spine');
     const hemRig = spine.pointAt(-1, -6);
-    const hem = CharacterRig.toWorld(hemRig, s.feetX, s.feetY, s.facing);
-    this.jacket.update(hem.x, hem.y, toWorldAngle(spine.worldRotation + 160 * D), dt);
+    const hem = CharacterRig.toWorld(hemRig, s.feetX, s.feetY, this.facing);
+    this.jacket.update(hem.x, hem.y, surface ? Math.PI / 2 : toWorldAngle(spine.worldRotation + 160 * D), dt);
 
     // write ponytail bone angles back (so the hierarchy stays the source of truth)
     const names: BoneName[] = ['Ponytail_01', 'Ponytail_02', 'Ponytail_03'];
     let parentRig = head.worldRotation;
     for (let i = 0; i < 3; i++) {
       const wa = this.ponytail.segmentAngle(i);
-      const ra = s.facing > 0 ? wa : Math.PI - wa;
+      const ra = this.facing > 0 ? wa : Math.PI - wa;
       const b = rig.bone(names[i]);
       b.angle = wrap(ra - parentRig - b.restAngle);
       parentRig = ra;

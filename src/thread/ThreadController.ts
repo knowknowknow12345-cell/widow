@@ -8,6 +8,8 @@ import { FIXED_DT } from '../core/GameTime';
 import { Hitbox } from '../combat/Hitbox';
 import { wireSpinAttack } from '../combat/AttackData';
 import type { ThreadMovementHooks } from '../player/MovementController';
+import type { Player } from '../player/Player';
+import { isCeilingMove, isWallMove } from '../player/PlayerState';
 import type { Anchor, SocketName, WireAbortReason, WirePhase } from './ThreadTypes';
 
 /** Frames the thread takes to shoot out before the body is pulled. */
@@ -15,16 +17,34 @@ export const WIRE_FIRE_FRAMES = 3;
 const BLOCKED_STATES = new Set(['dead', 'hurt', 'locked']);
 const WIRE_STATES = new Set(['wireFire', 'wire', 'wireSpin']);
 
+/**
+ * Wire direction (spec "와이어 발사 방향 제한"): forward, diagonal up or straight
+ * up only — left, right, up, up-left, up-right. ↓ is ignored (↓ alone = forward).
+ * No arrow = facing. On a wall the open side is forward: a plain horizontal
+ * arrow into the wall is turned away from it (diagonal up into it is kept: it
+ * can pass over the top of the wall).
+ */
+export function wireDirection(input: InputState, p: Player): { x: number; y: number } {
+  let x = input.axisX();
+  const y = Math.min(0, input.axisY());
+  const onWall = isWallMove(p.move) || (p.move === 'corner' && p.corner?.to === 'wall');
+  if (onWall && x === p.clingDir && y === 0) x = -p.clingDir; // straight into the wall: useless, fire away from it
+  if (x === 0 && y === 0) x = onWall ? -p.clingDir : p.facing;
+  const l = Math.hypot(x, y);
+  return { x: x / l, y: y / l };
+}
+
 export type WireTarget =
   | { kind: 'terrain'; anchor: Anchor }
   | { kind: 'enemy'; enemy: Enemy; point: { x: number; y: number } };
 
 /**
- * V: wire action (spec 11). Fires a thread in one of 8 directions (arrows; no
- * arrow = facing). A terrain hit pulls the body to the anchor at high speed; an
+ * V: wire action (spec 11). Fires a thread in one of 5 directions (←, →, ↑, ↖,
+ * ↗; never downward — see `wireDirection`). A terrain hit pulls the body to the anchor at high speed; an
  * enemy hit chases the enemy and ends in an automatic spin slash that is
- * invulnerable only while it spins. One cooldown is shared by both uses and
- * starts when V is pressed.
+ * invulnerable only while it spins. The cooldown starts when V is pressed:
+ * enemy wires use `wireCooldown`, terrain wires `wireTerrainCooldown` (none by
+ * default), misses `wireMissCooldown`. A new wire cannot start while one is active.
  */
 export class ThreadController implements ThreadMovementHooks {
   phase: WirePhase = 'idle';
@@ -154,14 +174,16 @@ export class ThreadController implements ThreadMovementHooks {
   /** V: shoot the thread. Starts the cooldown whether it hits or not. */
   fire(input: InputState): void {
     const w = this.w, p = w.player, t = w.tuning;
+    const from = isWallMove(p.move) ? 'wall' : isCeilingMove(p.move) ? 'ceiling' : null;
+    const dir = wireDirection(input, p);
     if (!w.movement.standUp()) return;
-    const dir = input.direction8() ?? { x: p.facing, y: 0 };
     this.dir = dir;
     if (dir.x !== 0) p.facing = dir.x > 0 ? 1 : -1;
     const origin = { x: p.cx, y: p.cy - 6 };
     const { target, end } = this.findTarget(origin, dir, t.wireRange);
     this.fired++;
-    this.cooldownTotal = target ? t.wireCooldown : t.wireMissCooldown;
+    // enemy: wireCooldown; terrain: wireTerrainCooldown (0 = none); miss: wireMissCooldown
+    this.cooldownTotal = !target ? t.wireMissCooldown : target.kind === 'enemy' ? t.wireCooldown : t.wireTerrainCooldown;
     this.cooldown = this.noCooldown ? 0 : this.cooldownTotal;
     this.socket = this.handsBusy ? 'back' : dir.y < -0.5 ? 'handL' : 'handR';
     if (!target) {
@@ -180,6 +202,9 @@ export class ThreadController implements ThreadMovementHooks {
     this.hiddenFrames = 0;
     p.dashJump = false;
     p.jumpCutArmed = false;
+    p.wireFrom = from;
+    p.corner = null;
+    w.movement.surface.leave();
     if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     p.setMove('wireFire');
   }
@@ -307,13 +332,11 @@ export class ThreadController implements ThreadMovementHooks {
     p.coyote = frames(0.12); // a jump right after arrival is always allowed
     p.wireArriveFrames = 9;
     if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
+    const sf = w.movement.surface;
     if (p.grounded) p.setMove('idle');
-    else if (Math.abs(a.nx) > 0.5 && p.wallDir !== 0) {
-      p.vel.set(0, 0);
-      p.facing = p.wallDir > 0 ? 1 : -1;
-      p.wallJumpArmed = true;
-      p.setMove('wallSlide');
-    } else p.setMove('fall');
+    else if (Math.abs(a.nx) > 0.5 && p.wallDir !== 0 && sf.canClingWall(p.wallDir)) sf.enterWall(p.wallDir); // hang on the wall
+    else if (a.ny > 0.5 && p.ceilingTouch && sf.canClingCeiling()) sf.enterCeiling(); // hang from the ceiling
+    else p.setMove('fall');
     w.fx.burst(p.cx, p.cy, 6, '#ffb3dc', 80, 0.2, 0, 2);
   }
 

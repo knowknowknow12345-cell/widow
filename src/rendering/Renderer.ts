@@ -7,6 +7,8 @@ import { CharacterRig } from '../animation/CharacterRig';
 import { WEAPON_LABELS } from '../combat/AttackData';
 import { ACTION_LABELS } from '../core/Actions';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
+import { wireDirection } from '../thread/ThreadController';
+import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
 import { CombatRenderer } from './CombatRenderer';
@@ -59,9 +61,10 @@ export class Renderer {
     this.enemyR.draw(g, this.frame);
     this.drawAfterImages();
     this.drawPlayer(pos);
+    this.drawSurfaceThreads(pos);
     this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
-    this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, p.facing), pos);
-    this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, p.facing));
+    this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
+    this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawSlashes(g);
     this.drawParticles();
@@ -81,11 +84,11 @@ export class Renderer {
     };
   }
 
-  /** Where a wire fired now would go (8-way from the arrow keys, else facing). */
+  /** Where a wire fired now would go (5 directions: forward / up diagonals / up; never down). */
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
     if (th.active || p.move === 'dead') return;
-    const dir = w.lastInput.direction8() ?? { x: p.facing, y: 0 };
+    const dir = wireDirection(w.lastInput, p);
     const origin = { x: p.cx, y: p.cy - 6 };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);
     const g = this.g;
@@ -103,7 +106,7 @@ export class Renderer {
 
   /** Debug: skeleton lines and joints. */
   private drawBones(fx: number, fy: number): void {
-    const g = this.g, f = this.world.player.facing;
+    const g = this.g, f = this.anim.facing;
     g.strokeStyle = '#40ff90'; g.fillStyle = '#ffffff'; g.lineWidth = 1;
     for (const b of this.anim.rig.drawOrder()) {
       const a = CharacterRig.toWorld({ x: b.worldX, y: b.worldY }, fx, fy, f);
@@ -155,15 +158,46 @@ export class Renderer {
       moveFrames: p.moveFrames, dashJump: p.dashJump, skidFrames: p.skidFrames, turnFrames: p.turnFrames,
       wallKickFrames: p.wallKickFrames, wireArriveFrames: p.wireArriveFrames,
       anchor: w.thread.anchorPoint, threadSocket: w.thread.socket,
+      corner: p.corner ? { kind: p.corner.kind, t: w.movement.surface.cornerProgress } : null,
+      wireFrom: p.wireFrom,
       upper: this.upperProvider ? this.upperProvider() : null,
     });
+  }
+
+  /**
+   * Short pink threads from the hands and feet to the wall / ceiling while the
+   * heroine moves on a surface (visual only).
+   */
+  private drawSurfaceThreads(pos: { x: number; y: number }): void {
+    const p = this.world.player, n = p.surfaceNormal;
+    if (!SURFACE_STATES.has(p.move) || (n.x === 0 && n.y === 0)) return;
+    const g = this.g, feetY = pos.y + p.box.h / 2, f = this.anim.facing;
+    const left = pos.x - p.box.w / 2, right = pos.x + p.box.w / 2, top = pos.y - p.box.h / 2;
+    const moving = p.move === 'wallClimb' || p.move === 'ceilingMove' || p.move === 'corner';
+    for (const [bone, len] of [['Hand_L', 4], ['Hand_R', 4], ['Foot_L', 5], ['Foot_R', 5]] as const) {
+      const pt = CharacterRig.toWorld(this.anim.rig.bone(bone).pointAt(len), pos.x, feetY, f);
+      const tx = n.x < -0.3 ? right : n.x > 0.3 ? left : pt.x;
+      const ty = n.y > 0.3 ? top : pt.y;
+      const d = Math.hypot(tx - pt.x, ty - pt.y);
+      if (d > 16) continue;
+      g.globalAlpha = (moving ? 0.55 : 0.35) + 0.3 * Math.abs(Math.sin((this.frame + len * 7) * 0.4));
+      g.strokeStyle = PAL.threadBright;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(Math.round(pt.x) + 0.5, Math.round(pt.y) + 0.5);
+      g.lineTo(Math.round(tx) + 0.5, Math.round(ty) + 0.5);
+      g.stroke();
+      g.fillStyle = PAL.threadBright;
+      g.fillRect(Math.round(tx) - (n.x !== 0 ? 0 : 1), Math.round(ty) - (n.y !== 0 ? 0 : 1), n.x !== 0 ? 1 : 3, n.y !== 0 ? 1 : 3);
+    }
+    g.globalAlpha = 1;
   }
 
   private drawPlayer(pos: { x: number; y: number }): void {
     const p = this.world.player;
     const feetY = pos.y + p.box.h / 2;
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
-    this.charR.paint(this.anim, pos.x, feetY, p.facing, { flash });
+    this.charR.paint(this.anim, pos.x, feetY, this.anim.facing, { flash });
     const blink = p.spinInvuln <= 0 && p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1);
   }
@@ -239,9 +273,13 @@ export class Renderer {
     // key guide
     if (this.showKeyGuide) {
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
-      g.fillText('←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지', 6, VIEW_H - 5);
+      const m = w.player.move;
+      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·↖·↗·앞)'
+        : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 떨어지기  X 공격  V 와이어  (끝에서 모서리를 돌아 벽으로)'
+        : '←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지  ·  점프 중 천장 ↑ / 벽 방향 → 매달리기';
+      g.fillText(guide, 6, VIEW_H - 5);
       g.fillStyle = 'rgba(255,226,122,0.45)';
-      g.fillText(`[테스트] ${ACTION_LABELS.testSneak.replace('[테스트] ', '')} D · ${ACTION_LABELS.testAssassinate.replace('[테스트] ', '')} F · ↓ 웅크리기 · 천장에서 ↑ 매달리기 · F1 디버그`, 6, VIEW_H - 15);
+      g.fillText(`[테스트] ${ACTION_LABELS.testSneak.replace('[테스트] ', '')} D · ${ACTION_LABELS.testAssassinate.replace('[테스트] ', '')} F · ↓ 웅크리기 · F1 디버그`, 6, VIEW_H - 15);
     }
     this.drawBossBar(g);
     if (w.time.paused) {

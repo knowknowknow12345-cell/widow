@@ -60,11 +60,11 @@ describe('settings persistence', () => {
     const t2 = createTuning();
     expect(loadTuning(t2, st)).toBe(true);
     expect(t2.runSpeed).toBe(222);
-    st.setItem('wft.tuning.v2', '{not json');
+    st.setItem('wft.tuning.v3', '{not json');
     const t3 = createTuning();
     loadTuning(t3, st);
     expect(t3.runSpeed).toBe(DEFAULT_TUNING.runSpeed);
-    st.setItem('wft.tuning.v2', JSON.stringify({ runSpeed: 'fast', bogus: 5, gravity: 900 }));
+    st.setItem('wft.tuning.v3', JSON.stringify({ runSpeed: 'fast', bogus: 5, gravity: 900 }));
     const t4 = createTuning();
     loadTuning(t4, st);
     expect(t4.runSpeed).toBe(DEFAULT_TUNING.runSpeed);

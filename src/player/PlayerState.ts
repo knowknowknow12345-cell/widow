@@ -12,8 +12,10 @@ export type MoveState =
   | 'idle' | 'run' | 'skid'
   | 'jump' | 'fall'
   | 'dash' | 'airDash'
-  | 'wallSlide'
-  | 'crouch' | 'sneak' | 'ceilingHang' // test-only inputs (controls not final)
+  | 'wallCling' | 'wallClimb' // wall: hold still / climb (SurfaceClimbController)
+  | 'ceilingCling' | 'ceilingMove' // ceiling: hang / move along it
+  | 'corner' // corner transition between connected surfaces
+  | 'crouch' | 'sneak' // test-only inputs (controls not final)
   | 'wireFire' | 'wire' | 'wireSpin'
   | 'hurt' | 'dead' | 'locked';
 
@@ -24,3 +26,12 @@ export const AIR_STATES: ReadonlySet<MoveState> = new Set<MoveState>([
 export const STAND_W = 14;
 export const STAND_H = 54;
 export const CROUCH_H = 34;
+
+export const WALL_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb']);
+export const CEILING_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['ceilingCling', 'ceilingMove']);
+/** Every surface-attached state (no gravity while in one). */
+export const SURFACE_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner']);
+export const isWallMove = (m: MoveState): boolean => WALL_STATES.has(m);
+export const isCeilingMove = (m: MoveState): boolean => CEILING_STATES.has(m);
+/** Pixels from the box top to the hands (the wall grip point). */
+export const GRIP = 10;

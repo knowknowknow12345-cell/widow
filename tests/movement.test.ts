@@ -163,11 +163,15 @@ describe('walls', () => {
     return w;
   };
 
-  it('wall slide limits fall speed while holding toward the wall', () => {
+  it('wall cling replaces the wall slide: holding toward the wall sticks without sliding', () => {
     const w = wallWorld();
     run(w, 16, ['right']);
-    expect(w.player.move).toBe('wallSlide');
-    expect(w.player.vel.y).toBeLessThanOrEqual(w.tuning.wallSlideSpeed + 1);
+    expect(w.player.move).toBe('wallCling');
+    const y = w.player.box.y;
+    run(w, 60, []); // no input: stays put (no gravity, no slide, no time limit)
+    expect(w.player.move).toBe('wallCling');
+    expect(w.player.box.y).toBe(y);
+    expect(w.player.vel.y).toBe(0);
   });
 
   it('wall jump: high vertical, short horizontal push', () => {

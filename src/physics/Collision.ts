@@ -174,4 +174,32 @@ export class CollisionWorld {
     }
     return !this.overlapsSolid(box);
   }
+
+  /** First non one-way solid containing the point (edges inclusive). */
+  solidAt(x: number, y: number): Solid | null {
+    for (const s of this.query({ x, y, w: 0, h: 0 })) {
+      if (!s.oneWay && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) return s;
+    }
+    return null;
+  }
+
+  /** Vertical extent of the solid material crossing the point (stacked solids are merged). */
+  spanY(x: number, y: number): { top: number; bottom: number } | null {
+    const s0 = this.solidAt(x, y);
+    if (!s0) return null;
+    let top = s0.y, bottom = s0.y + s0.h, s: Solid | null;
+    while ((s = this.solidAt(x, top - 0.5))) top = Math.min(top - 0.5, s.y);
+    while ((s = this.solidAt(x, bottom + 0.5))) bottom = Math.max(bottom + 0.5, s.y + s.h);
+    return { top, bottom };
+  }
+
+  /** Horizontal extent of the solid material crossing the point (adjacent solids are merged). */
+  spanX(x: number, y: number): { left: number; right: number } | null {
+    const s0 = this.solidAt(x, y);
+    if (!s0) return null;
+    let left = s0.x, right = s0.x + s0.w, s: Solid | null;
+    while ((s = this.solidAt(left - 0.5, y))) left = Math.min(left - 0.5, s.x);
+    while ((s = this.solidAt(right + 0.5, y))) right = Math.max(right + 0.5, s.x + s.w);
+    return { left, right };
+  }
 }

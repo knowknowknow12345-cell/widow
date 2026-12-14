@@ -5,8 +5,10 @@ import type { KeyValueStorage } from '../config/Storage';
  *
  * OFFICIAL (확정) controls: left/right/up/down (arrows), jump Z, attack X,
  * dash C, wire V, prevWeapon A, nextWeapon S, pause Esc.
- * TEST-ONLY (미확정, 정식 조작 아님): crouch (↓ on the ground), ceiling grab
- * (↑ while touching a ceiling) are derived from arrows; sneak D and
+ * Wall / ceiling cling (arrow toward a wall, ↑ under a ceiling) is official and
+ * uses only the arrows / Z / X / V.
+ * TEST-ONLY (미확정, 정식 조작 아님): crouch (↓ on the ground) is derived from
+ * the arrows; sneak D and
  * assassinate F are separate test keys. debug* actions are tooling.
  */
 export const ACTIONS = [

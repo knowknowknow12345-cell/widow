@@ -189,10 +189,7 @@ try {
   s1 = await st();
   const wireUp = await page.evaluate(() => ({ dir: window.__game.world.thread.dir, res: window.__game.world.thread.lastResult }));
   check('↑+V fires straight up and grabs terrain', wireUp.res === 'terrain' && Math.abs(wireUp.dir.y + 1) < 1e-6, JSON.stringify(wireUp));
-  check('wire cooldown starts on press (1.5s)', s1.cooldown > 1.3, `cooldown=${s1.cooldown.toFixed(2)}`);
-  await page.keyboard.press('KeyV');
-  await wait(50);
-  check('V during cooldown does nothing', (await st()).wireFired === s1.wireFired);
+  check('terrain wire has no cooldown', s1.cooldown === 0, `cooldown=${s1.cooldown.toFixed(2)}`);
   await page.screenshot({ path: 'screenshots/e2e-wire-up.png' });
   await wait(1500);
 
@@ -221,6 +218,11 @@ try {
   s1 = await st();
   check('V at an enemy: chase + automatic spin slash with invulnerability', spun && s1.spins === s0.spins + 1 && s1.wireResult === 'enemy',
     `spins ${s0.spins}->${s1.spins} result=${s1.wireResult} at-press=${dbgWire} abort=${await page.evaluate(() => window.__game.world.thread.lastAbort)}`);
+  const cdE = await page.evaluate(() => ({ cd: window.__game.world.thread.cooldown, total: window.__game.world.thread.cooldownTotal, fired: window.__game.world.thread.fired }));
+  check('enemy wire cooldown (1.5s) starts on press', cdE.total === 1.5 && cdE.cd > 0, JSON.stringify(cdE));
+  await page.keyboard.press('KeyV');
+  await wait(50);
+  check('V during cooldown does nothing', (await st()).wireFired === cdE.fired);
   await page.evaluate(() => { window.__game.world.flags.aiStop = false; });
 
   // ---------------------------------------------------------------- one-wall climb with real key timing
@@ -283,7 +285,7 @@ try {
   await page.evaluate(() => window.__game.debug.select('달리기 속도'));
   await page.keyboard.press('ArrowRight');
   await wait(400);
-  const rs = await page.evaluate(() => ({ v: window.__game.world.tuning.runSpeed, saved: JSON.parse(localStorage.getItem('wft.tuning.v2') || '{}').runSpeed }));
+  const rs = await page.evaluate(() => ({ v: window.__game.world.tuning.runSpeed, saved: JSON.parse(localStorage.getItem('wft.tuning.v3') || '{}').runSpeed }));
   check('→ on a tuning row changes it live and saves to LocalStorage', rs.v > 280 && rs.saved === rs.v, JSON.stringify(rs));
   await page.keyboard.press('KeyZ');
   await wait(400);
@@ -297,6 +299,72 @@ try {
   await page.keyboard.press('F1');
   await wait(100);
   check('F1 closes the debug panel', !(await page.isVisible('#debug-panel')));
+
+  // ---------------------------------------------------------------- wall / ceiling surfaces (zone I)
+  const T = 16, FY = 70 * 16;
+  // ↓+V never fires downward: forward instead
+  await goto('I', 863 * T, FY);
+  await page.evaluate(() => { window.__game.world.player.facing = 1; });
+  await wait(150);
+  await page.keyboard.down('ArrowDown');
+  await wait(40);
+  await page.keyboard.press('KeyV');
+  await wait(40);
+  await page.keyboard.up('ArrowDown');
+  const downDir = await page.evaluate(() => window.__game.world.thread.dir);
+  check('↓+V fires forward, never downward', downDir.x === 1 && downDir.y === 0, JSON.stringify(downDir));
+  await wait(700);
+
+  // I1 tall wall: cling, no slide, climb, instant stop
+  await goto('I', 866.5 * T, FY);
+  await wait(150);
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyZ');
+  const clung = await sawDuring(1500, (w) => w.player.move === 'wallCling');
+  await page.keyboard.up('KeyZ');
+  await page.keyboard.up('ArrowRight');
+  await wait(100);
+  const c0 = await st();
+  await wait(400);
+  const c1 = await st();
+  check('wall: jump + → sticks to the wall and does not slide', clung && c1.move === 'wallCling' && c1.y === c0.y, `move=${c1.move} dy=${(c1.y - c0.y).toFixed(2)}`);
+  await page.keyboard.down('ArrowUp');
+  await wait(500);
+  await page.keyboard.up('ArrowUp');
+  await wait(30);
+  const c2 = await st();
+  await wait(250);
+  const c3 = await st();
+  check('wall: ↑ climbs, releasing stops at once', c0.y - c2.y > 50 && c3.y === c2.y && c3.move === 'wallCling', `rise=${(c0.y - c2.y).toFixed(1)} drift=${(c3.y - c2.y).toFixed(2)}`);
+  await page.screenshot({ path: 'screenshots/e2e-wall-cling.png' });
+  await page.keyboard.down('ArrowUp');
+  const roofed = await sawDuring(6000, (w) => w.player.grounded && w.player.feetY === 22 * 16);
+  await page.keyboard.up('ArrowUp');
+  check('wall: climbing to the top steps onto the roof', roofed);
+
+  // I2 long ceiling: hang, move, wrap around the end onto the outer wall, then the roof
+  await goto('I', 890 * T, FY);
+  await wait(150);
+  await page.keyboard.down('ArrowUp');
+  await page.keyboard.down('KeyZ');
+  const hung = await sawDuring(1500, (w) => w.player.move === 'ceilingCling');
+  await page.keyboard.up('KeyZ');
+  await page.keyboard.up('ArrowUp');
+  await wait(100);
+  await page.screenshot({ path: 'screenshots/e2e-ceiling.png' });
+  const h0s = await st();
+  await wait(300);
+  const h1s = await st();
+  check('ceiling: jump + ↑ hangs (no gravity)', hung && h1s.move === 'ceilingCling' && h1s.y === h0s.y, `move=${h1s.move}`);
+  await page.keyboard.down('ArrowRight');
+  const wrapped = await sawDuring(4000, (w) => w.player.move === 'wallCling');
+  await page.keyboard.up('ArrowRight');
+  check('ceiling: moving past the end wraps around the corner onto the outer wall', wrapped);
+  await page.keyboard.down('ArrowUp');
+  const onRoof = await sawDuring(2000, (w) => w.player.grounded && w.player.feetY === 56 * 16);
+  await page.keyboard.up('ArrowUp');
+  check('outer wall -> roof', onRoof);
+  await page.screenshot({ path: 'screenshots/e2e-roof.png' });
 
   // ---------------------------------------------------------------- zone screenshots + perf
   const perf = await page.evaluate(async () => {
@@ -314,7 +382,7 @@ try {
     return out;
   });
   check('render cost per frame < 8ms in every zone', Math.max(...Object.values(perf)) < 8, JSON.stringify(perf));
-  for (const z of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) {
+  for (const z of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']) {
     await goto(z);
     await wait(250);
     await page.screenshot({ path: `screenshots/zone-${z}.png` });

@@ -21,8 +21,13 @@ await page.evaluate(async () => {
     ['idle', {}], ['run', { move: 'run', vx: 280 }], ['skid', { move: 'skid', vx: 200, skidFrames: 4 }], ['turn', { move: 'run', turnFrames: 4 }],
     ['jumpStart', { move: 'jump', vy: -800, moveFrames: 1 }], ['jump', { move: 'jump', vy: -500 }], ['apex', { move: 'jump', vy: -50 }],
     ['fall', { move: 'fall', vy: 500 }], ['dash', { move: 'dash', vx: 620 }], ['dashJump', { move: 'jump', vy: -400, dashJump: true }],
-    ['airDash', { move: 'airDash' }], ['wallSlide', { move: 'wallSlide' }], ['wallKick', { move: 'jump', vy: -800, wallKickFrames: 2 }],
-    ['ceilingHang', { move: 'ceilingHang' }], ['crouch', { move: 'crouch' }], ['sneak', { move: 'sneak', vx: 120 }],
+    ['airDash', { move: 'airDash' }], ['wallCling', { move: 'wallCling' }], ['wallKick', { move: 'jump', vy: -800, wallKickFrames: 2 }],
+    ['wallClimbUp', { move: 'wallClimb', vy: -180 }], ['wallClimbDown', { move: 'wallClimb', vy: 220 }],
+    ['ceilingCling', { move: 'ceilingCling' }], ['ceilingMove', { move: 'ceilingMove', vx: 240 }],
+    ['ceil→wall', { move: 'corner', corner: { kind: 'ceilingToWall', t: 0.5 } }], ['wall→ceil', { move: 'corner', corner: { kind: 'wallToCeiling', t: 0.5 } }],
+    ['mantle', { move: 'corner', corner: { kind: 'wallToRoof', t: 0.6 } }],
+    ['wallSlash', { move: 'wallCling' }, 'wallSlash'], ['ceilingSlash', { move: 'ceilingCling' }, 'ceilingSlash'],
+    ['wallWire', { move: 'wireFire', wireFrom: 'wall' }], ['ceilingWire', { move: 'wireFire', wireFrom: 'ceiling' }], ['crouch', { move: 'crouch' }], ['sneak', { move: 'sneak', vx: 120 }],
     ['wireFire', { move: 'wireFire', anchorDx: 120, anchorDy: -160 }], ['wire', { move: 'wire', anchorDx: 200, anchorDy: -80 }],
     ['wireSpin', { move: 'wireSpin' }], ['wireArrive', { move: 'idle', wireArriveFrames: 6 }],
     ['hurt', { move: 'hurt' }], ['dead', { move: 'dead' }], ['locked', { move: 'locked' }],
@@ -47,7 +52,7 @@ await page.evaluate(async () => {
     for (let k = 0; k < frames; k++) a.update(1 / 60, { ...base, ...o, anchor, upper: upper ? { clip: upper, t: 0.45 } : null });
     const move = label;
     const r = new CharacterRenderer();
-    r.paint(a, fx, fy, 1);
+    r.paint(a, fx, fy, a.facing);
     const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
     g.drawImage(r.canvas, x - 10, y - 10);
     g.fillStyle = '#fff'; g.font = '9px monospace';

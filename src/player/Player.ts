@@ -3,6 +3,22 @@ import type { AABB } from '../physics/Collision';
 import type { Tuning } from '../config/Tuning';
 import { type MoveState, STAND_H, STAND_W } from './PlayerState';
 
+export type CornerKind = 'ceilingToWall' | 'wallToCeiling' | 'wallToRoof' | 'innerWallToCeiling' | 'innerCeilingToWall';
+
+/** A corner transition: the box follows axis-aligned legs (swept) from `from` to `target`. */
+export interface CornerMove {
+  kind: CornerKind;
+  from: { x: number; y: number };
+  target: { x: number; y: number };
+  /** Axis order of the two legs (e.g. ['x', 'y'] = slide off the edge, then around it). */
+  order: ('x' | 'y')[];
+  frame: number;
+  total: number;
+  to: 'wall' | 'ceiling' | 'ground';
+  wallDir: -1 | 1;
+  facing: -1 | 1;
+}
+
 /**
  * Player data. Pure state: controllers (movement, thread, combat) mutate it and
  * the renderer/animation only read it. The collider (`box`) never depends on
@@ -53,6 +69,15 @@ export class Player {
    * it replaces the arrow-key speed; null = normal control.
    */
   forceVelX: number | null = null;
+  /** Wall side while clinging to a wall (-1 left, 1 right). */
+  clingDir: -1 | 1 = 1;
+  /** Contact surface (SurfaceClimbController): outward normal and move tangent. Zero in the air. */
+  surfaceNormal = new Vec2();
+  surfaceTangent = new Vec2();
+  /** Active corner transition (move 'corner'). */
+  corner: CornerMove | null = null;
+  /** Surface the last wire was fired from (animation: wall / ceiling wire pose). */
+  wireFrom: 'wall' | 'ceiling' | null = null;
   /** Frames of the wire-arrival pose (animation). */
   wireArriveFrames = 0;
 
@@ -109,6 +134,10 @@ export class Player {
     this.facing = 1;
     this.move = 'idle';
     this.forceVelX = null;
+    this.corner = null;
+    this.wireFrom = null;
+    this.surfaceNormal.set(0, 0);
+    this.surfaceTangent.set(0, 0);
     this.moveFrames = 0;
     this.grounded = false;
     this.wallDir = 0;

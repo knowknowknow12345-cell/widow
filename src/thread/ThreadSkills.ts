@@ -55,7 +55,7 @@ export class ThreadSkills {
   findAssassinTarget(): Enemy | null {
     const w = this.w, p = w.player;
     if (p.dead || p.move === 'locked' || w.thread.active) return null;
-    const ceiling = p.move === 'ceilingHang';
+    const ceiling = (p.move === 'ceilingCling' || p.move === 'ceilingMove');
     let best: Enemy | null = null;
     let bestD = Infinity;
     for (const e of w.enemies) {
@@ -72,7 +72,7 @@ export class ThreadSkills {
 
   startAssassination(e: Enemy): void {
     const w = this.w, p = w.player;
-    const fromCeiling = p.move === 'ceilingHang';
+    const fromCeiling = (p.move === 'ceilingCling' || p.move === 'ceilingMove');
     w.thread.abort('state');
     w.combat.cancel();
     // move behind the target, feet on its ground (collision-safe)

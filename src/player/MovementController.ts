@@ -1,11 +1,11 @@
 import type { InputState } from '../core/Actions';
 import type { CollisionWorld } from '../physics/Collision';
 import { frames, jumpVelocity, wallJumpVelocity, type Tuning } from '../config/Tuning';
-import { approach } from '../math/Vector2';
 import { FIXED_DT } from '../core/GameTime';
 import type { Effects } from '../core/Effects';
 import type { Player } from './Player';
 import { CROUCH_H, STAND_H } from './PlayerState';
+import { SurfaceClimbController } from './SurfaceClimbController';
 
 /** Implemented by the thread layer: physics for the wire-driven move states. */
 export interface ThreadMovementHooks {
@@ -22,8 +22,9 @@ export interface MovementFlags {
 const WALL_JUMP_REACH = 4;
 
 /**
- * Movement layer: run, jump, dash, dash jump, air dash, wall slide / wall jump,
- * and the test-only crouch / sneak / ceiling hang.
+ * Movement layer: run, jump, dash, dash jump, air dash, wall jump, and the
+ * test-only crouch / sneak. Wall / ceiling cling, climbing and corner
+ * transitions live in SurfaceClimbController (`this.surface`).
  *
  * Control model (spec "미끄러짐 제거"): horizontal speed is SET from the input
  * every tick — no acceleration, deceleration, friction or air inertia.
@@ -33,16 +34,19 @@ const WALL_JUMP_REACH = 4;
  * the 0.04s wall-jump lock, the wire, a combat lunge (`forceVelX`) and hurt
  * knockback. When they end, control returns on the very next tick.
  *
- * Original note: movement layer: run, jump, dash, dash jump, air dash, wall slide / wall jump,
- * and the test-only crouch / sneak / ceiling hang. It never reads the combat
+ * It never reads the combat
  * state except `speedMul` (ground attacks slow the run) and `actionLock`
  * (jump / dash stay buffered until the attack's cancel frame).
  */
 export class MovementController {
   thread: ThreadMovementHooks | null = null;
   flags: MovementFlags = { infiniteAirDash: false };
+  /** Wall / ceiling movement and corner transitions. */
+  readonly surface: SurfaceClimbController;
 
-  constructor(private p: Player, private world: CollisionWorld, private t: Tuning, private fx?: Effects) {}
+  constructor(private p: Player, private world: CollisionWorld, private t: Tuning, private fx?: Effects) {
+    this.surface = new SurfaceClimbController(p, world, t, this, fx);
+  }
 
   private get dt(): number { return FIXED_DT; }
 
@@ -80,8 +84,9 @@ export class MovementController {
         break;
       case 'dash': this.stepGroundDash(input); break;
       case 'airDash': this.stepAirDash(input); break;
-      case 'wallSlide': this.stepWallSlide(input); break;
-      case 'ceilingHang': this.stepCeiling(input); break;
+      case 'wallCling': case 'wallClimb': this.surface.stepWall(input); break;
+      case 'ceilingCling': case 'ceilingMove': this.surface.stepCeiling(input); break;
+      case 'corner': this.surface.stepCorner(); break;
       default: this.stepNormal(input); break;
     }
 
@@ -128,7 +133,7 @@ export class MovementController {
       p.landFrames = 7;
       this.fx?.dust(p.cx, p.feetY, 0, 5);
     }
-    if (p.move === 'jump' || p.move === 'fall' || p.move === 'airDash' || p.move === 'wallSlide') {
+    if (p.move === 'jump' || p.move === 'fall' || p.move === 'airDash') {
       p.setMove(Math.abs(p.vel.x) > 0 ? 'run' : 'idle');
     }
   }
@@ -222,7 +227,7 @@ export class MovementController {
   }
 
   /** Wall jump if a wall is within reach and the contact is fresh. Returns true when it fired. */
-  private tryWallJump(input: InputState): boolean {
+  tryWallJump(input: InputState): boolean {
     const p = this.p;
     if (p.jumpBuffer <= 0 || p.grounded || p.wallNear === 0 || !p.wallJumpArmed || p.actionLock) return false;
     this.wallJump(p.wallNear, input);
@@ -262,7 +267,7 @@ export class MovementController {
 
   // ------------------------------------------------------------------ states
 
-  private stepNormal(input: InputState): void {
+  stepNormal(input: InputState): void {
     const p = this.p, t = this.t;
     const ax = input.axisX();
 
@@ -316,17 +321,13 @@ export class MovementController {
     } else {
       if (p.crouching) this.setCrouch(false);
       p.setMove(p.vel.y < 0 ? 'jump' : 'fall');
-      // wall slide: falling, touching a wall, holding toward it
-      if (p.wallDir !== 0 && ax === p.wallDir && p.vel.y >= 0) {
-        if (t.airDashResetOnWall) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
-        p.dashJump = false;
-        p.setMove('wallSlide');
-      }
-      // test-only ceiling hang: ↑ held while touching a ceiling
-      if (p.ceilingTouch && input.held('up')) {
-        p.vel.set(0, 0);
-        p.dashJump = false;
-        p.setMove('ceilingHang');
+      // wall cling: past the top of the jump, touching a wall, holding toward it.
+      // (While still rising the jump continues, so repeated wall kicks stay faster than climbing.)
+      if (p.wallDir !== 0 && ax === p.wallDir && p.vel.y >= 0 && this.surface.canClingWall(p.wallDir)) {
+        this.surface.enterWall(p.wallDir);
+      } else if (p.ceilingTouch && input.held('up') && this.surface.canClingCeiling()) {
+        // ceiling cling: ↑ held while touching a ceiling during a jump
+        this.surface.enterCeiling();
       }
     }
   }
@@ -373,9 +374,8 @@ export class MovementController {
     p.vel.x = p.dashDir * t.airDashSpeed;
     p.vel.y = 0;
     this.integrate();
-    if (p.wallDir === p.dashDir && input.axisX() === p.dashDir) {
-      if (t.airDashResetOnWall) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
-      p.setMove('wallSlide');
+    if (p.wallDir === p.dashDir && input.axisX() === p.dashDir && this.surface.canClingWall(p.dashDir)) {
+      this.surface.enterWall(p.dashDir);
       return;
     }
     if (p.dashFrames <= 0 || p.grounded || p.wallDir === p.dashDir) {
@@ -387,48 +387,5 @@ export class MovementController {
       if (!p.grounded) p.setMove('fall');
       else p.setMove(ax !== 0 ? 'run' : 'idle');
     }
-  }
-
-  private stepWallSlide(input: InputState): void {
-    const p = this.p, t = this.t, dt = this.dt;
-    const ax = input.axisX();
-    const dir = p.wallDir;
-    if (this.tryWallJump(input)) { this.integrate(); return; }
-    if (dir === 0 || ax !== dir) {
-      p.setMove('fall');
-      this.stepNormal(input);
-      return;
-    }
-    p.facing = dir > 0 ? 1 : -1;
-    if (this.startDash(input)) {
-      // air dash away from the wall
-      p.facing = dir > 0 ? -1 : 1;
-      p.dashDir = p.facing;
-      return;
-    }
-    p.vel.x = dir * 20; // keep contact
-    p.vel.y = Math.min(approach(p.vel.y, t.wallSlideSpeed, t.gravity * dt), t.wallSlideSpeed);
-    if (p.moveFrames % 6 === 0) this.fx?.dust(p.cx + dir * 7, p.box.y + 8, 0, 1);
-    this.integrate();
-    if (p.grounded) p.setMove('idle');
-  }
-
-  /** Test-only ceiling hang: ←/→ move along it, Z or ↓ drops, C dashes away. */
-  private stepCeiling(input: InputState): void {
-    const p = this.p, t = this.t;
-    const ax = input.axisX();
-    if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
-    if (p.jumpBuffer > 0 || input.pressed('down')) {
-      p.jumpBuffer = 0;
-      p.vel.y = 30;
-      p.setMove('fall');
-      this.integrate();
-      return;
-    }
-    if (this.startDash(input)) return;
-    p.vel.x = ax * t.ceilingMoveSpeed;
-    p.vel.y = -30; // press into the ceiling
-    this.integrate();
-    if (!p.ceilingTouch) p.setMove('fall');
   }
 }

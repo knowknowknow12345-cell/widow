@@ -106,7 +106,7 @@ describe('assassination', () => {
     w.player.placeAt(200, 360);
     tick(w, 1, ['up', 'jump'], ['jump']);
     tick(w, 20, ['up', 'jump']);
-    expect(w.player.move).toBe('ceilingHang');
+    expect(w.player.move).toBe('ceilingCling');
     expect(w.skills.assassinTarget).toBe(w.enemies[0]);
     tick(w, 1, [], ['testAssassinate']);
     tick(w, 50);
