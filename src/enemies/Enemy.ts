@@ -1,0 +1,112 @@
+import { Vec2 } from '../math/Vector2';
+import type { AABB } from '../physics/Collision';
+import type { Hurtbox } from '../combat/Hurtbox';
+import type { EnemySpawn } from '../stages/StageData';
+import { ENEMY_DEFS, type EnemyDef } from './EnemyDefs';
+
+export type AlertState = 'calm' | 'suspicious' | 'searching' | 'alert' | 'combat' | 'down';
+
+export const ALERT_LABEL: Record<AlertState, string> = {
+  calm: '평상시', suspicious: '의심', searching: '수색', alert: '경계', combat: '전투', down: '전투 불능',
+};
+
+/** Current enemy attack (also used to telegraph). */
+export interface EnemyAttackState {
+  id: string;
+  frame: number;
+  windup: number;
+  active: number;
+  recovery: number;
+  hitDone: Set<number>;
+  dir: number;
+  /** extra data (targets etc.) */
+  tx?: number;
+  ty?: number;
+}
+
+let NEXT_ID = 1000;
+
+export class Enemy {
+  readonly id = NEXT_ID++;
+  readonly def: EnemyDef;
+  box: AABB;
+  vel = new Vec2();
+  facing: 1 | -1 = 1;
+  hp: number;
+  grounded = false;
+
+  alert: AlertState = 'calm';
+  /** 0..1+ detection meter. */
+  awareness = 0;
+  lastSeen: { x: number; y: number } | null = null;
+  /** Point of interest for suspicious/searching (noise, lure). */
+  interest: { x: number; y: number } | null = null;
+  alertTimer = 0;
+  canSeePlayer = false;
+
+  hitstun = 0;
+  bindTimer = 0;
+  stagger = 0;
+  flash = 0;
+  downTimer = 0;
+  trapped = false;
+  /** Frames until it can attack again. */
+  cooldown = 0;
+  attack: EnemyAttackState | null = null;
+  aiTimer = 0;
+  patrolDir: 1 | -1 = 1;
+  /** Revealed by thread sense (G) for this many frames. */
+  revealed = 0;
+  /** Boss phase / misc state for AI. */
+  phase = 0;
+  readonly hurtbox: Hurtbox;
+
+  constructor(public readonly spawn: EnemySpawn) {
+    this.def = ENEMY_DEFS[spawn.kind];
+    this.box = { x: 0, y: 0, w: this.def.w, h: this.def.h };
+    this.hp = this.def.hp;
+    this.hurtbox = { id: this.id, team: 'enemy', rect: this.box, active: true };
+    this.reset();
+  }
+
+  get cx(): number { return this.box.x + this.box.w / 2; }
+  get cy(): number { return this.box.y + this.box.h / 2; }
+  get feetY(): number { return this.box.y + this.box.h; }
+  get down(): boolean { return this.alert === 'down'; }
+  /** Unaware enemies can be assassinated. */
+  get unaware(): boolean { return this.alert === 'calm' || this.alert === 'suspicious'; }
+  get bound(): boolean { return this.bindTimer > 0; }
+  /** Can act this frame. */
+  get canAct(): boolean { return !this.down && this.hitstun <= 0 && this.bindTimer <= 0 && this.stagger <= 0; }
+
+  reset(): void {
+    const s = this.spawn;
+    this.box.x = s.x - this.def.w / 2;
+    this.box.y = (this.def.flying ? s.y - 40 : s.y) - this.def.h;
+    this.vel.set(0, 0);
+    this.facing = s.facing ?? -1;
+    this.hp = this.def.hp;
+    this.alert = 'calm';
+    this.awareness = 0;
+    this.lastSeen = null;
+    this.interest = null;
+    this.hitstun = this.bindTimer = this.stagger = this.flash = this.downTimer = 0;
+    this.trapped = false;
+    this.cooldown = 30;
+    this.attack = null;
+    this.aiTimer = 0;
+    this.patrolDir = this.facing;
+    this.revealed = 0;
+    this.phase = 0;
+    this.hurtbox.active = true;
+  }
+
+  /** Puts the enemy out of the fight. */
+  incapacitate(): void {
+    this.alert = 'down';
+    this.attack = null;
+    this.bindTimer = 0;
+    this.hurtbox.active = false;
+    this.downTimer = 0;
+  }
+}

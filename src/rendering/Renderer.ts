@@ -6,6 +6,9 @@ import { ThreadRenderer } from './ThreadRenderer';
 import type { SocketName } from '../thread/ThreadTypes';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
 import { CharacterRenderer } from './CharacterRenderer';
+import { EnemyRenderer } from './EnemyRenderer';
+import { CombatRenderer } from './CombatRenderer';
+import { DebugRenderer } from './DebugRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
@@ -14,6 +17,10 @@ export class Renderer {
   readonly anim = new AnimationController();
   private charR = new CharacterRenderer();
   private lastTime = 0;
+  private enemyR: EnemyRenderer;
+  private combatR: CombatRenderer;
+  private debugR: DebugRenderer;
+  private frame = 0;
   /** Supplied by the combat layer (Phase 5). */
   upperProvider: (() => AnimInput['upper']) | null = null;
 
@@ -21,6 +28,10 @@ export class Renderer {
     g.imageSmoothingEnabled = false;
     this.stageR = new StageRenderer(world.stage);
     this.threadR = new ThreadRenderer(world);
+    this.enemyR = new EnemyRenderer(world);
+    this.combatR = new CombatRenderer(world);
+    this.debugR = new DebugRenderer(world);
+    this.upperProvider = () => world.combat.upperAnim();
   }
 
   render(alpha: number): void {
@@ -33,13 +44,21 @@ export class Renderer {
     g.translate(-cx, -cy);
     this.stageR.drawMarkers(g);
     this.stageR.drawTerrain(g, cx, cy);
+    this.frame++;
     const pos = this.playerPos(alpha);
+    const p = w.player;
+    const feetY = pos.y + p.box.h / 2;
     this.updateAnimation(pos);
+    this.enemyR.draw(g, this.frame);
     this.drawAfterImages();
     this.drawPlayer(pos);
-    const p = w.player;
-    this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, pos.y + p.box.h / 2, p.facing), pos);
+    this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
+    this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, p.facing), pos);
+    this.combatR.drawProjectiles(g, this.frame);
+    this.combatR.drawSlashes(g);
     this.drawParticles();
+    this.combatR.drawTexts(g);
+    this.debugR.draw(g);
     this.drawReticle();
     g.restore();
     this.drawHud();
@@ -125,6 +144,18 @@ export class Renderer {
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1);
   }
 
+  private drawBossBar(g: CanvasRenderingContext2D): void {
+    const boss = this.world.enemies.find((e) => e.def.boss);
+    if (!boss || boss.down || !this.world.inBossArena()) return;
+    const w = 300, x = (VIEW_W - w) / 2, y = VIEW_H - 18;
+    g.fillStyle = 'rgba(10,6,18,0.8)'; g.fillRect(x - 4, y - 12, w + 8, 20);
+    g.fillStyle = '#2a1840'; g.fillRect(x, y, w, 5);
+    g.fillStyle = boss.stagger > 0 ? '#ffe27a' : '#9a6aff';
+    g.fillRect(x, y, Math.round(w * Math.max(0, boss.hp) / boss.def.hp), 5);
+    g.fillStyle = PAL.ui; g.textAlign = 'left'; g.font = '8px monospace';
+    g.fillText(boss.def.name, x, y - 3);
+  }
+
   private drawHud(): void {
     const g = this.g, p = this.world.player, t = this.world.tuning;
     g.fillStyle = 'rgba(10,6,18,0.7)';
@@ -137,6 +168,19 @@ export class Renderer {
     g.textAlign = 'right';
     g.fillStyle = PAL.ui;
     g.fillText(this.world.zone.name, VIEW_W - 6, 12);
+    // weapon
+    const c = this.world.combat;
+    g.textAlign = 'left';
+    const names = { whip: '1 채찍', spear: '2 창', needle: '3 바늘' } as const;
+    let x = 10;
+    for (const k of ['whip', 'spear', 'needle'] as const) {
+      g.fillStyle = c.weapon === k ? PAL.thread : 'rgba(233,227,245,0.4)';
+      g.fillText(names[k], x, 38);
+      x += 38;
+    }
+    const flags = [this.world.flags.god ? '무적' : '', this.world.flags.infiniteMp ? '무한MP' : ''].filter(Boolean).join(' ');
+    if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, 120, 14); }
+    this.drawBossBar(g);
     if (this.world.time.paused) {
       g.fillStyle = 'rgba(0,0,0,0.5)';
       g.fillRect(0, 0, VIEW_W, VIEW_H);

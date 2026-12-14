@@ -84,7 +84,11 @@ try {
 
   if (globalThis.process.env.E2E_EXTRA !== '0') {
     const extra = await import('./e2e-extra.mjs').catch(() => null);
-    if (extra) await extra.run(page, { check, st });
+    if (extra) {
+      await extra.run(page, { check, st });
+      if (extra.combat) await extra.combat(page, { check, st });
+      if (extra.stealth) await extra.stealth(page, { check, st });
+    }
   }
 
   await page.screenshot({ path: 'screenshots/e2e-final.png' });

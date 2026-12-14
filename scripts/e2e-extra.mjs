@@ -27,8 +27,19 @@ export async function run(page, { check, st }) {
   await page.waitForTimeout(34);
   const s3 = await st();
   check('C: release keeps momentum', s3.thread === 'none' && Math.abs(s3.vx) > 100, `vx before=${s2.vx.toFixed(0)} after=${s3.vx.toFixed(0)}`);
-  // re-attach to the next beam in the air
-  await aimAt(189.5 * 16, 19 * 16 - 2);
+  // re-attach to whichever beam is in range ahead (position depends on frame timing)
+  const target = await page.evaluate(() => {
+    const w = window.__game.world, p = w.player;
+    let best = null;
+    for (const s of w.stage.solids) {
+      if (s.oneWay || s.noThread || s.w > 64 || s.y > p.cy) continue;
+      const x = s.x + s.w / 2, y = s.y + s.h - 1;
+      const d = Math.hypot(x - p.cx, y - (p.cy - 6));
+      if (x > p.cx - 20 && d < w.tuning.swingMaxLength - 10 && (!best || x > best.x)) best = { x, y };
+    }
+    return best;
+  });
+  if (target) await aimAt(target.x, target.y);
   await page.keyboard.down('KeyQ');
   await page.waitForTimeout(60);
   const s4 = await st();
@@ -50,4 +61,24 @@ export async function run(page, { check, st }) {
   await page.waitForTimeout(700);
   const inside = await page.evaluate(() => window.__game.world.collision.overlapsSolid(window.__game.world.player.box));
   check('D: player never ends inside terrain', !inside);
+}
+
+export async function combat(page, { check }) {
+  const tp = (id) => page.evaluate((z) => window.__game.world.teleport(z), id);
+  await tp('E');
+  await page.evaluate(() => { const w = window.__game.world; w.player.placeAt(366 * 16, 50 * 16); w.flags.showHitboxes = true; });
+  await page.waitForTimeout(200);
+  const box = await page.locator('#game').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.6);
+  const dummy = () => page.evaluate(() => { const w = window.__game.world; const d = w.enemies.find((e) => e.def.kind === 'dummy' && e.spawn.x === 368 * 16); return { hp: d.hp, hits: w.combat.hitsLanded }; });
+  const before = await dummy();
+  await page.mouse.down(); await page.waitForTimeout(30); await page.mouse.up();
+  await page.waitForTimeout(150);
+  await page.mouse.down(); await page.waitForTimeout(30); await page.mouse.up();
+  await page.waitForTimeout(60);
+  await page.screenshot({ path: 'screenshots/combat.png' });
+  await page.waitForTimeout(400);
+  const after = await dummy();
+  check('E: mouse click attacks hit the dummy', after.hp < before.hp, `hp ${before.hp} -> ${after.hp}, hits ${after.hits}`);
+  await page.evaluate(() => { window.__game.world.flags.showHitboxes = false; });
 }

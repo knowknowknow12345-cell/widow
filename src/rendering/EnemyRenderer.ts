@@ -1,0 +1,169 @@
+import type { GameWorld } from '../core/GameWorld';
+import type { Enemy } from '../enemies/Enemy';
+import { PAL } from './Palette';
+
+/** Placeholder pixel figures for enemies (code-drawn, replaceable by sprites). */
+export class EnemyRenderer {
+  constructor(private w: GameWorld) {}
+
+  draw(g: CanvasRenderingContext2D, frame: number): void {
+    for (const e of this.w.enemies) {
+      if (e.box.x > this.w.camera.x + 700 || e.box.x + e.box.w < this.w.camera.x - 60) continue;
+      g.save();
+      const x = Math.round(e.cx), y = Math.round(e.feetY);
+      g.translate(x, y);
+      if (e.down) {
+        g.globalAlpha = Math.max(0.35, 1 - e.downTimer / 240);
+        g.rotate(-Math.PI / 2 * e.facing * Math.min(1, e.downTimer / 12));
+      }
+      if (e.def.flying) this.drawFlyer(g, e, frame);
+      else if (e.def.boss) this.drawBoss(g, e, frame);
+      else if (e.def.stationary) this.drawDummy(g, e);
+      else this.drawHumanoid(g, e, frame);
+      g.restore();
+      if (!e.down) {
+        this.drawStatus(g, e, frame);
+        if (e.bound) this.drawBind(g, e, frame);
+      }
+    }
+  }
+
+  private body(g: CanvasRenderingContext2D, e: Enemy, color: string, x: number, y: number, w: number, h: number): void {
+    g.fillStyle = e.flash > 0 ? '#ffffff' : color;
+    g.fillRect(x, y, w, h);
+  }
+
+  private drawDummy(g: CanvasRenderingContext2D, e: Enemy): void {
+    const c = e.def.color;
+    this.body(g, e, '#3d2b1d', -2, -44, 4, 44);
+    this.body(g, e, c, -9, -40, 18, 22);
+    this.body(g, e, '#e8e0d0', -6, -36, 12, 12);
+    this.body(g, e, '#c03030', -3, -33, 6, 6);
+    this.body(g, e, c, -6, -52, 12, 11);
+    this.body(g, e, '#2a2018', -10, -2, 20, 2);
+    if (e.def.infinite) { g.fillStyle = '#a0ff80'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText('∞', 0, -55); }
+  }
+
+  private drawHumanoid(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const f = e.facing;
+    const elite = !!e.def.elite;
+    const s = elite ? 1.2 : 1;
+    const walk = Math.abs(e.vel.x) > 5 && e.grounded ? Math.sin(frame * 0.3) * 3 : 0;
+    const attacking = !!e.attack;
+    const wind = attacking && e.attack!.frame < e.attack!.windup;
+    g.scale(s, s);
+    // legs
+    this.body(g, e, '#1c1f26', -5 + walk, -20, 4, 20);
+    this.body(g, e, '#22262e', 1 - walk, -20, 4, 20);
+    // coat
+    this.body(g, e, e.def.color, -7, -38, 14, 20);
+    this.body(g, e, '#1a1d24', -7, -22, 14, 3);
+    if (elite) { this.body(g, e, '#c03030', -7, -38, 14, 3); this.body(g, e, '#c03030', -f * 9, -36, 3, 12); }
+    // head
+    this.body(g, e, '#b8a898', -5, -49, 10, 11);
+    this.body(g, e, '#2a2a30', -5, -50, 10, 4);
+    const eye = e.alert === 'combat' || e.alert === 'alert' ? '#ff3040' : e.alert === 'suspicious' || e.alert === 'searching' ? '#ffd040' : '#e0e0ff';
+    g.fillStyle = eye; g.fillRect(f * 2, -45, 2, 2);
+    // weapon
+    if (e.def.kind === 'ranged') {
+      g.fillStyle = e.flash > 0 ? '#fff' : '#555a66';
+      g.fillRect(f > 0 ? 3 : -15, -33, 12, 3);
+      if (wind) { g.fillStyle = '#ff5050'; g.fillRect(f > 0 ? 15 : -17, -34, 2, 5); }
+    } else {
+      g.save();
+      g.translate(f * 6, -32);
+      const ang = attacking ? (wind ? -2.2 : 0.6) : -0.6;
+      g.rotate(f * ang);
+      g.fillStyle = wind ? '#ff7070' : '#9aa0ad';
+      g.fillRect(f > 0 ? 0 : -3, -18, 3, 18);
+      g.restore();
+    }
+    if (wind) { // telegraph flash
+      g.globalAlpha = 0.5 + 0.5 * Math.sin(frame * 0.8);
+      g.fillStyle = '#ff3040';
+      g.fillRect(-2, -60, 4, 6);
+      g.globalAlpha = 1;
+    }
+  }
+
+  private drawFlyer(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const flap = Math.sin(frame * 0.5) * 5;
+    this.body(g, e, '#3a2032', -12, -12 - flap, 8, 4);
+    this.body(g, e, '#3a2032', 4, -12 - flap, 8, 4);
+    this.body(g, e, e.def.color, -7, -16, 14, 12);
+    g.fillStyle = e.alert === 'combat' ? '#ff3040' : '#ffd0f0';
+    g.fillRect(e.facing * 3 - 1, -12, 3, 3);
+    if (e.attack && e.attack.frame < e.attack.windup) {
+      g.strokeStyle = '#ff3040'; g.strokeRect(-9, -18, 18, 16);
+    }
+  }
+
+  private drawBoss(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const f = e.facing;
+    const float = Math.sin(frame * 0.05) * 2;
+    // gravity halo
+    g.strokeStyle = 'rgba(160,120,255,0.6)';
+    g.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      const r = 22 + i * 6 + Math.sin(frame * 0.08 + i) * 2;
+      g.beginPath(); g.ellipse(0, -46 + float, r, r * 0.35, frame * 0.01 + i, 0, Math.PI * 2); g.stroke();
+    }
+    this.body(g, e, '#1e1530', -12, -40 + float, 24, 40); // robe
+    this.body(g, e, e.def.color, -14, -62 + float, 28, 26); // torso / mantle
+    this.body(g, e, '#2c1f45', -14, -40 + float, 28, 4);
+    this.body(g, e, '#c8c0d8', -7, -78 + float, 14, 15); // head
+    this.body(g, e, '#3a2a5a', -8, -80 + float, 16, 6); // hood
+    g.fillStyle = e.stagger > 0 ? '#ffffff' : '#c080ff';
+    g.fillRect(f * 3 - 1, -72 + float, 3, 2);
+    // hands with orbs
+    const t = frame * 0.1;
+    g.fillStyle = '#b49bff';
+    g.fillRect(Math.round(-f * 18 + Math.cos(t) * 2), Math.round(-50 + float + Math.sin(t) * 2), 4, 4);
+    g.fillRect(Math.round(f * 18 + Math.cos(t + 2) * 2), Math.round(-50 + float + Math.sin(t + 2) * 2), 4, 4);
+    if (e.stagger > 0) { g.fillStyle = '#ffe27a'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText('BREAK', 0, -88); }
+  }
+
+  private drawStatus(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const x = Math.round(e.cx), y = Math.round(e.box.y) - 10;
+    g.font = '8px monospace';
+    g.textAlign = 'center';
+    if (e.def.ai && !e.def.boss) {
+      const icon = e.alert === 'suspicious' ? '?' : e.alert === 'searching' ? '??' : e.alert === 'alert' ? '!' : '';
+      if (icon) {
+        g.fillStyle = e.alert === 'alert' ? '#ff4050' : '#ffd040';
+        g.fillText(icon, x, y - (frame % 30 < 15 ? 0 : 1));
+      }
+      if (e.alert === 'calm' || e.alert === 'suspicious') {
+        // awareness meter
+        if (e.awareness > 0.02) {
+          g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 8, y + 2, 16, 2);
+          g.fillStyle = '#ffd040'; g.fillRect(x - 8, y + 2, Math.round(16 * Math.min(1, e.awareness)), 2);
+        }
+      }
+    }
+    if (!e.def.boss && !e.def.infinite && e.hp < e.def.hp) {
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 10, y + 5, 20, 2);
+      g.fillStyle = '#ff5a7a'; g.fillRect(x - 10, y + 5, Math.round(20 * Math.max(0, e.hp) / e.def.hp), 2);
+    }
+    if (e.revealed > 0) {
+      g.strokeStyle = PAL.thread;
+      g.globalAlpha = Math.min(1, e.revealed / 30);
+      g.strokeRect(Math.round(e.box.x) - 2.5, Math.round(e.box.y) - 2.5, e.box.w + 5, e.box.h + 5);
+      g.globalAlpha = 1;
+    }
+  }
+
+  private drawBind(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    g.strokeStyle = PAL.thread;
+    g.lineWidth = 1;
+    const b = e.box;
+    g.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const yy = b.y + 6 + i * (b.h - 12) / 3 + Math.sin(frame * 0.3 + i) * 1;
+      g.moveTo(b.x - 3, yy);
+      g.lineTo(b.x + b.w + 3, yy + 4);
+    }
+    g.stroke();
+    if (e.trapped) { g.fillStyle = PAL.threadBright; g.fillText('TRAP', e.cx, b.y - 18); }
+  }
+}

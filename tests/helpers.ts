@@ -1,10 +1,10 @@
 import { InputState, type Action } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
 import type { Solid } from '../src/physics/Collision';
-import type { StageData } from '../src/stages/StageData';
+import type { EnemySpawn, StageData } from '../src/stages/StageData';
 
 /** Minimal flat test stage with optional extra solids. */
-export function flatStage(extra: Omit<Solid, 'id'>[] = []): StageData {
+export function flatStage(extra: Omit<Solid, 'id'>[] = [], enemies: EnemySpawn[] = []): StageData {
   const solids: Solid[] = [
     { id: 1, x: -1000, y: 400, w: 6000, h: 100 },
     ...extra.map((s, i) => ({ ...s, id: i + 2 })),
@@ -12,12 +12,12 @@ export function flatStage(extra: Omit<Solid, 'id'>[] = []): StageData {
   return {
     width: 4000, height: 600, killY: 2000, tile: 16, solids,
     zones: [{ id: 'T', name: 'test', x0: -1000, x1: 5000, spawn: { x: 200, y: 400 } }],
-    enemies: [], interactables: [], markers: [], bossArena: { x0: 99999, x1: 99999 },
+    enemies, interactables: [], markers: [], bossArena: { x0: 99999, x1: 99999 },
   };
 }
 
-export function makeWorld(extra: Omit<Solid, 'id'>[] = []): GameWorld {
-  const w = new GameWorld(undefined, flatStage(extra));
+export function makeWorld(extra: Omit<Solid, 'id'>[] = [], enemies: EnemySpawn[] = []): GameWorld {
+  const w = new GameWorld(undefined, flatStage(extra, enemies));
   settle(w);
   return w;
 }

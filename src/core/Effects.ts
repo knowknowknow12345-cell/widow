@@ -7,8 +7,13 @@ export interface Particle {
 export interface FloatText { x: number; y: number; vy: number; life: number; text: string; color: string }
 export interface AfterImage { x: number; y: number; facing: number; life: number; pose: unknown; color: string }
 export interface Slash {
-  x: number; y: number; angle: number; radius: number; arc: number; width: number;
+  x: number; y: number;
+  /** arc start/end in degrees (0 = forward, -90 = up), mirrored by facing */
+  from: number; to: number;
+  radius: number; width: number;
   life: number; maxLife: number; color: string; facing: number;
+  /** follow this entity (player) so the arc stays attached while moving */
+  follow?: boolean;
 }
 export interface Ring { x: number; y: number; r: number; maxR: number; life: number; maxLife: number; color: string }
 export interface ThreadGhost {
@@ -50,8 +55,13 @@ export class Effects {
     this.texts.push({ x, y, vy: -50, life: 0.8, text, color });
   }
 
-  slash(x: number, y: number, angle: number, radius: number, arc: number, facing: number, width = 4, life = 0.14, color = '#ff4fa8'): void {
-    this.slashes.push({ x, y, angle, radius, arc, width, life, maxLife: life, color, facing });
+  slash(x: number, y: number, from: number, to: number, radius: number, facing: number, width = 4, life = 0.14, color = '#ff4fa8', follow = false): void {
+    this.slashes.push({ x, y, from, to, radius, width, life, maxLife: life, color, facing, follow });
+  }
+
+  /** Short pink cut mark at a hit point. */
+  cut(x: number, y: number, angle: number, len = 18): void {
+    this.slashes.push({ x, y, from: angle - 4, to: angle + 4, radius: len, width: 2, life: 0.12, maxLife: 0.12, color: '#ffffff', facing: 1 });
   }
 
   ring(x: number, y: number, maxR: number, life = 0.3, color = '#ff4fa8'): void {

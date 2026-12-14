@@ -9,6 +9,11 @@ import type { StageData, Zone } from '../stages/StageData';
 import { Player } from '../player/Player';
 import { MovementController } from '../player/MovementController';
 import { ThreadController } from '../thread/ThreadController';
+import { CombatController } from '../combat/CombatController';
+import { CombatSystem } from '../combat/CombatSystem';
+import { EnemyManager } from '../enemies/EnemyManager';
+import type { Enemy } from '../enemies/Enemy';
+import type { Hurtbox } from '../combat/Hurtbox';
 
 export interface WorldFlags {
   god: boolean;
@@ -30,6 +35,11 @@ export class GameWorld {
   readonly fx = new Effects();
   readonly movement: MovementController;
   readonly thread: ThreadController;
+  readonly combat: CombatController;
+  readonly combatSys: CombatSystem;
+  readonly enemyMgr: EnemyManager;
+  /** Deaths / respawns (tests + debug). */
+  deaths = 0;
   flags: WorldFlags = { god: false, infiniteMp: false, showHitboxes: false, showVision: false };
   checkpoint: { x: number; y: number };
   zone: Zone;
@@ -44,14 +54,27 @@ export class GameWorld {
     this.checkpoint = { ...this.zone.spawn };
     this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
     this.thread = new ThreadController(this.player, this.collision, this.tuning, this.movement, this.fx, () => this.aim);
+    this.combat = new CombatController(this);
+    this.combatSys = new CombatSystem(this);
+    this.enemyMgr = new EnemyManager(this);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.snapTo(this.player.cx, this.player.cy);
+  }
+
+  get enemies(): Enemy[] { return this.enemyMgr.list; }
+
+  /** Active hurtboxes of everything the player can hit. */
+  *hurtboxes(): Iterable<Hurtbox> {
+    for (const e of this.enemyMgr.list) if (e.hurtbox.active) yield e.hurtbox;
   }
 
   /** Respawn player at the current checkpoint. */
   respawn(): void {
     this.thread?.release(false);
+    this.combat?.cancel();
+    this.combatSys?.clear();
     this.fx.clear();
+    this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.snapTo(this.player.cx, this.player.cy);
   }
@@ -64,7 +87,10 @@ export class GameWorld {
     this.respawn();
   }
 
-  resetEnemies(): void { /* Phase 6 */ }
+  resetEnemies(): void {
+    this.enemyMgr.reset();
+    this.combatSys.clear();
+  }
 
   /** Handle debug/system actions that also work while paused. */
   handleSystemInput(input: InputState): void {
@@ -84,11 +110,36 @@ export class GameWorld {
     if (!this.time.tick()) return; // hitstop: gameplay frozen, input edges are dropped intentionally
     this.thread.preUpdate(input);
     this.movement.update(input);
+    this.combat.update(input);
+    this.enemyMgr.update();
+    this.combatSys.updateProjectiles();
+    this.updatePlayerStatus();
     this.spawnAfterImages();
     this.updateZone();
     if (p.box.y > this.stage.killY) this.respawn();
     this.fx.update(FIXED_DT);
     this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.attached);
+  }
+
+  private updatePlayerStatus(): void {
+    const p = this.player, t = this.tuning;
+    if (p.invuln > 0) p.invuln--;
+    if (this.flags.infiniteMp) p.mp = t.maxMp;
+    else if (!p.dead) p.mp = Math.min(t.maxMp, p.mp + t.mpRegen / 60);
+    if (p.hp > t.maxHp) p.hp = t.maxHp;
+    if (p.dead) {
+      p.deadFrames++;
+      if (p.deadFrames > 110) {
+        this.deaths++;
+        if (this.inBossArena()) this.enemyMgr.reset(true);
+        this.respawn();
+      }
+    }
+  }
+
+  inBossArena(): boolean {
+    const a = this.stage.bossArena;
+    return this.player.cx >= a.x0 && this.player.cx <= a.x1;
   }
 
   private spawnAfterImages(): void {
