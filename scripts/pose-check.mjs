@@ -61,7 +61,7 @@ const res = await page.evaluate(async () => {
     const loose = [];
     for (let i = 0; i < W * H; i++) if (lab[i] >= 0 && lab[i] !== main) loose.push(i);
     if (!loose.length) return 0;
-    const vis = a.rig.parts.filter((p) => p.visible);
+    const vis = a.rig.parts.filter((p) => p.visible && !p.clipHidden);
     const intrinsic = new Set();
     for (const p of vis) {
       for (const q of vis) q.visible = q === p;

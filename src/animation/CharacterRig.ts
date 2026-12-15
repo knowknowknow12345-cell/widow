@@ -22,6 +22,8 @@ export class RigPart {
   /** dynamic draw order (animations may override `zOverride`) */
   zOverride: number | null = null;
   visible: boolean;
+  /** hidden by the current key (KeyExtras.hide), e.g. a hand slid into a pocket; reset every frame */
+  clipHidden = false;
 
   constructor(readonly def: RigPartDef, readonly bone: Bone) {
     this.local = bone.restWorld.invert().multiply(Transform2D.fromTRS(def.x, def.y, 0));
@@ -125,7 +127,7 @@ export class CharacterRig {
 
   /** Visible parts sorted by (dynamic) draw order, back to front. */
   partsInDrawOrder(): RigPart[] {
-    return this.parts.filter((p) => p.visible).sort((a, b) => a.z - b.z);
+    return this.parts.filter((p) => p.visible && !p.clipHidden).sort((a, b) => a.z - b.z);
   }
 
   /** Rig-space socket positions for thread emission. */

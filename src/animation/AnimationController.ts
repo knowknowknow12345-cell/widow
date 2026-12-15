@@ -1,5 +1,5 @@
 import { CharacterRig } from './CharacterRig';
-import { CLIPS, LOWER_BONES, SECONDARY_BONES, UPPER_BONES, attackClipTime, samplePose, type Pose } from './Clips';
+import { CLIPS, LOWER_BONES, SECONDARY_BONES, UPPER_BONES, attackClipTime, sampleExtras, samplePose, type KeyExtras, type Pose } from './Clips';
 import { CharacterPhysics } from './SpringPhysics';
 import { FaceController } from './FaceController';
 import type { BoneName } from './Bone';
@@ -88,7 +88,11 @@ export class AnimationController {
    * - overlayAlpha: opacity of the assembled figure over the original in that comparison
    * - secondaryPhysics: ponytail / bust / jacket springs on or off
    */
-  readonly display = { scale: 1, showReference: false, assemblyCheck: false, overlayAlpha: 0.5, compareScale: 2, secondaryPhysics: true };
+  readonly display = {
+    scale: 1, showReference: false, assemblyCheck: false, overlayAlpha: 0.5, compareScale: 2, secondaryPhysics: true,
+    /** motion inspector overlays (모션 검수): part bounding boxes, weapon socket + projectile spawn, attack box, reference pose */
+    partBounds: false, sockets: false, attackPreview: false, refPose: false,
+  };
   /** Current keyframe info of the previewed / base clip (debug display). */
   get keyInfo(): string {
     const name = this.preview.clip ?? this.baseClip;
@@ -115,6 +119,11 @@ export class AnimationController {
   /** the last overlay drives the whole body (Clip.full, not on a surface / wire) */
   private lastUpperFull = false;
   private bodyRot = 0;
+  /** Clip time of the base clip and of the overlay this frame (key extras, debug readout). */
+  baseU = 0;
+  upperU = 0;
+  /** Weapon placement from the current key (KeyExtras.weapon); null = default grip along the forearm. */
+  weapon: KeyExtras['weapon'] | null = null;
   /** Facing the rig is drawn with this frame (flipped for upside-down clips). Use it for painting / sockets. */
   facing = 1;
 
@@ -177,7 +186,7 @@ export class AnimationController {
     this.bodyRot = 0;
     this.facing = 1;
     rig.update();
-    for (const part of rig.parts) if (!this.partOverrides.has(part.name)) part.zOverride = null;
+    for (const part of rig.parts) { part.clipHidden = false; if (!this.partOverrides.has(part.name)) part.zOverride = null; }
     this.face.blinkLeft = 0;
     this.face.update(0, this.face.data.default);
     this.face.blinkLeft = 0;
@@ -209,7 +218,8 @@ export class AnimationController {
     const c = CLIPS[clip];
     this.baseTime += dt * rate;
     const u = c.loop ? (this.baseTime / c.duration) % 1 : Math.min(1, this.baseTime / c.duration);
-    let pose = samplePose(c, pv.clip && CLIPS[pv.clip] ? pv.time : u);
+    this.baseU = pv.clip && CLIPS[pv.clip] ? pv.time : u;
+    let pose = samplePose(c, this.baseU);
     if (!pv.clip && clip === 'land') pose = samplePose(c, 1 - s.landFrames / 8);
     if (!pv.clip && s.move === 'corner' && s.corner) pose = samplePose(c, s.corner.t);
 
@@ -224,7 +234,8 @@ export class AnimationController {
     // take the attack stance). Its time is synced to the attack frames (Clip.impact).
     if (s.upper && CLIPS[s.upper.clip]) {
       const uc = CLIPS[s.upper.clip];
-      this.lastUpper = samplePose(uc, attackClipTime(uc, Math.min(1, Math.max(0, s.upper.t)), s.upper.startupT));
+      this.upperU = attackClipTime(uc, Math.min(1, Math.max(0, s.upper.t)), s.upper.startupT);
+      this.lastUpper = samplePose(uc, this.upperU);
       const wasFull = this.lastUpperFull;
       this.lastUpperFull = !!uc.full && !LEGS_BUSY.has(s.move);
       // the attack pose is taken at once (one tick) so the swing is never behind the hit
@@ -289,12 +300,20 @@ export class AnimationController {
 
     // dynamic draw order + expression from the active clips (upper layer wins while it plays)
     const upperClip = s.upper && CLIPS[s.upper.clip] ? CLIPS[s.upper.clip] : null;
-    const order = (this.upperWeight > 0.5 && upperClip?.order) || c.order || null;
+    // per-key extras (draw order, hidden parts, face, weapon grip) of the clip that owns the body
+    const upperOn = this.upperWeight > 0.5 && !!upperClip;
+    const ownClip = upperOn ? upperClip! : c;
+    const ex = sampleExtras(ownClip, upperOn ? this.upperU : this.baseU);
+    const clipOrder = (upperOn && upperClip?.order) || c.order || null;
+    const order = ex?.order ? { ...(clipOrder ?? {}), ...ex.order } : clipOrder;
+    const hide = new Set(ex?.hide ?? []);
     for (const part of rig.parts) {
+      part.clipHidden = hide.has(part.name);
       if (this.partOverrides.has(part.name)) continue;
       part.zOverride = order && order[part.name] !== undefined ? order[part.name] : null;
     }
-    this.clipFace = (this.upperWeight > 0.5 && upperClip?.face) || c.face || null;
+    this.weapon = ex?.weapon ?? null;
+    this.clipFace = ex?.face || (upperOn && upperClip?.face) || c.face || null;
 
     // secondary motion (visual only). Hair and coat hang toward the WORLD floor on
     // walls / ceilings (any posture), so upside down the ponytail falls to the floor.

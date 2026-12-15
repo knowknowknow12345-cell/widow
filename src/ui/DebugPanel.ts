@@ -8,7 +8,9 @@ import { DEFAULT_TUNING, GROUP_LABELS, TUNING_META, resetTuning, saveTuning, typ
 import { ALERT_LABEL } from '../enemies/Enemy';
 import { WEAPON_LABELS } from '../combat/AttackData';
 import type { Renderer } from '../rendering/Renderer';
-import { CLIPS } from '../animation/Clips';
+import { CLIPS, keyIndexAt } from '../animation/Clips';
+import { POSE_CHANNELS, PoseEditor } from '../animation/PoseEditor';
+import { refPoseFor } from '../rendering/MotionInspector';
 import { defaultPhysics } from '../animation/SpringPhysics';
 import { applySettings, exportSettings, importSettings, loadSettings, saveSettings } from '../animation/CharacterSettings';
 
@@ -43,6 +45,10 @@ export class DebugPanel {
   private animInfo: HTMLElement;
   /** part selected in the 캐릭터 애니메이션 part editor */
   partIndex = 0;
+  /** 모션 검수 · 개별 관절 조정: key / channel being edited */
+  poseKey = 0;
+  poseChannel = 4;
+  readonly poseEditor: PoseEditor;
 
   constructor(
     host: HTMLElement,
@@ -72,6 +78,8 @@ export class DebugPanel {
     this.animInfo = el('pre', 'dp-stats');
     this.root.appendChild(section('캐릭터 애니메이션 · 상태', this.animInfo));
 
+    this.poseEditor = new PoseEditor(this.storage);
+    this.poseEditor.load();
     if (this.renderer) loadSettings(this.renderer.anim, this.storage);
     this.buildItems();
     this.root.addEventListener('pointerup', () => setTimeout(() => this.canvas.focus({ preventScroll: true }), 0));
@@ -153,6 +161,8 @@ export class DebugPanel {
     const flagI = (label: string, get: () => boolean, set: (v: boolean) => void): Item => ({ kind: 'flag', label, get, set: (v) => { set(v); save(); } });
     const P = () => anim.physics.params;
     const def = defaultPhysics();
+    /** clip edited by the pose editor: the previewed clip (a key pose is chosen on it) */
+    const editClip = (): string | null => (pv.clip && CLIPS[pv.clip] ? pv.clip : null);
     const pony: Item[] = [];
     def.ponytail.joints.forEach((j, i) => {
       const n = ['뿌리', '중간', '끝'][i];
@@ -209,6 +219,26 @@ export class DebugPanel {
         ],
       },
       {
+        title: '캐릭터 애니메이션 · 모션 검수',
+        items: [
+          { kind: 'flag', label: '파츠 경계 표시', get: () => anim.display.partBounds, set: (v) => { anim.display.partBounds = v; } },
+          { kind: 'flag', label: '무기 부착 지점 · 투사체 생성 위치 표시', get: () => anim.display.sockets, set: (v) => { anim.display.sockets = v; } },
+          { kind: 'flag', label: '공격 판정 미리보기 (공격 클립)', get: () => anim.display.attackPreview, set: (v) => { anim.display.attackPreview = v; } },
+          { kind: 'flag', label: '피격 판정 표시 (충돌 범위)', get: () => this.world.flags.showColliders, set: (v) => { this.world.flags.showColliders = v; } },
+          { kind: 'flag', label: '레퍼런스 포즈 나란히 비교', get: () => anim.display.refPose, set: (v) => { anim.display.refPose = v; } },
+          { kind: 'choice', label: '키 선택 (미리보기 클립)', options: () => editClip() ? CLIPS[editClip()!].keys.map((k, i) => `${i + 1}: t=${k.t}`) : ['(클립 선택 필요)'],
+            get: () => this.poseKey, set: (i) => { this.poseKey = i; const c = editClip(); if (c) { pv.time = CLIPS[c].keys[i]?.t ?? 0; pv.playing = false; } } },
+          { kind: 'choice', label: '관절 선택', options: () => [...POSE_CHANNELS], get: () => this.poseChannel, set: (i) => { this.poseChannel = i; } },
+          { kind: 'num', label: '관절 값 (각도° / root px)', get: () => (editClip() ? this.poseEditor.get(editClip()!, this.poseKey, POSE_CHANNELS[this.poseChannel]) : 0),
+            set: (v) => { const c = editClip(); if (c) this.poseEditor.set(c, this.poseKey, POSE_CHANNELS[this.poseChannel], v); }, min: -360, max: 360, step: 1, def: 0 },
+          { kind: 'button', label: '이전 키 값을 이 키로 복사', run: () => { const c = editClip(); if (c) this.poseEditor.copyKey(c, this.poseKey - 1, this.poseKey); } },
+          { kind: 'button', label: '이 클립 편집 되돌리기', run: () => { const c = editClip(); if (c) { this.poseEditor.revert(c); this.flash('클립 되돌림'); } } },
+          { kind: 'button', label: '편집한 포즈 JSON 내보내기 (파일 + 클립보드)', run: () => this.exportPoses() },
+          { kind: 'button', label: '포즈 JSON 가져오기 (파일)', run: () => this.importPoseFile() },
+          { kind: 'button', label: '포즈 JSON 가져오기 (붙여넣기)', run: () => { const t = window.prompt('포즈 JSON 붙여넣기'); if (t) this.importPoseText(t); } },
+        ],
+      },
+      {
         title: '캐릭터 애니메이션 · 파츠',
         items: [
           { kind: 'choice', label: '파츠 선택', options: () => anim.rig.parts.map((p) => `${p.name} (${p.bone.name})`), get: () => this.partIndex, set: (i) => { this.partIndex = i; } },
@@ -248,6 +278,20 @@ export class DebugPanel {
       + `오프셋(${p.offsetX},${p.offsetY}) 회전 ${Math.round(p.rotation * 180 / Math.PI)}° 크기 ${p.scale} z ${p.z}${p.visible ? '' : ' (숨김)'}`;
   }
 
+  /** 모션 검수: clip / key / reference pose name and the joint angles of the pose on screen. */
+  private poseInfo(anim: Renderer['anim']): string {
+    const cur = this.renderer!.inspector.current(anim);
+    const c = CLIPS[cur.clip];
+    if (!c) return '포즈       -';
+    const k = keyIndexAt(c, cur.u);
+    const ref = refPoseFor(cur.clip, cur.u, c.loop);
+    const D = 180 / Math.PI;
+    const ang = (['Pelvis', 'Spine', 'Head', 'UpperArmNear', 'ForearmNear', 'UpperArmFar', 'ForearmFar', 'ThighNear', 'ShinNear', 'ThighFar', 'ShinFar'] as const)
+      .map((n) => `${n} ${Math.round(anim.rig.bone(n).angle * D)}`).join(' ');
+    const edit = pvEditInfo(this, anim);
+    return `포즈       ${cur.clip} 키 ${k + 1}/${c.keys.length} t=${cur.u.toFixed(3)} 기준 포즈 ${ref ? `${ref.id} (${ref.label})` : '-'}${edit}\n관절 각도  ${ang}  body ${Math.round(anim.rig.bodyRotation * D)} root(${anim.rig.rootOffsetX.toFixed(1)},${anim.rig.rootOffsetY.toFixed(1)})`;
+  }
+
   stepPreview(frames: number): void {
     const anim = this.renderer?.anim;
     if (!anim) return;
@@ -270,6 +314,36 @@ export class DebugPanel {
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } catch { /* download blocked */ }
     this.flash('JSON 내보냄');
+  }
+
+  private exportPoses(): void {
+    const text = this.poseEditor.export();
+    this.lastPoseExport = text;
+    try { void navigator.clipboard?.writeText(text); } catch { /* clipboard blocked */ }
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = 'protagonist-pose-edits.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch { /* download blocked */ }
+    this.flash(`포즈 JSON 내보냄 (${this.poseEditor.edited.size}개 클립)`);
+  }
+
+  /** Last exported pose JSON (tests / automation). */
+  lastPoseExport = '';
+
+  private importPoseFile(): void {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'application/json,.json';
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) void f.text().then((t) => this.importPoseText(t)); };
+    inp.click();
+  }
+
+  importPoseText(text: string): boolean {
+    try { const n = this.poseEditor.import(text); this.flash(`포즈 ${n}개 클립 가져옴`); return true; }
+    catch { this.flash('포즈 JSON 오류'); return false; }
   }
 
   /** Last exported JSON (tests / automation). */
@@ -452,6 +526,7 @@ export class DebugPanel {
         `포니테일   ${ph.ponytail.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}  매달림 ${ph.ponytail.hang.toFixed(2)}`,
         `가슴       x ${ph.bust.ox.toFixed(2)} y ${ph.bust.oy.toFixed(2)}px  회전 ${(ph.bust.rot * 180 / Math.PI).toFixed(1)}°`,
         `재킷 꼬리  ${ph.jacket.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}`,
+        this.poseInfo(anim),
         this.partInfo(anim),
         anim.display.assemblyCheck ? `조립 검증   불일치 ${this.renderer!.assemblyDiff()}` : '조립 검증   꺼짐',
       ].join('\n');
@@ -464,6 +539,10 @@ export class DebugPanel {
     }
     this.enemyList.innerHTML = lines.join('');
   }
+}
+
+function pvEditInfo(p: DebugPanel, anim: { preview: { clip: string | null } }): string {
+  return anim.preview.clip ? `  편집 키 ${p.poseKey + 1} · ${POSE_CHANNELS[p.poseChannel]}${p.poseEditor.edited.size ? ` (편집된 클립 ${p.poseEditor.edited.size})` : ''}` : '';
 }
 
 /** Plain-text status block (exported for tests). */

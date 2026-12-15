@@ -13,10 +13,11 @@ def save(d):
     out = ['{', ' "_doc": ' + json.dumps(d['_doc'], ensure_ascii=False) + ',', ' "clips": {']
     items = list(d['clips'].items())
     for i, (k, c) in enumerate(items):
-        extra = ''.join(f', "{e}": {json.dumps(c[e])}' for e in ('full', 'impact', 'order', 'face') if e in c)
+        extra = ''.join(f', "{e}": {json.dumps(c[e])}' for e in ('full', 'impact', 'order', 'face', 'events') if e in c)
         out.append(f'  "{k}": {{"duration": {c["duration"]}, "loop": {json.dumps(c["loop"])}{extra}, "keys": [')
-        for j, (t, p) in enumerate(c['keys']):
-            out.append(f'   [{t}, {json.dumps(p)}]' + (',' if j < len(c['keys']) - 1 else ''))
+        for j, k in enumerate(c['keys']):
+            body = ', '.join(json.dumps(x) for x in k[1:])
+            out.append(f'   [{k[0]}, {body}]' + (',' if j < len(c['keys']) - 1 else ''))
         out.append('  ]}' + (',' if i < len(items) - 1 else ''))
     out += [' }', '}']
     open(PATH, 'w').write('\n'.join(out) + '\n')

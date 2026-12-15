@@ -8,6 +8,7 @@ import { WEAPON_LABELS } from '../combat/AttackData';
 import { ACTION_LABELS } from '../core/Actions';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
 import { wireDirection } from '../thread/ThreadController';
+import { MotionInspector } from './MotionInspector';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
@@ -30,6 +31,8 @@ export class Renderer {
   private enemyR: EnemyRenderer;
   private combatR: CombatRenderer;
   private debugR: DebugRenderer;
+  /** 모션 검수 overlays (debug panel: 캐릭터 애니메이션 · 모션 검수) */
+  readonly inspector: MotionInspector;
   private stealthR: StealthRenderer;
   private frame = 0;
   /** Bottom-line key guide (toggled from the debug panel). */
@@ -44,6 +47,7 @@ export class Renderer {
     this.enemyR = new EnemyRenderer(world);
     this.combatR = new CombatRenderer(world);
     this.debugR = new DebugRenderer(world);
+    this.inspector = new MotionInspector(world);
     this.stealthR = new StealthRenderer(world);
     this.upperProvider = () => world.combat.upperAnim();
   }
@@ -78,6 +82,7 @@ export class Renderer {
     this.debugR.draw(g);
     this.drawWireHint();
     if (w.flags.showBones) this.drawBones(pos.x, feetY);
+    this.inspector.draw(g, this.anim, pos.x, feetY);
     g.restore();
     this.drawHud();
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
