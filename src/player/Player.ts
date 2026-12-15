@@ -52,6 +52,8 @@ export class Player {
   dashFrames = 0;
   /** the air dash started during a dash jump: the dash jump resumes when the air dash ends */
   airDashFromDashJump = false;
+  /** The dash attack of the current dash was used (one dash attack per dash). */
+  dashAttackUsed = false;
   dashDir: -1 | 1 = 1;
   /** Airborne with dash momentum (dash jump / dash off a ledge / dash wall kick). */
   dashJump = false;
@@ -71,6 +73,8 @@ export class Player {
    * it replaces the arrow-key speed; null = normal control.
    */
   forceVelX: number | null = null;
+  /** With `forceVelX`: the rush holds its height in the air (dash attack from an air dash). */
+  rushHover = false;
   /** Wall side while clinging to a wall (-1 left, 1 right). */
   clingDir: -1 | 1 = 1;
   /** Contact surface (SurfaceClimbController): outward normal and move tangent. Zero in the air. */
@@ -138,6 +142,7 @@ export class Player {
     this.facing = 1;
     this.move = 'idle';
     this.forceVelX = null;
+    this.rushHover = false;
     this.corner = null;
     this.wireFrom = null;
     this.surfaceNormal.set(0, 0);
@@ -154,6 +159,7 @@ export class Player {
     this.dashBuffer = 0;
     this.dashFrames = 0;
     this.airDashFromDashJump = false;
+    this.dashAttackUsed = false;
     this.dashJump = false;
     this.wallJumpLock = 0;
     this.wallJumpArmed = true;

@@ -207,6 +207,7 @@ export class MovementController {
     const ax = input.axisX();
     if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
     p.dashDir = p.facing;
+    p.dashAttackUsed = false; // a new dash allows a new dash attack
     if (p.grounded) {
       if (!this.setCrouch(false)) return false;
       p.dashFrames = frames(t.dashDuration);
@@ -312,6 +313,7 @@ export class MovementController {
     if (p.vel.y >= 0) p.jumpCutArmed = false;
 
     this.applyGravity();
+    if (p.forceVelX !== null && p.rushHover) p.vel.y = 0; // air dash attack: no drop during the rush
     this.integrate();
 
     // state selection
@@ -415,5 +417,20 @@ export class MovementController {
     p.dashFrames = 0;
     p.setMove(p.grounded ? 'idle' : 'fall');
     this.stepNormal(input);
+  }
+
+  /**
+   * A dash attack takes over from the dash (called by the combat layer on the tick X starts it):
+   * the dash state ends now and the attack's rush (`forceVelX`) owns the speed. No dash jump
+   * momentum is kept, so normal control returns as soon as the attack ends (no inertia).
+   */
+  endDashForAttack(): void {
+    const p = this.p;
+    if (p.move !== 'dash' && p.move !== 'airDash') return;
+    p.dashJump = false;
+    p.airDashFromDashJump = false;
+    p.dashFrames = 0;
+    if (!p.grounded) p.vel.y = 0;
+    p.setMove(p.grounded ? 'idle' : 'fall');
   }
 }

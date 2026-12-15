@@ -60,6 +60,12 @@ export interface AttackData {
   rehit?: number;
   /** Hits every target in the hitbox (whip / spear pierce); otherwise also true: listed for clarity. */
   pierce?: boolean;
+  /**
+   * Dash attack: hits the FIRST enemy only (no pierce), and the forward rush
+   * stops on that hit. In the air the rush holds the height (no gravity drop).
+   */
+  stopOnHit?: boolean;
+  hover?: boolean;
 }
 
 const A = (a: Omit<AttackData, 'cancelFrom'> & { cancelFrom?: number }): AttackData =>
@@ -87,11 +93,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: -14, y: -44, w: 58, h: 64 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
     speedMul: 1, cancelFrom: 6, arc: { r: 36, from: -150, to: 100, width: 5 },
   }),
-  swordDash: A({
-    id: 'swordDash', weapon: 'sword', kind: 'dash', clip: 'dashSlash', startup: 2, active: 8, recovery: 10, damage: 15,
-    hitboxes: [{ x: 0, y: -20, w: 56, h: 30 }], knockback: { x: 260, y: -80 }, hitstun: 26, hitstop: 5, shake: 2,
-    speedMul: 1, cancelFrom: 6, arc: { r: 44, from: -25, to: 25, width: 9 },
-  }),
   swordCharge: A({
     id: 'swordCharge', weapon: 'sword', kind: 'charge', clip: 'chargeSlash', startup: 6, active: 7, recovery: 18, damage: 40,
     hitboxes: [{ x: -6, y: -56, w: 86, h: 76 }], knockback: { x: 320, y: -240 }, hitstun: 45, hitstop: 8, shake: 4,
@@ -112,11 +113,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     id: 'whipAir', weapon: 'whip', kind: 'air', clip: 'whipAir', startup: 4, active: 7, recovery: 8, damage: 8,
     hitboxes: [{ x: 6, y: -30, w: 92, h: 52 }], knockback: { x: 60, y: -100 }, hitstun: 22, hitstop: 3, shake: 1,
     speedMul: 1, cancelFrom: 8, pierce: true, arc: { r: 90, from: -60, to: 50, width: 2 },
-  }),
-  whipDash: A({
-    id: 'whipDash', weapon: 'whip', kind: 'dash', clip: 'whip', startup: 3, active: 7, recovery: 10, damage: 10,
-    hitboxes: [{ x: 6, y: -24, w: 120, h: 24 }], knockback: { x: 160, y: -60 }, hitstun: 24, hitstop: 4, shake: 1.5,
-    speedMul: 1, cancelFrom: 7, pierce: true, arc: { r: 116, from: -15, to: 10, width: 2 },
   }),
   whipCharge: A({
     id: 'whipCharge', weapon: 'whip', kind: 'charge', clip: 'whipSpin', startup: 6, active: 24, recovery: 12, damage: 9,
@@ -139,11 +135,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: 4, y: -8, w: 70, h: 26 }], knockback: { x: 160, y: 60 }, hitstun: 22, hitstop: 4, shake: 1.5,
     speedMul: 1, cancelFrom: 8, pierce: true,
   }),
-  spearDash: A({
-    id: 'spearDash', weapon: 'spear', kind: 'dash', clip: 'spear', startup: 3, active: 10, recovery: 10, damage: 16,
-    hitboxes: [{ x: 0, y: -16, w: 64, h: 16 }], knockback: { x: 260, y: -60 }, hitstun: 26, hitstop: 5, shake: 2,
-    speedMul: 1, cancelFrom: 10, lunge: 520, pierce: true,
-  }),
   spearCharge: A({
     id: 'spearCharge', weapon: 'spear', kind: 'charge', clip: 'spearCharge', startup: 5, active: 16, recovery: 14, damage: 30,
     hitboxes: [{ x: -4, y: -20, w: 76, h: 26 }], knockback: { x: 320, y: -100 }, hitstun: 40, hitstop: 6, shake: 3.5,
@@ -160,11 +151,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [], knockback: { x: 50, y: -20 }, hitstun: 12, hitstop: 1, shake: 0.4,
     speedMul: 1, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 7, life: 0.7, radius: 3 },
   }),
-  needleDash: A({
-    id: 'needleDash', weapon: 'needle', kind: 'dash', clip: 'needle', startup: 2, active: 1, recovery: 8, damage: 0,
-    hitboxes: [], knockback: { x: 60, y: -20 }, hitstun: 12, hitstop: 1, shake: 0.4,
-    speedMul: 1, cancelFrom: 4, projectile: { kind: 'needle', speed: 720, damage: 7, life: 0.7, radius: 3, count: 2, spread: 8 },
-  }),
   needleCharge: A({
     id: 'needleCharge', weapon: 'needle', kind: 'charge', clip: 'needleBurst', startup: 5, active: 1, recovery: 14, damage: 0,
     hitboxes: [], knockback: { x: 80, y: -40 }, hitstun: 16, hitstop: 2, shake: 1.5,
@@ -180,11 +166,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     id: 'bindAir', weapon: 'bind', kind: 'air', clip: 'bindAir', startup: 4, active: 1, recovery: 12, damage: 0,
     hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 3, shake: 0.5,
     speedMul: 1, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 0.45, radius: 5 },
-  }),
-  bindDash: A({
-    id: 'bindDash', weapon: 'bind', kind: 'dash', clip: 'bind', startup: 3, active: 1, recovery: 12, damage: 0,
-    hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 3, shake: 0.5,
-    speedMul: 1, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 620, damage: 0, life: 0.45, radius: 5 },
   }),
   bindCharge: A({
     id: 'bindCharge', weapon: 'bind', kind: 'charge', clip: 'bindCharge', startup: 8, active: 4, recovery: 16, damage: 0,
@@ -208,13 +189,88 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
   projectile: a.projectile ? { ...a.projectile, radius: sz(a.projectile.radius) } : undefined,
 }]));
 
-export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; dash: string; charge: string }> = {
-  sword: { ground: 'sword1', air: 'swordAir', dash: 'swordDash', charge: 'swordCharge' },
-  whip: { ground: 'whip1', air: 'whipAir', dash: 'whipDash', charge: 'whipCharge' },
-  spear: { ground: 'spear1', air: 'spearAir', dash: 'spearDash', charge: 'spearCharge' },
-  needle: { ground: 'needle1', air: 'needleAir', dash: 'needleDash', charge: 'needleCharge' },
-  bind: { ground: 'bind1', air: 'bindAir', dash: 'bindDash', charge: 'bindCharge' },
+export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string }> = {
+  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge' },
+  whip: { ground: 'whip1', air: 'whipAir', charge: 'whipCharge' },
+  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge' },
+  needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge' },
+  bind: { ground: 'bind1', air: 'bindAir', charge: 'bindCharge' },
 };
+
+/** The settings a dash attack is built from (all in Tuning.ts). */
+export interface DashAttackTuning {
+  dashAttackDamageMul: number;
+  dashAttackRangeMul: number;
+  dashAttackStartup: number;
+  dashAttackDuration: number;
+  dashAttackRecovery: number;
+}
+
+/**
+ * Weapon character of the dash attack. Shapes, damage and reach come from the
+ * weapon's BASIC attack (WEAPON_MOVES.ground) scaled by the tuning; these are
+ * only the per-weapon look and feel.
+ * - sword: a wide forward slash (the arc sweeps the whole front).
+ * - whip: a long low lash.  - spear: a straight thrust.
+ * - needle: two needles at once.  - bind: the binding thread.
+ */
+const DASH_STYLE: Record<WeaponId, {
+  clip: string; knockback: { x: number; y: number }; arc?: { from: number; to: number };
+  count?: number; spread?: number;
+}> = {
+  sword: { clip: 'dashAtkSword', knockback: { x: 260, y: -80 }, arc: { from: -95, to: 70 } },
+  whip: { clip: 'dashAtkWhip', knockback: { x: 160, y: -60 }, arc: { from: -20, to: 12 } },
+  spear: { clip: 'dashAtkSpear', knockback: { x: 260, y: -60 } },
+  needle: { clip: 'dashAtkNeedle', knockback: { x: 60, y: -20 }, count: 2, spread: 8 },
+  bind: { clip: 'dashAtkBind', knockback: { x: 0, y: 0 } },
+};
+
+const frameCount = (sec: number): number => (sec <= 0 ? 0 : Math.max(1, Math.round(sec * 60)));
+
+/**
+ * Dash attack ("대시 어택 추가"): X during a ground or air dash.
+ * damage = basic attack x dashAttackDamageMul, range = basic attack x dashAttackRangeMul,
+ * active = dashAttackDuration, recovery = dashAttackRecovery. It rushes forward at
+ * `lunge` (the dash speed) during startup + active, hits only the first enemy
+ * (no pierce, no repeated hit) and gives no invulnerability. It cannot be cancelled.
+ */
+export function buildDashAttack(weapon: WeaponId, t: DashAttackTuning, lunge: number, air: boolean): AttackData {
+  const base = ATTACKS[WEAPON_MOVES[weapon].ground];
+  const st = DASH_STYLE[weapon];
+  const k = t.dashAttackRangeMul, dm = t.dashAttackDamageMul;
+  const startup = frameCount(t.dashAttackStartup), active = frameCount(t.dashAttackDuration), recovery = frameCount(t.dashAttackRecovery);
+  const total = startup + active + recovery;
+  return {
+    id: `${weapon}DashAttack`, weapon, kind: 'dash', clip: st.clip,
+    startup, active, recovery,
+    damage: base.damage * dm,
+    hitboxes: base.hitboxes.map((b) => ({ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k })),
+    knockback: st.knockback,
+    hitstun: base.hitstun + 4,
+    hitstop: base.hitstop + 2,
+    shake: base.shake + 0.8,
+    cancelFrom: total, // no cancel: the attack always completes (also after C is released)
+    speedMul: 0, // the recovery stands still on the ground (no slide)
+    mpCost: base.mpCost,
+    lunge,
+    hover: air,
+    stopOnHit: true,
+    pierce: false,
+    arc: base.arc || st.arc ? {
+      r: (base.arc?.r ?? sz(40)) * k,
+      from: st.arc?.from ?? base.arc!.from,
+      to: st.arc?.to ?? base.arc!.to,
+      width: (base.arc?.width ?? sz(5)) * (weapon === 'sword' ? 1.6 : 1),
+    } : undefined,
+    projectile: base.projectile ? {
+      ...base.projectile,
+      damage: base.projectile.damage * dm,
+      radius: base.projectile.radius * k,
+      life: base.projectile.life * k, // reach = speed x life
+      count: st.count, spread: st.spread,
+    } : undefined,
+  };
+}
 
 /** The wire spin slash (spec 11.5): same for every weapon; damage comes from the tuning. */
 export function wireSpinAttack(damage: number): AttackData {

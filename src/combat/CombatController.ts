@@ -2,7 +2,7 @@ import type { InputState } from '../core/Actions';
 import type { GameWorld } from '../core/GameWorld';
 import type { AABB } from '../physics/Collision';
 import { frames } from '../config/Tuning';
-import { ATTACKS, WEAPONS, WEAPON_MOVES, totalFrames, type AttackData, type WeaponId } from './AttackData';
+import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, totalFrames, type AttackData, type WeaponId } from './AttackData';
 import { Hitbox } from './Hitbox';
 import { isCeilingMove, isWallMove } from '../player/PlayerState';
 
@@ -12,7 +12,8 @@ const WIRE_MOVES = new Set(['wireFire', 'wire', 'wireSpin']);
 
 /**
  * Combat layer (spec 12-13). Runs alongside the movement layer:
- * - X press: immediate basic attack of the equipped weapon (ground / air / dash / combo).
+ * - X press: immediate basic attack of the equipped weapon (ground / air / combo), or the
+ *   dash attack during a ground / air dash (once per dash; a dash jump uses the air attack).
  * - X held: charge builds (independently of attacks and movement). Releasing
  *   after `chargeTime` fires the weapon's charge attack; an early release does nothing.
  * - A / S: previous / next weapon, any time; resets the charge (temporary rule).
@@ -46,6 +47,8 @@ export class CombatController {
   /** Frames left of the weapon-switch hand flick (visual only). */
   switchFrames = 0;
   private lastRehitSlot = -1;
+  /** Dash attack: the rush stopped on its first hit (no pierce). */
+  private rushStopped = false;
 
   constructor(private world: GameWorld) {}
 
@@ -160,7 +163,7 @@ export class CombatController {
 
     const atk = this.state === 'attack' ? this.attack : null;
     p.speedMul = atk && p.grounded ? atk.speedMul : 1;
-    p.actionLock = !!atk && (atk.kind === 'ground' || atk.kind === 'charge') && this.frame < atk.cancelFrom;
+    p.actionLock = !!atk && (atk.kind === 'ground' || atk.kind === 'charge' || atk.kind === 'dash') && this.frame < atk.cancelFrom;
     w.thread.handsBusy = !!atk;
   }
 
@@ -180,8 +183,9 @@ export class CombatController {
     const p = this.world.player;
     const moves = WEAPON_MOVES[this.weapon];
     const a = this.state === 'attack' ? this.attack : null;
+    // dash attack: X during a ground or air dash, once per dash (a dash jump is jump/fall: air attack)
+    if ((p.move === 'dash' || p.move === 'airDash') && !p.dashAttackUsed) return this.dashAttack();
     if (!p.grounded || p.move === 'wire') return ATTACKS[moves.air];
-    if (p.move === 'dash') return ATTACKS[moves.dash];
     if (a && a.next && a.weapon === this.weapon) {
       const end = a.startup + a.active;
       if (this.frame >= end && this.frame <= end + (a.comboWindow ?? 0)) return ATTACKS[a.next];
@@ -190,12 +194,32 @@ export class CombatController {
     return ATTACKS[moves.ground];
   }
 
+  /** The dash attack of the equipped weapon; the rush runs at the speed of the dash it came from. */
+  dashAttack(): AttackData {
+    const w = this.world, p = w.player, t = w.tuning;
+    const air = p.move === 'airDash' || !p.grounded;
+    return buildDashAttack(this.weapon, t, air ? t.airDashSpeed : t.dashSpeed, air);
+  }
+
   private start(a: AttackData): void {
     const w = this.world, p = w.player;
     this.attack = a;
     this.state = 'attack';
     this.frame = 0;
     this.lastRehitSlot = -1;
+    this.rushStopped = false;
+    if (a.kind === 'dash') {
+      // the dash ends here and the attack's rush takes over; it plays to the end even if C is released
+      this.dir = p.dashDir;
+      p.facing = this.dir;
+      p.dashAttackUsed = true;
+      this.attackBuffer = 0;
+      w.movement.endDashForAttack();
+      this.attacksStarted++;
+      this.hitbox.reset();
+      this.applyRush(a);
+      return;
+    }
     this.attacksStarted++;
     this.hitbox.reset();
     // orientation: away from the wall when clinging to one, otherwise facing
@@ -228,11 +252,8 @@ export class CombatController {
     const total = totalFrames(a);
     const activeStart = a.startup, activeEnd = a.startup + a.active;
 
-    if (a.lunge && this.frame < activeEnd) {
-      p.forceVelX = this.dir * a.lunge; // applied by the movement layer next tick
-      p.vel.x = p.forceVelX;
-      if (!p.grounded) p.vel.y = Math.min(p.vel.y, 30);
-    } else p.forceVelX = null;
+    if (a.lunge && this.frame < activeEnd && !this.rushStopped) this.applyRush(a);
+    else p.forceVelX = null;
     if (prev < activeStart && this.frame >= activeStart) {
       if (a.projectile) {
         const d = this.shotDir();
@@ -255,14 +276,36 @@ export class CombatController {
         if (slot !== this.lastRehitSlot) { this.lastRehitSlot = slot; this.hitbox.reset(); }
       }
       this.hitbox.rects = this.hitRects();
-      for (const h of this.hitbox.collect(w.hurtboxes())) {
+      if (a.stopOnHit && this.rushStopped) this.hitbox.rects = []; // no pierce: one enemy only
+      let hits = this.hitbox.collect(w.hurtboxes());
+      if (a.stopOnHit && hits.length > 1) {
+        // the nearest enemy in front takes the hit; the ones behind it are not reached
+        const dist = (id: number) => { const e = w.enemies.find((en) => en.id === id); return e ? Math.abs(e.cx - p.cx) : Infinity; };
+        hits = [hits.reduce((b, h) => (dist(h.id) < dist(b.id) ? h : b))];
+      }
+      for (const h of hits) {
         const e = w.enemies.find((en) => en.id === h.id);
         if (e) { w.combatSys.hitEnemy(e, a, a.omni ? (Math.sign(e.cx - p.cx) || this.dir) : this.dir); this.hitsLanded++; }
+        if (a.stopOnHit) {
+          this.rushStopped = true;
+          p.forceVelX = null;
+          p.vel.x = 0;
+          this.hitbox.rects = [];
+        }
       }
     } else {
       this.hitbox.rects = [];
     }
     if (this.frame >= total) this.endAttack();
+  }
+
+  /** Forward rush of a lunge / dash attack: applied by the movement layer next tick (terrain via moveX). */
+  private applyRush(a: AttackData): void {
+    const p = this.world.player;
+    p.forceVelX = this.dir * a.lunge!;
+    p.vel.x = p.forceVelX;
+    p.rushHover = !!a.hover && !p.grounded;
+    if (!p.grounded) p.vel.y = a.hover ? 0 : Math.min(p.vel.y, 30);
   }
 
   /** World-space hitbox rectangles of the current attack. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, WEAPONS, WEAPON_MOVES, totalFrames } from '../src/combat/AttackData';
+import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, totalFrames } from '../src/combat/AttackData';
+import { DEFAULT_TUNING } from '../src/config/Tuning';
 import { makeWorld, run, settle, step, until } from './helpers';
 import type { GameWorld } from '../src/core/GameWorld';
 
@@ -70,9 +71,9 @@ describe('weapons A/S', () => {
     for (const id of WEAPONS) {
       const m = WEAPON_MOVES[id];
       expect(m.ground.length).toBeGreaterThan(0);
-      for (const k of [m.ground, m.air, m.dash, m.charge]) {
-        const a = ATTACKS[k];
-        expect(a, k).toBeDefined();
+      const dash = buildDashAttack(id, DEFAULT_TUNING, 620, false);
+      for (const a of [ATTACKS[m.ground], ATTACKS[m.air], dash, ATTACKS[m.charge]]) {
+        expect(a).toBeDefined();
         expect(a.cancelFrom).toBeGreaterThan(0);
         expect(a.cancelFrom).toBeLessThanOrEqual(totalFrames(a));
       }
@@ -242,5 +243,177 @@ describe('MP', () => {
     xHold(w, 60);
     run(w, 5);
     expect(w.combat.attack?.kind).toBe('charge');
+  });
+});
+
+describe('dash attack (X during a ground / air dash)', () => {
+  /** Start a ground dash to the right and hold C for n frames. */
+  const groundDash = (w: GameWorld, n = 3) => {
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, n, ['right', 'dash']);
+    expect(w.player.move).toBe('dash');
+  };
+  /** Jump, then air dash to the right (C held). */
+  const airDash = (w: GameWorld) => {
+    run(w, 1, ['jump'], ['jump']);
+    run(w, 8, ['jump']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 2, ['right', 'dash']);
+    expect(w.player.move).toBe('airDash');
+  };
+  const total = (w: GameWorld) => totalFrames(w.combat.attack!);
+
+  it('settings live in the tuning: 150% damage, 130% range, 0.2s active, 0.08s delay', () => {
+    const t = DEFAULT_TUNING;
+    expect([t.dashAttackDamageMul, t.dashAttackRangeMul, t.dashAttackDuration, t.dashAttackRecovery]).toEqual([1.5, 1.3, 0.2, 0.08]);
+    for (const id of WEAPONS) {
+      const base = ATTACKS[WEAPON_MOVES[id].ground];
+      const d = buildDashAttack(id, t, 620, false);
+      expect(d.kind).toBe('dash');
+      expect(d.active).toBe(12);
+      expect(d.recovery).toBe(5);
+      expect(d.damage).toBeCloseTo(base.damage * 1.5);
+      expect(d.pierce).toBe(false);
+      expect(d.hitboxes.length).toBe(base.hitboxes.length);
+      d.hitboxes.forEach((b, i) => {
+        expect(b.w).toBeCloseTo(base.hitboxes[i].w * 1.3);
+        expect(b.h).toBeCloseTo(base.hitboxes[i].h * 1.3);
+      });
+      if (base.projectile) {
+        expect(d.projectile!.damage).toBeCloseTo(base.projectile.damage * 1.5);
+        expect(d.projectile!.radius).toBeCloseTo(base.projectile.radius * 1.3);
+        expect(d.projectile!.speed * d.projectile!.life).toBeCloseTo(base.projectile.speed * base.projectile.life * 1.3);
+      }
+    }
+    // the sword's is a wide forward slash
+    const sw = buildDashAttack('sword', t, 620, false);
+    expect(sw.arc!.to - sw.arc!.from).toBeGreaterThanOrEqual(150);
+    // changing the setting changes the attack
+    const longer = buildDashAttack('sword', { ...t, dashAttackDuration: 0.4, dashAttackDamageMul: 2 }, 620, false);
+    expect(longer.active).toBe(24);
+    expect(longer.damage).toBe(20);
+  });
+
+  it('ground: X during a dash starts the dash attack, rushes forward, then stops with no slide', () => {
+    const w = makeWorld();
+    groundDash(w);
+    const started = w.combat.attacksStarted;
+    step(w, ['right', 'dash'], ['attack']);
+    expect(w.combat.attack?.kind).toBe('dash');
+    expect(w.combat.attacksStarted).toBe(started + 1); // no normal attack on top of it
+    expect(w.player.move).not.toBe('dash'); // the dash state ended; the attack's rush owns the speed
+    expect(w.player.dashAttackUsed).toBe(true);
+    expect(w.leavesAfterImages()).toBe(true);
+    // rush at dash speed during startup + active, C released (the attack still completes)
+    const a = w.combat.attack!;
+    let x = w.player.box.x;
+    run(w, 2, []);
+    expect(w.player.box.x - x).toBeCloseTo(2 * w.tuning.dashSpeed / 60, 0);
+    expect(w.combat.attack?.kind).toBe('dash');
+    expect(w.player.invulnerable).toBe(false); // no invulnerability
+    while (w.combat.frame < a.startup + a.active) { expect(w.leavesAfterImages()).toBe(true); run(w, 1); }
+    // recovery and after: no rush, no slide
+    x = w.player.box.x;
+    run(w, a.recovery + 2);
+    expect(w.combat.state).toBe('none');
+    expect(Math.abs(w.player.box.x - x)).toBeLessThanOrEqual(w.tuning.dashSpeed / 60 + 0.01); // at most the tick it ended
+    x = w.player.box.x;
+    run(w, 3);
+    expect(w.player.box.x).toBe(x);
+    expect(w.player.move).toBe('idle');
+    // after the attack, normal run speed at once
+    run(w, 1, ['right']);
+    expect(w.player.vel.x).toBe(w.tuning.runSpeed);
+  });
+
+  it('air: X during an air dash starts the dash attack, holds the height, then falls normally', () => {
+    const w = makeWorld();
+    airDash(w);
+    step(w, ['right', 'dash'], ['attack']);
+    expect(w.combat.attack?.kind).toBe('dash');
+    expect(w.combat.attack?.lunge).toBe(w.tuning.airDashSpeed);
+    expect(w.player.move).not.toBe('airDash');
+    const a = w.combat.attack!;
+    const y0 = w.player.box.y;
+    let x = w.player.box.x;
+    while (w.combat.frame < a.startup + a.active) run(w, 1);
+    expect(w.player.box.x - x).toBeGreaterThan(w.tuning.airDashSpeed * 0.15);
+    expect(Math.abs(w.player.box.y - y0)).toBeLessThan(6); // the rush keeps the height
+    run(w, a.recovery + 1);
+    expect(w.combat.state).toBe('none');
+    // normal air control: no arrow, no horizontal speed (no dash momentum kept)
+    x = w.player.box.x;
+    run(w, 2);
+    expect(w.player.box.x).toBe(x);
+    expect(w.player.dashJump).toBe(false);
+    until(w, () => w.player.grounded, 200);
+    expect(w.player.grounded).toBe(true);
+  });
+
+  it('one dash attack per dash; a new press of C allows a new one', () => {
+    const w = makeWorld();
+    groundDash(w);
+    step(w, ['right', 'dash'], ['attack']);
+    const n = w.combat.attacksStarted;
+    // X again during the dash attack: nothing new while it runs, C held does not restart a dash
+    step(w, ['right', 'dash'], ['attack']);
+    run(w, total(w) + 2, ['right', 'dash']);
+    expect(w.player.move).not.toBe('dash');
+    expect(w.combat.attacksStarted).toBeLessThanOrEqual(n + 1);
+    expect(w.combat.attack?.kind ?? 'none').not.toBe('dash');
+    run(w, 10);
+    // new dash: new dash attack
+    groundDash(w);
+    expect(w.player.dashAttackUsed).toBe(false);
+    step(w, ['right', 'dash'], ['attack']);
+    expect(w.combat.attack?.kind).toBe('dash');
+  });
+
+  it('X during a dash jump is the normal air attack', () => {
+    const w = makeWorld();
+    groundDash(w);
+    step(w, ['right', 'dash', 'jump'], ['jump']);
+    run(w, 4, ['right', 'jump']);
+    expect(w.player.dashJump).toBe(true);
+    step(w, ['right', 'jump'], ['attack']);
+    expect(w.combat.attack?.kind).toBe('air');
+  });
+
+  it('150% damage, one hit per enemy, no pierce: the rush stops at the first enemy', () => {
+    const w = makeWorld([], [{ kind: 'dummy', x: 290, y: 400 }, { kind: 'dummy', x: 315, y: 400 }]);
+    w.flags.aiStop = true;
+    settle(w, 2);
+    const [e1, e2] = w.enemies;
+    const hp1 = e1.hp, hp2 = e2.hp;
+    groundDash(w, 1);
+    step(w, ['right', 'dash'], ['attack']);
+    run(w, total(w) + 2);
+    expect(hp1 - e1.hp).toBe(15); // sword basic 10 x 1.5
+    expect(e2.hp).toBe(hp2); // the enemy behind is not reached
+    expect(w.combat.hitsLanded).toBe(1);
+  });
+
+  it('terrain still blocks the rush', () => {
+    const w = makeWorld([{ x: 260, y: 300, w: 40, h: 100 }]);
+    settle(w, 2);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    step(w, ['right', 'dash'], ['attack']);
+    expect(w.combat.attack?.kind).toBe('dash');
+    run(w, total(w) + 2);
+    expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(260 + 0.01);
+  });
+
+  it('every weapon has a dash attack; needle fires two needles', () => {
+    for (const id of WEAPONS) {
+      const w = makeWorld();
+      selectWeapon(w, id);
+      groundDash(w);
+      const before = w.combatSys.projectiles.length;
+      step(w, ['right', 'dash'], ['attack']);
+      expect(w.combat.attack?.kind, id).toBe('dash');
+      run(w, 3);
+      if (id === 'needle') expect(w.combatSys.projectiles.length - before).toBe(2);
+      if (id === 'bind') expect(w.combatSys.projectiles.length - before).toBe(1);
+    }
   });
 });

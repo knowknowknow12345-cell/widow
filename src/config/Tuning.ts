@@ -78,6 +78,17 @@ export const DEFAULT_TUNING = {
   invulnTime: 1,
   bindDuration: 2.5,
   heavyHurtDamage: 20,
+  // --- Dash attack (X during a ground / air dash; "대시 어택 추가") ---
+  /** Damage multiplier over the weapon's basic (first ground) attack. */
+  dashAttackDamageMul: 1.5,
+  /** Hit range multiplier over the basic attack (hitboxes, slash arc, projectile radius / reach). */
+  dashAttackRangeMul: 1.3,
+  /** Switch from the dash pose to the hit (s): the hit starts after this. */
+  dashAttackStartup: 0.033,
+  /** Active (hitting + forward rush) time (s). */
+  dashAttackDuration: 0.2,
+  /** Delay after the attack before control returns (s). */
+  dashAttackRecovery: 0.08,
   // --- Camera ---
   cameraLookAhead: 72,
   cameraSmoothing: 10,
@@ -158,6 +169,11 @@ export const TUNING_META: TuningMeta[] = [
   m('invulnTime', '피격 무적(s)', 'Combat', 0, 3, 0.05),
   m('heavyHurtDamage', '강한 피격 연출 기준 피해', 'Combat', 1, 100, 1),
   m('mpEnabled', '마력 제한 사용', 'Combat', 0, 1, 1, true),
+  m('dashAttackDamageMul', '대시 어택 피해 배율(기본 공격 대비)', 'Combat', 0, 5, 0.05),
+  m('dashAttackRangeMul', '대시 어택 범위 배율(기본 공격 대비)', 'Combat', 0.5, 3, 0.05),
+  m('dashAttackStartup', '대시 어택 전환 시간(s)', 'Combat', 0, 0.2, 0.005),
+  m('dashAttackDuration', '대시 어택 지속 시간(s)', 'Combat', 0.03, 1, 0.01),
+  m('dashAttackRecovery', '대시 어택 후 딜레이(s)', 'Combat', 0, 0.5, 0.01),
   m('afterImageInterval', '잔상 생성 간격(s)', 'Effects', 0.01, 0.2, 0.005),
   m('afterImageLife', '잔상 지속 시간(s)', 'Effects', 0.05, 1, 0.01),
   m('afterImageMax', '최대 잔상 개수', 'Effects', 0, 20, 1),
