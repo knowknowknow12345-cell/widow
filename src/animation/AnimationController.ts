@@ -121,7 +121,8 @@ export class AnimationController {
       case 'fall':
         if (s.wireArriveFrames > 0) return { clip: 'wireArrive', rate: 1 };
         if (s.wallKickFrames < 8) return { clip: 'wallKick', rate: 1 };
-        if (s.dashJump) return { clip: 'dashJump', rate: 1 };
+        // a dash jump uses the normal jump / apex / fall clips (대시 입력 개선 요구사항 4); its speed
+        // and the afterimages are what set it apart. The old 'dashJump' clip stays in the data, unused.
         if (s.move === 'jump' && s.moveFrames < 4 && s.vy < -300) return { clip: 'jumpStart', rate: 1 };
         if (Math.abs(s.vy) < 160) return { clip: 'apex', rate: 1 };
         return { clip: s.vy < 0 ? 'jump' : 'fall', rate: 1 };

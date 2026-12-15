@@ -31,7 +31,9 @@ function dashJumpAcross(startTile: number, edgeTile: number, airDash: boolean) {
     if (!dashed && p.cx > T(edgeTile) - 140) { press.push('dash'); dashed = true; }
     else if (dashed && !jumped && p.cx > T(edgeTile) - 10) { press.push('jump'); jumped = true; }
     else if (jumped && airDash && !airDashed && !p.grounded && p.vel.y > -60) { press.push('dash'); airDashed = true; }
-    tick(w, ['right', ...(jumped ? ['jump' as const] : [])], press);
+    // C is held through the ground dash (up to the jump), released in the rise, held again for the air dash
+    const holdC = (dashed && !jumped) || press.includes('jump') || airDashed;
+    tick(w, ['right', ...(jumped ? ['jump' as const] : []), ...(holdC ? ['dash' as const] : [])], press);
     if (jumped && p.grounded && i > 5) break;
   }
   return { w, feet: w.player.feetY, x: w.player.cx };

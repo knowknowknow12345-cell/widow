@@ -216,6 +216,7 @@ export class MovementController {
     }
     if (p.airDashesLeft > 0 || this.flags.infiniteAirDash) {
       if (!this.flags.infiniteAirDash) p.airDashesLeft--;
+      p.airDashFromDashJump = p.dashJump;
       p.dashFrames = frames(t.airDashDuration);
       p.vel.y = 0;
       p.jumpCutArmed = false;
@@ -332,6 +333,11 @@ export class MovementController {
     }
   }
 
+  /**
+   * Ground dash (variable length): runs while C is held, ends the moment C is released or
+   * after dashDuration (the maximum). Holding C past the maximum does not dash again: a new
+   * dash needs a new press (dashBuffer is only set on the press).
+   */
   private stepGroundDash(input: InputState): void {
     const p = this.p;
     const ax = input.axisX();
@@ -343,9 +349,16 @@ export class MovementController {
       p.dashFrames = frames(this.t.dashDuration);
       p.moveFrames = 0;
     }
+    if (p.dashFrames <= 0 || !input.held('dash') || ax === -p.dashDir) {
+      // dash over (released / maximum / reversed): the dash speed is gone this very tick,
+      // normal control takes over — run with the arrows, stand still without (no slide)
+      this.endDash(input);
+      return;
+    }
     p.dashFrames--;
     p.vel.x = p.dashDir * this.t.dashSpeed * p.speedMul;
     if (p.jumpBuffer > 0 && !p.actionLock) {
+      // dash jump: keeps the dash-jump speed even if C is released afterwards
       this.doDashJump(p.dashDir);
       this.applyGravity();
       this.integrate();
@@ -358,18 +371,18 @@ export class MovementController {
       p.dashJump = true;
       p.coyote = frames(this.t.coyoteTime);
       p.setMove('fall');
-    } else if (p.dashFrames <= 0 || ax === -p.dashDir) {
-      // dash over (or reversed): normal control at once — run with the arrows, stop without
-      this.faceInput(ax);
-      p.vel.x = ax * this.t.runSpeed * p.speedMul;
-      p.setMove(ax !== 0 ? 'run' : 'idle');
     }
     if (p.moveFrames % 4 === 0) this.fx?.dust(p.cx, p.feetY, p.dashDir, 1);
   }
 
+  /** Air dash: same input as the ground dash (hold C, release ends it, airDashDuration is the maximum). */
   private stepAirDash(input: InputState): void {
     const p = this.p, t = this.t;
     if (this.tryWallJump(input)) { this.integrate(); return; }
+    if (p.dashFrames <= 0 || !input.held('dash')) {
+      this.endDash(input);
+      return;
+    }
     p.dashFrames--;
     p.vel.x = p.dashDir * t.airDashSpeed;
     p.vel.y = 0;
@@ -378,14 +391,29 @@ export class MovementController {
       this.surface.enterWall(p.dashDir);
       return;
     }
-    if (p.dashFrames <= 0 || p.grounded || p.wallDir === p.dashDir) {
-      // end: dash-jump speed while an arrow is held, immediate stop without input
-      p.dashJump = true;
+    if (p.grounded || p.wallDir === p.dashDir) {
+      // landed / hit a wall: normal speed from the next tick (a dash jump that was already
+      // running before the air dash resumes in the air), immediate stop without input
+      p.dashJump = !p.grounded && p.airDashFromDashJump;
+      p.dashFrames = 0;
       const ax = input.axisX();
       if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
-      p.vel.x = ax * Math.max(t.runSpeed, t.dashJumpSpeed);
-      if (!p.grounded) p.setMove('fall');
-      else p.setMove(ax !== 0 ? 'run' : 'idle');
+      p.vel.x = ax * (p.dashJump ? Math.max(t.runSpeed, t.dashJumpSpeed) : t.runSpeed * p.speedMul);
+      p.setMove(p.grounded ? (ax !== 0 ? 'run' : 'idle') : 'fall');
     }
+  }
+
+  /**
+   * End of a ground / air dash: the dash speed is dropped at once and this tick is already
+   * normal control (run speed with an arrow, zero without; gravity and falling as usual).
+   */
+  private endDash(input: InputState): void {
+    const p = this.p;
+    // the dash speed is gone; only a dash jump that was already running before an air dash
+    // continues (spec: a dash jump, once started, is kept even when C is released)
+    p.dashJump = p.move === 'airDash' && !p.grounded && p.airDashFromDashJump;
+    p.dashFrames = 0;
+    p.setMove(p.grounded ? 'idle' : 'fall');
+    this.stepNormal(input);
   }
 }

@@ -20,9 +20,10 @@ export const DEFAULT_TUNING = {
   sneakSpeed: 120,
   // --- Dash ---
   dashSpeed: 620,
-  /** Ground dash length: not specified in the spec, temporary. */
+  /** Ground dash MAXIMUM length (s): the dash lasts while C is held, up to this (the old fixed length). */
   dashDuration: 0.32,
   airDashSpeed: 650,
+  /** Air dash maximum length (s): same hold-C input as the ground dash. */
   airDashDuration: 0.18,
   airDashCount: 1,
   airDashResetOnWall: 1,
@@ -124,9 +125,9 @@ export const TUNING_META: TuningMeta[] = [
   m('coyoteTime', '코요테 타임(s)', 'Movement', 0, 0.3, 0.01),
   m('jumpBuffer', '점프 입력 버퍼(s)', 'Movement', 0, 0.3, 0.01),
   m('dashSpeed', '지상 대시 속도', 'Dash', 200, 1400, 10),
-  m('dashDuration', '지상 대시 시간(s)', 'Dash', 0.05, 1, 0.01),
+  m('dashDuration', '지상 대시 최대 시간(s)', 'Dash', 0.05, 1, 0.01),
   m('airDashSpeed', '공중 대시 속도', 'Dash', 200, 1400, 10),
-  m('airDashDuration', '공중 대시 시간(s)', 'Dash', 0.05, 0.6, 0.01),
+  m('airDashDuration', '공중 대시 최대 시간(s)', 'Dash', 0.05, 0.6, 0.01),
   m('airDashCount', '공중 대시 횟수', 'Dash', 0, 5, 1),
   m('airDashResetOnWall', '벽 접촉 시 공중 대시 회복', 'Dash', 0, 1, 1, true),
   m('airDashResetOnWire', '와이어 시 공중 대시 회복', 'Dash', 0, 1, 1, true),

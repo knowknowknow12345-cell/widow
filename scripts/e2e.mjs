@@ -101,23 +101,51 @@ try {
   check('Z jumps (height ≥ 100px)', s0.y - minY > 100, `h=${(s0.y - minY).toFixed(0)}`);
   await wait(800);
 
-  // C dash
+  // C dash (held: the dash lasts while C is down)
   await page.keyboard.down('ArrowRight');
-  await page.keyboard.press('KeyC');
+  await page.keyboard.down('KeyC');
   const dashSeen = await sawDuring(300, (w) => w.player.move === 'dash' && Math.abs(w.player.vel.x - 620) < 1);
+  await page.keyboard.up('KeyC');
   await page.keyboard.up('ArrowRight');
   check('C ground dash at 620 px/s', dashSeen);
   await wait(400);
 
-  // dash jump keeps speed
+  // variable dash: tap vs hold, release ends it at once, maximum = old fixed length, no repeat while held
+  const dashTrial = async (holdMs) => {
+    await goto('A');
+    await wait(250);
+    const x0 = (await st()).x;
+    await page.keyboard.down('KeyC');
+    await wait(holdMs);
+    const stillDashing = (await st()).move === 'dash';
+    await page.keyboard.up('KeyC');
+    const endedFast = await sawDuring(60, (w) => w.player.move !== 'dash');
+    const xEnd = (await st()).x;
+    await wait(300);
+    const x1 = (await st()).x;
+    return { dist: x1 - x0, slide: Math.abs(x1 - xEnd), stillDashing, endedFast };
+  };
+  const tap = await dashTrial(60), mid = await dashTrial(170), long = await dashTrial(900);
+  check('variable dash: a short press dashes less far than a longer one, the longest stops at the maximum',
+    tap.dist > 5 && mid.dist > tap.dist + 25 && long.dist > mid.dist + 15 && long.dist < 0.32 * 620 + 30,
+    JSON.stringify({ tap: tap.dist.toFixed(0), mid: mid.dist.toFixed(0), long: long.dist.toFixed(0) }));
+  check('variable dash: releasing C ends the dash within a few frames, no slide after it',
+    mid.stillDashing && mid.endedFast && tap.slide === 0 && mid.slide === 0 && long.slide === 0, JSON.stringify({ tap, mid }));
+  check('variable dash: holding C past the maximum does not dash again', !long.stillDashing, JSON.stringify(long));
+
+  // dash jump keeps speed, also after C is released
+  await goto('A');
+  await wait(250);
   await page.keyboard.down('ArrowRight');
-  await page.keyboard.press('KeyC');
+  await page.keyboard.down('KeyC');
   await wait(60);
   await page.keyboard.down('KeyZ');
+  await wait(30);
+  await page.keyboard.up('KeyC');
   const dj = await sawDuring(400, (w) => !w.player.grounded && w.player.dashJump && w.player.vel.x === w.tuning.dashJumpSpeed);
   await page.keyboard.up('KeyZ');
   await page.keyboard.up('ArrowRight');
-  check('C then Z = dash jump at dash-jump speed', dj);
+  check('C then Z = dash jump at dash-jump speed (kept after C is released)', dj);
   await wait(800);
 
   // mouse does nothing for gameplay

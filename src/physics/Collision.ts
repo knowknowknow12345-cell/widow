@@ -70,9 +70,16 @@ export class CollisionWorld {
     return out;
   }
 
-  /** True if the box overlaps a non one-way solid. */
+  /**
+   * True if the box overlaps a non one-way solid by more than EPS on both axes. The sweeps
+   * (moveX/moveY) treat an overlap below EPS as touching, so a box that brushes a corner by
+   * 1e-5 px (float rounding of x + vx·dt) is not "inside" the terrain here either.
+   */
   overlapsSolid(box: AABB): boolean {
-    for (const s of this.query(box)) if (!s.oneWay && overlaps(box, s)) return true;
+    for (const s of this.query(box)) {
+      if (s.oneWay) continue;
+      if (box.x < s.x + s.w - EPS && box.x + box.w > s.x + EPS && box.y < s.y + s.h - EPS && box.y + box.h > s.y + EPS) return true;
+    }
     return false;
   }
 

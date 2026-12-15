@@ -50,6 +50,8 @@ export class Player {
   /** C press kept for a few frames (spin / attack recovery may delay the dash). */
   dashBuffer = 0;
   dashFrames = 0;
+  /** the air dash started during a dash jump: the dash jump resumes when the air dash ends */
+  airDashFromDashJump = false;
   dashDir: -1 | 1 = 1;
   /** Airborne with dash momentum (dash jump / dash off a ledge / dash wall kick). */
   dashJump = false;
@@ -151,6 +153,7 @@ export class Player {
     this.jumpBuffer = 0;
     this.dashBuffer = 0;
     this.dashFrames = 0;
+    this.airDashFromDashJump = false;
     this.dashJump = false;
     this.wallJumpLock = 0;
     this.wallJumpArmed = true;

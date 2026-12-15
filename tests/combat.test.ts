@@ -39,9 +39,9 @@ describe('weapons A/S', () => {
     const v = w.player.vel.x;
     step(w, ['right'], ['nextWeapon']);
     expect(w.player.vel.x).toBeCloseTo(v, 3);
-    run(w, 1, ['right'], ['dash']);
-    run(w, 3, ['right']);
-    step(w, ['right'], ['prevWeapon']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 3, ['right', 'dash']);
+    step(w, ['right', 'dash'], ['prevWeapon']);
     expect(w.player.move).toBe('dash');
   });
 
@@ -135,9 +135,9 @@ describe('X attack and charge', () => {
     step(w, ['jump'], ['attack']);
     expect(w.combat.attack?.kind).toBe('air');
     const w2 = makeWorld();
-    run(w2, 1, ['right'], ['dash']);
-    run(w2, 3, ['right']);
-    step(w2, ['right'], ['attack']);
+    run(w2, 1, ['right', 'dash'], ['dash']);
+    run(w2, 3, ['right', 'dash']);
+    step(w2, ['right', 'dash'], ['attack']);
     expect(w2.combat.attack?.kind).toBe('dash');
   });
 
@@ -160,7 +160,7 @@ describe('X attack and charge', () => {
     const a = w.combat.attack!;
     until(w, () => w.combat.frame >= a.cancelFrom, 60);
     step(w, ['right'], ['dash']);
-    run(w, 1, ['right']);
+    run(w, 1, ['right', 'dash']);
     expect(w.player.move).toBe('dash');
   });
 });

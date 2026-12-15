@@ -72,17 +72,17 @@ describe('run / jump', () => {
 describe('dash / dash jump / air dash', () => {
   it('ground dash moves at 620 px/s', () => {
     const w = makeWorld();
-    run(w, 1, ['right'], ['dash']);
-    run(w, 3, ['right']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 3, ['right', 'dash']);
     expect(w.player.move).toBe('dash');
     expect(w.player.vel.x).toBeCloseTo(620, 0);
   });
 
   it('dash jump keeps its own high horizontal speed in the air (separate state)', () => {
     const w = makeWorld();
-    run(w, 1, ['right'], ['dash']);
-    run(w, 4, ['right']);
-    run(w, 1, ['right', 'jump'], ['jump']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 4, ['right', 'dash']);
+    run(w, 1, ['right', 'dash', 'jump'], ['jump']);
     expect(w.player.dashJump).toBe(true);
     let minVx = Infinity;
     for (let i = 0; i < 20; i++) { run(w, 1, ['right', 'jump']); if (!w.player.grounded) minVx = Math.min(minVx, w.player.vel.x); }
@@ -95,10 +95,10 @@ describe('dash / dash jump / air dash', () => {
     const dist = (dash: boolean) => {
       const w = makeWorld();
       const x0 = w.player.cx;
-      if (dash) { run(w, 1, ['right'], ['dash']); run(w, 3, ['right']); }
+      if (dash) { run(w, 1, ['right', 'dash'], ['dash']); run(w, 3, ['right', 'dash']); }
       else run(w, 10, ['right']);
       const xs = w.player.cx;
-      run(w, 1, ['right', 'jump'], ['jump']);
+      run(w, 1, dash ? ['right', 'dash', 'jump'] : ['right', 'jump'], ['jump']);
       let n = 0;
       while (!w.player.grounded && n < 200) { run(w, 1, ['right', 'jump']); n++; }
       void x0;
@@ -111,16 +111,16 @@ describe('dash / dash jump / air dash', () => {
     const w = makeWorld();
     run(w, 1, ['jump'], ['jump']);
     run(w, 8, ['jump']);
-    run(w, 1, ['right'], ['dash']);
-    run(w, 2, ['right']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 2, ['right', 'dash']);
     expect(w.player.move).toBe('airDash');
     expect(w.player.vel.x).toBeCloseTo(650, 0);
     expect(Math.abs(w.player.vel.y)).toBeLessThan(1);
-    run(w, 11, ['right']);
-    expect(w.player.move).not.toBe('airDash'); // 0.18s = 11 frames
+    run(w, 11, ['right', 'dash']);
+    expect(w.player.move).not.toBe('airDash'); // 0.18s = 11 frames (maximum, C still held)
     expect(w.player.airDashesLeft).toBe(0);
     run(w, 1, ['right'], ['dash']);
-    run(w, 1, ['right']);
+    run(w, 1, ['right', 'dash']);
     expect(w.player.move).not.toBe('airDash');
     let n = 0;
     while (!w.player.grounded && n++ < 200) run(w, 1);
@@ -134,18 +134,18 @@ describe('dash / dash jump / air dash', () => {
     run(w, 1, ['jump'], ['jump']);
     run(w, 4, ['jump']);
     for (let k = 0; k < 3; k++) {
-      run(w, 1, ['right'], ['dash']);
-      run(w, 2, ['right']);
+      run(w, 1, ['right', 'dash'], ['dash']);
+      run(w, 2, ['right', 'dash']);
       expect(w.player.move).toBe('airDash');
-      run(w, 11, ['right']);
+      run(w, 11, ['right', 'dash']);
     }
   });
 
   it('dashing into a thin wall never tunnels', () => {
     const w = makeWorld([{ x: 300, y: 300, w: 4, h: 100 }]);
     w.tuning.dashSpeed = 5000;
-    run(w, 1, ['right'], ['dash']);
-    run(w, 20, ['right']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 20, ['right', 'dash']);
     expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(300 + 1e-6);
     expect(playerInsideTerrain(w)).toBe(false);
   });
@@ -229,9 +229,9 @@ describe('afterimages', () => {
     expect(w.tuning.afterImageInterval).toBeCloseTo(0.035);
     expect(w.tuning.afterImageLife).toBeCloseTo(0.2);
     expect(w.tuning.afterImageMax).toBe(8);
-    run(w, 1, ['right'], ['dash']);
+    run(w, 1, ['right', 'dash'], ['dash']);
     let maxCount = 0;
-    for (let i = 0; i < 18; i++) { run(w, 1, ['right']); maxCount = Math.max(maxCount, w.fx.afterImages.length); }
+    for (let i = 0; i < 18; i++) { run(w, 1, ['right', 'dash']); maxCount = Math.max(maxCount, w.fx.afterImages.length); }
     expect(maxCount).toBeGreaterThanOrEqual(4);
     expect(maxCount).toBeLessThanOrEqual(8);
     for (const a of w.fx.afterImages) expect(a.maxLife).toBeCloseTo(0.2);
@@ -317,36 +317,36 @@ describe('instant control (no sliding)', () => {
 
   it('ground dash end: stops dead without input, runs at run speed with input', () => {
     const w = makeWorld();
-    run(w, 1, [], ['dash']);
+    run(w, 1, ['dash'], ['dash']);
     let n = 0;
-    while (w.player.move === 'dash' && n++ < 60) run(w, 1);
+    while (w.player.move === 'dash' && n++ < 60) run(w, 1, ['dash']); // C held: ends at the maximum
     expect(w.player.vel.x).toBe(0);
     expect(w.player.move).toBe('idle');
     const x = w.player.cx;
     run(w, 5);
     expect(w.player.cx).toBe(x);
     const w2 = makeWorld();
-    run(w2, 1, ['right'], ['dash']);
+    run(w2, 1, ['right', 'dash'], ['dash']);
     n = 0;
-    while (w2.player.move === 'dash' && n++ < 60) run(w2, 1, ['right']);
+    while (w2.player.move === 'dash' && n++ < 60) run(w2, 1, ['right', 'dash']);
     expect(w2.player.vel.x).toBe(R);
   });
 
   it('opposite arrow during a ground dash turns around immediately', () => {
     const w = makeWorld();
-    run(w, 1, ['right'], ['dash']);
-    run(w, 3, ['right']);
-    run(w, 1, ['left']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 3, ['right', 'dash']);
+    run(w, 1, ['left', 'dash']);
     expect(w.player.vel.x).toBe(-R);
     expect(w.player.move).toBe('run');
   });
 
   it('dash jump keeps its speed; release stops; re-press and reversal keep it until landing', () => {
     const w = makeWorld();
-    run(w, 1, ['right'], ['dash']);
-    run(w, 3, ['right']);
-    run(w, 1, ['right', 'jump'], ['jump']);
-    run(w, 3, ['right', 'jump']);
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 3, ['right', 'dash']);
+    run(w, 1, ['right', 'dash', 'jump'], ['jump']);
+    run(w, 3, ['right', 'jump']); // C released: the dash jump keeps its speed
     const DJ = w.tuning.dashJumpSpeed;
     expect(w.player.vel.x).toBe(DJ);
     run(w, 1, ['jump']);
@@ -398,5 +398,119 @@ describe('instant control (no sliding)', () => {
     expect(w.player.vel.x).toBe(0);
     step(w, ['left', 'attack']);
     expect(w.player.vel.x).toBe(-R);
+  });
+});
+
+describe('variable dash (hold C: 록맨 제로 style)', () => {
+  const groundDashFrames = (w: ReturnType<typeof makeWorld>) => Math.round(w.tuning.dashDuration * 60);
+  /** press C on frame 0, hold it `hold` frames in total, then release; returns frames in 'dash' and distance */
+  const dashFor = (hold: number, arrows: ('right' | 'left')[] = ['right']) => {
+    const w = makeWorld();
+    const x0 = w.player.cx;
+    let dashTicks = 0;
+    for (let i = 0; i < 60; i++) {
+      const held = [...arrows, ...(i < hold ? ['dash' as const] : [])];
+      step(w, held, i === 0 ? ['dash'] : [], i === hold ? ['dash'] : []);
+      if (w.player.move === 'dash' && w.player.vel.x === w.tuning.dashSpeed) dashTicks++; // ticks moving at dash speed
+    }
+    return { w, dashTicks, dist: w.player.cx - x0 };
+  };
+
+  it('short and long presses give different dash lengths', () => {
+    const tap = dashFor(4), mid = dashFor(10), full = dashFor(60);
+    expect(tap.dashTicks).toBeLessThan(mid.dashTicks);
+    expect(mid.dashTicks).toBeLessThan(full.dashTicks);
+    // same arrow held for the whole 60 frames: a longer dash covers more ground
+    expect(mid.dist).toBeGreaterThan(tap.dist + 20);
+    expect(full.dist).toBeGreaterThan(mid.dist + 20);
+  });
+
+  it('releasing C ends the dash on that very tick: dash speed gone, run speed with an arrow, stop without', () => {
+    const w = makeWorld();
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 5, ['right', 'dash']);
+    expect(w.player.vel.x).toBeCloseTo(w.tuning.dashSpeed, 0);
+    step(w, ['right'], [], ['dash']);
+    expect(w.player.move).toBe('run');
+    expect(w.player.vel.x).toBe(w.tuning.runSpeed);
+    const w2 = makeWorld();
+    run(w2, 1, ['dash'], ['dash']);
+    run(w2, 5, ['dash']);
+    const x = w2.player.cx;
+    step(w2, [], [], ['dash']);
+    expect(w2.player.move).toBe('idle');
+    expect(w2.player.vel.x).toBe(0);
+    expect(w2.player.cx).toBe(x); // no slide on the release tick
+    run(w2, 10);
+    expect(w2.player.cx).toBe(x); // nor afterwards
+  });
+
+  it('the maximum is the old fixed dash length; holding C past it does not dash again', () => {
+    const r = dashFor(60);
+    expect(r.dashTicks).toBe(groundDashFrames(r.w));
+    // still holding C (and →) after the maximum: plain running at run speed, no new dash
+    const w = makeWorld();
+    run(w, 1, ['right', 'dash'], ['dash']);
+    let n = 0;
+    while (w.player.move === 'dash' && n++ < 60) run(w, 1, ['right', 'dash']);
+    for (let i = 0; i < 30; i++) {
+      run(w, 1, ['right', 'dash']);
+      expect(w.player.move).toBe('run');
+      expect(w.player.vel.x).toBe(w.tuning.runSpeed);
+    }
+    // release and press again: a new dash
+    step(w, ['right'], [], ['dash']);
+    step(w, ['right', 'dash'], ['dash']);
+    run(w, 1, ['right', 'dash']);
+    expect(w.player.move).toBe('dash');
+  });
+
+  it('air dash: same input (release ends it, maximum = airDashDuration), one per airtime', () => {
+    const air = (hold: number) => {
+      const w = makeWorld();
+      run(w, 1, ['jump'], ['jump']);
+      run(w, 8, ['jump']);
+      let ticks = 0, atRelease = { vx: NaN, vy: NaN, move: '' };
+      for (let i = 0; i < 30; i++) {
+        step(w, ['right', ...(i < hold ? ['dash' as const] : [])], i === 0 ? ['dash'] : [], i === hold ? ['dash'] : []);
+        if (w.player.move === 'airDash' && w.player.vel.x === w.tuning.airDashSpeed) ticks++;
+        if (i === hold) atRelease = { vx: w.player.vel.x, vy: w.player.vel.y, move: w.player.move };
+      }
+      return { w, ticks, atRelease };
+    };
+    const short = air(4), long = air(30);
+    expect(short.ticks).toBeLessThan(long.ticks);
+    expect(long.ticks).toBe(Math.round(long.w.tuning.airDashDuration * 60));
+    // released: normal air speed at once (not the dash speed), gravity as usual
+    const w = short.w;
+    expect(short.atRelease.move).toBe('fall');
+    expect(short.atRelease.vx).toBe(w.tuning.runSpeed);
+    expect(short.atRelease.vy).toBeGreaterThan(0);
+    // the per-airtime limit is unchanged (checked in 'air dash: 650 px/s ... once per airtime')
+  });
+
+  it('dash jump: Z during a ground dash; releasing C afterwards keeps the dash-jump speed', () => {
+    const w = makeWorld();
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 3, ['right', 'dash']);
+    run(w, 1, ['right', 'dash', 'jump'], ['jump']);
+    expect(w.player.dashJump).toBe(true);
+    step(w, ['right', 'jump'], [], ['dash']);
+    for (let i = 0; i < 10; i++) {
+      run(w, 1, ['right', 'jump']);
+      expect(w.player.vel.x).toBe(w.tuning.dashJumpSpeed);
+      expect(['jump', 'fall']).toContain(w.player.move); // the normal jump / fall sprites
+    }
+  });
+
+  it('afterimages keep spawning while C is held and during a dash jump', () => {
+    const w = makeWorld();
+    run(w, 1, ['right', 'dash'], ['dash']);
+    run(w, 6, ['right', 'dash']);
+    expect(w.fx.afterImages.length).toBeGreaterThan(0);
+    run(w, 1, ['right', 'dash', 'jump'], ['jump']);
+    const before = w.fx.afterImages.length;
+    run(w, 6, ['right', 'jump']);
+    expect(w.fx.afterImages.length).toBeGreaterThanOrEqual(Math.min(before, 1));
   });
 });

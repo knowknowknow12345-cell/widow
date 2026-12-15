@@ -122,7 +122,13 @@ describe('animation controller', () => {
     const pick = (o: Partial<AnimInput>) => a.chooseClip(input(o)).clip;
     expect(pick({ move: 'skid', vx: 280, skidFrames: 4 })).toBe('skid');
     expect(pick({ move: 'jump', vy: -800, moveFrames: 1 })).toBe('jumpStart');
-    expect(pick({ move: 'jump', vy: -600, moveFrames: 10, dashJump: true })).toBe('dashJump');
+    // dash jump: the same rise / apex / fall clips as a normal jump (대시 입력 개선 4)
+    expect(pick({ move: 'jump', vy: -600, moveFrames: 10, dashJump: true })).toBe('jump');
+    expect(pick({ move: 'jump', vy: -50, moveFrames: 10, dashJump: true })).toBe('apex');
+    expect(pick({ move: 'fall', vy: 600, moveFrames: 10, dashJump: true })).toBe('fall');
+    // ground and air dash keep their own clips
+    expect(pick({ move: 'dash', vx: 620 })).toBe('dash');
+    expect(pick({ move: 'airDash', vx: 650 })).toBe('airDash');
     expect(pick({ move: 'jump', vy: -800, moveFrames: 2, wallKickFrames: 2 })).toBe('wallKick');
     expect(pick({ move: 'wireFire' })).toBe('wireFire');
     expect(pick({ move: 'wire' })).toBe('wire');
