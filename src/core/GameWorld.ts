@@ -214,7 +214,8 @@ export class GameWorld {
     const p = this.player;
     return p.move === 'dash' || p.move === 'airDash' || (p.dashJump && !p.grounded)
       || this.thread.phase === 'travel' || this.thread.phase === 'chase' || p.move === 'wireSpin'
-      || (this.combat.state === 'attack' && this.combat.attack?.kind === 'dash');
+      || (this.combat.state === 'attack' && this.combat.attack?.kind === 'dash')
+      || this.combat.rushing(); // the charged spear's rush
   }
 
   private spawnAfterImages(): void {

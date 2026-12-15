@@ -2,13 +2,14 @@ import { sz } from '../config/CharacterScale';
 /** A box relative to the attacker's centre; x is mirrored by facing. */
 export interface RelBox { x: number; y: number; w: number; h: number }
 
-export type WeaponId = 'sword' | 'whip' | 'spear' | 'needle' | 'bind';
+/** Four weapons (the whip was removed in the combat overhaul). */
+export type WeaponId = 'sword' | 'spear' | 'needle' | 'bind';
 
 /** Weapon cycle order for A / S. */
-export const WEAPONS: WeaponId[] = ['sword', 'whip', 'spear', 'needle', 'bind'];
+export const WEAPONS: WeaponId[] = ['sword', 'spear', 'needle', 'bind'];
 
 export const WEAPON_LABELS: Record<WeaponId, string> = {
-  sword: '검', whip: '채찍', spear: '창', needle: '바늘', bind: '실 구속',
+  sword: '실 검', spear: '실 창', needle: '실 바늘', bind: '실 구속 폭탄',
 };
 
 export type AttackKind = 'ground' | 'air' | 'dash' | 'charge' | 'wire';
@@ -49,7 +50,9 @@ export interface AttackData {
   /** Forward velocity during startup+active (spear dash). */
   lunge?: number;
   /** Fires projectiles at the end of startup (needle / bind). */
-  projectile?: { kind: 'needle' | 'bind'; speed: number; damage: number; life: number; radius: number; count?: number; spread?: number };
+  projectile?: { kind: 'needle' | 'bind'; speed: number; damage: number; life: number; radius: number; count?: number; spread?: number;
+    /** parabolic throw (bind bomb): launch angle above the horizontal (deg) and gravity (px/s²); speed / angle / gravity come from Tuning */
+    arc?: boolean };
   /** Area bind around the player (bind charge), radius in px. */
   bindRadius?: number;
   /** Visual slash arc: radius, start/end angle (deg, 0 = forward, -90 = up). */
@@ -58,7 +61,7 @@ export interface AttackData {
   omni?: boolean;
   /** Multi-hit: the hit record is cleared this many times during the active window. */
   rehit?: number;
-  /** Hits every target in the hitbox (whip / spear pierce); otherwise also true: listed for clarity. */
+  /** Hits every target in the hitbox (spear pierce); otherwise also true: listed for clarity. */
   pierce?: boolean;
   /**
    * Dash attack: hits the FIRST enemy only (no pierce), and the forward rush
@@ -66,6 +69,10 @@ export interface AttackData {
    */
   stopOnHit?: boolean;
   hover?: boolean;
+  /** The lunge only runs in the active window (charge spear: the wind-up stands still, then the rush). */
+  lungeActiveOnly?: boolean;
+  /** Ground impact event at the active start (charge sword slam): effect now, a hook for future marks. */
+  groundImpact?: boolean;
 }
 
 const A = (a: Omit<AttackData, 'cancelFrom'> & { cancelFrom?: number }): AttackData =>
@@ -76,17 +83,17 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   sword1: A({
     id: 'sword1', weapon: 'sword', kind: 'ground', clip: 'slash1', startup: 3, active: 4, recovery: 11, damage: 10,
     hitboxes: [{ x: 0, y: -30, w: 40, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
-    next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 34, from: -110, to: 40, width: 5 },
+    next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 30, from: -110, to: 40, width: 4 },
   }),
   sword2: A({
     id: 'sword2', weapon: 'sword', kind: 'ground', clip: 'slash2', startup: 3, active: 4, recovery: 11, damage: 12,
     hitboxes: [{ x: 0, y: -22, w: 44, h: 34 }], knockback: { x: 110, y: -30 }, hitstun: 20, hitstop: 3, shake: 1.2,
-    next: 'sword3', comboWindow: 12, speedMul: 0.15, arc: { r: 36, from: 60, to: -40, width: 5 },
+    next: 'sword3', comboWindow: 12, speedMul: 0.15, arc: { r: 37, from: 70, to: -60, width: 6 },
   }),
   sword3: A({
     id: 'sword3', weapon: 'sword', kind: 'ground', clip: 'slash3', startup: 4, active: 5, recovery: 16, damage: 18,
     hitboxes: [{ x: -2, y: -46, w: 48, h: 60 }], knockback: { x: 180, y: -330 }, hitstun: 34, hitstop: 6, shake: 2.5,
-    speedMul: 0.1, cancelFrom: 14, arc: { r: 40, from: 70, to: -150, width: 7 },
+    speedMul: 0.1, cancelFrom: 14, arc: { r: 48, from: -150, to: 80, width: 9 },
   }),
   swordAir: A({
     id: 'swordAir', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 3, active: 9, recovery: 6, damage: 11,
@@ -94,40 +101,14 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     speedMul: 1, cancelFrom: 6, arc: { r: 36, from: -150, to: 100, width: 5 },
   }),
   swordCharge: A({
-    id: 'swordCharge', weapon: 'sword', kind: 'charge', clip: 'chargeSlash', startup: 6, active: 7, recovery: 18, damage: 40,
+    id: 'swordCharge', weapon: 'sword', kind: 'charge', clip: 'chargeSlash', startup: 8, active: 7, recovery: 18, damage: 40,
     hitboxes: [{ x: -6, y: -56, w: 86, h: 76 }], knockback: { x: 320, y: -240 }, hitstun: 45, hitstop: 8, shake: 4,
-    speedMul: 0.1, cancelFrom: 20, mpCost: 15, arc: { r: 60, from: -140, to: 60, width: 11 },
-  }),
-  // ---------------------------------------------------------------- whip
-  whip1: A({
-    id: 'whip1', weapon: 'whip', kind: 'ground', clip: 'whip', startup: 5, active: 6, recovery: 10, damage: 8,
-    hitboxes: [{ x: 8, y: -34, w: 104, h: 30 }], knockback: { x: 60, y: -60 }, hitstun: 22, hitstop: 3, shake: 1,
-    next: 'whip2', comboWindow: 12, speedMul: 0.4, pierce: true, arc: { r: 100, from: -40, to: 5, width: 2 },
-  }),
-  whip2: A({
-    id: 'whip2', weapon: 'whip', kind: 'ground', clip: 'whip2', startup: 5, active: 6, recovery: 12, damage: 10,
-    hitboxes: [{ x: 4, y: -70, w: 96, h: 60 }], knockback: { x: 40, y: -220 }, hitstun: 26, hitstop: 4, shake: 1.5,
-    speedMul: 0.4, pierce: true, arc: { r: 90, from: 20, to: -100, width: 2 },
-  }),
-  whipAir: A({
-    id: 'whipAir', weapon: 'whip', kind: 'air', clip: 'whipAir', startup: 4, active: 7, recovery: 8, damage: 8,
-    hitboxes: [{ x: 6, y: -30, w: 92, h: 52 }], knockback: { x: 60, y: -100 }, hitstun: 22, hitstop: 3, shake: 1,
-    speedMul: 1, cancelFrom: 8, pierce: true, arc: { r: 90, from: -60, to: 50, width: 2 },
-  }),
-  whipCharge: A({
-    id: 'whipCharge', weapon: 'whip', kind: 'charge', clip: 'whipSpin', startup: 6, active: 24, recovery: 12, damage: 9,
-    hitboxes: [{ x: -96, y: -64, w: 192, h: 96 }], knockback: { x: 140, y: -180 }, hitstun: 30, hitstop: 2, shake: 2.5,
-    speedMul: 0.3, cancelFrom: 30, mpCost: 15, omni: true, rehit: 3, pierce: true, arc: { r: 92, from: -90, to: 630, width: 2 },
+    speedMul: 0.1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -110, to: 75, width: 11 }, groundImpact: true,
   }),
   // ---------------------------------------------------------------- spear
   spear1: A({
     id: 'spear1', weapon: 'spear', kind: 'ground', clip: 'spear', startup: 5, active: 5, recovery: 11, damage: 13,
     hitboxes: [{ x: 6, y: -14, w: 88, h: 12 }], knockback: { x: 170, y: -30 }, hitstun: 22, hitstop: 4, shake: 1.5,
-    next: 'spear2', comboWindow: 12, speedMul: 0.15, pierce: true,
-  }),
-  spear2: A({
-    id: 'spear2', weapon: 'spear', kind: 'ground', clip: 'spearMulti', startup: 4, active: 5, recovery: 13, damage: 15,
-    hitboxes: [{ x: 6, y: -18, w: 96, h: 14 }], knockback: { x: 220, y: -60 }, hitstun: 24, hitstop: 5, shake: 2,
     speedMul: 0.15, pierce: true,
   }),
   spearAir: A({
@@ -136,9 +117,10 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     speedMul: 1, cancelFrom: 8, pierce: true,
   }),
   spearCharge: A({
-    id: 'spearCharge', weapon: 'spear', kind: 'charge', clip: 'spearCharge', startup: 5, active: 16, recovery: 14, damage: 30,
+    id: 'spearCharge', weapon: 'spear', kind: 'charge', clip: 'spearCharge', startup: 7, active: 16, recovery: 14, damage: 30,
     hitboxes: [{ x: -4, y: -20, w: 76, h: 26 }], knockback: { x: 320, y: -100 }, hitstun: 40, hitstop: 6, shake: 3.5,
-    speedMul: 1, cancelFrom: 24, mpCost: 15, lunge: 760, pierce: true,
+    // lunge distance / time come from Tuning (spearChargeDistance / spearChargeDuration), see chargeAttack()
+    speedMul: 1, cancelFrom: 26, mpCost: 15, lunge: 760, lungeActiveOnly: true, pierce: true,
   }),
   // ---------------------------------------------------------------- needle
   needle1: A({
@@ -160,17 +142,12 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   bind1: A({
     id: 'bind1', weapon: 'bind', kind: 'ground', clip: 'bind', startup: 4, active: 1, recovery: 14, damage: 0,
     hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 3, shake: 0.5,
-    speedMul: 0.5, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 0.45, radius: 5 },
+    speedMul: 0.5, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 1.6, radius: 5, arc: true },
   }),
   bindAir: A({
     id: 'bindAir', weapon: 'bind', kind: 'air', clip: 'bindAir', startup: 4, active: 1, recovery: 12, damage: 0,
     hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 3, shake: 0.5,
-    speedMul: 1, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 0.45, radius: 5 },
-  }),
-  bindCharge: A({
-    id: 'bindCharge', weapon: 'bind', kind: 'charge', clip: 'bindCharge', startup: 8, active: 4, recovery: 16, damage: 0,
-    hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 5, shake: 2,
-    speedMul: 0.2, cancelFrom: 16, mpCost: 30, bindRadius: 120,
+    speedMul: 1, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 1.6, radius: 5, arc: true },
   }),
 };
 
@@ -189,13 +166,16 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
   projectile: a.projectile ? { ...a.projectile, radius: sz(a.projectile.radius) } : undefined,
 }]));
 
-export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string }> = {
+/** Attack ids per weapon. The bind bomb has no charge attack (holding X does not charge it). */
+export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null }> = {
   sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge' },
-  whip: { ground: 'whip1', air: 'whipAir', charge: 'whipCharge' },
   spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge' },
   needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge' },
-  bind: { ground: 'bind1', air: 'bindAir', charge: 'bindCharge' },
+  bind: { ground: 'bind1', air: 'bindAir', charge: null },
 };
+
+/** Whether holding X charges this weapon (every weapon but the bind bomb). */
+export const canCharge = (w: WeaponId): boolean => WEAPON_MOVES[w].charge !== null;
 
 /** The settings a dash attack is built from (all in Tuning.ts). */
 export interface DashAttackTuning {
@@ -210,16 +190,14 @@ export interface DashAttackTuning {
  * Weapon character of the dash attack. Shapes, damage and reach come from the
  * weapon's BASIC attack (WEAPON_MOVES.ground) scaled by the tuning; these are
  * only the per-weapon look and feel.
- * - sword: a wide forward slash (the arc sweeps the whole front).
- * - whip: a long low lash.  - spear: a straight thrust.
- * - needle: two needles at once.  - bind: the binding thread.
+ * - sword: a wide forward slash (the arc sweeps the whole front).  - spear: a straight thrust.
+ * - needle: two needles from the hand.  - bind: the bomb thrown forward-up (parabola).
  */
 const DASH_STYLE: Record<WeaponId, {
   clip: string; knockback: { x: number; y: number }; arc?: { from: number; to: number };
   count?: number; spread?: number;
 }> = {
   sword: { clip: 'dashAtkSword', knockback: { x: 260, y: -80 }, arc: { from: -95, to: 70 } },
-  whip: { clip: 'dashAtkWhip', knockback: { x: 160, y: -60 }, arc: { from: -20, to: 12 } },
   spear: { clip: 'dashAtkSpear', knockback: { x: 260, y: -60 } },
   needle: { clip: 'dashAtkNeedle', knockback: { x: 60, y: -20 }, count: 2, spread: 8 },
   bind: { clip: 'dashAtkBind', knockback: { x: 0, y: 0 } },

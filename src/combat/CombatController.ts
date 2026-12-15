@@ -2,9 +2,11 @@ import type { InputState } from '../core/Actions';
 import type { GameWorld } from '../core/GameWorld';
 import type { AABB } from '../physics/Collision';
 import { frames } from '../config/Tuning';
-import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, totalFrames, type AttackData, type WeaponId } from './AttackData';
+import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, canCharge, totalFrames, type AttackData, type WeaponId } from './AttackData';
+import { clipSocket } from '../animation/PoseQuery';
+import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
-import { isCeilingMove, isWallMove } from '../player/PlayerState';
+import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 
 export type CombatState = 'none' | 'attack' | 'assassinate';
 
@@ -49,6 +51,12 @@ export class CombatController {
   private lastRehitSlot = -1;
   /** Dash attack: the rush stopped on its first hit (no pierce). */
   private rushStopped = false;
+  /** Dash attack: dash frames that were left when it started, its air / ground origin, and C held now. */
+  private dashLeft = 0;
+  private dashHeld = false;
+  /** Ground impacts (charged sword slam) so far, and listeners: a hook for future ground marks. */
+  groundImpacts = 0;
+  readonly onGroundImpact: ((x: number, y: number) => void)[] = [];
 
   constructor(private world: GameWorld) {}
 
@@ -100,9 +108,10 @@ export class CombatController {
     if (input.pressed('nextWeapon')) this.switchWeapon(1);
 
     // ---- buffers ----
+    this.dashHeld = input.held('dash');
     if (input.pressed('attack')) {
       this.attackBuffer = 8;
-      this.charging = true; // charge counts from the press
+      this.charging = canCharge(this.weapon); // charge counts from the press; the bind bomb never charges
       this.chargeFrames = 0;
       this.chargedFrames = 0;
     } else if (this.attackBuffer > 0 && p.move !== 'wireSpin') this.attackBuffer--;
@@ -149,8 +158,9 @@ export class CombatController {
     const blocked = p.move === 'wireSpin' || p.move === 'wireFire';
     if (!blocked && canChain) {
       if (this.chargeRelease > 0) {
-        const c = ATTACKS[WEAPON_MOVES[this.weapon].charge];
-        if (this.spendMp(c)) this.start(c);
+        // charge attacks are ground moves: no air charge (decided earlier), none for the bind bomb
+        const c = this.chargeAttack();
+        if (c && p.grounded && !SURFACE_STATES.has(p.move) && this.spendMp(c)) this.start(c);
         this.chargeRelease = 0;
         this.attackBuffer = 0;
       } else if (this.attackBuffer > 0) {
@@ -194,6 +204,17 @@ export class CombatController {
     return ATTACKS[moves.ground];
   }
 
+  /** The charge attack of the equipped weapon (null: the bind bomb). The spear's rush comes from Tuning. */
+  chargeAttack(): AttackData | null {
+    const id = WEAPON_MOVES[this.weapon].charge;
+    if (!id) return null;
+    const a = ATTACKS[id], t = this.world.tuning;
+    if (this.weapon !== 'spear') return a;
+    const active = Math.max(1, Math.round(t.spearChargeDuration * 60));
+    // real movement (moveX, walls stop it): distance / duration while the thrust is active
+    return { ...a, active, lunge: t.spearChargeDistance / Math.max(1e-3, active / 60), cancelFrom: a.startup + active + 4 };
+  }
+
   /** The dash attack of the equipped weapon; the rush runs at the speed of the dash it came from. */
   dashAttack(): AttackData {
     const w = this.world, p = w.player, t = w.tuning;
@@ -214,6 +235,7 @@ export class CombatController {
       p.facing = this.dir;
       p.dashAttackUsed = true;
       this.attackBuffer = 0;
+      this.dashLeft = p.dashFrames;
       w.movement.endDashForAttack();
       this.attacksStarted++;
       this.hitbox.reset();
@@ -245,6 +267,13 @@ export class CombatController {
     return d;
   }
 
+  /** True while a charge attack's rush (charged spear) is moving the player: afterimages + speed lines. */
+  rushing(): boolean {
+    const a = this.attack;
+    if (this.state !== 'attack' || !a || a.kind !== 'charge' || !a.lunge || this.rushStopped) return false;
+    return this.frame >= (a.lungeActiveOnly ? a.startup : 0) && this.frame < a.startup + a.active;
+  }
+
   private stepAttack(): void {
     const w = this.world, p = w.player, a = this.attack!;
     const prev = this.frame;
@@ -252,17 +281,37 @@ export class CombatController {
     const total = totalFrames(a);
     const activeStart = a.startup, activeEnd = a.startup + a.active;
 
-    if (a.lunge && this.frame < activeEnd && !this.rushStopped) this.applyRush(a);
-    else p.forceVelX = null;
+    if (a.lunge && this.frame < activeEnd && !this.rushStopped && (!a.lungeActiveOnly || this.frame >= activeStart)) {
+      this.applyRush(a);
+      if (a.kind === 'charge' && w.time.frame % 2 === 0) {
+        // speed lines behind the charged spear rush
+        w.fx.particles.push({ x: p.cx - this.dir * 10, y: p.cy - 20 + Math.random() * 30, vx: -this.dir * 260, vy: 0, life: 0.14, maxLife: 0.14, color: '#ff8cc6', size: 1, gravity: 0 });
+      }
+    } else if (a.lungeActiveOnly && this.frame < activeStart) {
+      p.forceVelX = 0; // the wind-up stands still
+    } else p.forceVelX = null;
     if (prev < activeStart && this.frame >= activeStart) {
       if (a.projectile) {
         const d = this.shotDir();
         const n = a.projectile.count ?? 1, spread = a.projectile.spread ?? 0;
+        const h = this.handAtHit(a);
         for (let i = 0; i < n; i++) {
           const ang = n > 1 ? ((i / (n - 1)) - 0.5) * spread * (Math.PI / 180) : 0;
           const c = Math.cos(ang), s = Math.sin(ang);
-          w.combatSys.spawnPlayerProjectile(p.cx + d.x * 8, p.cy - 8 + d.y * 8, d.x * c - d.y * s, d.x * s + d.y * c, a);
+          w.combatSys.spawnPlayerProjectile(h.x, h.y, d.x * c - d.y * s, d.x * s + d.y * c, a);
         }
+        // charged needle: a pink magic ring at the hand
+        if (a.kind === 'charge') { w.fx.ring(h.x, h.y, 16, 0.22); w.fx.burst(h.x, h.y, 8, '#ff8cc6', 120, 0.2, 0, 1); }
+      }
+      if (a.groundImpact) {
+        // charged sword slam: the blade hits the floor in front (big pink impact; hook for future marks)
+        const gx = p.cx + this.dir * 34, gy = p.box.y + p.box.h;
+        this.groundImpacts++;
+        w.fx.ring(gx, gy - 2, 34, 0.3);
+        w.fx.burst(gx, gy - 2, 22, '#ff4fa8', 260, 0.35, 500, 2);
+        w.fx.burst(gx, gy - 2, 10, '#ffffff', 180, 0.2, 400, 1);
+        w.camera.shake(2 * w.tuning.shakeScale, 8);
+        for (const f of this.onGroundImpact) f(gx, gy);
       }
       if (a.bindRadius && w.combatSys.areaBind(p.cx, p.cy, a.bindRadius) > 0) this.playScripted('bindTighten', 20);
       if (a.arc) {
@@ -296,7 +345,27 @@ export class CombatController {
     } else {
       this.hitbox.rects = [];
     }
-    if (this.frame >= total) this.endAttack();
+    if (this.frame >= total) {
+      this.endAttack();
+      // dash attack done: C still held and dash time left -> back into the same dash
+      if (a.kind === 'dash' && this.dashHeld && !p.dead) {
+        w.movement.resumeDash(this.dashLeft - Math.ceil(total / Math.max(0.01, w.tuning.attackSpeed)));
+      }
+    }
+  }
+
+  /**
+   * World position of the far hand at the attack's hit pose: projectiles leave the hand
+   * (rig data via PoseQuery, independent of the renderer). On a wall / ceiling the body differs,
+   * so the arm's shoulder-level point is used there.
+   */
+  handAtHit(a: AttackData): { x: number; y: number } {
+    const p = this.world.player;
+    const c = CLIPS[a.clip];
+    const s = clipSocket(a.clip, c?.impact ?? 0.3, 'handR');
+    const feetY = p.box.y + p.box.h;
+    if (SURFACE_STATES.has(p.move)) return { x: p.cx + this.dir * 12, y: p.cy - 14 };
+    return { x: p.cx + s.x * this.dir, y: feetY + s.y };
   }
 
   /** Forward rush of a lunge / dash attack: applied by the movement layer next tick (terrain via moveX). */
@@ -350,11 +419,7 @@ export class CombatController {
       // the same frame the hitbox and the slash effect appear
       return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik };
     }
-    if (this.charging && this.chargeFrames > 2) {
-      if (this.chargeFrames <= 10) return { clip: 'chargeStart', t: (this.chargeFrames - 2) / 8 };
-      if (this.charged && this.chargedFrames < 12) return { clip: 'chargeComplete', t: this.chargedFrames / 12 };
-      return this.charged ? { clip: 'chargeFull', t: (this.chargedFrames % 20) / 20 } : { clip: 'charge', t: (this.chargeFrames % 24) / 24 };
-    }
+    // holding X has NO pose of its own (the movement pose stays); the charge shows as an effect / HUD
     if (this.switchFrames > 0) return { clip: 'weaponSwitch', t: 1 - this.switchFrames / 12 };
     return null;
   }

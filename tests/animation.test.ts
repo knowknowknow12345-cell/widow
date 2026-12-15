@@ -148,13 +148,13 @@ describe('animation controller', () => {
     for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump']) expect(CLIPS[k], k).toBeUndefined();
   });
 
-  it('upper-body overlays (charge hold, weapon switch) change arms but not legs (layered animation)', () => {
+  it('upper-body overlays (weapon switch) change arms but not legs (layered animation)', () => {
     const a = new AnimationController(), b = new AnimationController();
     for (let i = 0; i < 10; i++) {
       a.update(1 / 60, input({ move: 'run', vx: 150 }));
-      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'charge', t: 0.4 } }));
+      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'weaponSwitch', t: 0.4 } }));
     }
-    expect(b.rig.bone('UpperArmFar').angle).not.toBeCloseTo(a.rig.bone('UpperArmFar').angle, 2);
+    expect(b.rig.bone('UpperArmNear').angle).not.toBeCloseTo(a.rig.bone('UpperArmNear').angle, 2);
     expect(b.rig.bone('ThighNear').angle).toBeCloseTo(a.rig.bone('ThighNear').angle, 5);
   });
 
@@ -170,7 +170,7 @@ describe('animation controller', () => {
   });
 
   it('every attack clip is a whole-body clip with a hit pose; ground and air poses differ per weapon', () => {
-    const pairs: [string, string][] = [['slash1', 'airSlash'], ['whip', 'whipAir'], ['spear', 'spearAir'], ['needle', 'needleAir'], ['bind', 'bindAir']];
+    const pairs: [string, string][] = [['slash1', 'airSlash'], ['spear', 'spearAir'], ['needle', 'needleAir'], ['bind', 'bindAir']];
     for (const [g, a] of pairs) {
       for (const n of [g, a]) {
         expect(CLIPS[n].full, n).toBe(true);
@@ -182,7 +182,7 @@ describe('animation controller', () => {
     }
     // weapons differ from each other at the hit
     const hit = (n: string) => samplePose(CLIPS[n], CLIPS[n].impact!);
-    const names = ['slash1', 'whip', 'spear', 'needle', 'bind'];
+    const names = ['slash1', 'spear', 'needle', 'bind'];
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
       const a = hit(names[i]), b = hit(names[j]);
       const d = (['Spine', 'UpperArmFar', 'ForearmFar', 'UpperArmNear', 'ForearmNear', 'ThighNear', 'rootY'] as const)
@@ -190,7 +190,7 @@ describe('animation controller', () => {
       expect(d, `${names[i]} vs ${names[j]}`).toBeGreaterThan(20);
     }
     // charge attacks are bigger than the basic ones: lower stance or a body turn
-    for (const [basic, charge] of [['slash1', 'chargeSlash'], ['spear', 'spearCharge'], ['whip', 'whipSpin'], ['needle', 'needleBurst'], ['bind', 'bindCharge']]) {
+    for (const [basic, charge] of [['slash1', 'chargeSlash'], ['spear', 'spearCharge'], ['needle', 'needleBurst']]) {
       const c = CLIPS[charge];
       const big = c.keys.some((k) => Math.abs(k.pose.rootY ?? 0) >= 12 || Math.abs(k.pose.body ?? 0) >= 10);
       expect(big, charge).toBe(true);

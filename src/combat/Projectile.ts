@@ -13,6 +13,8 @@ export interface Projectile {
   dead: boolean;
   /** Owner enemy id. */
   owner?: number;
+  /** Downward acceleration (px/s²): the bind bomb flies in a parabola. */
+  gravity?: number;
   /** Bind duration in seconds (bind threads). */
   bind?: number;
 }

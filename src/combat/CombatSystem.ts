@@ -101,14 +101,27 @@ export class CombatSystem {
     return 'hit';
   }
 
-  /** Needle or bind thread fired by the player. */
-  spawnPlayerProjectile(x: number, y: number, dx: number, dy: number, a: AttackData): void {
-    const pr = a.projectile!;
-    this.projectiles.push({
-      id: PROJ_ID++, team: 'player', kind: pr.kind, x, y, vx: dx * pr.speed, vy: dy * pr.speed,
+  /**
+   * Needle or bind bomb fired by the player. Needles fly straight along (dx, dy); the bind bomb
+   * (`projectile.arc`) is thrown forward-up at bindBombAngle with bindBombSpeed and falls under
+   * bindBombGravity (a parabola); only the horizontal sign of dx is used for it.
+   */
+  spawnPlayerProjectile(x: number, y: number, dx: number, dy: number, a: AttackData): Projectile {
+    const pr = a.projectile!, t = this.w.tuning;
+    let vx = dx * pr.speed, vy = dy * pr.speed, gravity: number | undefined;
+    if (pr.arc) {
+      const ang = (t.bindBombAngle * Math.PI) / 180;
+      vx = (Math.sign(dx) || 1) * t.bindBombSpeed * Math.cos(ang);
+      vy = -t.bindBombSpeed * Math.sin(ang);
+      gravity = t.bindBombGravity;
+    }
+    const out: Projectile = {
+      id: PROJ_ID++, team: 'player', kind: pr.kind, x, y, vx, vy, gravity,
       radius: pr.radius, damage: pr.damage, life: pr.life, hit: new Set(), dead: false,
-      bind: pr.kind === 'bind' ? this.w.tuning.bindDuration : undefined,
-    });
+      bind: pr.kind === 'bind' ? t.bindDuration : undefined,
+    };
+    this.projectiles.push(out);
+    return out;
   }
 
   /** Bind charge: every visible enemy within the radius. Returns how many were bound. */
@@ -143,6 +156,7 @@ export class CombatSystem {
       pr.life -= dt;
       if (pr.life <= 0) { pr.dead = true; continue; }
       if (pr.kind === 'orb') pr.vy += 60 * dt;
+      if (pr.gravity) pr.vy += pr.gravity * dt;
       const dx = pr.vx * dt, dy = pr.vy * dt;
       const len = Math.hypot(dx, dy);
       const hit = len > 0 ? raycast(w.collision, { x: pr.x, y: pr.y }, { x: dx, y: dy }, len) : null;

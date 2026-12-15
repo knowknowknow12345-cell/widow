@@ -80,6 +80,13 @@ export const DEFAULT_TUNING = {
   heavyHurtDamage: 20,
   // --- Dash attack (X during a ground / air dash; "대시 어택 추가") ---
   /** Damage multiplier over the weapon's basic (first ground) attack. */
+  /** Bind bomb throw (parabola): launch speed (px/s), angle above the horizontal (deg), gravity (px/s²). */
+  bindBombSpeed: 330,
+  bindBombAngle: 38,
+  bindBombGravity: 900,
+  /** Charged spear: real rush distance (px) and its duration (s) after the wind-up. */
+  spearChargeDistance: 200,
+  spearChargeDuration: 0.27,
   dashAttackDamageMul: 1.5,
   /** Hit range multiplier over the basic attack (hitboxes, slash arc, projectile radius / reach). */
   dashAttackRangeMul: 1.3,
@@ -169,6 +176,11 @@ export const TUNING_META: TuningMeta[] = [
   m('invulnTime', '피격 무적(s)', 'Combat', 0, 3, 0.05),
   m('heavyHurtDamage', '강한 피격 연출 기준 피해', 'Combat', 1, 100, 1),
   m('mpEnabled', '마력 제한 사용', 'Combat', 0, 1, 1, true),
+  m('bindBombSpeed', '실 구속 폭탄 투척 속도(px/s)', 'Combat', 60, 900, 10),
+  m('bindBombAngle', '실 구속 폭탄 투척 각도(°)', 'Combat', 0, 80, 1),
+  m('bindBombGravity', '실 구속 폭탄 중력(px/s²)', 'Combat', 0, 3000, 10),
+  m('spearChargeDistance', '차지 창 돌진 거리(px)', 'Combat', 20, 600, 5),
+  m('spearChargeDuration', '차지 창 돌진 시간(s)', 'Combat', 0.05, 1, 0.01),
   m('dashAttackDamageMul', '대시 어택 피해 배율(기본 공격 대비)', 'Combat', 0, 5, 0.05),
   m('dashAttackRangeMul', '대시 어택 범위 배율(기본 공격 대비)', 'Combat', 0.5, 3, 0.05),
   m('dashAttackStartup', '대시 어택 전환 시간(s)', 'Combat', 0, 0.2, 0.005),

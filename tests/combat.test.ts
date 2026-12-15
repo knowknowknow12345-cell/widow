@@ -21,16 +21,18 @@ const xHold = (w: GameWorld, n: number, held: ('left' | 'right' | 'up' | 'down')
 };
 
 describe('weapons A/S', () => {
-  it('five weapons in order, S next / A previous, wrapping around', () => {
+  it('four weapons (no whip) in order, S next / A previous, wrapping around', () => {
     const w = makeWorld();
-    expect(WEAPONS).toEqual(['sword', 'whip', 'spear', 'needle', 'bind']);
+    expect(WEAPONS).toEqual(['sword', 'spear', 'needle', 'bind']);
+    expect(WEAPONS as string[]).not.toContain('whip');
+    expect(Object.values(ATTACKS).some((a) => (a.weapon as string) === 'whip')).toBe(false);
     expect(w.combat.weapon).toBe('sword');
     step(w, [], ['prevWeapon']);
     expect(w.combat.weapon).toBe('bind');
     step(w, [], ['nextWeapon']);
     step(w, [], ['nextWeapon']);
-    expect(w.combat.weapon).toBe('whip');
-    for (let i = 0; i < 4; i++) step(w, [], ['nextWeapon']);
+    expect(w.combat.weapon).toBe('spear');
+    for (let i = 0; i < 3; i++) step(w, [], ['nextWeapon']);
     expect(w.combat.weapon).toBe('sword');
   });
 
@@ -54,7 +56,7 @@ describe('weapons A/S', () => {
     expect(id).toBe('sword1');
     step(w, [], ['nextWeapon']);
     expect(w.combat.attack?.id).toBe('sword1');
-    expect(w.combat.weapon).toBe('whip');
+    expect(w.combat.weapon).toBe('spear');
   });
 
   it('switching resets the charge (temporary rule)', () => {
@@ -67,12 +69,13 @@ describe('weapons A/S', () => {
     expect(w.combat.chargeFrames).toBe(0);
   });
 
-  it('every weapon has ground, air, dash and charge moves with valid data', () => {
+  it('every weapon has ground, air and dash moves with valid data; all but the bomb have a charge', () => {
     for (const id of WEAPONS) {
       const m = WEAPON_MOVES[id];
       expect(m.ground.length).toBeGreaterThan(0);
+      expect(m.charge === null).toBe(id === 'bind');
       const dash = buildDashAttack(id, DEFAULT_TUNING, 620, false);
-      for (const a of [ATTACKS[m.ground], ATTACKS[m.air], dash, ATTACKS[m.charge]]) {
+      for (const a of [ATTACKS[m.ground], ATTACKS[m.air], dash, ...(m.charge ? [ATTACKS[m.charge]] : [])]) {
         expect(a).toBeDefined();
         expect(a.cancelFrom).toBeGreaterThan(0);
         expect(a.cancelFrom).toBeLessThanOrEqual(totalFrames(a));
@@ -167,23 +170,14 @@ describe('X attack and charge', () => {
 });
 
 describe('weapon specifics', () => {
-  it('whip hits several targets at mid range', () => {
-    const w = makeWorld([], [{ kind: 'dummy', x: 260, y: 400 }, { kind: 'dummy', x: 275, y: 400 }]);
-    w.flags.aiStop = true;
-    selectWeapon(w, 'whip');
-    const hp = w.enemies.map((e) => e.hp);
-    step(w, [], ['attack']);
-    run(w, 20);
-    expect(w.enemies.filter((e, i) => e.hp < hp[i]).length).toBe(2);
-  });
-
   it('spear charge is a piercing dash', () => {
     const w = dummyWorld(320);
     selectWeapon(w, 'spear');
     const x0 = w.player.cx;
     xHold(w, 60);
-    run(w, 20);
+    run(w, 40);
     expect(w.player.cx - x0).toBeGreaterThan(100);
+    expect(w.player.cx).toBeGreaterThan(w.enemies[0].box.x + w.enemies[0].box.w); // passed through
   });
 
   it('needle fires a projectile in the arrow direction (↑ fires up)', () => {
@@ -224,13 +218,144 @@ describe('weapon specifics', () => {
     expect(b.bindTimer).toBe(0);
   });
 
-  it('bind charge binds in an area', () => {
-    const w = makeWorld([], [{ kind: 'melee', x: 260, y: 400 }, { kind: 'melee', x: 300, y: 400 }]);
-    w.flags.aiStop = true;
+  it('holding X with the bomb does nothing (no charge); release still throws nothing extra', () => {
+    const w = makeWorld();
     selectWeapon(w, 'bind');
+    step(w, [], ['attack']);
+    for (let i = 0; i < 70; i++) step(w, ['attack']);
+    expect(w.combat.charging).toBe(false);
+    expect(w.combat.chargeFrames).toBe(0);
+    step(w, [], [], ['attack']);
+    run(w, 5);
+    expect(w.combat.attack?.kind ?? 'none').not.toBe('charge');
+    expect(w.combatSys.projectiles.filter((p) => p.team === 'player').length).toBeLessThanOrEqual(1);
+  });
+
+  it('bind bomb flies in a parabola (rises, then falls) using the tuning speed / angle / gravity', () => {
+    const w = makeWorld();
+    selectWeapon(w, 'bind');
+    step(w, [], ['attack']);
+    const pr = (() => { for (let i = 0; i < 20; i++) { const q = w.combatSys.projectiles.find((p) => p.team === 'player'); if (q) return q; run(w, 1); } return undefined; })();
+    expect(pr).toBeDefined();
+    expect(pr!.gravity).toBe(w.tuning.bindBombGravity);
+    const rad = (w.tuning.bindBombAngle * Math.PI) / 180;
+    expect(pr!.vx).toBeCloseTo(w.tuning.bindBombSpeed * Math.cos(rad), 0);
+    expect(pr!.vy).toBeLessThan(0);
+    const ys: number[] = [];
+    for (let i = 0; i < 40 && w.combatSys.projectiles.includes(pr!); i++) { ys.push(pr!.y); run(w, 1); }
+    const top = Math.min(...ys);
+    expect(top).toBeLessThan(ys[0] - 5); // went up
+    expect(ys[ys.length - 1]).toBeGreaterThan(top + 5); // and came down
+  });
+
+  it('flipping: the bomb and needle go left when facing left', () => {
+    for (const wpn of ['bind', 'needle'] as const) {
+      const w = makeWorld();
+      selectWeapon(w, wpn);
+      step(w, ['left']);
+      step(w, [], ['attack']);
+      run(w, 10);
+      const pr = w.combatSys.projectiles.find((p) => p.team === 'player');
+      expect(pr, wpn).toBeDefined();
+      expect(pr!.vx, wpn).toBeLessThan(0);
+    }
+  });
+
+  it('needle spawns at the hand joint (not the body centre)', () => {
+    const w = makeWorld();
+    selectWeapon(w, 'needle');
+    step(w, [], ['attack']);
+    let pr;
+    for (let i = 0; i < 20 && !pr; i++) { run(w, 1); pr = w.combatSys.projectiles.find((p) => p.team === 'player'); }
+    expect(pr).toBeDefined();
+    // the hand is in front of the body and above the hips
+    expect(pr!.x - w.player.cx).toBeGreaterThan(8);
+    expect(pr!.y).toBeLessThan(w.player.box.y + w.player.box.h);
+  });
+
+  it('spear: one thrust; the pull-back (recovery) deals no damage and is not a second attack', () => {
+    const w = dummyWorld(250, 'dummy');
+    selectWeapon(w, 'spear');
+    expect(ATTACKS.spear1.next).toBeFalsy();
+    const e = w.enemies[0];
+    const hp0 = e.hp;
+    step(w, [], ['attack']);
+    const a = w.combat.attack!;
+    let hits = 0, prev = hp0;
+    for (let i = 0; i < totalFrames(a) + 4; i++) {
+      run(w, 1);
+      if (e.hp < prev) { hits++; prev = e.hp; if (w.combat.frame > a.startup + a.active) throw new Error('damage in recovery'); }
+    }
+    expect(hits).toBe(1);
+  });
+
+  it('charge spear really moves through collision: a wall stops the rush', () => {
+    const w = makeWorld([{ x: 300, y: 300, w: 20, h: 100 }]);
+    selectWeapon(w, 'spear');
     xHold(w, 60);
-    run(w, 25);
-    expect(w.enemies.every((e) => e.bindTimer > 0)).toBe(true);
+    for (let i = 0; i < 30; i++) {
+      run(w, 1);
+      expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(300.01);
+    }
+  });
+
+  it('charge spear rush distance follows the tuning (not a teleport: moves over several frames)', () => {
+    const w = dummyWorld(800);
+    selectWeapon(w, 'spear');
+    const x0 = w.player.cx;
+    xHold(w, 60);
+    const xs: number[] = [];
+    let after = false;
+    for (let i = 0; i < 30; i++) { run(w, 1); xs.push(w.player.cx); after ||= w.leavesAfterImages(); }
+    expect(after).toBe(true); // afterimages during the rush
+    const steps = xs.map((x, i) => x - (i ? xs[i - 1] : x0));
+    expect(Math.max(...steps)).toBeLessThan(w.tuning.spearChargeDistance / 3);
+    expect(steps.slice(0, 3).every((d) => Math.abs(d) < 0.01)).toBe(true); // the pull-back stands still
+    expect(w.player.cx - x0).toBeGreaterThan(w.tuning.spearChargeDistance * 0.7);
+    expect(w.player.cx - x0).toBeLessThan(w.tuning.spearChargeDistance * 1.3);
+  });
+
+  it('sword charge slams the ground: a ground-impact event fires once', () => {
+    const w = makeWorld();
+    const got: { x: number; y: number }[] = [];
+    w.combat.onGroundImpact.push((x, y) => got.push({ x, y }));
+    xHold(w, 60);
+    run(w, 40);
+    expect(got.length).toBe(1);
+    expect(got[0].y).toBeCloseTo(w.player.box.y + w.player.box.h, 0);
+    expect(got[0].x).toBeGreaterThan(w.player.cx);
+  });
+
+  it('no charge in the air: releasing X mid-air does not start a charge attack', () => {
+    const w = makeWorld();
+    step(w, [], ['attack']);
+    for (let i = 0; i < 60; i++) step(w, ['attack']); // fully charged on the ground
+    run(w, 1, ['jump', 'attack'], ['jump']);
+    run(w, 8, ['jump', 'attack']);
+    expect(w.player.grounded).toBe(false);
+    step(w, ['jump'], [], ['attack']);
+    run(w, 2, ['jump']);
+    expect(w.combat.attack?.kind ?? 'none').not.toBe('charge');
+  });
+
+  it('sword combo: three distinct hits, each damages once', () => {
+    const w = dummyWorld(240, 'dummy');
+    const e = w.enemies[0];
+    const ids: string[] = [];
+    let hits = 0, prev = e.hp;
+    step(w, [], ['attack']);
+    for (let i = 0; i < 90; i++) {
+      if (i % 6 === 0) step(w, [], ['attack']); else run(w, 1);
+      const id = w.combat.attack?.id;
+      if (id && ids[ids.length - 1] !== id) ids.push(id);
+      if (ids.length > 3) break; // a new combo started
+      if (e.hp < prev) { hits++; prev = e.hp; }
+    }
+    expect(ids.slice(0, 3)).toEqual(['sword1', 'sword2', 'sword3']);
+    expect(hits).toBe(3);
+    const r = (id: string) => ATTACKS[id].arc!.r;
+    expect(r('sword1')).toBeLessThan(r('sword2'));
+    expect(r('sword2')).toBeLessThan(r('sword3'));
   });
 });
 
@@ -367,6 +492,30 @@ describe('dash attack (X during a ground / air dash)', () => {
     expect(w.player.dashAttackUsed).toBe(false);
     step(w, ['right', 'dash'], ['attack']);
     expect(w.combat.attack?.kind).toBe('dash');
+  });
+
+  it('after the dash attack: C still held and dash time left -> back to the dash; never extends the max dash time', () => {
+    const w = makeWorld();
+    w.tuning.dashDuration = 1.5; // long max so time is left after the attack
+    groundDash(w, 1);
+    const maxF = Math.round(w.tuning.dashDuration * 60);
+    let dashTicks = 2; // the start tick + 1 held tick
+    step(w, ['right', 'dash'], ['attack']);
+    const a = w.combat.attack!;
+    for (let i = 0; i < totalFrames(a) + 1; i++) run(w, 1, ['right', 'dash']);
+    expect(w.player.move).toBe('dash');
+    // keep holding: the dash ends no later than the original max time (attack time counted)
+    let n = 0;
+    while (w.player.move === 'dash' && n < 400) { run(w, 1, ['right', 'dash']); n++; }
+    dashTicks += totalFrames(a) + 1 + n;
+    expect(dashTicks).toBeLessThanOrEqual(maxF + 3);
+    // C released at the end of the attack: normal movement
+    const w2 = makeWorld();
+    w2.tuning.dashDuration = 1.5;
+    groundDash(w2, 1);
+    step(w2, ['right', 'dash'], ['attack']);
+    run(w2, totalFrames(w2.combat.attack!) + 1, []);
+    expect(w2.player.move).toBe('idle');
   });
 
   it('X during a dash jump is the normal air attack', () => {

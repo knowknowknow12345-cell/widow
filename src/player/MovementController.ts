@@ -431,6 +431,20 @@ export class MovementController {
    * the dash state ends now and the attack's rush (`forceVelX`) owns the speed. No dash jump
    * momentum is kept, so normal control returns as soon as the attack ends (no inertia).
    */
+  /**
+   * After a dash attack: C still held and dash time left -> the same dash continues (ground dash on
+   * the ground, air dash in the air). `frames` is what was left of the dash minus the attack's
+   * length, so attacking never extends the maximum dash time. No new dash attack in it.
+   */
+  resumeDash(frames: number): void {
+    const p = this.p;
+    if (frames <= 0) return;
+    p.dashFrames = frames;
+    if (p.grounded) p.setMove('dash');
+    else { p.vel.y = 0; p.setMove('airDash'); }
+    p.moveFrames = 6; // straight into the dash loop pose (no DashStart again)
+  }
+
   endDashForAttack(): void {
     const p = this.p;
     if (p.move !== 'dash' && p.move !== 'airDash') return;

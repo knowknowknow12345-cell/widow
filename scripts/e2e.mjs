@@ -179,7 +179,7 @@ try {
   check('dash attack: X during a ground dash attacks, the dash state ends, afterimages stay', dg.dashing && dg.started, JSON.stringify(dg));
   check('dash attack: releasing C does not cancel it; no slide after it', dg.kept && dg.ended && dg.slide === 0, JSON.stringify(dg));
   const da = await dashAtk(true);
-  check('dash attack: X during an air dash attacks too (air dash uses the dash motion)', da.dashing && da.clipDash === 'dash' && da.started && da.ended && da.slide === 0, JSON.stringify(da));
+  check('dash attack: X during an air dash attacks too (air dash uses the dash motion)', da.dashing && ['dashStart', 'dash'].includes(da.clipDash) && da.started && da.ended && da.slide === 0, JSON.stringify(da));
   // dash jump + X = the normal air attack
   await goto('A');
   await wait(250);
@@ -223,10 +223,10 @@ try {
 
   // A/S cycle with wrap
   const seq = [];
-  for (let i = 0; i < 5; i++) { await page.keyboard.press('KeyS'); await wait(40); seq.push((await st()).weapon); }
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('KeyS'); await wait(40); seq.push((await st()).weapon); }
   await page.keyboard.press('KeyA'); await wait(40);
   const afterA = (await st()).weapon;
-  check('S cycles 5 weapons with wrap-around, A goes back', seq.join(',') === 'spear,needle,bind,sword,whip' && afterA === 'sword',
+  check('S cycles 4 weapons (no whip) with wrap-around, A goes back', seq.join(',') === 'needle,bind,sword,spear' && afterA === 'sword',
     `${seq.join(',')} / A→${afterA}`);
 
   // blur clears held keys

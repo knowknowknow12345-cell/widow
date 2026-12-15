@@ -181,5 +181,139 @@ WIREUP = M({'Spine': -6, 'Head': 6, 'UpperArmFar': -150, 'ForearmFar': -4, 'Uppe
            {'PonytailRoot': -24, 'PonytailMiddle': -10, 'PonytailTip': -6, 'JacketTailNear': -10, 'JacketTailFar': -10})
 clip('wireUp', 0.2, [key(0, WIREUP, order=FAR_FRONT), key(0.5, M(WIREUP, {'ThighFar': -104, 'ThighNear': -6}), order=FAR_FRONT), key(1, WIREUP, order=FAR_FRONT)], loop=True)
 
+# ================================================================ combat (ref5)
+# whole-body attack clips: `full` (legs, pelvis, root, hair, coat) + `impact` (hit pose time, synced to
+# the active-start frame) + `events` at impact. Stances (front = far leg forward):
+LUNGE = {'Pelvis': 0, 'ThighFar': -58, 'ShinFar': 62, 'FootFar': -6, 'ThighNear': 38, 'ShinNear': 18, 'FootNear': 22, 'rootY': 9}
+DEEP = {'Pelvis': 0, 'ThighFar': -80, 'ShinFar': 92, 'FootFar': -10, 'ThighNear': 56, 'ShinNear': 14, 'FootNear': 30, 'rootY': 17}
+WIDE = {'Pelvis': 0, 'ThighFar': -44, 'ShinFar': 40, 'FootFar': -4, 'ThighNear': 40, 'ShinNear': 24, 'FootNear': 16, 'rootY': 8}
+SET = {'Pelvis': 0, 'ThighFar': -28, 'ShinFar': 36, 'FootFar': 0, 'ThighNear': 16, 'ShinNear': 46, 'FootNear': -6, 'rootY': 6}
+
+
+def attack(name, keys, impact, events, face=None, duration=1):
+    clip(name, duration, keys, impact=impact, full=True, events=[{'t': impact, 'type': e} for e in events], face=face)
+
+
+# ---- sword 3-hit (SwordAttack1-3). 1: starts from the reference's low guard, quick cut with the torso turning
+attack('slash1', [
+    key(0, M({'Spine': 4, 'Head': -6, 'UpperArmFar': -40, 'ForearmFar': -20, 'UpperArmNear': 20, 'ForearmNear': -70}, WIDE), weapon={'angle': 10}),
+    key(0.12, M({'Spine': -10, 'Head': 2, 'UpperArmFar': -150, 'ForearmFar': -30, 'UpperArmNear': 30, 'ForearmNear': -60}, WIDE)),
+    key(0.3, M({'Spine': 10, 'Head': -6, 'UpperArmFar': -70, 'ForearmFar': -4, 'UpperArmNear': 50, 'ForearmNear': -40}, LUNGE, HAIR_BACK_S)),
+    key(1, M({'Spine': 8, 'Head': -4, 'UpperArmFar': -10, 'ForearmFar': -20, 'UpperArmNear': 40, 'ForearmNear': -50}, LUNGE)),
+], 0.3, ['hit', 'effect'], face='effort')
+# 2: the other direction (rising cut), hips and chest turn the other way, a bigger arc
+attack('slash2', [
+    key(0, M({'Spine': 12, 'Head': -6, 'UpperArmFar': 50, 'ForearmFar': -40, 'UpperArmNear': -20, 'ForearmNear': -60, 'body': 4}, LUNGE, {'rootY': 11})),
+    key(0.35, M({'Spine': -6, 'Head': 0, 'UpperArmFar': -128, 'ForearmFar': -4, 'UpperArmNear': 56, 'ForearmNear': -40, 'body': -4}, WIDE, HAIR_BACK_S)),
+    key(1, M({'Spine': -4, 'Head': 0, 'UpperArmFar': -140, 'ForearmFar': -16, 'UpperArmNear': 50, 'ForearmNear': -50}, WIDE)),
+], 0.35, ['hit', 'effect'], face='effort')
+# 3: feet wide, the whole body turns, overhead to low forward: the biggest arc
+attack('slash3', [
+    key(0, M({'Spine': -18, 'Head': 8, 'UpperArmFar': -176, 'ForearmFar': -20, 'UpperArmNear': 60, 'ForearmNear': -30, 'body': -8},
+             {'ThighFar': -50, 'ShinFar': 30, 'ThighNear': 44, 'ShinNear': 30, 'rootY': 4}), order=FAR_FRONT),
+    key(0.35, M({'Spine': 20, 'Head': -10, 'UpperArmFar': -40, 'ForearmFar': -4, 'UpperArmNear': 70, 'ForearmNear': -20, 'body': 10}, DEEP, HAIR_BACK_S)),
+    key(1, M({'Spine': 16, 'Head': -8, 'UpperArmFar': 10, 'ForearmFar': -16, 'UpperArmNear': 60, 'ForearmNear': -30, 'body': 6}, DEEP, {'rootY': 16})),
+], 0.35, ['hit', 'effect'], face='effort')
+
+# ---- spear (SpearThrust / SpearRecover): one thrust, then the pull-back (no damage in the recovery)
+attack('spear', [
+    key(0, M({'Spine': -6, 'Head': 2, 'UpperArmFar': 50, 'ForearmFar': -100, 'UpperArmNear': 30, 'ForearmNear': -96}, SET, {'rootY': 8})),
+    key(0.3, M({'Spine': 14, 'Head': -8, 'UpperArmFar': -88, 'ForearmFar': -2, 'UpperArmNear': 60, 'ForearmNear': -30}, DEEP, HAIR_BACK_S)),
+    key(0.6, M({'Spine': 12, 'Head': -6, 'UpperArmFar': -84, 'ForearmFar': -6, 'UpperArmNear': 56, 'ForearmNear': -36}, DEEP)),
+    key(1, M({'Spine': 8, 'Head': -4, 'UpperArmFar': -20, 'ForearmFar': -96, 'UpperArmNear': 20, 'ForearmNear': -80}, WIDE)),
+], 0.3, ['hit'], face='effort')
+
+# ---- needle (NeedleFire): arm thrust forward, fingertip toward the target, small recoil
+attack('needle', [
+    key(0, M({'Spine': -4, 'Head': 0, 'UpperArmFar': -40, 'ForearmFar': -80, 'UpperArmNear': 20, 'ForearmNear': -60}, SET)),
+    key(0.3, M({'Spine': 10, 'Head': -6, 'UpperArmFar': -90, 'ForearmFar': -2, 'UpperArmNear': 60, 'ForearmNear': -30}, WIDE)),
+    key(0.5, M({'Spine': 4, 'Head': -4, 'UpperArmFar': -98, 'ForearmFar': -8, 'UpperArmNear': 56, 'ForearmNear': -34, 'rootX': -1}, WIDE)),
+    key(1, M({'Spine': 6, 'Head': -4, 'UpperArmFar': -70, 'ForearmFar': -30, 'UpperArmNear': 40, 'ForearmNear': -50}, WIDE)),
+], 0.3, ['projectile'], face='focus')
+
+# ---- bind bomb (BindBombThrow): wind back low, throw forward-UP with the wrist, torso turning
+attack('bind', [
+    key(0, M({'Spine': -10, 'Head': 2, 'UpperArmFar': 40, 'ForearmFar': -70, 'UpperArmNear': -30, 'ForearmNear': -60, 'body': -4}, SET)),
+    key(0.3, M({'Spine': 12, 'Head': -10, 'UpperArmFar': -124, 'ForearmFar': -6, 'HandFar': -10, 'UpperArmNear': 50, 'ForearmNear': -40, 'body': 4}, WIDE)),
+    key(1, M({'Spine': 10, 'Head': -6, 'UpperArmFar': -110, 'ForearmFar': -20, 'UpperArmNear': 40, 'ForearmNear': -50}, WIDE)),
+], 0.3, ['projectile'], face='focus')
+attack('bindAir', [
+    key(0, M({'Spine': -6, 'UpperArmFar': 30, 'ForearmFar': -70, 'UpperArmNear': -20, 'ForearmNear': -50}, {'ThighFar': -62, 'ShinFar': 50, 'ThighNear': 30, 'ShinNear': 62})),
+    key(0.3, M({'Spine': 12, 'Head': -8, 'UpperArmFar': -124, 'ForearmFar': -6, 'UpperArmNear': 50, 'ForearmNear': -40}, {'ThighFar': -62, 'ShinFar': 50, 'ThighNear': 30, 'ShinNear': 62})),
+    key(1, M({'Spine': 8, 'UpperArmFar': -110, 'ForearmFar': -20, 'UpperArmNear': 40, 'ForearmNear': -50}, {'ThighFar': -62, 'ShinFar': 50, 'ThighNear': 30, 'ShinNear': 62})),
+], 0.3, ['projectile'], face='focus')
+
+# ---- charged sword (ChargedSwordPrepare -> ChargedSwordSlam): sword overhead, then slammed into the floor
+SW_PREP = M({'Spine': -16, 'Head': 6, 'UpperArmFar': -170, 'ForearmFar': -14, 'UpperArmNear': -150, 'ForearmNear': -40, 'body': -6},
+            {'ThighFar': -40, 'ShinFar': 30, 'ThighNear': 40, 'ShinNear': 24, 'rootY': 4}, HAIR_REST)
+attack('chargeSlash', [
+    key(0, SW_PREP, order=FAR_FRONT, weapon={'angle': 0, 'len': 1.1}),
+    key(0.22, M(SW_PREP, {'Spine': -20, 'UpperArmFar': -176, 'rootY': 2}), order=FAR_FRONT, weapon={'len': 1.1}),
+    key(0.35, M({'Spine': 30, 'Head': -16, 'UpperArmFar': -64, 'ForearmFar': -6, 'UpperArmNear': -10, 'ForearmNear': -20, 'body': 10}, DEEP, {'rootY': 21}, HAIR_BACK_S),
+        weapon={'angle': 24, 'len': 1.1}),
+    key(1, M({'Spine': 26, 'Head': -14, 'UpperArmFar': -58, 'ForearmFar': -10, 'UpperArmNear': -4, 'ForearmNear': -30, 'body': 6}, DEEP, {'rootY': 19})),
+], 0.35, ['hit', 'effect', 'groundImpact'], face='effort')
+
+# ---- charged spear (ChargedSpearPrepare -> ChargedSpearLunge): pulled back, then the real rush
+SP_PREP = M({'Spine': -12, 'Head': -2, 'UpperArmFar': 60, 'ForearmFar': -96, 'UpperArmNear': 40, 'ForearmNear': -90, 'body': -6},
+            {'ThighFar': -60, 'ShinFar': 76, 'FootFar': -10, 'ThighNear': 30, 'ShinNear': 20, 'FootNear': 16, 'rootY': 12}, HAIR_REST)
+attack('spearCharge', [
+    key(0, SP_PREP),
+    key(0.2, M(SP_PREP, {'Spine': -16, 'UpperArmFar': 70})),
+    key(0.3, M({'Spine': 30, 'Head': -20, 'UpperArmFar': -88, 'ForearmFar': -2, 'UpperArmNear': 80, 'ForearmNear': -20, 'body': 6},
+               {'ThighFar': -90, 'ShinFar': 80, 'FootFar': -10, 'ThighNear': 70, 'ShinNear': 10, 'FootNear': 36, 'rootY': 18}, HAIR_BACK)),
+    key(1, M({'Spine': 26, 'Head': -16, 'UpperArmFar': -84, 'ForearmFar': -8, 'UpperArmNear': 70, 'ForearmNear': -26, 'body': 4},
+             {'ThighFar': -84, 'ShinFar': 80, 'FootFar': -10, 'ThighNear': 62, 'ShinNear': 14, 'FootNear': 34, 'rootY': 18}, HAIR_BACK_S)),
+], 0.3, ['hit'], face='effort')
+
+# ---- charged needle (ChargedNeedleFire): arm thrust hard, bigger recoil than the basic shot
+attack('needleBurst', [
+    key(0, M({'Spine': -8, 'Head': 0, 'UpperArmFar': -30, 'ForearmFar': -90, 'UpperArmNear': 30, 'ForearmNear': -60}, WIDE)),
+    key(0.3, M({'Spine': 14, 'Head': -8, 'UpperArmFar': -92, 'ForearmFar': 0, 'HandFar': -14, 'UpperArmNear': 70, 'ForearmNear': -20}, DEEP)),
+    key(0.5, M({'Spine': -2, 'Head': -2, 'UpperArmFar': -104, 'ForearmFar': -10, 'UpperArmNear': 60, 'ForearmNear': -30, 'rootX': -3}, WIDE)),
+    key(1, M({'Spine': 6, 'Head': -4, 'UpperArmFar': -80, 'ForearmFar': -30, 'UpperArmNear': 40, 'ForearmNear': -50}, WIDE)),
+], 0.3, ['projectile', 'effect'], face='focus')
+
+# ---- dash attacks (DashSword / DashSpear / DashNeedle / DashBindBomb): the dash pose stays low and leaning,
+# only the attacking (far) hand comes out of the pocket; the near hand stays in it (hidden)
+DASH_BODY = M({k: v for k, v in DASH3.items() if not k.endswith('Far') or k.startswith('Thigh') or k.startswith('Shin') or k.startswith('Foot')})
+DASH_BODY.update({'UpperArmNear': POCKETS['UpperArmNear'], 'ForearmNear': POCKETS['ForearmNear']})
+NEAR_POCKET = {'hide': ['hand_near']}
+DP = lambda **o: M(DASH_BODY, o)  # noqa: E731
+attack('dashAtkSword', [
+    key(0, DP(UpperArmFar=40, ForearmFar=-70), **NEAR_POCKET),
+    key(0.15, DP(Spine=48, Head=-40, UpperArmFar=-96, ForearmFar=-2), **NEAR_POCKET),
+    key(0.7, DP(Spine=46, Head=-38, UpperArmFar=-130, ForearmFar=-6), **NEAR_POCKET),
+    key(1, DP(Spine=40, Head=-32, UpperArmFar=-110, ForearmFar=-20), **NEAR_POCKET),
+], 0.15, ['hit', 'effect'], face='effort')
+attack('dashAtkSpear', [
+    key(0, DP(UpperArmFar=40, ForearmFar=-100), **NEAR_POCKET),
+    key(0.15, DP(Spine=50, Head=-42, UpperArmFar=-92, ForearmFar=-2, body=4), **NEAR_POCKET),
+    key(1, DP(Spine=46, Head=-38, UpperArmFar=-88, ForearmFar=-8), **NEAR_POCKET),
+], 0.15, ['hit'], face='effort')
+attack('dashAtkNeedle', [
+    key(0, DP(UpperArmFar=30, ForearmFar=-80), **NEAR_POCKET),
+    key(0.15, DP(UpperArmFar=-92, ForearmFar=-2), **NEAR_POCKET),
+    key(0.6, DP(UpperArmFar=-86, ForearmFar=-10), **NEAR_POCKET),
+    # back into the pocket at the end (the dash may continue)
+    key(1, DP(UpperArmFar=POCKETS['UpperArmFar'], ForearmFar=POCKETS['ForearmFar']), hide=HIDE_HANDS),
+], 0.15, ['projectile'], face='smug')
+attack('dashAtkBind', [
+    key(0, DP(UpperArmFar=40, ForearmFar=-70), **NEAR_POCKET),
+    key(0.15, DP(Spine=40, UpperArmFar=-124, ForearmFar=-4, HandFar=-10), **NEAR_POCKET),
+    key(0.6, DP(Spine=40, UpperArmFar=-116, ForearmFar=-14), **NEAR_POCKET),
+    key(1, DP(UpperArmFar=POCKETS['UpperArmFar'], ForearmFar=POCKETS['ForearmFar']), hide=HIDE_HANDS),
+], 0.15, ['projectile'], face='smug')
+
+# events on the remaining air attacks (their poses stay from v5: air legs, ground-like upper body)
+for n, ev in (('airSlash', ['hit', 'effect']), ('spearAir', ['hit']), ('needleAir', ['projectile'])):
+    C[n]['events'] = [{'t': C[n]['impact'], 'type': e} for e in ev]
+
+# removed: whip (weapon deleted), the spear's second thrust, the bind charge, and the charge-HOLD poses
+# (holding X keeps the movement pose; the charge shows as an effect and on the HUD)
+for n in ('whip', 'whip2', 'whipAir', 'whipSpin', 'dashAtkWhip', 'spearMulti', 'bindCharge',
+          'charge', 'chargeFull', 'chargeStart', 'chargeComplete'):
+    C.pop(n, None)
+
 anim_json.save(d)
 print('clips:', len(C))
