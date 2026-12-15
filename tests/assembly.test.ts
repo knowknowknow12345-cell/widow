@@ -144,4 +144,35 @@ describe('assembly: rest pose = the 4-head original', () => {
     expect(on.display.secondaryPhysics).toBe(true);
     expect(moved).toBeGreaterThan(1e-3);
   });
+
+  it('the bust stays attached: at every spring extreme nothing behind it opens a hole', () => {
+    const ref = RIG_DATA.reference!;
+    const target = readPng(new URL(`source/${ref.image}`, DIR));
+    const P = new AnimationController().physics.params.bust;
+    const bone = RIG_DATA.bones.find((b) => b.name === 'Bust')!;
+    const parts = RIG_DATA.parts.filter((p) => p.visible !== false);
+    const ims = new Map(parts.map((p) => [p.name, readPng(new URL(`parts/${p.image}.png`, DIR))]));
+    const bust = parts.find((p) => p.name === 'bust')!;
+    const bim = ims.get('bust')!;
+    const dy = P.maxY + P.breathing;
+    for (const [mx, my, rot] of [[-1, -1, -1], [1, -1, 1], [-1, 1, -1], [1, 1, 1], [0, 1, 0], [0, -1, 0], [1, 0, 1], [-1, 0, -1]]) {
+      const cover = new Uint8Array(target.w * target.h);
+      for (const p of parts) {
+        if (p === bust) continue;
+        const im = ims.get(p.name)!;
+        for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++)
+          if (im.px[(y * im.w + x) * 4 + 3] >= 128) cover[(p.y - ref.y + y) * target.w + p.x - ref.x + x] = 1;
+      }
+      // the bust image moved by the spring (translation + rotation about the Bust bone), nearest sampling
+      const c = Math.cos((rot * P.maxRotation * Math.PI) / 180), s = Math.sin((rot * P.maxRotation * Math.PI) / 180);
+      for (let ty = 0; ty < target.h; ty++) for (let tx = 0; tx < target.w; tx++) {
+        const X = tx + ref.x + 0.5 - bone.x - mx * P.maxX, Y = ty + ref.y + 0.5 - bone.y - my * dy;
+        const u = Math.floor(c * X + s * Y + bone.x - bust.x), v = Math.floor(-s * X + c * Y + bone.y - bust.y);
+        if (u >= 0 && v >= 0 && u < bim.w && v < bim.h && bim.px[(v * bim.w + u) * 4 + 3] >= 128) cover[ty * target.w + tx] = 1;
+      }
+      let holes = 0;
+      for (let i = 0; i < cover.length; i++) if (target.px[i * 4 + 3] >= 128 && !cover[i]) holes++;
+      expect(holes, `bust at (${mx * P.maxX}, ${my * dy}) rot ${rot * P.maxRotation}`).toBe(0);
+    }
+  });
 });

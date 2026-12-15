@@ -131,7 +131,7 @@ assets/characters/protagonist/
 - 서 있는 높이 96px(포니테일 제외), 머리 24px, 4등신. 640×360 화면 그대로, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅. 충돌체는 20×80(웅크림 50)으로 그림과 독립적입니다.
 - 적은 같은 비율로 커졌습니다(인간형 약 90px, 엘리트 108px, 보스 117px). 크기 기준값은 `src/config/CharacterScale.ts`에 있습니다.
 - 몸 파츠는 완성형 원본을 96px로 축소한 그림 한 장에서 잘라 냈습니다. 그래서 기본 자세가 원본과 픽셀 단위로 같습니다(불일치 0px, `tests/assembly.test.ts`).
-- 전처리 다시 하기: `python3 scripts/build_4head_ref.py`(Pillow, numpy, scipy 필요). 파츠 PNG와 rig.json의 피벗·위치를 다시 만들고, 불일치 픽셀 수를 출력합니다. 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
+- 전처리 다시 하기: `python3 scripts/build_4head_ref.py`(Pillow, numpy, scipy 필요). 파츠 PNG와 rig.json의 피벗·위치를 다시 만들고, 불일치 픽셀 수를 출력합니다. 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`. 가슴은 원본에서 읽은 픽셀 격자(`BUST_ROWS`)로 다시 그립니다.
 - 왼쪽을 볼 때는 리그 전체를 좌우 반전합니다(near/far 이름은 바뀌지 않음).
 - 2차 물리는 고정 스텝(1/240s)으로 돌고, 프레임레이트와 무관하며, 충돌체와 이동에 영향을 주지 않습니다.
 
