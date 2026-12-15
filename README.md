@@ -102,6 +102,10 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
 - **구역 이동:** A~I
 - **카메라 · 크기·판정:** 카메라 줌(수동, 기본 1), 세로 프레이밍, 추적 속도, 데드존 / 적 크기 배율(적 초기화 시 적용), 공격 판정 범위 배율
 - **캐릭터:** 전체 표시 스케일(시각 전용), 원본 레퍼런스 나란히 비교, 직립 높이·머리 크기 표시
+- **조립 검증 모드:** 애니메이션·표정·보조 물리를 멈춘 기본 자세를 보여 줍니다.
+  - 원본 | 조립 결과 | 반투명 겹치기 | 불일치 지도를 같은 배율(1~3배)로 나란히 놓고, 불일치 픽셀 수를 표시합니다.
+  - 겹치기 불투명도를 조절할 수 있고, 보조 물리를 켜고 끌 수 있습니다.
+  - 선택한 파츠의 크기·위치·피벗·회전·z가 표시됩니다.
 - **조작감 수치:** `TUNING_META`에 있는 모든 값. 바꾸면 LocalStorage(`wft.tuning.v4`)에 자동 저장되고, 기본값으로 복원할 수 있습니다.
 - **캐릭터 애니메이션** 섹션들 (PgUp/PgDn으로 이동):
   - 재생: 관절·관절선·피벗 표시, 애니메이션 선택(←/→), 재생/일시정지, 반복, 재생 속도, 프레임 단위 이동(▶/◀ 1/60s), 클립 시간, 좌우 반전 테스트, 포즈 초기화. 상단 상태 블록에 현재 클립·키프레임·표정·물리 값이 표시됩니다.
@@ -115,6 +119,7 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
 assets/characters/protagonist/
   source/parts_sheet_4head.webp       4등신 파츠 시트 원본 (수정하지 않음)
   source/reference_4head.webp         4등신 전신 레퍼런스 원본 (수정하지 않음), reference_4head_game.png = 게임 배율 비교용
+  backup/v3_4head_sheet/              분해 시트로 조립한 이전 4등신 버전 백업 (조립이 원본과 달랐음)
   backup/v2_2.8head/                  이전 2.8등신 파츠·rig·클립·물리 백업
   parts/*.png                         전처리된 파츠 (모두 같은 픽셀 배율), manifest.json, EDITS.md(수작업 수정 기록)
   rig.json                            본 계층, 관절 위치(피벗), 휴지 각도, 파츠 위치, 기본 그리기 순서
@@ -125,7 +130,8 @@ assets/characters/protagonist/
 
 - 서 있는 높이 96px(포니테일 제외), 머리 24px, 4등신. 640×360 화면 그대로, 스무딩 끔, 축 정렬 파츠는 정수 픽셀로 스냅. 충돌체는 20×80(웅크림 50)으로 그림과 독립적입니다.
 - 적은 같은 비율로 커졌습니다(인간형 약 90px, 엘리트 108px, 보스 117px). 크기 기준값은 `src/config/CharacterScale.ts`에 있습니다.
-- 전처리 다시 하기: `python3 scripts/build_4head.py` (Pillow, numpy, scipy 필요; 파츠 PNG + rig.json 피벗/위치 재생성). 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
+- 몸 파츠는 완성형 원본을 96px로 축소한 그림 한 장에서 잘라 냈습니다. 그래서 기본 자세가 원본과 픽셀 단위로 같습니다(불일치 0px, `tests/assembly.test.ts`).
+- 전처리 다시 하기: `python3 scripts/build_4head_ref.py`(Pillow, numpy, scipy 필요). 파츠 PNG와 rig.json의 피벗·위치를 다시 만들고, 불일치 픽셀 수를 출력합니다. 휴지 자세 확인: `python3 scripts/compose_rig.py` → `screenshots/rig-rest.png`. 클립 JSON 정리: `python3 scripts/anim_json.py`.
 - 왼쪽을 볼 때는 리그 전체를 좌우 반전합니다(near/far 이름은 바뀌지 않음).
 - 2차 물리는 고정 스텝(1/240s)으로 돌고, 프레임레이트와 무관하며, 충돌체와 이동에 영향을 주지 않습니다.
 
@@ -149,7 +155,7 @@ src/
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)
 assets/       characters/protagonist (스프라이트 파츠와 데이터)
-scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_4head.py, compose_rig.py (build_from_reference.py / extract_sprites.py는 구버전), anim_json.py
+scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_4head_ref.py (build_4head.py는 헬퍼), compose_rig.py (build_from_reference.py / extract_sprites.py는 구버전), anim_json.py
 ```
 
 상태는 레이어마다 따로 관리합니다.

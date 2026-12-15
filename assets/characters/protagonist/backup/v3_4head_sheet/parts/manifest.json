@@ -1,0 +1,149 @@
+{
+ "parts": {
+  "beauty_mark": {
+   "h": 1,
+   "w": 1
+  },
+  "bust": {
+   "h": 13,
+   "w": 19
+  },
+  "collar": {
+   "h": 9,
+   "w": 14
+  },
+  "eye_closed": {
+   "h": 2,
+   "w": 6
+  },
+  "eye_far": {
+   "h": 5,
+   "w": 5
+  },
+  "eye_near": {
+   "h": 5,
+   "w": 6
+  },
+  "eyebrow_far": {
+   "h": 3,
+   "w": 8
+  },
+  "eyebrow_near": {
+   "h": 3,
+   "w": 7
+  },
+  "foot_far": {
+   "h": 13,
+   "w": 9
+  },
+  "foot_near": {
+   "h": 13,
+   "w": 12
+  },
+  "forearm_far": {
+   "h": 15,
+   "w": 9
+  },
+  "forearm_near": {
+   "h": 15,
+   "w": 9
+  },
+  "hair_front": {
+   "h": 30,
+   "w": 28
+  },
+  "hand_far": {
+   "h": 6,
+   "w": 7
+  },
+  "hand_near": {
+   "h": 7,
+   "w": 7
+  },
+  "head_base": {
+   "h": 25,
+   "w": 24
+  },
+  "jacket_far": {
+   "h": 22,
+   "w": 12
+  },
+  "jacket_near": {
+   "h": 22,
+   "w": 7
+  },
+  "jacket_tail_far": {
+   "h": 14,
+   "w": 16
+  },
+  "jacket_tail_near": {
+   "h": 16,
+   "w": 18
+  },
+  "mouth_idle": {
+   "h": 3,
+   "w": 4
+  },
+  "mouth_open": {
+   "h": 3,
+   "w": 5
+  },
+  "mouth_smile": {
+   "h": 3,
+   "w": 5
+  },
+  "neck": {
+   "h": 5,
+   "w": 12
+  },
+  "pelvis": {
+   "h": 15,
+   "w": 18
+  },
+  "ponytail_middle": {
+   "h": 17,
+   "w": 17
+  },
+  "ponytail_root": {
+   "h": 16,
+   "w": 20
+  },
+  "ponytail_tip": {
+   "h": 16,
+   "w": 19
+  },
+  "shin_far": {
+   "h": 21,
+   "w": 11
+  },
+  "shin_near": {
+   "h": 22,
+   "w": 11
+  },
+  "thigh_far": {
+   "h": 18,
+   "w": 8
+  },
+  "thigh_near": {
+   "h": 18,
+   "w": 8
+  },
+  "torso": {
+   "h": 20,
+   "w": 17
+  },
+  "upper_arm_far": {
+   "h": 16,
+   "w": 11
+  },
+  "upper_arm_near": {
+   "h": 17,
+   "w": 11
+  }
+ },
+ "refCell": 13.2292,
+ "reference": "source/reference_4head.webp",
+ "sheetCell": 9.2,
+ "source": "source/parts_sheet_4head.webp",
+ "standHeight": 96
+}

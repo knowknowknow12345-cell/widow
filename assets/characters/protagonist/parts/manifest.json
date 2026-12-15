@@ -5,23 +5,23 @@
    "w": 1
   },
   "bust": {
-   "h": 13,
-   "w": 19
+   "h": 11,
+   "w": 15
   },
   "collar": {
-   "h": 9,
-   "w": 14
+   "h": 6,
+   "w": 7
   },
   "eye_closed": {
    "h": 2,
    "w": 6
   },
   "eye_far": {
-   "h": 5,
+   "h": 4,
    "w": 5
   },
   "eye_near": {
-   "h": 5,
+   "h": 4,
    "w": 6
   },
   "eyebrow_far": {
@@ -33,52 +33,52 @@
    "w": 7
   },
   "foot_far": {
-   "h": 13,
-   "w": 9
+   "h": 8,
+   "w": 14
   },
   "foot_near": {
-   "h": 13,
-   "w": 12
+   "h": 8,
+   "w": 10
   },
   "forearm_far": {
-   "h": 15,
-   "w": 9
+   "h": 14,
+   "w": 10
   },
   "forearm_near": {
-   "h": 15,
-   "w": 9
+   "h": 11,
+   "w": 10
   },
   "hair_front": {
-   "h": 30,
-   "w": 28
-  },
-  "hand_far": {
-   "h": 6,
-   "w": 7
-  },
-  "hand_near": {
-   "h": 7,
-   "w": 7
-  },
-  "head_base": {
-   "h": 25,
-   "w": 24
-  },
-  "jacket_far": {
-   "h": 22,
+   "h": 4,
    "w": 12
   },
+  "hand_far": {
+   "h": 10,
+   "w": 10
+  },
+  "hand_near": {
+   "h": 8,
+   "w": 9
+  },
+  "head_base": {
+   "h": 27,
+   "w": 25
+  },
+  "jacket_far": {
+   "h": 20,
+   "w": 9
+  },
   "jacket_near": {
-   "h": 22,
-   "w": 7
+   "h": 31,
+   "w": 13
   },
   "jacket_tail_far": {
-   "h": 14,
-   "w": 16
+   "h": 18,
+   "w": 9
   },
   "jacket_tail_near": {
-   "h": 16,
-   "w": 18
+   "h": 26,
+   "w": 19
   },
   "mouth_idle": {
    "h": 3,
@@ -89,61 +89,60 @@
    "w": 5
   },
   "mouth_smile": {
-   "h": 3,
-   "w": 5
+   "h": 2,
+   "w": 3
   },
   "neck": {
-   "h": 5,
-   "w": 12
+   "h": 6,
+   "w": 9
   },
   "pelvis": {
-   "h": 15,
-   "w": 18
-  },
-  "ponytail_middle": {
-   "h": 17,
-   "w": 17
-  },
-  "ponytail_root": {
-   "h": 16,
-   "w": 20
-  },
-  "ponytail_tip": {
-   "h": 16,
+   "h": 19,
    "w": 19
   },
+  "ponytail_middle": {
+   "h": 18,
+   "w": 24
+  },
+  "ponytail_root": {
+   "h": 18,
+   "w": 25
+  },
+  "ponytail_tip": {
+   "h": 26,
+   "w": 20
+  },
   "shin_far": {
-   "h": 21,
+   "h": 18,
    "w": 11
   },
   "shin_near": {
-   "h": 22,
+   "h": 19,
    "w": 11
   },
   "thigh_far": {
-   "h": 18,
-   "w": 8
+   "h": 25,
+   "w": 11
   },
   "thigh_near": {
-   "h": 18,
-   "w": 8
+   "h": 23,
+   "w": 18
   },
   "torso": {
-   "h": 20,
-   "w": 17
+   "h": 18,
+   "w": 15
   },
   "upper_arm_far": {
-   "h": 16,
-   "w": 11
+   "h": 14,
+   "w": 7
   },
   "upper_arm_near": {
-   "h": 17,
-   "w": 11
+   "h": 15,
+   "w": 9
   }
  },
  "refCell": 13.2292,
- "reference": "source/reference_4head.webp",
  "sheetCell": 9.2,
- "source": "source/parts_sheet_4head.webp",
+ "source": "source/reference_4head.webp (body, head, face) + source/parts_sheet_4head.webp (closed eye, idle/open mouth, brows)",
  "standHeight": 96
 }

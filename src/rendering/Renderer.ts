@@ -20,6 +20,11 @@ export class Renderer {
   private stageR: StageRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
+  /** 조립 검증 모드 result text: differing px / original px (read-only for the debug panel). */
+  assemblyDiff(): string {
+    const a = this.charR.assembly;
+    return a.diff < 0 ? '-' : `${a.diff}px / ${a.total}px`;
+  }
   private charR = new CharacterRenderer();
   private lastTime = 0;
   private enemyR: EnemyRenderer;
@@ -75,6 +80,7 @@ export class Renderer {
     if (w.flags.showBones) this.drawBones(pos.x, feetY);
     g.restore();
     this.drawHud();
+    if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
 
   private playerPos(alpha: number): { x: number; y: number } {

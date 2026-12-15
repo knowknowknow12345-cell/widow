@@ -1,4 +1,5 @@
 import { RIG_DATA } from '../animation/CharacterRig';
+import MANIFEST from '../../assets/characters/protagonist/parts/manifest.json';
 import type { InputManager } from '../core/InputManager';
 import type { GameWorld, WorldFlags } from '../core/GameWorld';
 import type { GameLoop } from '../core/GameLoop';
@@ -199,6 +200,10 @@ export class DebugPanel {
           { kind: 'num', label: '클립 시간 (0~1)', get: () => pv.time, set: (v) => { pv.time = v; pv.playing = false; }, min: 0, max: 1, step: 0.01, def: 0 },
           { kind: 'flag', label: '좌우 반전 테스트', get: () => pv.flip, set: (v) => { pv.flip = v; } },
           { kind: 'flag', label: '원본 이미지와 나란히 비교', get: () => anim.display.showReference, set: (v) => { anim.display.showReference = v; } },
+          { kind: 'flag', label: '조립 검증 모드 (기본 자세 · 애니메이션/물리 정지)', get: () => anim.display.assemblyCheck, set: (v) => { anim.display.assemblyCheck = v; } },
+          { kind: 'num', label: '조립 검증 겹치기 불투명도', get: () => anim.display.overlayAlpha, set: (v) => { anim.display.overlayAlpha = v; }, min: 0, max: 1, step: 0.05, def: 0.5 },
+          { kind: 'num', label: '조립 검증 비교 배율', get: () => anim.display.compareScale, set: (v) => { anim.display.compareScale = v; }, min: 1, max: 3, step: 1, def: 2 },
+          { kind: 'flag', label: '보조 물리 사용 (포니테일·가슴·재킷)', get: () => anim.display.secondaryPhysics, set: (v) => { anim.display.secondaryPhysics = v; } },
           { kind: 'num', label: '전체 표시 스케일 (시각 전용)', get: () => anim.display.scale, set: (v) => { anim.display.scale = v; }, min: 0.5, max: 2, step: 0.05, def: 1 },
           { kind: 'button', label: '포즈 초기화', run: () => { pv.clip = null; pv.time = 0; pv.playing = true; pv.flip = false; applySettings(anim, { parts: {}, physics: anim.physics.params }); save(); this.flash('포즈 초기화'); } },
         ],
@@ -232,6 +237,16 @@ export class DebugPanel {
   }
 
   private charTimer = 0;
+
+  /** Selected part: image size, rest top-left, pivot (bone joint), rotation / scale / offset, z (rig space px). */
+  private partInfo(anim: Renderer['anim']): string {
+    const p = anim.rig.parts[this.partIndex];
+    if (!p) return '파츠       -';
+    const b = p.bone.restWorld;
+    const m = (MANIFEST.parts as Record<string, { w: number; h: number }>)[p.image];
+    return `파츠       ${p.name} ${m ? `${m.w}x${m.h}` : ''} 위치(${p.def.x},${p.def.y}) 피벗 ${p.bone.name}(${Math.round(b.e)},${Math.round(b.f)}) `
+      + `오프셋(${p.offsetX},${p.offsetY}) 회전 ${Math.round(p.rotation * 180 / Math.PI)}° 크기 ${p.scale} z ${p.z}${p.visible ? '' : ' (숨김)'}`;
+  }
 
   stepPreview(frames: number): void {
     const anim = this.renderer?.anim;
@@ -437,7 +452,8 @@ export class DebugPanel {
         `포니테일   ${ph.ponytail.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}  매달림 ${ph.ponytail.hang.toFixed(2)}`,
         `가슴       x ${ph.bust.ox.toFixed(2)} y ${ph.bust.oy.toFixed(2)}px  회전 ${(ph.bust.rot * 180 / Math.PI).toFixed(1)}°`,
         `재킷 꼬리  ${ph.jacket.theta.map((t) => (t * 180 / Math.PI).toFixed(1) + '°').join(' / ')}`,
-        `파츠       ${anim.rig.parts[this.partIndex]?.name}  z ${anim.rig.parts[this.partIndex]?.z}`,
+        this.partInfo(anim),
+        anim.display.assemblyCheck ? `조립 검증   불일치 ${this.renderer!.assemblyDiff()}` : '조립 검증   꺼짐',
       ].join('\n');
     }
     const lines: string[] = [];

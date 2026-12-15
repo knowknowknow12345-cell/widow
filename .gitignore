@@ -3,3 +3,4 @@ dist
 test-results
 screenshots/*.png
 !screenshots/.keep
+__pycache__/

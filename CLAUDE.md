@@ -28,11 +28,20 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## 주인공 스프라이트 리그 (주인공 스프라이트 및 관절 애니메이션 요구사항)
 - 데이터가 기준이다: `rig.json`(본·피벗·휴지 각도·파츠 위치·z), `animations.json`(클립), `expressions.json`, `physics.json`. 코드에 위치/각도를 하드코딩하지 않는다.
-- 파츠 PNG와 rig.json(본 피벗·파츠 위치·휴지 자세)은 `scripts/build_4head.py`로만 만든다(파츠 시트 → 모든 파츠 같은 배율 9.2 원본px/게임px로 한 번 축소 → 소매·중복 머리카락 제거, 포니테일 3분할, 재킷 몸통/자락 분리 → 레퍼런스 기준 배치 `PLACE_FIX`). 파츠별 리사이즈는 금지. 처리 내용은 `parts/EDITS.md`에 기록된다. 이전 2.8등신 파츠·rig·클립·물리는 `assets/characters/protagonist/backup/v2_2.8head/`에 있다. `build_from_reference.py`(2.8등신), `extract_sprites.py`/`edits_protagonist.py`(첫 시트)는 구버전이며 실행하면 현재 파츠를 덮어쓴다.
-- 직립 높이 96px(포니테일 제외), 머리 24px, 4등신. `rig.json`의 `height/headHeight/headTop/chinY`가 기준이고 `animation.test.ts`가 검사한다. 내부 해상도는 640×360 그대로다. 파츠 위치를 바꾸면 `python3 scripts/compose_rig.py`로 휴지 자세를 확인하고, 디버그 패널 "원본 이미지와 나란히 비교"로 레퍼런스와 비교한다.
+- 파츠 PNG와 rig.json(본 피벗·파츠 위치·휴지 자세)은 `scripts/build_4head_ref.py`로만 만든다. 몸 파츠는 전부 완성형 원본(`reference_4head.webp`)을 96px로 한 번 축소한 그림에서 잘라 낸다. 그래서 휴지 자세가 원본과 픽셀 단위로 같다(`tests/assembly.test.ts`가 0px 불일치를 검사한다).
+  - 파츠 경계는 스크립트의 LABEL RULES(영역 다각형·색 규칙)다. 관절 피벗은 `JOINTS`다. 가려진 부분은 휴지 자세에서 더 위에 그려지는 파츠 밑에만 채운다(`FILL`).
+  - 파츠를 늘리거나 회전해서 맞추지 않는다. 처리 내용은 `parts/EDITS.md`에 기록된다.
+  - 감은 눈, 무표정·벌린 입, 눈썹만 분해 시트에서 가져온다. 원본에는 이것들이 없고, 눈썹은 앞머리에 가려 기본으로 숨긴다.
+  - `build_4head.py`는 축소와 시트 얼굴 파츠를 맡는 헬퍼다. 직접 실행하면 거부한다(`--sheet-parts`는 구버전 시트 파츠로 덮어쓴다).
+  - 백업 위치:
+    - 분해 시트 기반 버전(조립이 원본과 달랐던 버전): `backup/v3_4head_sheet/`
+    - 2.8등신: `backup/v2_2.8head/`
+  - `build_from_reference.py`, `extract_sprites.py`, `edits_protagonist.py`는 구버전이고, 실행하면 현재 파츠를 덮어쓴다.
+- 직립 높이 96px(포니테일 제외), 머리 24px, 4등신. `rig.json`의 `height/headHeight/headTop/chinY`가 기준이고 `animation.test.ts`가 검사한다. 내부 해상도는 640×360 그대로다. 파츠 위치를 바꾸면 디버그 패널 "조립 검증 모드"로 확인한다. 이 모드는 애니메이션·보조 물리를 멈춘 기본 자세를 원본·조립 결과·반투명 겹치기·불일치 지도로 같은 배율에 보여 주고, 불일치 픽셀 수를 표시한다. 그다음 `npx vitest run tests/assembly.test.ts`를 돌린다.
+- 휴지 자세는 원본 그대로다(다리를 벌리고 선 자세). idle은 휴지 자세에 호흡만 더한다. 다른 클립 값은 휴지 자세 대비 변화량이다.
 - 리그 원점 x는 골반 아래다(몸 회전 피벗). 3/4 정면 그림이라 몸이 넓어 벽 IK에서 먼 쪽 팔다리는 벽까지 닿지 않고 벽 쪽으로 뻗는다(테스트가 이를 허용한다).
 - 본 이름: Near/Far(카메라 기준). 왼쪽을 볼 때는 리그 전체를 반전한다. 클립 각도는 휴지 자세 대비 변화량(도).
-- 2차 물리(`SpringPhysics`)는 고정 스텝 + 리그 공간 시뮬레이션이다. 충돌체·이동에 절대 영향을 주지 않는다. 바꾸면 `tests/physics.test.ts`(프레임레이트 독립, 반전, NaN, 텔레포트)를 통과시킨다.
+- 2차 물리(`SpringPhysics`)는 고정 스텝 + 리그 공간 시뮬레이션이다. 충돌체·이동에 절대 영향을 주지 않는다. 몸 관절 위치·각도와 사슬 길이(비율)를 바꾸지 않는다(`assembly.test.ts`). 끄고 켜는 것은 `anim.display.secondaryPhysics`(디버그 패널)다. 바꾸면 `tests/physics.test.ts`(프레임레이트 독립, 반전, NaN, 텔레포트)를 통과시킨다.
 - 그리기 순서는 동적이다: 클립의 `order`, 디버그 패널의 파츠 z. 표정은 클립의 `face`와 `FaceController`.
 - 와이어/무기 그리기는 손 소켓(`rig.socket`)에서 한다. 와이어 판정 원점은 몸 중심 그대로다.
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
@@ -51,7 +60,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - `npm run build && npm run e2e` — 실제 Chromium E2E. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
   - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
 - `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다(dev 서버 사용).
-- `python3 scripts/build_4head.py` / `python3 scripts/compose_rig.py` — 파츠·rig 재생성(`screenshots/4head-sheet-parts.png`, `4head-reference.png`, `4head-compare.png`) / 휴지 자세 확인.
+- `python3 scripts/build_4head_ref.py` — 파츠·rig 재생성. 휴지 자세와 원본의 불일치 픽셀 수를 출력한다. `screenshots/4head-labels.png`(파츠 경계)와 `4head-compare.png`(원본 | 조립 | 겹치기 | 불일치)도 만든다. `--map`은 색 분류 지도를 출력한다.
 
 ## 아키텍처 규칙
 - `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation)에는 DOM API를 쓰지 않는다. 테스트가 node에서 GameWorld를 직접 구동한다.

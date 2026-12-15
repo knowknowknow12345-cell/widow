@@ -136,6 +136,77 @@ export class CharacterRenderer {
     target.drawImage(im, x, y, Math.round(im.width * scale), Math.round(im.height * scale));
   }
 
+  private cmp: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; ref: Uint8ClampedArray | null; diff: HTMLCanvasElement } | null = null;
+  /** Last assembly comparison: differing pixels / opaque pixels of the original. */
+  readonly assembly = { diff: -1, total: 0 };
+
+  /**
+   * 조립 검증 모드: original | assembled rest pose | overlay | mismatch map, all at the same
+   * integer scale, drawn in screen space. The character canvas must hold the rest pose
+   * facing right (AnimationController.display.assemblyCheck). Also counts the pixels that
+   * differ from the original (alpha or colour).
+   */
+  drawAssemblyPanel(target: CanvasRenderingContext2D, x: number, y: number, scale: number, overlayAlpha: number): void {
+    const im = referenceImage();
+    const r = RIG_DATA.reference;
+    if (!im || !r) return;
+    const W = im.width, H = im.height;
+    if (!this.cmp) {
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const d = document.createElement('canvas'); d.width = W; d.height = H;
+      this.cmp = { canvas: c, g: c.getContext('2d', { willReadFrequently: true })!, ref: null, diff: d };
+    }
+    const cmp = this.cmp;
+    const g = cmp.g;
+    if (!cmp.ref) {
+      g.clearRect(0, 0, W, H);
+      g.drawImage(im, 0, 0);
+      cmp.ref = g.getImageData(0, 0, W, H).data.slice();
+    }
+    // assembled figure in the original's pixel frame
+    g.clearRect(0, 0, W, H);
+    g.drawImage(this.canvas, -(OX + r.x), -(OY + r.y));
+    const a = g.getImageData(0, 0, W, H).data;
+    const ref = cmp.ref;
+    const dg = cmp.diff.getContext('2d')!;
+    const dd = dg.createImageData(W, H);
+    let diff = 0, total = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const ro = ref[i + 3] > 0, ao = a[i + 3] > 0;
+      if (ro) total++;
+      const bad = ro !== ao || (ro && (ref[i] !== a[i] || ref[i + 1] !== a[i + 1] || ref[i + 2] !== a[i + 2]));
+      if (bad) { diff++; dd.data[i] = 255; dd.data[i + 1] = 40; dd.data[i + 2] = 40; dd.data[i + 3] = 255; }
+      else if (ro) { dd.data[i] = 110; dd.data[i + 1] = 110; dd.data[i + 2] = 120; dd.data[i + 3] = 255; }
+    }
+    dg.putImageData(dd, 0, 0);
+    this.assembly.diff = diff;
+    this.assembly.total = total;
+    const sw = W * scale, sh = H * scale, gap = 6, pad = 4;
+    // mismatch map at full scale when four slots fit the 640px view, else a 1x inset
+    const four = pad * 2 + sw * 4 + gap * 3 <= 632;
+    const dw = four ? sw : W, dh = four ? sh : H;
+    const panelW = pad * 2 + sw * 3 + gap * 3 + dw;
+    target.fillStyle = 'rgba(12,8,22,0.88)';
+    target.fillRect(x, y, panelW, pad * 2 + sh + 22);
+    const slot = (k: number) => [x + pad + k * (sw + gap), y + pad + 10] as const;
+    target.fillStyle = '#3a6b4a';
+    for (let k = 0; k < 3; k++) target.fillRect(slot(k)[0], slot(k)[1], sw, sh);
+    target.fillRect(slot(3)[0], slot(3)[1], dw, dh);
+    target.imageSmoothingEnabled = false;
+    let [sx, sy] = slot(0); target.drawImage(im, sx, sy, sw, sh);
+    [sx, sy] = slot(1); target.drawImage(cmp.canvas, sx, sy, sw, sh);
+    [sx, sy] = slot(2); target.drawImage(im, sx, sy, sw, sh);
+    target.globalAlpha = overlayAlpha; target.drawImage(cmp.canvas, sx, sy, sw, sh); target.globalAlpha = 1;
+    [sx, sy] = slot(3); target.drawImage(cmp.diff, sx, sy, dw, dh);
+    const labels = ['원본', '조립 결과', `겹치기 ${Math.round(overlayAlpha * 100)}%`, '불일치'];
+    target.font = '8px monospace';
+    target.textAlign = 'left';
+    target.fillStyle = '#e8e0f0';
+    labels.forEach((l, k) => target.fillText(l, slot(k)[0], y + pad + 7));
+    target.fillStyle = diff === 0 ? '#9cff9c' : '#ff8080';
+    target.fillText(`[조립 검증] 불일치 ${diff}px / 원본 ${total}px · 애니메이션·보조 물리 정지 · 같은 배율 ×${scale}`, x + pad, y + pad + 10 + sh + 10);
+  }
+
   /** Copy the current silhouette (for after-images). */
   snapshot(): HTMLCanvasElement {
     const c = this.pool.pop() ?? document.createElement('canvas');

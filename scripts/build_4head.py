@@ -19,7 +19,8 @@ cells on the silhouette edge that touch no other opaque neighbour in 3 direction
 removed. Then documented manual edits (sleeves out of the jackets, ponytail 3 joints,
 face crops) - see EDITS below; all of it is written to parts/EDITS.md.
 
-Run: python3 scripts/build_4head.py            (parts + manifest + review sheets)
+Run: superseded by scripts/build_4head_ref.py (this module provides the reduction and the sheet face parts).
+     python3 scripts/build_4head.py --sheet-parts rebuilds the old sheet-based parts (overwrites parts/ and rig.json).
 Requires Pillow, numpy, scipy.
 """
 from __future__ import annotations
@@ -575,4 +576,9 @@ def main():
 
 
 if __name__ == '__main__':
+    import sys
+    if '--sheet-parts' not in sys.argv:
+        sys.exit('build_4head.py is now a helper module (reduction + sheet face parts) for scripts/build_4head_ref.py.\n'
+                 'The current parts are cut from the assembled original: run  python3 scripts/build_4head_ref.py\n'
+                 '(--sheet-parts rebuilds the OLD sheet-based parts and overwrites parts/ and rig.json)')
     main()

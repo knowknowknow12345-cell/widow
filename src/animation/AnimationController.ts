@@ -69,8 +69,15 @@ export class AnimationController {
    * the state machine. `time` is normalised 0..1; frame stepping moves it by 1/60 s.
    */
   readonly preview = { clip: null as string | null, playing: true, loop: true, speed: 1, time: 0, flip: false };
-  /** Visual-only display options (debug panel): overall draw scale, reference side-by-side. Never touches the collider. */
-  readonly display = { scale: 1, showReference: false };
+  /**
+   * Visual-only display options (debug panel). Never touch the collider or gameplay.
+   * - scale: overall draw scale; showReference: original image beside the character
+   * - assemblyCheck: 조립 검증 모드 - rest pose only (no clips, IK, blinking or secondary
+   *   physics), facing right like the original, compared side by side + overlaid
+   * - overlayAlpha: opacity of the assembled figure over the original in that comparison
+   * - secondaryPhysics: ponytail / bust / jacket springs on or off
+   */
+  readonly display = { scale: 1, showReference: false, assemblyCheck: false, overlayAlpha: 0.5, compareScale: 2, secondaryPhysics: true };
   /** Current keyframe info of the previewed / base clip (debug display). */
   get keyInfo(): string {
     const name = this.preview.clip ?? this.baseClip;
@@ -144,7 +151,23 @@ export class AnimationController {
     }
   }
 
+  /** Rest pose exactly as rig.json defines it (assembly check): no clip, IK, blink or physics. */
+  private showRestPose(): void {
+    const rig = this.rig;
+    rig.resetPose();
+    this.bodyRot = 0;
+    this.facing = 1;
+    rig.update();
+    for (const part of rig.parts) if (!this.partOverrides.has(part.name)) part.zOverride = null;
+    this.face.blinkLeft = 0;
+    this.face.update(0, this.face.data.default);
+    this.face.blinkLeft = 0;
+    this.face.apply(rig);
+    this.physics.reset();
+  }
+
   update(dt: number, s: AnimInput): void {
+    if (this.display.assemblyCheck) { this.showRestPose(); return; }
     const pv = this.preview;
     if (pv.clip && CLIPS[pv.clip]) {
       // debug preview: whole-body clip, own clock, no combat overlay
@@ -248,7 +271,11 @@ export class AnimationController {
       || INVERTED_CLIPS.has(clip);
     this.face.update(dt, FaceController.choose(s.move, this.clipFace, this.face.data.default));
     this.face.apply(rig);
-    this.physics.update(rig, dt, { feetX: s.feetX, feetY: s.feetY, facing: this.facing, hang: surface, grounded: s.grounded ?? false });
+    if (this.display.secondaryPhysics) {
+      this.physics.update(rig, dt, { feetX: s.feetX, feetY: s.feetY, facing: this.facing, hang: surface, grounded: s.grounded ?? false });
+    } else {
+      this.physics.reset();
+    }
   }
 
   /**
