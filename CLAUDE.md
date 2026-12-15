@@ -25,7 +25,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 모서리 전환은 `player.corner`의 두 축 경로를 `moveX/moveY`로 따라간다. 목표 위치와 중간 위치가 비어 있는지 먼저 확인하고, 막히면 공중 상태로 돌아간다. 전환 중 무적은 없다.
   - 연결 표면 탐색은 `CollisionWorld.solidAt/spanX/spanY`를 쓴다. 붙은 고체들은 하나의 면으로 합쳐진다. `noThread` 면에는 매달릴 수 없다.
   - 연속 벽차기가 벽 기어오르기보다 빨라야 한다(`surface.test.ts`가 검사). 벽 매달리기는 낙하 중(`vel.y >= 0`)에만 시작해서 상승 중의 벽차기를 끊지 않는다.
-  - 포니테일과 재킷은 표면 상태에서 휴지 방향이 월드 아래쪽이다. 거꾸로 그리는 클립(`INVERTED_CLIPS`)은 `anim.facing`(반전된 facing)으로 그려야 하므로, 렌더러는 `player.facing` 대신 `anim.facing`을 쓴다.
+  - 포니테일과 재킷은 표면 상태에서 휴지 방향이 월드 아래쪽이다. 천장은 한 손으로 똑바로 매달린다(`INVERTED_CLIPS`는 비어 있음). 렌더러는 `player.facing` 대신 `anim.facing`을 쓴다.
   - 관련 테스트: `tests/surface.test.ts`, e2e의 I구역 항목.
 
 ## 주인공 스프라이트 리그 (주인공 스프라이트 및 관절 애니메이션 요구사항)
@@ -50,7 +50,10 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 공격 클립은 `full: true`(전신: 다리·골반·root·머리카락·재킷 기본 각도까지)와 `impact`(타격 자세의 클립 시간)를 가진다. `CombatController.upperAnim`이 `startupT`를 넘기고 `attackClipTime`이 startup 프레임을 `impact`에 맞춘다. 그래서 타격 자세, 히트박스, 참격 이펙트가 같은 프레임에 나온다(`combat.test.ts` "attack animation sync"). 벽·천장·와이어 중(`LEGS_BUSY`)에는 상체만 덮는다. 새 공격을 만들면 클립에 둘 다 넣는다.
 - 클립은 `SECONDARY_BONES`(포니테일·재킷) 기본 각도를 줄 수 있고, 스프링은 그 위에서 움직인다. 공중 대시는 `dash` 클립을 쓴다(`airDash` 클립은 데이터에만 남아 있다). 클립 전환은 `CLIP_BLEND` 0.05초다.
 - 바닥에 선 자세에서 발이 바닥 아래로 가면 그림만 올린다(`lowestFoot`/`restSole`). 충돌체와 무관하다.
-- 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v5.py`가 현재 클립 값의 출처다.
+- 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v6.py`(v5 위에 덮어씀)가 현재 클립 값의 출처다. 레퍼런스 47포즈(`source/motion_refs/refs.json`)와의 비교는 `node scripts/ref-compare.mjs [out.png] [id접두사,...] [배율]`.
+- 키는 `[t, pose, extras?]`이고 extras(`order`/`hide`/`face`/`weapon`/`free`)는 다음 키까지 단계값으로 유지된다. 클립 `events`(hit/projectile/effect/groundImpact). 투사체는 `PoseQuery.clipSocket`으로 손 위치에서 나간다.
+- 무기는 4종(실 검/창/바늘/구속 폭탄)이다. 채찍은 삭제됐고 다시 넣지 않는다. 폭탄은 차지가 없고(`canCharge`), 차지 공격은 지상 전용, 차지 유지 전용 자세는 없다(이동 자세 유지).
+- 디버그 패널 "모션 검수": 파츠 경계·소켓·판정 미리보기·레퍼런스 비교·관절 편집·포즈 JSON(`PoseEditor`, LocalStorage `wft.poseEdits.v1`).
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
 
 ## 캐릭터 스케일 (4등신 개편)
