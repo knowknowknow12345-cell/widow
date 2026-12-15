@@ -59,6 +59,28 @@ describe('wall cling (replaces the wall slide)', () => {
     expect(w.player.surfaceTangent.y).toBe(-1);
   });
 
+  it('C does nothing on the wall: no dash (any arrow), and the press is not kept for later', () => {
+    for (const arrows of [[], ['left'], ['right'], ['up']] as Action[][]) {
+      const w = onWall();
+      const x = w.player.box.x, y = w.player.box.y, left = w.player.airDashesLeft;
+      go(w, 1, [...arrows, 'dash'], ['dash']);
+      go(w, 6, [...arrows, 'dash']);
+      expect(w.player.move === 'dash' || w.player.move === 'airDash').toBe(false);
+      expect(w.player.airDashesLeft).toBe(left);
+      if (arrows.length === 0) {
+        expect(w.player.move).toBe('wallCling');
+        expect(w.player.box.x).toBe(x);
+        expect(w.player.box.y).toBe(y);
+      }
+    }
+    // C on the wall, then a wall kick: no air dash fires from the old press
+    const w = onWall();
+    go(w, 1, ['dash'], ['dash']);
+    go(w, 1, ['jump'], ['jump']);
+    go(w, 4, ['jump']);
+    expect(w.player.move).not.toBe('airDash');
+  });
+
   it('↑ climbs at 180px/s, ↓ climbs down at 220px/s, release stops at once', () => {
     const w = onWall();
     const y0 = w.player.box.y;

@@ -149,13 +149,9 @@ export class SurfaceClimbController {
     p.wallNear = dir;
 
     if (mv.tryWallJump(input)) { this.setSurface(0, 0, 0, 0); mv.integrate(); return; }
-    if (mv.startDash(input)) {
-      // dash away from the wall
-      p.facing = dir > 0 ? -1 : 1;
-      p.dashDir = p.facing;
-      this.setSurface(0, 0, 0, 0);
-      return;
-    }
+    // C does nothing while clinging to a wall (요청 "벽에 붙어있을 때 대쉬 눌러도 대쉬 안나가게"):
+    // the press is dropped, so it does not fire later as an air dash right after a wall kick
+    p.dashBuffer = 0;
     if (ax === -dir) { // away arrow: let go
       this.fall();
       mv.stepNormal(input);
