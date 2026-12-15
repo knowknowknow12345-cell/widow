@@ -65,6 +65,8 @@ export class MovementController {
     if (p.turnFrames > 0) p.turnFrames--;
     if (p.dropThrough > 0) p.dropThrough--;
     p.wallKickFrames++;
+    p.ceilingDropFrames++;
+    if (p.dashEndFrames > 0 && --p.dashEndFrames > 0 && p.move !== 'idle') p.dashEndFrames = 0;
     if (p.wireArriveFrames > 0) p.wireArriveFrames--;
     if (this.flags.infiniteAirDash) p.airDashesLeft = Math.max(p.airDashesLeft, 1);
     const vx0 = p.vel.x, vy0 = p.vel.y;
@@ -252,6 +254,8 @@ export class MovementController {
     p.jumpCutArmed = true;
     p.setMove('jump');
     this.fx?.dust(p.cx + wallDir * p.box.w / 2, p.cy + 14, -wallDir, 4);
+    // small impact spark where the foot kicks the wall
+    this.fx?.burst(p.cx + wallDir * p.box.w / 2, p.cy + 18, 6, '#ffffff', 110, 0.16, 0, 1);
   }
 
   /**
@@ -415,6 +419,9 @@ export class MovementController {
     // continues (spec: a dash jump, once started, is kept even when C is released)
     p.dashJump = p.move === 'airDash' && !p.grounded && p.airDashFromDashJump;
     p.dashFrames = 0;
+    // ground dash: the body rises out of the dash (DashEnd pose) if she stands still; running or
+    // jumping right away skips it (the pose never holds control back)
+    p.dashEndFrames = p.move === 'dash' && p.grounded ? 8 : 0;
     p.setMove(p.grounded ? 'idle' : 'fall');
     this.stepNormal(input);
   }

@@ -236,6 +236,7 @@ export class SurfaceClimbController {
       this.setSurface(0, 0, 0, 0);
       p.vel.set(0, 30);
       p.setMove('fall');
+      p.ceilingDropFrames = 0; // CeilingDrop pose (arms spread), then the normal fall
       mv.integrate();
       return;
     }

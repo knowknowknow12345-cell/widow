@@ -68,6 +68,10 @@ export class Player {
   turnFrames = 0;
   /** Frames since the last wall kick (animation). */
   wallKickFrames = 99;
+  /** Frames since letting go of a ceiling (animation: CeilingDrop pose, then the normal fall). */
+  ceilingDropFrames = 99;
+  /** Frames left of the dash end pose (DashEnd) after a ground dash stops; visual only, never delays control. */
+  dashEndFrames = 0;
   /**
    * Horizontal speed imposed by the combat layer (lunge attacks). While set,
    * it replaces the arrow-key speed; null = normal control.
@@ -166,6 +170,8 @@ export class Player {
     this.skidFrames = 0;
     this.turnFrames = 0;
     this.wallKickFrames = 99;
+    this.ceilingDropFrames = 99;
+    this.dashEndFrames = 0;
     this.hp = t.maxHp;
     this.mp = t.maxMp;
     this.invuln = 0;

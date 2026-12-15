@@ -26,6 +26,10 @@ export interface AnimInput {
   turnFrames: number;
   wallKickFrames: number;
   wireArriveFrames: number;
+  /** frames since letting go of a ceiling (CeilingDrop pose) */
+  ceilingDropFrames?: number;
+  /** frames left of the dash end pose (DashEnd) */
+  dashEndFrames?: number;
   /** last hit was heavy (heavy hurt animation) */
   hurtHeavy?: boolean;
   /** airborne (for knockback vs. grounded hurt) */
@@ -52,8 +56,11 @@ const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wall
 /** Cross-fade between movement clips (s): short, so state changes read at once (no long interpolation). */
 export const CLIP_BLEND = 0.05;
 
-/** Clips drawn upside down (head toward the floor): ceiling hang / move / ceiling attacks. */
-export const INVERTED_CLIPS: ReadonlySet<string> = new Set(['ceilingCling', 'ceilingMove', 'ceilingWire', 'cornerWallToCeil']);
+/**
+ * Clips drawn upside down (head toward the floor). Empty since the motion references: she hangs
+ * from the ceiling upright by one hand (CeilingHang), so no clip is inverted any more.
+ */
+export const INVERTED_CLIPS: ReadonlySet<string> = new Set<string>();
 
 /**
  * The rig is authored facing +x. An upside-down pose is the upright pose
@@ -133,8 +140,10 @@ export class AnimationController {
     switch (s.move) {
       case 'idle':
         if (s.wireArriveFrames > 0) return { clip: 'wireArrive', rate: 1 };
+        if (s.landFrames > 0) return { clip: 'land', rate: 1 };
+        if ((s.dashEndFrames ?? 0) > 0) return { clip: 'dashEnd', rate: 1 };
         if (s.turnFrames > 0) return { clip: 'turn', rate: 1 };
-        return { clip: s.landFrames > 0 ? 'land' : 'idle', rate: 1 };
+        return { clip: 'idle', rate: 1 };
       case 'run':
         if (s.turnFrames > 0) return { clip: 'turn', rate: 1 };
         return { clip: s.landFrames > 4 ? 'land' : 'run', rate: Math.max(0.5, Math.abs(s.vx) / Math.max(1, s.runSpeed)) };
@@ -143,14 +152,17 @@ export class AnimationController {
       case 'fall':
         if (s.wireArriveFrames > 0) return { clip: 'wireArrive', rate: 1 };
         if (s.wallKickFrames < 8) return { clip: 'wallKick', rate: 1 };
+        if ((s.ceilingDropFrames ?? 99) < 12) return { clip: 'ceilingDrop', rate: 1 };
         // a dash jump uses the normal jump / apex / fall clips (대시 입력 개선 요구사항 4); its speed
         // and the afterimages are what set it apart. The old 'dashJump' clip stays in the data, unused.
         if (s.move === 'jump' && s.moveFrames < 4 && s.vy < -300) return { clip: 'jumpStart', rate: 1 };
         if (Math.abs(s.vy) < 160) return { clip: 'apex', rate: 1 };
         return { clip: s.vy < 0 ? 'jump' : 'fall', rate: 1 };
       // ground and air dash share one motion ("지상/공중 대시 모션 동일")
+      // DashStart (Dash01-02) for the first frames, then the DashLoop (Dash03-05); the dash itself
+      // moves at full speed from the first frame (the pose never delays it)
       case 'dash':
-      case 'airDash': return { clip: 'dash', rate: 1 };
+      case 'airDash': return { clip: s.moveFrames < 6 ? 'dashStart' : 'dash', rate: 1 };
       case 'wallCling': return { clip: 'wallCling', rate: 1 };
       case 'wallClimb': return { clip: s.vy > 0 ? 'wallClimbDown' : 'wallClimbUp', rate: 1 };
       case 'ceilingCling': return { clip: 'ceilingCling', rate: 1 };
@@ -168,7 +180,12 @@ export class AnimationController {
         if (s.wireFrom === 'ceiling') return { clip: 'ceilingWire', rate: 1 };
         // forward (← →) and upward (↑ ↖ ↗) shots have their own poses
         return { clip: s.wireDir && s.wireDir.y < -0.3 ? 'wireFireUp' : 'wireFire', rate: 1 };
-      case 'wire': return { clip: 'wire', rate: 1 };
+      case 'wire': {
+        // WireTravelUp when the anchor is mostly above, else WireTravelForward
+        const a = s.anchor;
+        const up = a && (s.feetY - CharacterRig.PELVIS_HEIGHT - a.y) > Math.abs(a.x - s.feetX);
+        return { clip: up ? 'wireUp' : 'wire', rate: 1 };
+      }
       case 'wireSpin': return { clip: 'wireSpin', rate: 1 };
       case 'hurt':
         if (s.hurtHeavy) return { clip: 'hurtHeavy', rate: 1 };
@@ -295,8 +312,8 @@ export class AnimationController {
       rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
     }
 
-    // hands / feet planted on the wall or ceiling (IK onto the surface plane)
-    this.plantOnSurface(s);
+    // hands / feet planted on the wall or ceiling (IK onto the surface plane); the key says which limbs stay free
+    this.plantOnSurface(s, sampleExtras(c, this.baseU)?.free ?? []);
 
     // dynamic draw order + expression from the active clips (upper layer wins while it plays)
     const upperClip = s.upper && CLIPS[s.upper.clip] ? CLIPS[s.upper.clip] : null;
@@ -349,19 +366,20 @@ export class AnimationController {
   /** lowest foot point in the rest pose (the soles on the floor); declared after ankleHeight, which it uses */
   private readonly restSole = (() => { this.rig.resetPose(); this.rig.update(); return this.lowestFoot(); })();
 
-  private plantOnSurface(s: AnimInput): void {
+  private plantOnSurface(s: AnimInput, free: readonly string[]): void {
     const wall = s.move === 'wallCling' || s.move === 'wallClimb';
     const ceil = s.move === 'ceilingCling' || s.move === 'ceilingMove';
     if (!wall && !ceil) return;
     const rig = this.rig;
     const planeX = -STAND_W / 2, planeY = -STAND_H;
-    const limbs: [BoneName, BoneName, BoneName, boolean][] = [
-      ['UpperArmNear', 'ForearmNear', 'HandNear', true], ['UpperArmFar', 'ForearmFar', 'HandFar', true],
-      ['ThighNear', 'ShinNear', 'FootNear', false], ['ThighFar', 'ShinFar', 'FootFar', false],
+    const limbs: [BoneName, BoneName, BoneName, boolean, string][] = [
+      ['UpperArmNear', 'ForearmNear', 'HandNear', true, 'armNear'], ['UpperArmFar', 'ForearmFar', 'HandFar', true, 'armFar'],
+      ['ThighNear', 'ShinNear', 'FootNear', false, 'legNear'], ['ThighFar', 'ShinFar', 'FootFar', false, 'legFar'],
     ];
     const busy = !!s.upper || (s.anchor !== null && s.move !== 'wallCling' && s.move !== 'ceilingCling');
-    for (const [u, l, e, arm] of limbs) {
-      if (arm && busy) continue;
+    for (const [u, l, e, arm, id] of limbs) {
+      if (free.includes(id)) continue;
+      if (arm && busy && !(id === 'armNear' && !s.anchor)) continue; // an attack keeps its arms; the near hand keeps holding on
       const end = rig.bone(e);
       const p = arm ? end.pointAt(end.length) : { x: end.worldX, y: end.worldY };
       // feet: the ankle sits a boot-height away from the plane

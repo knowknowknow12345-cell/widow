@@ -17,6 +17,7 @@ export type Pose = Partial<Record<BoneName, number>> & { rootX?: number; rootY?:
  * - order: part z overrides (merged over the clip's `order`)
  * - hide: parts hidden from this key on (e.g. the hands slid into the trouser pockets in a dash)
  * - face: expression from this key on
+ * - free: limbs the wall / ceiling IK leaves alone (one hand holds the surface, the other is free)
  * - weapon: weapon held in the far hand — angle (deg, relative to the forearm; 0 = along it),
  *   dx/dy offset (px, along / across the forearm) and length scale
  */
@@ -25,6 +26,8 @@ export interface KeyExtras {
   hide?: string[];
   face?: string;
   weapon?: { angle?: number; dx?: number; dy?: number; len?: number };
+  /** limbs NOT planted on the wall / ceiling by the surface IK at this key (e.g. the free hand) */
+  free?: ('armNear' | 'armFar' | 'legNear' | 'legFar')[];
 }
 
 export interface Keyframe { t: number; pose: Pose; extras?: KeyExtras }

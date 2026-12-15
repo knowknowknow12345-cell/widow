@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CharacterRig, RIG_DATA } from '../src/animation/CharacterRig';
 import MANIFEST from '../assets/characters/protagonist/parts/manifest.json';
 import { AnimationController, type AnimInput } from '../src/animation/AnimationController';
-import { CLIPS, samplePose } from '../src/animation/Clips';
+import { CLIPS, sampleExtras, samplePose } from '../src/animation/Clips';
 import { BONE_NAMES } from '../src/animation/Bone';
 import { InputState } from '../src/core/Actions';
 import { makeWorld } from './helpers';
@@ -205,9 +205,9 @@ describe('animation controller', () => {
     // rise: knee folded
     expect(up.bone('ShinNear').angle * D).toBeGreaterThan(90);
     expect(down.bone('ShinNear').angle * D).toBeLessThan(50);
-    // fall: arms spread (front arm forward/up, back arm behind)
-    expect(down.bone('UpperArmNear').angle * D).toBeLessThan(-90);
-    expect(down.bone('UpperArmFar').angle * D).toBeGreaterThan(60);
+    // fall (JumpFall reference): arms spread, the front (far) arm forward/up, the back (near) arm behind
+    expect(down.bone('UpperArmFar').angle * D).toBeLessThan(-90);
+    expect(down.bone('UpperArmNear').angle * D).toBeGreaterThan(60);
   });
 
   it('dash pose: leaning forward, low, hair and coat thrown back; no foot under the floor', () => {
@@ -288,10 +288,13 @@ describe('visual inertia vs. physics', () => {
 describe('rendering order (no part drawn twice)', () => {
   it('every visible part is drawn exactly once in every clip, also with draw-order overrides', () => {
     const a = new AnimationController();
-    const n = a.rig.parts.filter((p) => p.visible).length;
     for (const name of Object.keys(CLIPS)) {
       a.preview.clip = name; a.preview.playing = false; a.preview.time = 0.5;
       a.update(1 / 60, input());
+      // only parts a key hides on purpose (hands in the pockets) are left out
+      const hidden = new Set(sampleExtras(CLIPS[name], 0.5)?.hide ?? []);
+      for (const h of hidden) expect(['hand_near', 'hand_far'], `${name} hides ${h}`).toContain(h);
+      const n = a.rig.parts.filter((p) => p.visible && !hidden.has(p.name)).length;
       const drawn = a.rig.partsInDrawOrder();
       expect(drawn.length, name).toBe(n);
       expect(new Set(drawn.map((p) => p.name)).size, name).toBe(n);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import REFS from '../assets/characters/protagonist/source/motion_refs/refs.json';
 import { AnimationController, type AnimInput } from '../src/animation/AnimationController';
 import { CLIPS, clipFromJson, clipToJson, keyIndexAt, sampleExtras } from '../src/animation/Clips';
 import { PoseEditor, POSE_EDIT_STORAGE_KEY } from '../src/animation/PoseEditor';
@@ -64,5 +65,18 @@ describe('pose editor (개별 관절 조정, JSON 내보내기 / 가져오기)',
     ed2.revert();
     expect(ed2.get('run', 0, 'Spine')).toBeCloseTo(before);
     expect(() => ed2.import('{"clips": {"x": {"duration": 0, "keys": []}}}')).toThrow();
+  });
+});
+describe('motion references (refs.json)', () => {
+  it('lists the 47 reference poses, each mapped to an existing clip and a time in 0..1', () => {
+    const poses = (REFS as { poses: { id: string; clip: string; t: number; box: number[] }[] }).poses;
+    expect(poses.length).toBe(47);
+    expect(new Set(poses.map((p) => p.id)).size).toBe(47);
+    for (const p of poses) {
+      expect(CLIPS[p.clip], `${p.id} -> ${p.clip}`).toBeDefined();
+      expect(p.t).toBeGreaterThanOrEqual(0);
+      expect(p.t).toBeLessThanOrEqual(1);
+      expect(p.box.length).toBe(4);
+    }
   });
 });
