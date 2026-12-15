@@ -83,17 +83,17 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   sword1: A({
     id: 'sword1', weapon: 'sword', kind: 'ground', clip: 'slash1', startup: 3, active: 4, recovery: 11, damage: 10,
     hitboxes: [{ x: 0, y: -30, w: 40, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
-    next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 30, from: -110, to: 40, width: 4 },
+    next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 34, from: -110, to: 40, width: 5 },
   }),
   sword2: A({
     id: 'sword2', weapon: 'sword', kind: 'ground', clip: 'slash2', startup: 3, active: 4, recovery: 11, damage: 12,
     hitboxes: [{ x: 0, y: -22, w: 44, h: 34 }], knockback: { x: 110, y: -30 }, hitstun: 20, hitstop: 3, shake: 1.2,
-    next: 'sword3', comboWindow: 12, speedMul: 0.15, arc: { r: 37, from: 70, to: -60, width: 6 },
+    next: 'sword3', comboWindow: 12, speedMul: 0.15, arc: { r: 36, from: 60, to: -40, width: 5 },
   }),
   sword3: A({
     id: 'sword3', weapon: 'sword', kind: 'ground', clip: 'slash3', startup: 4, active: 5, recovery: 16, damage: 18,
     hitboxes: [{ x: -2, y: -46, w: 48, h: 60 }], knockback: { x: 180, y: -330 }, hitstun: 34, hitstop: 6, shake: 2.5,
-    speedMul: 0.1, cancelFrom: 14, arc: { r: 48, from: -150, to: 80, width: 9 },
+    speedMul: 0.1, cancelFrom: 14, arc: { r: 40, from: 70, to: -150, width: 7 },
   }),
   swordAir: A({
     id: 'swordAir', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 3, active: 9, recovery: 6, damage: 11,

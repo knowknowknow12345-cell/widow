@@ -419,7 +419,11 @@ export class CombatController {
       // the same frame the hitbox and the slash effect appear
       return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik };
     }
-    // holding X has NO pose of its own (the movement pose stays); the charge shows as an effect / HUD
+    if (this.charging && this.chargeFrames > 2) {
+      if (this.chargeFrames <= 10) return { clip: 'chargeStart', t: (this.chargeFrames - 2) / 8 };
+      if (this.charged && this.chargedFrames < 12) return { clip: 'chargeComplete', t: this.chargedFrames / 12 };
+      return this.charged ? { clip: 'chargeFull', t: (this.chargedFrames % 20) / 20 } : { clip: 'charge', t: (this.chargeFrames % 24) / 24 };
+    }
     if (this.switchFrames > 0) return { clip: 'weaponSwitch', t: 1 - this.switchFrames / 12 };
     return null;
   }

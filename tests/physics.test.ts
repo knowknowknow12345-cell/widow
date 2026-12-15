@@ -126,7 +126,7 @@ describe('secondary physics (ponytail / bust / jacket)', () => {
 
 describe('surface IK', () => {
   const base = (move: AnimInput['move']) => input({ move, grounded: false });
-  it('wall cling plants one hand and both feet on the wall plane behind her (the far hand is free)', () => {
+  it('wall cling plants hands and feet on the wall plane behind her', () => {
     const a = new AnimationController();
     for (let i = 0; i < 20; i++) a.update(1 / 60, base('wallCling'));
     const r = a.rig;
@@ -144,19 +144,17 @@ describe('surface IK', () => {
     };
     expect(limb('UpperArmNear', 'ForearmNear', 'HandNear', true, -STAND_W / 2)).toBe(0);
     expect(limb('ThighNear', 'ShinNear', 'FootNear', false, -STAND_W / 2 + 1)).toBe(0);
+    limb('UpperArmFar', 'ForearmFar', 'HandFar', true, -STAND_W / 2);
     limb('ThighFar', 'ShinFar', 'FootFar', false, -STAND_W / 2 + 1);
   });
-  it('ceiling cling: she hangs upright by one hand on the ceiling plane (CeilingHang reference)', () => {
+  it('ceiling cling plants the boots on the ceiling plane (she hangs by the feet)', () => {
     const a = new AnimationController();
     for (let i = 0; i < 20; i++) a.update(1 / 60, base('ceilingCling'));
     const r = a.rig;
-    const hand = r.bone('HandFar').pointAt(r.bone('HandFar').length);
-    expect(Math.abs(hand.y - -STAND_H)).toBeLessThan(2.5); // the hand on the ceiling (top of the collider)
-    // upright: head above the hips, feet below; the head stays under the ceiling
-    expect(r.bone('Head').worldY).toBeLessThan(r.bone('Pelvis').worldY);
-    expect(r.bone('Head').pointAt(r.bone('Head').length).y).toBeGreaterThan(-STAND_H - 3);
-    // the other hand is free (not on the ceiling)
-    const other = r.bone('HandNear').pointAt(r.bone('HandNear').length);
-    expect(other.y).toBeGreaterThan(-STAND_H + 15);
+    // ankle = ceiling plane (top of the collider) + the boot height below the ankle
+    const plane = -STAND_H + -r.bone('FootNear').restWorld.f;
+    for (const f of ['FootNear', 'FootFar'] as const) expect(Math.abs(r.bone(f).worldY - plane)).toBeLessThan(1.5);
+    // the head hangs toward the floor
+    expect(r.bone('Head').pointAt(r.bone('Head').length).y).toBeGreaterThan(0);
   });
 });

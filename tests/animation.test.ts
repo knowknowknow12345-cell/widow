@@ -148,13 +148,13 @@ describe('animation controller', () => {
     for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump']) expect(CLIPS[k], k).toBeUndefined();
   });
 
-  it('upper-body overlays (weapon switch) change arms but not legs (layered animation)', () => {
+  it('upper-body overlays (charge hold, weapon switch) change arms but not legs (layered animation)', () => {
     const a = new AnimationController(), b = new AnimationController();
     for (let i = 0; i < 10; i++) {
       a.update(1 / 60, input({ move: 'run', vx: 150 }));
-      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'weaponSwitch', t: 0.4 } }));
+      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'charge', t: 0.4 } }));
     }
-    expect(b.rig.bone('UpperArmNear').angle).not.toBeCloseTo(a.rig.bone('UpperArmNear').angle, 2);
+    expect(b.rig.bone('UpperArmFar').angle).not.toBeCloseTo(a.rig.bone('UpperArmFar').angle, 2);
     expect(b.rig.bone('ThighNear').angle).toBeCloseTo(a.rig.bone('ThighNear').angle, 5);
   });
 
@@ -205,9 +205,9 @@ describe('animation controller', () => {
     // rise: knee folded
     expect(up.bone('ShinNear').angle * D).toBeGreaterThan(90);
     expect(down.bone('ShinNear').angle * D).toBeLessThan(50);
-    // fall (JumpFall reference): arms spread, the front (far) arm forward/up, the back (near) arm behind
-    expect(down.bone('UpperArmFar').angle * D).toBeLessThan(-90);
-    expect(down.bone('UpperArmNear').angle * D).toBeGreaterThan(60);
+    // fall: arms spread (front arm forward/up, back arm behind)
+    expect(down.bone('UpperArmNear').angle * D).toBeLessThan(-90);
+    expect(down.bone('UpperArmFar').angle * D).toBeGreaterThan(60);
   });
 
   it('dash pose: leaning forward, low, hair and coat thrown back; no foot under the floor', () => {

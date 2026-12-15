@@ -211,7 +211,7 @@ describe('ceiling cling', () => {
     expect(w.player.wireFrom === 'ceiling' || w.thread.lastResult === 'miss').toBe(true);
   });
 
-  it('ponytail hangs toward the floor while hanging from the ceiling (upright, by one hand)', () => {
+  it('ponytail hangs toward the floor while upside down', () => {
     const a = new AnimationController();
     const base: AnimInput = {
       move: 'ceilingCling', facing: 1, feetX: 500, feetY: 500, vx: 0, vy: 0, runSpeed: 280, landFrames: 0, crouching: false,
@@ -221,9 +221,9 @@ describe('ceiling cling', () => {
     for (let i = 0; i < 90; i++) a.update(1 / 60, base);
     const pts = a.ponytailPoints(500, 500);
     expect(pts[pts.length - 1].y).toBeGreaterThan(pts[0].y + 10); // tip below the tie
-    expect(a.facing).toBe(1); // no clip is drawn upside down / mirrored any more
-    // upright: the head is above the hips
-    expect(a.rig.bone('Head').worldY).toBeLessThan(a.rig.bone('Pelvis').worldY);
+    expect(a.facing).toBe(-1); // inverted clips are drawn mirrored so the face points forward
+    // the head is below the feet (upside down)
+    expect(a.rig.bone('Head').worldY).toBeGreaterThan(-20);
   });
 });
 
