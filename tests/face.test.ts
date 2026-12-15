@@ -93,7 +93,7 @@ describe('character settings (debug tab persistence)', () => {
     expect(b.physics.params.jacket.joints[0].stiffness).toBe(99);
     expect(() => importSettings(b, '{oops')).toThrow();
     importSettings(b, JSON.stringify({ physics: { bust: { stiffness: 'x', damping: 5 } } }));
-    expect(b.physics.params.bust.stiffness).toBe(120); // invalid field -> default
+    expect(b.physics.params.bust.stiffness).toBe(100); // invalid field -> default
     expect(b.physics.params.bust.damping).toBe(5);
   });
 

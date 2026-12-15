@@ -2,7 +2,7 @@ import type { AnimationController } from './AnimationController';
 import { defaultPhysics, type PhysicsParams } from './SpringPhysics';
 import type { KeyValueStorage } from '../config/Storage';
 
-export const CHARACTER_STORAGE_KEY = 'wft.character.v2'; // v2: 96px 4-head rig (v1 part offsets no longer apply)
+export const CHARACTER_STORAGE_KEY = 'wft.character.v3'; // v3: enlarged bust + new bust physics defaults (saved v2 values would hide them)
 
 export interface PartOverride { x: number; y: number; rotation: number; scale: number; z: number | null; visible: boolean }
 /** Debug-tuned character settings: physics parameters and per-part overrides. */

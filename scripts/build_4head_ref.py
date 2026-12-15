@@ -102,20 +102,26 @@ SKIN_FILL = (251, 222, 211, 255)
 # round outline crosses col 56 (rows 34, 36). Colours are sampled from the original's pixels
 # (median of the cells they stand for, area-averaged; the crease and the shirt edge use their darker pixels so the 1px lines still read). The grid replaces the reduction inside the bust region
 # before labelling, so the rest pose = this game-scale original and the bust part is cut from it.
-# '-' keeps the reduced pixel (other parts own it).
+# '.' is not bust. Enlarged on request ("가슴 크기 더 크게"): 15x9 px (was 13x7 = the reduction),
+# grown to the right, down and up-right at the same pixel density (redrawn, not scaled). Where a
+# higher part (head, neck, jacket, arm) owns a pixel the bust goes under it; where a lower part
+# (torso, collar, far arm) owns it, that part keeps its pixel hidden under the bust.
 BUST_X0 = 44
 BUST_ROWS = {
-    31: '--skrks-',
-    32: '#wesskrsss#',
-    33: '#wweeskrsss#',
-    34: '#wwwleskrse#',
-    35: '#llllleerkhl#',
-    36: '#gggggg#egl#',
-    37: '#gggggh#hgh#',
+    30: '.........###...',
+    31: '..skrksSSsss#..',
+    32: '#wesskrsSSsss#.',
+    33: '#wweeskrsSssew#',
+    34: '#wwwleskrsseww#',
+    35: '#llllleerkkewl#',
+    36: '#ggllgg#ekellg#',
+    37: '#gggggh#hgggg#.',
+    38: '.#####gg#####..',
 }
 BUST_KEY = {
     '#': (38, 28, 42),      # outline (sheet palette)
     's': (250, 222, 210),   # skin
+    'S': (247, 226, 224),   # skin highlight (sheet palette)
     'k': (237, 192, 189),   # skin shadow beside the cleavage / under the breast
     'r': (207, 147, 151),   # cleavage crease (darker quartile of the crease pixels)
     'e': (110, 77, 93),     # shirt-opening edge (median of the edge cell at col 46, row 32)
@@ -126,19 +132,15 @@ BUST_KEY = {
 }
 
 
-def bust_override(img: np.ndarray) -> list:
-    """Paint BUST_ROWS into the reduced original. Returns the changed pixels."""
-    changed = []
+def bust_grid():
+    """{(x, y): rgba} of BUST_ROWS."""
+    out = {}
     for y, row in BUST_ROWS.items():
+        assert len(row) == 15, (y, row)
         for i, ch in enumerate(row):
-            if ch == '-':
-                continue
-            x = BUST_X0 + i
-            new = (*BUST_KEY[ch], 255)
-            if tuple(int(v) for v in img[y, x]) != new:
-                changed.append((x, y))
-            img[y, x] = new
-    return changed
+            if ch != '.':
+                out[(BUST_X0 + i, y)] = (*BUST_KEY[ch], 255)
+    return out
 
 
 def label(img: np.ndarray) -> np.ndarray:
@@ -242,7 +244,7 @@ def fill_hidden(parts_mask, img, zof):
     H, W = img.shape[:2]
     owner_z = np.full((H, W), -1.0)
     for n, m in parts_mask.items():
-        owner_z[m] = zof[n]
+        owner_z[m] = np.maximum(owner_z[m], zof[n])   # a pixel shared with the bust: the upper one
     out, log = {}, []
     for n, m in parts_mask.items():
         a = np.zeros((H, W, 4), np.uint8)
@@ -296,10 +298,6 @@ def main():
     sheet, pal, slog = b4.sheet_parts()
     slog += b4.edits(sheet)
     ref = b4.reference(pal)
-    before = label(ref.copy())
-    bust_px = bust_override(ref)
-    slog.append(f'bust: {len(bust_px)} px of the reduced original redrawn from the original '
-                '(BUST_ROWS: crease, shirt-opening edge, round outline, under-bust shading)')
     H, W = ref.shape[:2]
     if '--map' in sys.argv:
         print('    ' + ''.join(str(x % 10) for x in range(W)))
@@ -307,13 +305,26 @@ def main():
             print(f'{y:3d} ' + ''.join(cls(ref[y, x]) for x in range(W)))
         return
     L = label(ref)
-    # the bust only changes inside itself: every other part keeps exactly its pixels
-    for n in set(before[before != ''].ravel()) | set(L[L != ''].ravel()):
-        if n != 'bust':
-            assert ((before == n) == (L == n)).all(), f'bust override moved pixels of {n}'
-    assert ((before == 'bust') <= (L == 'bust')).all(), 'bust became smaller'
+    old_bust = L == 'bust'
+    # bust (z 60): take free pixels and its own; go under higher parts; cover lower parts
+    zb = b4.PART_BONE['bust'][1]
+    pz = lambda n: b4.PART_BONE[n][1] if n in b4.PART_BONE else (0 if n == 'ponytail' else 999)
+    bust_px = bust_grid()
+    under_lower = {}
+    for (x, y), c in bust_px.items():
+        o = L[y, x]
+        if o in ('', 'bust'):
+            ref[y, x] = c
+            L[y, x] = 'bust'
+        elif pz(o) < zb:
+            under_lower[(x, y)] = c
+    assert (old_bust <= (L == 'bust')).all(), 'bust became smaller'
+    slog.append(f'bust: BUST_ROWS {len(bust_px)} px (15x9, enlarged from the 13x7 reduction; crease, shirt-opening '
+                f'edge, round outline, under-bust shading), {len(under_lower)} px over lower parts')
     names = sorted(set(L[L != ''].ravel()))
     masks = {n: (L == n) for n in names}
+    for (x, y) in under_lower:
+        masks['bust'][y, x] = True
     # ponytail -> 3 joints (2px overlap: the lower piece owns the overlap rows at rest)
     pm = masks.pop('ponytail')
     for n, (r0, r1) in PONY_CUTS.items():
@@ -356,6 +367,9 @@ def main():
     for n in ('eye_near', 'eye_far', 'mouth_smile', 'beauty_mark'):
         base_img[face[n]] = SKIN_FILL
     fullimgs, flog = fill_hidden({n: m for n, m in masks.items() if n not in face and n != 'hair_front'}, ref, zof)
+    for (x, y), c in under_lower.items():       # bust over the lower parts' (now hidden) pixels
+        ref[y, x] = c
+        fullimgs['bust'][y, x] = c
     flog.append(bust_underlay(fullimgs['torso'], masks['torso'], masks['bust'], ref))
     # head_base keeps the full face box: original pixels + skin where the face parts sit
     hb = np.zeros((H, W, 4), np.uint8)

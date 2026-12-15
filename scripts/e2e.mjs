@@ -301,8 +301,8 @@ try {
   await page.evaluate(() => window.__game.debug.select('가슴 강성'));
   await page.keyboard.press('ArrowRight');
   await wait(400);
-  const bs = await page.evaluate(() => ({ v: window.__game.renderer.anim.physics.params.bust.stiffness, saved: JSON.parse(localStorage.getItem('wft.character.v2') || '{}').physics?.bust?.stiffness }));
-  check('animation tab: physics value changes live and saves to LocalStorage', bs.v === 121 && bs.saved === 121, JSON.stringify(bs));
+  const bs = await page.evaluate(() => ({ v: window.__game.renderer.anim.physics.params.bust.stiffness, saved: JSON.parse(localStorage.getItem('wft.character.v3') || '{}').physics?.bust?.stiffness }));
+  check('animation tab: physics value changes live and saves to LocalStorage', bs.v === 101 && bs.saved === 101, JSON.stringify(bs));
   await page.keyboard.press('KeyZ');
   await page.evaluate(() => window.__game.debug.select('포즈 초기화'));
   await page.keyboard.press('KeyZ');

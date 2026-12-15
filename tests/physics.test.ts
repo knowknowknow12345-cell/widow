@@ -30,8 +30,9 @@ describe('secondary physics (ponytail / bust / jacket)', () => {
   it('loads the spec parameters from physics.json', () => {
     const p = defaultPhysics();
     expect(p.ponytail.joints.map((j) => [j.stiffness, j.damping, j.maxAngle])).toEqual([[140, 16, 25], [100, 12, 40], [70, 9, 55]]);
-    // 96px figure: bust limits from the 4-head spec (1px / 2px / 3-5°)
-    expect([p.bust.stiffness, p.bust.damping, p.bust.maxX, p.bust.maxY, p.bust.maxRotation]).toEqual([120, 11, 1, 2, 4]);
+    // enlarged bust, more jiggle (요청 "가슴 크기 더 크게 한 다음에 더 흔들리게"): was 120 / 11 / 1 / 2 / 4
+    expect([p.bust.stiffness, p.bust.damping, p.bust.maxX, p.bust.maxY, p.bust.maxRotation]).toEqual([100, 4.5, 1.8, 3.5, 7]);
+    expect([p.bust.strengthX, p.bust.strengthY, p.bust.landingRebound]).toEqual([16, 3, 0.75]);
   });
 
   it('is framerate independent (30 / 60 / 144 fps give the same settled offsets)', () => {
