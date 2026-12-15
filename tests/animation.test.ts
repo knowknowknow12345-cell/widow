@@ -126,14 +126,18 @@ describe('animation controller', () => {
     expect(pick({ move: 'jump', vy: -600, moveFrames: 10, dashJump: true })).toBe('jump');
     expect(pick({ move: 'jump', vy: -50, moveFrames: 10, dashJump: true })).toBe('apex');
     expect(pick({ move: 'fall', vy: 600, moveFrames: 10, dashJump: true })).toBe('fall');
-    // ground and air dash keep their own clips
+    // ground and air dash share one motion ("지상/공중 대시 모션 동일")
     expect(pick({ move: 'dash', vx: 620 })).toBe('dash');
-    expect(pick({ move: 'airDash', vx: 650 })).toBe('airDash');
+    expect(pick({ move: 'airDash', vx: 650 })).toBe('dash');
     expect(pick({ move: 'jump', vy: -800, moveFrames: 2, wallKickFrames: 2 })).toBe('wallKick');
     expect(pick({ move: 'wireFire' })).toBe('wireFire');
     expect(pick({ move: 'wire' })).toBe('wire');
     expect(pick({ move: 'wireSpin' })).toBe('wireSpin');
-    expect(pick({ move: 'airDash' })).toBe('airDash');
+    expect(pick({ move: 'airDash' })).toBe('dash');
+    // wire fired forward vs upward
+    expect(pick({ move: 'wireFire', wireDir: { x: 1, y: 0 } })).toBe('wireFire');
+    expect(pick({ move: 'wireFire', wireDir: { x: 0, y: -1 } })).toBe('wireFireUp');
+    expect(pick({ move: 'wireFire', wireDir: { x: 0.7, y: -0.7 } })).toBe('wireFireUp');
     expect(pick({ move: 'idle', wireArriveFrames: 5 })).toBe('wireArrive');
     for (const m of ['idle', 'run', 'jump', 'fall', 'dash', 'airDash', 'wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'crouch', 'sneak', 'wireFire', 'wire', 'wireSpin', 'hurt', 'dead'] as const) {
       expect(CLIPS[pick({ move: m })], m).toBeDefined();
@@ -144,14 +148,84 @@ describe('animation controller', () => {
     for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump']) expect(CLIPS[k], k).toBeUndefined();
   });
 
-  it('upper overlay changes arms but not legs (layered animation)', () => {
+  it('upper-body overlays (charge hold, weapon switch) change arms but not legs (layered animation)', () => {
     const a = new AnimationController(), b = new AnimationController();
     for (let i = 0; i < 10; i++) {
       a.update(1 / 60, input({ move: 'run', vx: 150 }));
-      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'slash2', t: 0.4 } }));
+      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'charge', t: 0.4 } }));
     }
     expect(b.rig.bone('UpperArmFar').angle).not.toBeCloseTo(a.rig.bone('UpperArmFar').angle, 2);
     expect(b.rig.bone('ThighNear').angle).toBeCloseTo(a.rig.bone('ThighNear').angle, 5);
+  });
+
+  it('attack clips move the whole body (legs, torso, root) on the ground, only the upper body on a wall', () => {
+    const run = (o: Partial<AnimInput>) => { const a = new AnimationController(); for (let i = 0; i < 10; i++) a.update(1 / 60, input(o)); return a; };
+    const plain = run({ move: 'idle' });
+    const atk = run({ move: 'idle', upper: { clip: 'slash1', t: 0.3, startupT: 0.17 } });
+    expect(atk.rig.bone('ThighNear').angle).not.toBeCloseTo(plain.rig.bone('ThighNear').angle, 2);
+    expect(atk.rig.bone('Spine').angle).not.toBeCloseTo(plain.rig.bone('Spine').angle, 2);
+    const wall = run({ move: 'wallCling' });
+    const wallAtk = run({ move: 'wallCling', upper: { clip: 'slash1', t: 0.3, startupT: 0.17 } });
+    expect(wallAtk.rig.bone('ThighNear').angle).toBeCloseTo(wall.rig.bone('ThighNear').angle, 5);
+  });
+
+  it('every attack clip is a whole-body clip with a hit pose; ground and air poses differ per weapon', () => {
+    const pairs: [string, string][] = [['slash1', 'airSlash'], ['whip', 'whipAir'], ['spear', 'spearAir'], ['needle', 'needleAir'], ['bind', 'bindAir']];
+    for (const [g, a] of pairs) {
+      for (const n of [g, a]) {
+        expect(CLIPS[n].full, n).toBe(true);
+        expect(CLIPS[n].impact, n).toBeGreaterThan(0);
+      }
+      const pg = samplePose(CLIPS[g], CLIPS[g].impact!), pa = samplePose(CLIPS[a], CLIPS[a].impact!);
+      const diff = (['ThighNear', 'ShinNear', 'ThighFar', 'ShinFar'] as const).reduce((s, k) => s + Math.abs((pg[k] ?? 0) - (pa[k] ?? 0)), 0);
+      expect(diff, `${g} vs ${a}`).toBeGreaterThan(40);
+    }
+    // weapons differ from each other at the hit
+    const hit = (n: string) => samplePose(CLIPS[n], CLIPS[n].impact!);
+    const names = ['slash1', 'whip', 'spear', 'needle', 'bind'];
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+      const a = hit(names[i]), b = hit(names[j]);
+      const d = (['Spine', 'UpperArmFar', 'ForearmFar', 'UpperArmNear', 'ForearmNear', 'ThighNear', 'rootY'] as const)
+        .reduce((s, k) => s + Math.abs(((a[k] as number) ?? 0) - ((b[k] as number) ?? 0)), 0);
+      expect(d, `${names[i]} vs ${names[j]}`).toBeGreaterThan(20);
+    }
+    // charge attacks are bigger than the basic ones: lower stance or a body turn
+    for (const [basic, charge] of [['slash1', 'chargeSlash'], ['spear', 'spearCharge'], ['whip', 'whipSpin'], ['needle', 'needleBurst'], ['bind', 'bindCharge']]) {
+      const c = CLIPS[charge];
+      const big = c.keys.some((k) => Math.abs(k.pose.rootY ?? 0) >= 12 || Math.abs(k.pose.body ?? 0) >= 10);
+      expect(big, charge).toBe(true);
+      expect(charge).not.toBe(basic);
+    }
+  });
+
+  it('jump rise and fall are clearly different poses (knees folded vs arms spread)', () => {
+    const pose = (o: Partial<AnimInput>) => { const a = new AnimationController(); for (let i = 0; i < 20; i++) a.update(1 / 60, input(o)); return a.rig; };
+    const up = pose({ move: 'jump', vy: -500, grounded: false }), down = pose({ move: 'fall', vy: 500, grounded: false });
+    const D = 180 / Math.PI;
+    // rise: knee folded
+    expect(up.bone('ShinNear').angle * D).toBeGreaterThan(90);
+    expect(down.bone('ShinNear').angle * D).toBeLessThan(50);
+    // fall: arms spread (front arm forward/up, back arm behind)
+    expect(down.bone('UpperArmNear').angle * D).toBeLessThan(-90);
+    expect(down.bone('UpperArmFar').angle * D).toBeGreaterThan(60);
+  });
+
+  it('dash pose: leaning forward, low, hair and coat thrown back; no foot under the floor', () => {
+    const a = new AnimationController();
+    for (let i = 0; i < 20; i++) a.update(1 / 60, input({ move: 'dash', vx: 620, grounded: true }));
+    const D = 180 / Math.PI;
+    expect(a.rig.bone('Spine').angle * D).toBeGreaterThan(25);
+    expect(a.rig.bone('PonytailRoot').angle * D).toBeGreaterThan(25);
+    expect(a.rig.bone('JacketTailNear').angle * D).toBeGreaterThan(15);
+    const rest = new AnimationController();
+    rest.update(1 / 60, input());
+    expect(a.lowestFoot()).toBeLessThanOrEqual(rest.lowestFoot() + 0.01);
+    // deep attack stances on the ground keep the feet on the floor too
+    for (const n of ['spearCharge', 'chargeSlash', 'dashAtkSword', 'slash3']) {
+      const b = new AnimationController();
+      for (let i = 0; i < 10; i++) b.update(1 / 60, input({ move: 'idle', grounded: true, upper: { clip: n, t: 0.2, startupT: 0.1 } }));
+      expect(b.lowestFoot(), n).toBeLessThanOrEqual(rest.lowestFoot() + 0.01);
+    }
   });
 
   it('wire pose: the thread arm points toward the anchor', () => {
@@ -208,5 +282,19 @@ describe('visual inertia vs. physics', () => {
     }
     expect(w.player.box).toEqual(box);           // physics stopped dead
     expect(Math.max(...tips) - Math.min(...tips)).toBeGreaterThan(0.5); // hair still settles
+  });
+});
+
+describe('rendering order (no part drawn twice)', () => {
+  it('every visible part is drawn exactly once in every clip, also with draw-order overrides', () => {
+    const a = new AnimationController();
+    const n = a.rig.parts.filter((p) => p.visible).length;
+    for (const name of Object.keys(CLIPS)) {
+      a.preview.clip = name; a.preview.playing = false; a.preview.time = 0.5;
+      a.update(1 / 60, input());
+      const drawn = a.rig.partsInDrawOrder();
+      expect(drawn.length, name).toBe(n);
+      expect(new Set(drawn.map((p) => p.name)).size, name).toBe(n);
+    }
   });
 });

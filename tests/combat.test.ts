@@ -417,3 +417,46 @@ describe('dash attack (X during a ground / air dash)', () => {
     }
   });
 });
+
+describe('attack animation sync (hit pose = hitbox = slash effect)', () => {
+  it('every attack has its clip; the clip reaches its hit pose on the frame the hitbox starts', async () => {
+    const { CLIPS, attackClipTime } = await import('../src/animation/Clips');
+    const all = [...Object.values(ATTACKS), ...WEAPONS.map((id) => buildDashAttack(id, DEFAULT_TUNING, 620, false))];
+    for (const a of all) {
+      const c = CLIPS[a.clip];
+      expect(c, a.clip).toBeDefined();
+      expect(c.impact, a.clip).toBeDefined();
+      const total = totalFrames(a);
+      expect(attackClipTime(c, a.startup / total, a.startup / total)).toBeCloseTo(c.impact!, 6);
+      expect(attackClipTime(c, 0, a.startup / total)).toBe(0);
+      expect(attackClipTime(c, 1, a.startup / total)).toBeCloseTo(1, 6);
+    }
+  });
+
+  it('in play: the slash effect and the hitbox appear on the same tick, when the clip is at its hit pose', async () => {
+    const { CLIPS, attackClipTime } = await import('../src/animation/Clips');
+    for (const start of ['ground', 'dash'] as const) {
+      // no enemy: the dash attack clears its box on its first hit (no pierce), which would hide it here
+      const w = start === 'dash' ? makeWorld() : dummyWorld(260, 'infiniteDummy');
+      if (start === 'dash') { run(w, 1, ['right', 'dash'], ['dash']); step(w, ['right', 'dash'], ['attack']); }
+      else step(w, [], ['attack']);
+      const a = w.combat.attack!;
+      let fxTick = -1, boxTick = -1, impactTick = -1;
+      for (let i = 0; i < 30 && w.combat.attack; i++) {
+        // state after tick i: what the renderer shows this frame
+        const u = w.combat.upperAnim()!;
+        const ct = attackClipTime(CLIPS[u.clip], u.t, u.startupT);
+        if (impactTick < 0 && ct >= CLIPS[u.clip].impact! - 1e-6) impactTick = i;
+        if (boxTick < 0 && w.combat.hitbox.rects.length) boxTick = i;
+        const before = w.fx.slashes.length;
+        run(w, 1);
+        if (fxTick < 0 && w.fx.slashes.length > before) fxTick = i + 1;
+      }
+      expect(a.arc, start).toBeDefined();
+      expect(boxTick, start).toBeGreaterThanOrEqual(0);
+      // the frame that first shows the hitbox also shows the new slash effect and the hit pose
+      expect(boxTick, start).toBe(impactTick);
+      expect(fxTick, start).toBe(boxTick);
+    }
+  });
+});

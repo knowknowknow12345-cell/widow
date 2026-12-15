@@ -1,5 +1,5 @@
 import { CharacterRig } from './CharacterRig';
-import { CLIPS, LOWER_BONES, UPPER_BONES, samplePose, type Pose } from './Clips';
+import { CLIPS, LOWER_BONES, SECONDARY_BONES, UPPER_BONES, attackClipTime, samplePose, type Pose } from './Clips';
 import { CharacterPhysics } from './SpringPhysics';
 import { FaceController } from './FaceController';
 import type { BoneName } from './Bone';
@@ -37,9 +37,20 @@ export interface AnimInput {
   corner?: { kind: CornerKind; t: number } | null;
   /** surface the current wire was fired from */
   wireFrom?: 'wall' | 'ceiling' | null;
-  /** upper-body overlay from the combat layer */
-  upper: { clip: string; t: number; ik?: { x: number; y: number } } | null;
+  /** direction the wire was fired in (wireFire: forward vs upward pose) */
+  wireDir?: { x: number; y: number } | null;
+  /**
+   * Overlay from the combat layer (upper body, or the whole body for `full` clips).
+   * t = frame / total frames; startupT = startup / total frames (hit-pose sync, `Clip.impact`).
+   */
+  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number } } | null;
 }
+
+/** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
+const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
+
+/** Cross-fade between movement clips (s): short, so state changes read at once (no long interpolation). */
+export const CLIP_BLEND = 0.05;
 
 /** Clips drawn upside down (head toward the floor): ceiling hang / move / ceiling attacks. */
 export const INVERTED_CLIPS: ReadonlySet<string> = new Set(['ceilingCling', 'ceilingMove', 'ceilingWire', 'cornerWallToCeil']);
@@ -101,6 +112,8 @@ export class AnimationController {
   private lastPose: Pose = {};
   private upperWeight = 0;
   private lastUpper: Pose = {};
+  /** the last overlay drives the whole body (Clip.full, not on a surface / wire) */
+  private lastUpperFull = false;
   private bodyRot = 0;
   /** Facing the rig is drawn with this frame (flipped for upside-down clips). Use it for painting / sockets. */
   facing = 1;
@@ -126,8 +139,9 @@ export class AnimationController {
         if (s.move === 'jump' && s.moveFrames < 4 && s.vy < -300) return { clip: 'jumpStart', rate: 1 };
         if (Math.abs(s.vy) < 160) return { clip: 'apex', rate: 1 };
         return { clip: s.vy < 0 ? 'jump' : 'fall', rate: 1 };
-      case 'dash': return { clip: 'dash', rate: 1 };
-      case 'airDash': return { clip: 'airDash', rate: 1 };
+      // ground and air dash share one motion ("지상/공중 대시 모션 동일")
+      case 'dash':
+      case 'airDash': return { clip: 'dash', rate: 1 };
       case 'wallCling': return { clip: 'wallCling', rate: 1 };
       case 'wallClimb': return { clip: s.vy > 0 ? 'wallClimbDown' : 'wallClimbUp', rate: 1 };
       case 'ceilingCling': return { clip: 'ceilingCling', rate: 1 };
@@ -140,7 +154,11 @@ export class AnimationController {
       }
       case 'crouch': return { clip: moving ? 'crouchWalk' : 'crouch', rate: 1 };
       case 'sneak': return { clip: moving ? 'sneak' : 'sneakIdle', rate: 1 };
-      case 'wireFire': return { clip: s.wireFrom === 'wall' ? 'wallWire' : s.wireFrom === 'ceiling' ? 'ceilingWire' : 'wireFire', rate: 1 };
+      case 'wireFire':
+        if (s.wireFrom === 'wall') return { clip: 'wallWire', rate: 1 };
+        if (s.wireFrom === 'ceiling') return { clip: 'ceilingWire', rate: 1 };
+        // forward (← →) and upward (↑ ↖ ↗) shots have their own poses
+        return { clip: s.wireDir && s.wireDir.y < -0.3 ? 'wireFireUp' : 'wireFire', rate: 1 };
       case 'wire': return { clip: 'wire', rate: 1 };
       case 'wireSpin': return { clip: 'wireSpin', rate: 1 };
       case 'hurt':
@@ -195,45 +213,52 @@ export class AnimationController {
     if (!pv.clip && clip === 'land') pose = samplePose(c, 1 - s.landFrames / 8);
     if (!pv.clip && s.move === 'corner' && s.corner) pose = samplePose(c, s.corner.t);
 
-    // cross-fade between clips (80ms)
+    // short cross-fade between clips
     if (this.blendFrom && this.blendT < 1) {
-      this.blendT = Math.min(1, this.blendT + dt / 0.08);
+      this.blendT = Math.min(1, this.blendT + dt / CLIP_BLEND);
       pose = blendPose(this.blendFrom, pose, this.blendT);
     }
     this.lastPose = pose;
 
-    // upper-body overlay (combat) — lower body keeps the movement animation
-    let upperPose: Pose | null = null;
+    // combat overlay: upper body, or the whole body for `full` clips (torso, pelvis and legs
+    // take the attack stance). Its time is synced to the attack frames (Clip.impact).
     if (s.upper && CLIPS[s.upper.clip]) {
-      upperPose = samplePose(CLIPS[s.upper.clip], Math.min(1, Math.max(0, s.upper.t)));
-      this.lastUpper = upperPose;
-      this.upperWeight = Math.min(1, this.upperWeight + dt / 0.04);
+      const uc = CLIPS[s.upper.clip];
+      this.lastUpper = samplePose(uc, attackClipTime(uc, Math.min(1, Math.max(0, s.upper.t)), s.upper.startupT));
+      const wasFull = this.lastUpperFull;
+      this.lastUpperFull = !!uc.full && !LEGS_BUSY.has(s.move);
+      // the attack pose is taken at once (one tick) so the swing is never behind the hit
+      this.upperWeight = Math.min(1, this.upperWeight + dt / (this.lastUpperFull && !wasFull ? 1 / 60 : 0.04));
     } else {
-      this.upperWeight = Math.max(0, this.upperWeight - dt / 0.1);
+      this.upperWeight = Math.max(0, this.upperWeight - dt / 0.08);
     }
 
     // apply
     const rig = this.rig;
     rig.resetPose();
-    for (const n of LOWER_BONES) rig.bone(n).angle = (pose[n] ?? 0) * D;
-    for (const n of UPPER_BONES) {
-      const base = pose[n] ?? 0;
-      const over = this.lastUpper[n] ?? base;
-      rig.bone(n).angle = (base + (over - base) * this.upperWeight) * D;
-    }
-    rig.rootOffsetY = pose.rootY ?? 0;
-    rig.rootOffsetX = pose.rootX ?? 0;
+    const w = this.upperWeight, over = this.lastUpper, full = this.lastUpperFull;
+    const mix = (n: keyof Pose, on: boolean) => {
+      const base = (pose[n] as number | undefined) ?? 0;
+      if (!on || w <= 0) return base;
+      const o = (over[n] as number | undefined) ?? base;
+      return base + (o - base) * w;
+    };
+    for (const n of LOWER_BONES) rig.bone(n).angle = mix(n, full) * D;
+    for (const n of UPPER_BONES) rig.bone(n).angle = mix(n, true) * D;
+    for (const n of SECONDARY_BONES) rig.bone(n).angle = mix(n, full) * D;
+    rig.rootOffsetY = mix('rootY', full);
+    rig.rootOffsetX = mix('rootX', full);
 
-    // whole-body orientation for the wire (head toward the anchor)
+    // whole-body orientation for the wire: the body lies along the travel line, head toward the anchor
     let targetBody = (pose.body ?? 0) * D;
     if (s.anchor && s.move === 'wire') {
-      // lean the whole body along the wire, head toward the target (limited)
       const pelvisY = s.feetY - CharacterRig.PELVIS_HEIGHT;
       const dx = (s.anchor.x - s.feetX) * this.facing, dy = s.anchor.y - pelvisY;
-      targetBody = Math.max(-1.4, Math.min(1.4, Math.atan2(dy, dx) + Math.PI / 2)) * 0.8;
+      targetBody = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.atan2(dy, dx) + Math.PI / 2));
     }
     const overBody = this.upperWeight > 0.5 && this.lastUpper.body !== undefined ? this.lastUpper.body * D : null;
-    if (overBody !== null && s.upper) this.bodyRot = targetBody + overBody;
+    // a whole-body attack sets the body angle itself; an upper-body one adds to the movement's
+    if (overBody !== null && s.upper) this.bodyRot = (this.lastUpperFull ? 0 : targetBody) + overBody;
     else {
       let diff = targetBody - this.bodyRot;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -242,6 +267,11 @@ export class AnimationController {
     }
     rig.bodyRotation = this.bodyRot;
     rig.update();
+    // standing on the floor: a deep stance (dash, lunge, attack) never pushes a foot through it
+    if (s.grounded && !LEGS_BUSY.has(s.move) && s.move !== 'dead' && s.move !== 'hurt' && !pv.clip) {
+      const sink = this.lowestFoot() - this.restSole;
+      if (sink > 0) { rig.rootOffsetY -= sink; rig.update(); }
+    }
 
     // arm IK: near hand follows the thread unless the hands are busy attacking
     if (s.anchor && s.threadSocket.startsWith('hand') && (s.move === 'wire' || s.move === 'wireFire')) {
@@ -285,8 +315,20 @@ export class AnimationController {
    * A limb that cannot reach (the far side of the wide 3/4 body) straightens toward
    * the plane. Attacks keep their arms.
    */
+  /** Lowest point of the feet (ankle sole or toe tip), rig space (+y = down). */
+  lowestFoot(): number {
+    let y = -Infinity;
+    for (const n of ['FootNear', 'FootFar'] as const) {
+      const f = this.rig.bone(n);
+      y = Math.max(y, f.worldY + this.ankleHeight, f.pointAt(f.length).y);
+    }
+    return y;
+  }
+
   /** rest height of the ankle above the soles (the boot sits between the ankle and a surface) */
   private readonly ankleHeight = -this.rig.bone('FootNear').restWorld.f;
+  /** lowest foot point in the rest pose (the soles on the floor); declared after ankleHeight, which it uses */
+  private readonly restSole = (() => { this.rig.resetPose(); this.rig.update(); return this.lowestFoot(); })();
 
   private plantOnSurface(s: AnimInput): void {
     const wall = s.move === 'wallCling' || s.move === 'wallClimb';

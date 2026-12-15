@@ -167,6 +167,7 @@ export class Renderer {
       anchor: w.thread.anchorPoint, threadSocket: w.thread.socket,
       corner: p.corner ? { kind: p.corner.kind, t: w.movement.surface.cornerProgress } : null,
       wireFrom: p.wireFrom,
+      wireDir: w.thread.dir,
       upper: this.upperProvider ? this.upperProvider() : null,
     });
   }

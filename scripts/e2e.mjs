@@ -148,6 +148,54 @@ try {
   check('C then Z = dash jump at dash-jump speed (kept after C is released)', dj);
   await wait(800);
 
+  // dash attack: X during a ground dash, completes after C is released, no slide afterwards
+  const dashAtk = async (air) => {
+    await goto('A');
+    await wait(250);
+    await page.keyboard.down('ArrowRight');
+    if (air) {
+      await page.keyboard.down('KeyZ');
+      await wait(120);
+      await page.keyboard.up('KeyZ');
+    }
+    await page.keyboard.down('KeyC');
+    const dashing = await sawDuring(200, (w) => w.player.move === 'dash' || w.player.move === 'airDash');
+    const clipDash = await page.evaluate(() => window.__game.renderer.anim.baseClip);
+    await page.keyboard.press('KeyX');
+    const started = await sawDuring(150, (w) => w.combat.attack && w.combat.attack.kind === 'dash' && w.player.move !== 'dash' && w.player.move !== 'airDash' && w.leavesAfterImages());
+    await page.keyboard.up('KeyC'); // released at once: the attack still plays to the end
+    await page.keyboard.up('ArrowRight');
+    const kept = await sawDuring(80, (w) => w.combat.attack && w.combat.attack.kind === 'dash' && w.player.forceVelX !== null);
+    await page.screenshot({ path: `screenshots/e2e-dash-attack-${air ? 'air' : 'ground'}.png` });
+    const pose = await page.evaluate(() => ({ full: window.__game.renderer.anim.rig.bone('ThighNear').angle }));
+    const ended = await sawDuring(600, (w) => w.combat.state === 'none');
+    await wait(air ? 700 : 100);
+    const xa = (await st()).x;
+    await wait(250);
+    const xb = (await st()).x;
+    return { dashing, clipDash, started, kept, ended, slide: Math.abs(xb - xa), pose };
+  };
+  const dg = await dashAtk(false);
+  check('dash attack: X during a ground dash attacks, the dash state ends, afterimages stay', dg.dashing && dg.started, JSON.stringify(dg));
+  check('dash attack: releasing C does not cancel it; no slide after it', dg.kept && dg.ended && dg.slide === 0, JSON.stringify(dg));
+  const da = await dashAtk(true);
+  check('dash attack: X during an air dash attacks too (air dash uses the dash motion)', da.dashing && da.clipDash === 'dash' && da.started && da.ended && da.slide === 0, JSON.stringify(da));
+  // dash jump + X = the normal air attack
+  await goto('A');
+  await wait(250);
+  await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyC');
+  await wait(60);
+  await page.keyboard.down('KeyZ');
+  await wait(80);
+  await page.keyboard.up('KeyC');
+  await page.keyboard.press('KeyX');
+  const djAir = await sawDuring(200, (w) => w.combat.attack && w.combat.attack.kind === 'air');
+  await page.keyboard.up('KeyZ');
+  await page.keyboard.up('ArrowRight');
+  check('dash jump + X = normal air attack (not a dash attack)', djAir);
+  await wait(800);
+
   // mouse does nothing for gameplay
   s0 = await st();
   const box = await page.locator('#game').boundingBox();
@@ -329,7 +377,7 @@ try {
   await page.evaluate(() => window.__game.debug.select('가슴 강성'));
   await page.keyboard.press('ArrowRight');
   await wait(400);
-  const bs = await page.evaluate(() => ({ v: window.__game.renderer.anim.physics.params.bust.stiffness, saved: JSON.parse(localStorage.getItem('wft.character.v3') || '{}').physics?.bust?.stiffness }));
+  const bs = await page.evaluate(() => ({ v: window.__game.renderer.anim.physics.params.bust.stiffness, saved: JSON.parse(localStorage.getItem('wft.character.v4') || '{}').physics?.bust?.stiffness }));
   check('animation tab: physics value changes live and saves to LocalStorage', bs.v === 101 && bs.saved === 101, JSON.stringify(bs));
   await page.keyboard.press('KeyZ');
   await page.evaluate(() => window.__game.debug.select('포즈 초기화'));

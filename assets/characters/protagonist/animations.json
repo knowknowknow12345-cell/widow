@@ -34,26 +34,28 @@
    [0.5, {"ThighNear": -75, "ShinNear": 134, "ThighFar": -104, "ShinFar": 126, "Spine": 32, "Head": -22, "UpperArmNear": -10, "ForearmNear": -69, "UpperArmFar": -34, "ForearmFar": -65, "rootY": 22}],
    [1, {"ThighNear": -120, "ShinNear": 124, "ThighFar": -59, "ShinFar": 136, "Spine": 32, "Head": -22, "UpperArmNear": -40, "ForearmNear": -69, "UpperArmFar": -4, "ForearmFar": -65, "rootY": 24}]
   ]},
-  "jump": {"duration": 0.3, "loop": false, "keys": [
-   [0, {"ThighNear": -55, "ShinNear": 34, "ThighFar": 21, "ShinFar": 36, "UpperArmNear": -60, "UpperArmFar": 46, "Spine": 8}],
-   [1, {"ThighNear": -70, "ShinNear": 79, "FootNear": 31, "ThighFar": 16, "ShinFar": 51, "FootFar": 18, "UpperArmNear": -130, "ForearmNear": -29, "UpperArmFar": 41, "ForearmFar": -35, "Spine": 4, "Head": -6}]
+  "jump": {"duration": 0.22, "loop": false, "keys": [
+   [0, {"Spine": 8, "Head": -6, "UpperArmNear": -40, "ForearmNear": -88, "UpperArmFar": -18, "ForearmFar": -96, "ThighNear": -70, "ShinNear": 70, "FootNear": 26, "ThighFar": -10, "ShinFar": 60, "FootFar": 22, "rootY": -2, "PonytailRoot": -10, "PonytailMiddle": -6, "JacketTailNear": -6, "JacketTailFar": -6}],
+   [1, {"Spine": 8, "Head": -6, "UpperArmNear": -40, "ForearmNear": -88, "UpperArmFar": -18, "ForearmFar": -96, "ThighNear": -96, "ShinNear": 112, "FootNear": 26, "ThighFar": -30, "ShinFar": 96, "FootFar": 22, "rootY": -2, "PonytailRoot": -10, "PonytailMiddle": -6, "JacketTailNear": -6, "JacketTailFar": -6}]
   ]},
-  "fall": {"duration": 0.4, "loop": true, "keys": [
-   [0, {"ThighNear": -40, "ShinNear": 39, "FootNear": 31, "ThighFar": 16, "ShinFar": 61, "FootFar": 23, "UpperArmNear": -110, "ForearmNear": -34, "UpperArmFar": -124, "ForearmFar": -15, "Spine": -4, "Head": 4}],
-   [0.5, {"ThighNear": -35, "ShinNear": 44, "FootNear": 31, "ThighFar": 13, "ShinFar": 64, "FootFar": 23, "UpperArmNear": -118, "ForearmNear": -39, "UpperArmFar": -116, "ForearmFar": -19, "Spine": -4, "Head": 4}],
-   [1, {"ThighNear": -40, "ShinNear": 39, "FootNear": 31, "ThighFar": 16, "ShinFar": 61, "FootFar": 23, "UpperArmNear": -110, "ForearmNear": -34, "UpperArmFar": -124, "ForearmFar": -15, "Spine": -4, "Head": 4}]
+  "fall": {"duration": 0.36, "loop": true, "keys": [
+   [0, {"Spine": -4, "Head": 6, "UpperArmNear": -104, "ForearmNear": -8, "HandNear": -10, "UpperArmFar": 96, "ForearmFar": 12, "ThighNear": -34, "ShinNear": 40, "FootNear": 14, "ThighFar": 16, "ShinFar": 36, "FootFar": 16, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [0.5, {"Spine": -4, "Head": 6, "UpperArmNear": -110, "ForearmNear": -8, "HandNear": -10, "UpperArmFar": 102, "ForearmFar": 12, "ThighNear": -34, "ShinNear": 40, "FootNear": 14, "ThighFar": 16, "ShinFar": 36, "FootFar": 16, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 28, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [1, {"Spine": -4, "Head": 6, "UpperArmNear": -104, "ForearmNear": -8, "HandNear": -10, "UpperArmFar": 96, "ForearmFar": 12, "ThighNear": -34, "ShinNear": 40, "FootNear": 14, "ThighFar": 16, "ShinFar": 36, "FootFar": 16, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}]
   ]},
   "land": {"duration": 0.14, "loop": false, "keys": [
-   [0, {"ThighNear": -85, "ShinNear": 114, "FootNear": -24, "ThighFar": -49, "ShinFar": 111, "FootFar": -57, "Spine": 26, "Head": -16, "UpperArmNear": -40, "UpperArmFar": 36, "rootY": 16}],
-   [1, {"ThighNear": -35, "ShinNear": 39, "ThighFar": -9, "ShinFar": 41, "Spine": 10, "UpperArmNear": 0, "UpperArmFar": 6, "rootY": 5}]
+   [0, {"Spine": 26, "Head": -16, "UpperArmNear": -50, "ForearmNear": -30, "UpperArmFar": 60, "ForearmFar": -20, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 20, "PonytailRoot": 30, "PonytailMiddle": 14}],
+   [1, {"Spine": 8, "UpperArmNear": 0, "UpperArmFar": 6, "ThighNear": -30, "ShinNear": 36, "ThighFar": -6, "ShinFar": 36, "rootY": 4}]
   ]},
-  "dash": {"duration": 0.3, "loop": true, "keys": [
-   [0, {"Spine": 38, "Head": -30, "ThighNear": -90, "ShinNear": 59, "FootNear": 1, "ThighFar": 56, "ShinFar": 31, "FootFar": 23, "UpperArmNear": 70, "ForearmNear": -29, "UpperArmFar": 56, "ForearmFar": -35, "rootY": 8}],
-   [1, {"Spine": 38, "Head": -30, "ThighNear": -90, "ShinNear": 59, "FootNear": 1, "ThighFar": 56, "ShinFar": 31, "FootFar": 23, "UpperArmNear": 75, "ForearmNear": -29, "UpperArmFar": 61, "ForearmFar": -35, "rootY": 8}]
+  "dash": {"duration": 0.24, "loop": true, "keys": [
+   [0, {"Spine": 36, "Head": -32, "body": 6, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.5, {"Spine": 36, "Head": -32, "body": 6, "UpperArmNear": 66, "ForearmNear": -46, "UpperArmFar": 78, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 10, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 18, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 36, "Head": -32, "body": 6, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}]
   ]},
-  "airDash": {"duration": 0.3, "loop": true, "keys": [
-   [0, {"Spine": 22, "Head": -16, "ThighNear": -50, "ShinNear": 99, "ThighFar": 26, "ShinFar": 91, "FootFar": 23, "UpperArmNear": 75, "ForearmNear": -19, "UpperArmFar": 71, "ForearmFar": -25, "body": 8}],
-   [1, {"Spine": 22, "Head": -16, "ThighNear": -50, "ShinNear": 99, "ThighFar": 26, "ShinFar": 91, "FootFar": 23, "UpperArmNear": 80, "ForearmNear": -19, "UpperArmFar": 76, "ForearmFar": -25, "body": 8}]
+  "airDash": {"duration": 0.24, "loop": true, "keys": [
+   [0, {"Spine": 36, "Head": -32, "body": 6, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.5, {"Spine": 36, "Head": -32, "body": 6, "UpperArmNear": 66, "ForearmNear": -46, "UpperArmFar": 78, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 10, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 18, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 36, "Head": -32, "body": 6, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}]
   ]},
   "wallCling": {"duration": 1.4, "loop": true, "keys": [
    [0, {"rootX": 4, "Spine": -8, "Head": 4, "UpperArmNear": 150, "ForearmNear": -114, "UpperArmFar": 116, "ForearmFar": -110, "ThighNear": 23, "ShinNear": 34, "FootNear": 1, "ThighFar": -14, "ShinFar": 116, "FootFar": -27}],
@@ -112,12 +114,12 @@
    [1, {"Spine": 10, "ThighNear": -40, "ShinNear": 44, "ThighFar": 21, "ShinFar": 56, "UpperArmNear": 20, "UpperArmFar": -24, "rootY": 2}]
   ]},
   "jumpStart": {"duration": 0.07, "loop": false, "keys": [
-   [0, {"ThighNear": -75, "ShinNear": 104, "FootNear": -19, "ThighFar": -39, "ShinFar": 101, "FootFar": -47, "Spine": 20, "Head": -10, "UpperArmNear": 30, "UpperArmFar": 46, "rootY": 13}],
-   [1, {"ThighNear": -45, "ShinNear": 24, "FootNear": 31, "ThighFar": 11, "ShinFar": 21, "FootFar": 18, "Spine": 4, "UpperArmNear": -90, "UpperArmFar": 26, "rootY": -3}]
+   [0, {"Spine": 20, "Head": -10, "UpperArmNear": 30, "ForearmNear": -40, "UpperArmFar": 46, "ForearmFar": -40, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 14}],
+   [1, {"Spine": 4, "Head": -2, "UpperArmNear": -80, "ForearmNear": -60, "UpperArmFar": -10, "ForearmFar": -80, "Pelvis": 0, "ThighNear": -40, "ShinNear": 30, "FootNear": 20, "ThighFar": 10, "ShinFar": 20, "FootFar": 15, "rootY": -6}]
   ]},
   "apex": {"duration": 0.3, "loop": true, "keys": [
-   [0, {"ThighNear": -85, "ShinNear": 99, "FootNear": 31, "ThighFar": -9, "ShinFar": 86, "FootFar": 18, "UpperArmNear": -100, "ForearmNear": -49, "UpperArmFar": -14, "ForearmFar": -55, "Spine": 10, "Head": -4}],
-   [1, {"ThighNear": -87, "ShinNear": 102, "FootNear": 31, "ThighFar": -11, "ShinFar": 88, "FootFar": 18, "UpperArmNear": -104, "ForearmNear": -49, "UpperArmFar": -16, "ForearmFar": -55, "Spine": 10, "Head": -4}]
+   [0, {"Spine": 6, "Head": -2, "UpperArmNear": -80, "ForearmNear": -50, "UpperArmFar": 20, "ForearmFar": -60, "ThighNear": -70, "ShinNear": 80, "FootNear": 24, "ThighFar": -10, "ShinFar": 70, "FootFar": 20, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketTailFar": 0}],
+   [1, {"Spine": 6, "Head": -2, "UpperArmNear": -86, "ForearmNear": -50, "UpperArmFar": 26, "ForearmFar": -60, "ThighNear": -70, "ShinNear": 80, "FootNear": 24, "ThighFar": -10, "ShinFar": 70, "FootFar": 20, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketTailFar": 0}]
   ]},
   "dashJump": {"duration": 0.3, "loop": true, "keys": [
    [0, {"Spine": 30, "Head": -20, "ThighNear": -100, "ShinNear": 94, "FootNear": 21, "ThighFar": 46, "ShinFar": 76, "FootFar": 23, "UpperArmNear": 65, "ForearmNear": -39, "UpperArmFar": 61, "ForearmFar": -45, "body": 6}],
@@ -128,21 +130,22 @@
    [1, {"ThighNear": -65, "ShinNear": 64, "FootNear": 21, "ThighFar": 11, "ShinFar": 46, "FootFar": 13, "Spine": 6, "Head": -4, "UpperArmNear": -130, "ForearmNear": -29, "UpperArmFar": 26, "ForearmFar": -35}]
   ]},
   "wireFire": {"duration": 0.05, "loop": false, "keys": [
-   [0, {"Spine": 4, "UpperArmFar": -54, "ForearmFar": -65, "UpperArmNear": 30, "ThighNear": -55, "ShinNear": 64, "ThighFar": 11, "ShinFar": 56}],
-   [1, {"Spine": 8, "UpperArmFar": -89, "ForearmFar": -5, "UpperArmNear": 40, "ForearmNear": -49, "ThighNear": -55, "ShinNear": 64, "ThighFar": 11, "ShinFar": 56}]
+   [0, {"Spine": 6, "Head": -4, "UpperArmFar": -60, "ForearmFar": -60, "UpperArmNear": 34, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}],
+   [1, {"Spine": 14, "Head": -8, "UpperArmFar": -92, "ForearmFar": -4, "UpperArmNear": 50, "ForearmNear": -30, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 6}]
   ]},
   "wire": {"duration": 0.2, "loop": true, "keys": [
-   [0, {"UpperArmFar": -154, "ForearmFar": -5, "UpperArmNear": 40, "ForearmNear": -29, "ThighNear": -5, "ShinNear": 24, "ThighFar": 26, "ShinFar": 41, "Spine": 0, "Head": 0}],
-   [1, {"UpperArmFar": -154, "ForearmFar": -5, "UpperArmNear": 45, "ForearmNear": -29, "ThighNear": -3, "ShinNear": 29, "ThighFar": 23, "ShinFar": 36, "Spine": 0, "Head": 0}]
+   [0, {"Spine": 0, "Head": 0, "UpperArmFar": -160, "ForearmFar": -4, "UpperArmNear": 40, "ForearmNear": -30, "ThighNear": -14, "ShinNear": 30, "FootNear": 20, "ThighFar": 18, "ShinFar": 46, "FootFar": 24, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}],
+   [0.5, {"Spine": 0, "Head": 0, "UpperArmFar": -160, "ForearmFar": -4, "UpperArmNear": 40, "ForearmNear": -30, "ThighNear": -10, "ShinNear": 30, "FootNear": 20, "ThighFar": 14, "ShinFar": 46, "FootFar": 24, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 12, "JacketTailNear": 18, "JacketTailFar": 16}],
+   [1, {"Spine": 0, "Head": 0, "UpperArmFar": -160, "ForearmFar": -4, "UpperArmNear": 40, "ForearmNear": -30, "ThighNear": -14, "ShinNear": 30, "FootNear": 20, "ThighFar": 18, "ShinFar": 46, "FootFar": 24, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}]
   ]},
   "wireArrive": {"duration": 0.15, "loop": false, "keys": [
    [0, {"ThighNear": -95, "ShinNear": 114, "FootNear": -9, "ThighFar": -49, "ShinFar": 106, "FootFar": -37, "Spine": 24, "Head": -14, "UpperArmFar": -114, "ForearmFar": -25, "UpperArmNear": -40, "rootY": 10}],
    [1, {"ThighNear": -45, "ShinNear": 44, "ThighFar": -9, "ShinFar": 46, "Spine": 8, "UpperArmFar": -34, "ForearmFar": -35, "UpperArmNear": 10, "rootY": 3}]
   ]},
   "wireSpin": {"duration": 0.25, "loop": true, "face": "effort", "keys": [
-   [0, {"ThighNear": -85, "ShinNear": 104, "ThighFar": -59, "ShinFar": 106, "Spine": 20, "Head": -10, "UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": -90, "ForearmNear": -9, "body": 0}],
-   [0.5, {"ThighNear": -90, "ShinNear": 109, "ThighFar": -54, "ShinFar": 101, "Spine": 22, "Head": -10, "UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": -90, "ForearmNear": -9, "body": 180}],
-   [1, {"ThighNear": -85, "ShinNear": 104, "ThighFar": -59, "ShinFar": 106, "Spine": 20, "Head": -10, "UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": -90, "ForearmNear": -9, "body": 360}]
+   [0, {"Spine": 24, "Head": -12, "UpperArmFar": -90, "ForearmFar": -2, "UpperArmNear": -70, "ForearmNear": -30, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20, "rootY": -4, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6, "body": 0}],
+   [0.5, {"Spine": 24, "Head": -12, "UpperArmFar": -90, "ForearmFar": -2, "UpperArmNear": -70, "ForearmNear": -30, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20, "rootY": -4, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6, "body": 180}],
+   [1, {"Spine": 24, "Head": -12, "UpperArmFar": -90, "ForearmFar": -2, "UpperArmNear": -70, "ForearmNear": -30, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20, "rootY": -4, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6, "body": 360}]
   ]},
   "hurt": {"duration": 0.3, "loop": false, "face": "hurt", "keys": [
    [0, {"Spine": -28, "Head": -25, "UpperArmNear": 60, "ForearmNear": -39, "UpperArmFar": -44, "ForearmFar": -45, "ThighNear": -45, "ShinNear": 44, "ThighFar": 21, "ShinFar": 36}],
@@ -157,20 +160,20 @@
    [0.4, {"Spine": 45, "Head": -30, "UpperArmNear": -80, "ForearmNear": -9, "UpperArmFar": -54, "ForearmFar": 5, "ThighNear": -95, "ShinNear": 94, "ThighFar": 41, "ShinFar": 46, "rootY": 13}],
    [1, {"Spine": 30, "Head": -20, "UpperArmNear": -40, "ForearmNear": -49, "UpperArmFar": 36, "ForearmFar": -25, "ThighNear": -75, "ShinNear": 84, "ThighFar": 31, "ShinFar": 56, "rootY": 10}]
   ]},
-  "slash1": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": -10, "Head": 4, "UpperArmFar": -154, "ForearmFar": -35, "UpperArmNear": 20, "ForearmNear": -49}],
-   [0.3, {"Spine": 18, "Head": -6, "UpperArmFar": -64, "ForearmFar": -10, "UpperArmNear": 40, "ForearmNear": -39}],
-   [1, {"Spine": 16, "Head": -4, "UpperArmFar": 21, "ForearmFar": -25, "UpperArmNear": 30, "ForearmNear": -49}]
+  "slash1": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "face": "effort", "keys": [
+   [0, {"Spine": -14, "Head": 6, "UpperArmFar": -158, "ForearmFar": -36, "UpperArmNear": 24, "ForearmNear": -50, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}],
+   [0.3, {"Spine": 24, "Head": -10, "UpperArmFar": -62, "ForearmFar": -8, "UpperArmNear": 50, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}],
+   [1, {"Spine": 20, "Head": -6, "UpperArmFar": 24, "ForearmFar": -26, "UpperArmNear": 36, "ForearmNear": -50, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 8}]
   ]},
-  "slash2": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": 8, "UpperArmFar": 76, "ForearmFar": -95, "UpperArmNear": -30, "ForearmNear": -49}],
-   [0.35, {"Spine": 22, "Head": -8, "UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": 30, "ForearmNear": -49}],
-   [1, {"Spine": 20, "Head": -6, "UpperArmFar": -104, "ForearmFar": -15, "UpperArmNear": 40, "ForearmNear": -49}]
+  "slash2": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "face": "effort", "keys": [
+   [0, {"Spine": 18, "Head": -6, "UpperArmFar": 80, "ForearmFar": -96, "UpperArmNear": -30, "ForearmNear": -50, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 11}],
+   [0.35, {"Spine": -8, "Head": 4, "UpperArmFar": -110, "ForearmFar": -4, "UpperArmNear": 40, "ForearmNear": -50, "ThighNear": -30, "ShinNear": 30, "ThighFar": 24, "ShinFar": 20, "FootFar": 18, "rootY": 2}],
+   [1, {"Spine": -6, "Head": 2, "UpperArmFar": -124, "ForearmFar": -14, "UpperArmNear": 44, "ForearmNear": -50, "ThighNear": -30, "ShinNear": 34, "ThighFar": 20, "ShinFar": 26, "rootY": 4}]
   ]},
-  "slash3": {"duration": 1, "loop": false, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
-   [0, {"Spine": 24, "Head": -6, "UpperArmFar": 46, "ForearmFar": -35, "UpperArmNear": -20, "ForearmNear": -49}],
-   [0.35, {"Spine": -12, "Head": 6, "UpperArmFar": -169, "ForearmFar": -5, "UpperArmNear": 40, "ForearmNear": -39}],
-   [1, {"Spine": -10, "Head": 4, "UpperArmFar": -159, "ForearmFar": -15, "UpperArmNear": 40, "ForearmNear": -39}]
+  "slash3": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
+   [0, {"Spine": -16, "Head": 6, "UpperArmFar": -170, "ForearmFar": -30, "UpperArmNear": -150, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -40, "ShinNear": 30, "FootNear": 20, "ThighFar": 10, "ShinFar": 20, "FootFar": 15, "rootY": -8}],
+   [0.35, {"Spine": 34, "Head": -16, "UpperArmFar": -40, "ForearmFar": -6, "UpperArmNear": -20, "ForearmNear": -30, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [1, {"Spine": 30, "Head": -12, "UpperArmFar": 6, "ForearmFar": -20, "UpperArmNear": 10, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 16}]
   ]},
   "wallSlash": {"duration": 1, "loop": false, "face": "effort", "keys": [
    [0, {"Spine": -14, "Head": 4, "UpperArmFar": 136, "ForearmFar": -35}],
@@ -182,107 +185,100 @@
    [0.3, {"Spine": -10, "UpperArmFar": -64, "ForearmFar": -5}],
    [1, {"Spine": -6, "UpperArmFar": -14, "ForearmFar": -25}]
   ]},
-  "airSlash": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"UpperArmFar": -144, "ForearmFar": -15, "UpperArmNear": -40, "Spine": 10, "body": 0}],
-   [0.5, {"UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": 40, "Spine": 25, "body": 180}],
-   [1, {"UpperArmFar": -54, "ForearmFar": -15, "UpperArmNear": 40, "Spine": 15, "body": 360}]
-  ]},
-  "dashSlash": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": 30, "UpperArmFar": 66, "ForearmFar": -35, "UpperArmNear": 50}],
-   [0.3, {"Spine": 38, "Head": -20, "UpperArmFar": -89, "ForearmFar": -5, "UpperArmNear": 70, "ForearmNear": -29}],
-   [1, {"Spine": 30, "Head": -15, "UpperArmFar": -89, "ForearmFar": -10, "UpperArmNear": 60, "ForearmNear": -29}]
+  "airSlash": {"duration": 1, "loop": false, "full": true, "impact": 0.25, "face": "effort", "keys": [
+   [0, {"UpperArmFar": -150, "ForearmFar": -16, "UpperArmNear": -40, "Spine": 6, "body": 0, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}],
+   [0.25, {"UpperArmFar": -96, "ForearmFar": -4, "UpperArmNear": 40, "Spine": 26, "body": 90, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}],
+   [0.5, {"UpperArmFar": -84, "ForearmFar": -4, "UpperArmNear": 40, "Spine": 26, "body": 180, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}],
+   [1, {"UpperArmFar": -54, "ForearmFar": -16, "UpperArmNear": 40, "Spine": 14, "body": 360, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}]
   ]},
   "charge": {"duration": 0.4, "loop": true, "face": "focus", "keys": [
    [0, {"Spine": -8, "UpperArmFar": 141, "ForearmFar": -55, "UpperArmNear": -70, "ForearmNear": -69}],
    [0.5, {"Spine": -10, "UpperArmFar": 146, "ForearmFar": -60, "UpperArmNear": -72, "ForearmNear": -71}],
    [1, {"Spine": -8, "UpperArmFar": 141, "ForearmFar": -55, "UpperArmNear": -70, "ForearmNear": -69}]
   ]},
-  "chargeSlash": {"duration": 1, "loop": false, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
-   [0, {"Spine": -14, "UpperArmFar": -169, "ForearmFar": -15, "UpperArmNear": -170, "ForearmNear": -19}],
-   [0.3, {"Spine": 30, "Head": -10, "UpperArmFar": -54, "ForearmFar": -5, "UpperArmNear": -50, "ForearmNear": -9}],
-   [1, {"Spine": 26, "Head": -8, "UpperArmFar": 26, "ForearmFar": -15, "UpperArmNear": 25, "ForearmNear": -19}]
+  "chargeSlash": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
+   [0, {"Spine": -22, "Head": 10, "UpperArmFar": -176, "ForearmFar": -10, "UpperArmNear": -172, "ForearmNear": -16, "Pelvis": 0, "ThighNear": -40, "ShinNear": 30, "FootNear": 20, "ThighFar": 10, "ShinFar": 20, "FootFar": 15, "rootY": -12, "body": -8, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [0.3, {"Spine": 40, "Head": -18, "UpperArmFar": -50, "ForearmFar": -4, "UpperArmNear": -46, "ForearmNear": -8, "body": 10, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 20, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [1, {"Spine": 30, "Head": -12, "UpperArmFar": 30, "ForearmFar": -16, "UpperArmNear": 26, "ForearmNear": -20, "body": 4, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 18}]
   ]},
-  "whip": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": -6, "UpperArmFar": -164, "ForearmFar": -45}],
-   [0.35, {"Spine": 14, "UpperArmFar": -74, "ForearmFar": -5}],
-   [1, {"Spine": 10, "UpperArmFar": -34, "ForearmFar": -35}]
+  "whip": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "face": "effort", "keys": [
+   [0, {"Spine": -18, "Head": 8, "UpperArmFar": -168, "ForearmFar": -50, "UpperArmNear": 40, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 22, "ShinFar": 50, "FootFar": -6, "rootY": 6}],
+   [0.35, {"Spine": 22, "Head": -8, "UpperArmFar": -72, "ForearmFar": -4, "UpperArmNear": 56, "ForearmNear": -36, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}],
+   [1, {"Spine": 16, "Head": -6, "UpperArmFar": -30, "ForearmFar": -34, "UpperArmNear": 46, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 8}]
   ]},
-  "spear": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": 0, "UpperArmFar": 56, "ForearmFar": -105, "UpperArmNear": 30, "ForearmNear": -99}],
-   [0.3, {"Spine": 22, "Head": -10, "UpperArmFar": -79, "ForearmFar": -5, "UpperArmNear": -75, "ForearmNear": -14}],
-   [1, {"Spine": 18, "Head": -8, "UpperArmFar": -74, "ForearmFar": -15, "UpperArmNear": -70, "ForearmNear": -19}]
+  "spear": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "face": "effort", "keys": [
+   [0, {"Spine": -6, "Head": 4, "UpperArmFar": 60, "ForearmFar": -106, "UpperArmNear": 34, "ForearmNear": -100, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 24, "ShinFar": 54, "FootFar": -6, "rootY": 8}],
+   [0.3, {"Spine": 28, "Head": -14, "UpperArmFar": -80, "ForearmFar": -4, "UpperArmNear": -76, "ForearmNear": -12, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}],
+   [1, {"Spine": 22, "Head": -10, "UpperArmFar": -74, "ForearmFar": -16, "UpperArmNear": -70, "ForearmNear": -20, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 15}]
   ]},
-  "needle": {"duration": 1, "loop": false, "face": "focus", "keys": [
-   [0, {"UpperArmFar": -144, "ForearmFar": -65}],
-   [0.3, {"UpperArmFar": -89, "ForearmFar": -5}],
-   [1, {"UpperArmFar": -84, "ForearmFar": -15}]
+  "needle": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "face": "focus", "keys": [
+   [0, {"Spine": -10, "Head": 4, "UpperArmFar": -150, "ForearmFar": -66, "UpperArmNear": 30, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}],
+   [0.3, {"Spine": 16, "Head": -6, "UpperArmFar": -88, "ForearmFar": -4, "UpperArmNear": 50, "ForearmNear": -40, "ThighNear": -40, "ShinNear": 40, "ThighFar": 30, "ShinFar": 20, "FootFar": 16, "rootY": 5}],
+   [1, {"Spine": 10, "Head": -4, "UpperArmFar": -80, "ForearmFar": -16, "UpperArmNear": 40, "ForearmNear": -40, "ThighNear": -36, "ShinNear": 40, "ThighFar": 24, "ShinFar": 26, "rootY": 5}]
   ]},
   "chargeFull": {"duration": 0.33, "loop": true, "face": "focus", "keys": [
    [0, {"Spine": -10, "UpperArmFar": 151, "ForearmFar": -50, "UpperArmNear": -80, "ForearmNear": -59}],
    [0.5, {"Spine": -12, "UpperArmFar": 156, "ForearmFar": -55, "UpperArmNear": -84, "ForearmNear": -63}],
    [1, {"Spine": -10, "UpperArmFar": 151, "ForearmFar": -50, "UpperArmNear": -80, "ForearmNear": -59}]
   ]},
-  "whip2": {"duration": 1, "loop": false, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
-   [0, {"Spine": 10, "UpperArmFar": 46, "ForearmFar": -65}],
-   [0.35, {"Spine": -10, "Head": 6, "UpperArmFar": -154, "ForearmFar": -5}],
-   [1, {"Spine": -6, "UpperArmFar": -144, "ForearmFar": -25}]
+  "whip2": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
+   [0, {"Spine": 16, "UpperArmFar": 50, "ForearmFar": -66, "UpperArmNear": -20, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 12}],
+   [0.35, {"Spine": -14, "Head": 8, "UpperArmFar": -156, "ForearmFar": -4, "UpperArmNear": 30, "ForearmNear": -50, "Pelvis": 0, "ThighNear": -40, "ShinNear": 30, "FootNear": 20, "ThighFar": 10, "ShinFar": 20, "FootFar": 15, "rootY": -2}],
+   [1, {"Spine": -8, "UpperArmFar": -146, "ForearmFar": -24, "UpperArmNear": 30, "ForearmNear": -50, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}]
   ]},
-  "whipSpin": {"duration": 1, "loop": false, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
-   [0, {"Spine": 0, "UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": 40, "body": 0}],
-   [0.5, {"Spine": 6, "UpperArmFar": -84, "ForearmFar": -5, "UpperArmNear": 40, "body": 360}],
-   [1, {"Spine": 4, "UpperArmFar": -74, "ForearmFar": -15, "UpperArmNear": 40, "body": 720}]
+  "whipSpin": {"duration": 1, "loop": false, "full": true, "impact": 0.14, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
+   [0, {"Spine": 6, "UpperArmFar": -84, "ForearmFar": -4, "UpperArmNear": 40, "body": 0, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 12, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.5, {"Spine": 10, "UpperArmFar": -84, "ForearmFar": -4, "UpperArmNear": 40, "body": 360, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 14, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 6, "UpperArmFar": -74, "ForearmFar": -16, "UpperArmNear": 40, "body": 720, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}]
   ]},
-  "spearAir": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": 0, "UpperArmFar": 26, "ForearmFar": -115, "UpperArmNear": 10, "ForearmNear": -109}],
-   [0.3, {"Spine": 24, "Head": -12, "UpperArmFar": -49, "ForearmFar": -5, "UpperArmNear": -45, "ForearmNear": -14}],
-   [1, {"Spine": 20, "Head": -10, "UpperArmFar": -44, "ForearmFar": -15, "UpperArmNear": -40, "ForearmNear": -19}]
+  "spearAir": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "face": "effort", "keys": [
+   [0, {"Spine": -4, "UpperArmFar": 30, "ForearmFar": -116, "UpperArmNear": 12, "ForearmNear": -110, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}],
+   [0.3, {"Spine": 26, "Head": -12, "UpperArmFar": -50, "ForearmFar": -4, "UpperArmNear": -46, "ForearmNear": -12, "body": 18, "ThighNear": -30, "ShinNear": 22, "FootNear": 10, "ThighFar": 42, "ShinFar": 80, "FootFar": 24}],
+   [1, {"Spine": 20, "Head": -10, "UpperArmFar": -44, "ForearmFar": -16, "UpperArmNear": -40, "ForearmNear": -20, "body": 10, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}]
   ]},
-  "spearCharge": {"duration": 1, "loop": false, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
-   [0, {"Spine": -6, "UpperArmFar": 66, "ForearmFar": -115, "UpperArmNear": 40, "ForearmNear": -109}],
-   [0.15, {"Spine": 34, "Head": -18, "UpperArmFar": -82, "ForearmFar": -5, "UpperArmNear": -80, "ForearmNear": -9}],
-   [1, {"Spine": 30, "Head": -16, "UpperArmFar": -79, "ForearmFar": -10, "UpperArmNear": -78, "ForearmNear": -14}]
+  "spearCharge": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "keys": [
+   [0, {"Spine": -10, "UpperArmFar": 70, "ForearmFar": -116, "UpperArmNear": 44, "ForearmNear": -110, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 16}],
+   [0.15, {"Spine": 40, "Head": -22, "UpperArmFar": -84, "ForearmFar": -4, "UpperArmNear": -82, "ForearmNear": -8, "body": 14, "ThighNear": -90, "ShinNear": 70, "FootNear": -10, "ThighFar": 66, "ShinFar": 10, "FootFar": 36, "rootY": 20, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 34, "Head": -18, "UpperArmFar": -80, "ForearmFar": -10, "UpperArmNear": -78, "ForearmNear": -14, "body": 10, "ThighNear": -86, "ShinNear": 70, "FootNear": -10, "ThighFar": 62, "ShinFar": 12, "FootFar": 34, "rootY": 19, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}]
   ]},
-  "bindCharge": {"duration": 1, "loop": false, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "focus", "keys": [
-   [0, {"Spine": 14, "UpperArmNear": 30, "ForearmNear": -109, "UpperArmFar": 36, "ForearmFar": -105}],
-   [0.3, {"Spine": -14, "Head": 8, "UpperArmNear": -150, "ForearmNear": -9, "UpperArmFar": -144, "ForearmFar": -5}],
-   [1, {"Spine": -8, "Head": 4, "UpperArmNear": -120, "ForearmNear": -29, "UpperArmFar": -114, "ForearmFar": -25}]
+  "bindCharge": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "focus", "keys": [
+   [0, {"Spine": 16, "UpperArmNear": 30, "ForearmNear": -109, "UpperArmFar": 36, "ForearmFar": -105, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 14}],
+   [0.3, {"Spine": -18, "Head": 10, "UpperArmNear": -156, "ForearmNear": -6, "UpperArmFar": -150, "ForearmFar": -4, "Pelvis": 0, "ThighNear": -40, "ShinNear": 30, "FootNear": 20, "ThighFar": 10, "ShinFar": 20, "FootFar": 15, "rootY": -8, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [1, {"Spine": -8, "Head": 4, "UpperArmNear": -120, "ForearmNear": -29, "UpperArmFar": -114, "ForearmFar": -25, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}]
   ]},
-  "bind": {"duration": 1, "loop": false, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "focus", "keys": [
-   [0, {"Spine": 6, "UpperArmNear": -90, "ForearmNear": -19, "UpperArmFar": -104, "ForearmFar": -15}],
-   [1, {"Spine": 10, "UpperArmNear": -90, "ForearmNear": -9, "UpperArmFar": -94, "ForearmFar": -25}]
+  "bind": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "focus", "keys": [
+   [0, {"Spine": -4, "UpperArmNear": -60, "ForearmNear": -60, "UpperArmFar": -70, "ForearmFar": -50, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}],
+   [0.3, {"Spine": 14, "Head": -6, "UpperArmNear": -92, "ForearmNear": -6, "UpperArmFar": -98, "ForearmFar": -10, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9}],
+   [1, {"Spine": 10, "UpperArmNear": -90, "ForearmNear": -10, "UpperArmFar": -94, "ForearmFar": -24, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 7}]
   ]},
-  "spearMulti": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": 6, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85}],
-   [0.15, {"Spine": 12, "Head": -6, "UpperArmNear": -82, "ForearmNear": -13, "UpperArmFar": -34, "ForearmFar": -75}],
-   [0.3, {"Spine": 6, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85}],
-   [0.45, {"Spine": 12, "Head": -6, "UpperArmNear": -82, "ForearmNear": -13, "UpperArmFar": -34, "ForearmFar": -75}],
-   [0.6, {"Spine": 6, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85}],
-   [0.75, {"Spine": 12, "Head": -6, "UpperArmNear": -82, "ForearmNear": -13, "UpperArmFar": -34, "ForearmFar": -75}],
-   [1, {"Spine": 6, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85}]
+  "spearMulti": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "face": "effort", "keys": [
+   [0, {"Spine": 8, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9}],
+   [0.15, {"Spine": 20, "Head": -8, "UpperArmNear": -84, "ForearmNear": -10, "UpperArmFar": -34, "ForearmFar": -75, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17}],
+   [0.3, {"Spine": 8, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9}],
+   [0.45, {"Spine": 20, "Head": -8, "UpperArmNear": -84, "ForearmNear": -10, "UpperArmFar": -34, "ForearmFar": -75, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17}],
+   [0.6, {"Spine": 8, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9}],
+   [0.75, {"Spine": 20, "Head": -8, "UpperArmNear": -84, "ForearmNear": -10, "UpperArmFar": -34, "ForearmFar": -75, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17}],
+   [1, {"Spine": 10, "Head": -4, "UpperArmNear": -55, "ForearmNear": -79, "UpperArmFar": -24, "ForearmFar": -85, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9}]
   ]},
-  "needleBurst": {"duration": 1, "loop": false, "face": "focus", "keys": [
-   [0, {"Spine": 2, "UpperArmNear": -75, "ForearmNear": -39, "UpperArmFar": -14, "ForearmFar": -65}],
-   [0.2, {"Spine": 4, "UpperArmNear": -88, "ForearmNear": -15, "UpperArmFar": -14, "ForearmFar": -65}],
-   [0.35, {"Spine": 2, "UpperArmNear": -75, "ForearmNear": -39, "UpperArmFar": -14, "ForearmFar": -65}],
-   [0.5, {"Spine": 4, "UpperArmNear": -88, "ForearmNear": -15, "UpperArmFar": -14, "ForearmFar": -65}],
-   [0.65, {"Spine": 2, "UpperArmNear": -75, "ForearmNear": -39, "UpperArmFar": -14, "ForearmFar": -65}],
-   [0.8, {"Spine": 4, "UpperArmNear": -88, "ForearmNear": -15, "UpperArmFar": -14, "ForearmFar": -65}],
-   [1, {"Spine": 2, "UpperArmNear": -75, "ForearmNear": -39, "UpperArmFar": -14, "ForearmFar": -65}]
+  "needleBurst": {"duration": 1, "loop": false, "full": true, "impact": 0.25, "face": "focus", "keys": [
+   [0, {"Spine": -6, "UpperArmNear": -60, "ForearmNear": -60, "UpperArmFar": 40, "ForearmFar": -60, "Pelvis": 0, "ThighNear": -88, "ShinNear": 112, "FootNear": -22, "ThighFar": -50, "ShinFar": 110, "FootFar": -55, "rootY": 14}],
+   [0.25, {"Spine": 18, "Head": -8, "UpperArmNear": -100, "ForearmNear": -4, "UpperArmFar": -60, "ForearmFar": -6, "Pelvis": 0, "ThighNear": -40, "ShinNear": 30, "FootNear": 20, "ThighFar": 10, "ShinFar": 20, "FootFar": 15, "rootY": -4, "PonytailRoot": 70, "PonytailMiddle": 30, "PonytailTip": 20, "JacketTailNear": 26, "JacketTailFar": 24}],
+   [1, {"Spine": 10, "UpperArmNear": -80, "ForearmNear": -30, "UpperArmFar": -30, "ForearmFar": -40, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}]
   ]},
-  "needleAir": {"duration": 1, "loop": false, "face": "focus", "keys": [
-   [0, {"Spine": 14, "Head": -6, "UpperArmNear": -40, "ForearmNear": -49, "UpperArmFar": -14}],
-   [0.3, {"Spine": 18, "Head": -8, "UpperArmNear": -70, "ForearmNear": -14, "UpperArmFar": -4}],
-   [1, {"Spine": 14, "UpperArmNear": -60, "ForearmNear": -29}]
+  "needleAir": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "face": "focus", "keys": [
+   [0, {"Spine": 10, "Head": -6, "UpperArmNear": -40, "ForearmNear": -50, "UpperArmFar": -14, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}],
+   [0.3, {"Spine": 20, "Head": -8, "UpperArmNear": -72, "ForearmNear": -12, "UpperArmFar": 10, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}],
+   [1, {"Spine": 14, "UpperArmNear": -60, "ForearmNear": -28, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}]
   ]},
-  "whipAir": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": -6, "UpperArmNear": -170, "ForearmNear": -39, "UpperArmFar": 26}],
-   [0.35, {"Spine": 10, "UpperArmNear": -70, "ForearmNear": -9, "UpperArmFar": 36}],
-   [1, {"Spine": 8, "UpperArmNear": -30, "ForearmNear": -19, "UpperArmFar": 26}]
+  "whipAir": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "face": "effort", "keys": [
+   [0, {"Spine": -10, "UpperArmNear": -172, "ForearmNear": -40, "UpperArmFar": 30, "ForearmFar": -40, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}],
+   [0.35, {"Spine": 16, "Head": -6, "UpperArmNear": -70, "ForearmNear": -8, "UpperArmFar": 40, "ForearmFar": -30, "ThighNear": -30, "ShinNear": 22, "FootNear": 10, "ThighFar": 42, "ShinFar": 80, "FootFar": 24}],
+   [1, {"Spine": 10, "UpperArmNear": -30, "ForearmNear": -20, "UpperArmFar": 26, "ForearmFar": -30, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}]
   ]},
-  "bindAir": {"duration": 1, "loop": false, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "focus", "keys": [
-   [0, {"Spine": 4, "UpperArmNear": -60, "ForearmNear": -49, "UpperArmFar": -64, "ForearmFar": -45}],
-   [0.3, {"Spine": 10, "UpperArmNear": -92, "ForearmNear": -9, "UpperArmFar": -94, "ForearmFar": -10}],
-   [1, {"Spine": 8, "UpperArmNear": -88, "ForearmNear": -14, "UpperArmFar": -89, "ForearmFar": -20}]
+  "bindAir": {"duration": 1, "loop": false, "full": true, "impact": 0.3, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "focus", "keys": [
+   [0, {"Spine": 4, "UpperArmNear": -60, "ForearmNear": -49, "UpperArmFar": -64, "ForearmFar": -45, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}],
+   [0.3, {"Spine": 12, "UpperArmNear": -92, "ForearmNear": -9, "UpperArmFar": -94, "ForearmFar": -10, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}],
+   [1, {"Spine": 8, "UpperArmNear": -88, "ForearmNear": -14, "UpperArmFar": -89, "ForearmFar": -20, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}]
   ]},
   "bindTighten": {"duration": 1, "loop": false, "order": {"upper_arm_far": 103, "forearm_far": 104, "hand_far": 104.5}, "face": "smug", "keys": [
    [0, {"Spine": 6, "UpperArmNear": -95, "ForearmNear": -9, "UpperArmFar": -94, "ForearmFar": -5}],
@@ -317,6 +313,36 @@
    [0, {"Spine": -6, "Head": 4, "UpperArmNear": 40, "ForearmNear": -89, "UpperArmFar": -24, "ForearmFar": -65}],
    [0.4, {"Spine": -10, "Head": -2, "UpperArmNear": 50, "ForearmNear": -69, "UpperArmFar": -34, "ForearmFar": -55}],
    [1, {"Spine": -6, "Head": 2, "UpperArmNear": 40, "ForearmNear": -89, "UpperArmFar": -24, "ForearmFar": -65}]
+  ]},
+  "wireFireUp": {"duration": 0.05, "loop": false, "keys": [
+   [0, {"Spine": -4, "Head": 4, "UpperArmNear": -120, "ForearmNear": -50, "UpperArmFar": 20, "ForearmFar": -40, "Pelvis": 0, "ThighNear": -28, "ShinNear": 36, "FootNear": 0, "ThighFar": 16, "ShinFar": 46, "FootFar": -6, "rootY": 6}],
+   [1, {"Spine": -14, "Head": 12, "UpperArmNear": -172, "ForearmNear": -4, "UpperArmFar": 40, "ForearmFar": -30, "ThighNear": -20, "ShinNear": 30, "FootNear": 10, "ThighFar": 14, "ShinFar": 34, "rootY": 2}]
+  ]},
+  "dashAtkSword": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "face": "effort", "keys": [
+   [0, {"Spine": 36, "Head": -32, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 96, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.15, {"Spine": 30, "Head": -22, "UpperArmFar": -84, "ForearmFar": -2, "UpperArmNear": 70, "ForearmNear": -30, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.7, {"Spine": 26, "Head": -18, "UpperArmFar": -140, "ForearmFar": -8, "UpperArmNear": 76, "ForearmNear": -30, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 20, "Head": -12, "UpperArmFar": -126, "ForearmFar": -20, "UpperArmNear": 60, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}]
+  ]},
+  "dashAtkWhip": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "face": "effort", "keys": [
+   [0, {"Spine": 36, "Head": -32, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 90, "ForearmFar": -40, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.15, {"Spine": 30, "Head": -20, "UpperArmFar": -88, "ForearmFar": -2, "UpperArmNear": 70, "ForearmNear": -30, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 22, "Head": -12, "UpperArmFar": -60, "ForearmFar": -20, "UpperArmNear": 60, "ForearmNear": -40, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}]
+  ]},
+  "dashAtkSpear": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "face": "effort", "keys": [
+   [0, {"Spine": 36, "Head": -32, "UpperArmNear": 40, "ForearmNear": -100, "UpperArmFar": 60, "ForearmFar": -100, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.15, {"Spine": 40, "Head": -26, "UpperArmFar": -84, "ForearmFar": -2, "UpperArmNear": -82, "ForearmNear": -8, "body": 8, "ThighNear": -88, "ShinNear": 76, "FootNear": -8, "ThighFar": 64, "ShinFar": 12, "FootFar": 34, "rootY": 19, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 30, "Head": -18, "UpperArmFar": -78, "ForearmFar": -12, "UpperArmNear": -76, "ForearmNear": -14, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}]
+  ]},
+  "dashAtkNeedle": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "face": "effort", "keys": [
+   [0, {"Spine": 36, "Head": -32, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 80, "ForearmFar": -60, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.15, {"Spine": 30, "Head": -20, "UpperArmFar": -88, "ForearmFar": -4, "UpperArmNear": -84, "ForearmNear": -10, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 22, "Head": -12, "UpperArmFar": -80, "ForearmFar": -16, "UpperArmNear": -60, "ForearmNear": -30, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}]
+  ]},
+  "dashAtkBind": {"duration": 1, "loop": false, "full": true, "impact": 0.15, "face": "effort", "keys": [
+   [0, {"Spine": 36, "Head": -32, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.15, {"Spine": 28, "Head": -18, "UpperArmNear": -92, "ForearmNear": -6, "UpperArmFar": -98, "ForearmFar": -10, "Pelvis": 0, "ThighNear": -80, "ShinNear": 92, "FootNear": -10, "ThighFar": 56, "ShinFar": 14, "FootFar": 30, "rootY": 17, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 20, "Head": -12, "UpperArmNear": -90, "ForearmNear": -10, "UpperArmFar": -94, "ForearmFar": -24, "Pelvis": 0, "ThighNear": -58, "ShinNear": 62, "FootNear": -6, "ThighFar": 38, "ShinFar": 18, "FootFar": 22, "rootY": 9, "PonytailRoot": 24, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 18, "JacketTailFar": 16}]
   ]}
  }
 }

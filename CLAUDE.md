@@ -16,6 +16,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 대시는 가변 길이다("대시 입력 및 지속 시간 개선"). 지상·공중 대시 모두 C를 누르고 있는 동안만 이어지고, 떼는 틱에 `endDash`로 끝나서 그 틱부터 일반 조작(방향키 × 달리기 속도, 없으면 0)이다. `dashDuration`/`airDashDuration`은 최대 시간이다. 재발동은 새 누름(`dashBuffer`)만 한다. 대시 점프는 C를 떼도 유지되고, 대시 점프 중 쓴 공중 대시가 끝나면 대시 점프 속도로 돌아간다. 대시 점프는 일반 점프 클립(jump/apex/fall)을 쓴다. 테스트에서 대시를 이어 가려면 `held`에 `'dash'`를 넣는다.
   - 시각적 관성(포니테일, 잔상)은 허용하지만 좌표와 충돌체에는 영향이 없어야 한다.
   - 관련 테스트: `movement.test.ts`의 "instant control", e2e의 즉시 정지/반전.
+- 대시 어택("대시 어택 추가"): 지상·공중 대시 중 X, 대시 1회당 1회(`player.dashAttackUsed`). `buildDashAttack`이 무기 기본 공격 × `dashAttack*` 설정(피해 1.5, 범위 1.3, 지속 0.2초, 후딜 0.08초)으로 만든다. 시작 틱에 `endDashForAttack`으로 대시를 끝내고 돌진(`forceVelX`, 공중은 `rushHover`로 높이 유지)이 속도를 맡는다. 캔슬 불가, 무적 없음, 첫 적에서 멈춤(`stopOnHit`). 대시 점프 중 X는 공중 공격이다.
 - 와이어 쿨타임: 적 `wireCooldown` 1.5초, 지형 `wireTerrainCooldown` 0(없음), 빗나감 `wireMissCooldown`.
 - 와이어는 5방향(←, →, ↑, ↖, ↗)만 쏜다. 아래쪽(↓, ↙, ↘)은 금지이고 ↓는 방향 계산에서 뺀다. 방향은 `wireDirection()` 한 곳에서 계산한다(렌더러 조준 표시도 같은 함수를 쓴다).
 - 벽·천장 이동은 `SurfaceClimbController`가 맡는다(벽 슬라이드는 없다).
@@ -46,6 +47,10 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 2차 물리(`SpringPhysics`)는 고정 스텝 + 리그 공간 시뮬레이션이다. 충돌체·이동에 절대 영향을 주지 않는다. 몸 관절 위치·각도와 사슬 길이(비율)를 바꾸지 않는다(`assembly.test.ts`). 끄고 켜는 것은 `anim.display.secondaryPhysics`(디버그 패널)다. 바꾸면 `tests/physics.test.ts`(프레임레이트 독립, 반전, NaN, 텔레포트)를 통과시킨다.
 - 그리기 순서는 동적이다: 클립의 `order`, 디버그 패널의 파츠 z. 표정은 클립의 `face`와 `FaceController`.
 - 와이어/무기 그리기는 손 소켓(`rig.socket`)에서 한다. 와이어 판정 원점은 몸 중심 그대로다.
+- 공격 클립은 `full: true`(전신: 다리·골반·root·머리카락·재킷 기본 각도까지)와 `impact`(타격 자세의 클립 시간)를 가진다. `CombatController.upperAnim`이 `startupT`를 넘기고 `attackClipTime`이 startup 프레임을 `impact`에 맞춘다. 그래서 타격 자세, 히트박스, 참격 이펙트가 같은 프레임에 나온다(`combat.test.ts` "attack animation sync"). 벽·천장·와이어 중(`LEGS_BUSY`)에는 상체만 덮는다. 새 공격을 만들면 클립에 둘 다 넣는다.
+- 클립은 `SECONDARY_BONES`(포니테일·재킷) 기본 각도를 줄 수 있고, 스프링은 그 위에서 움직인다. 공중 대시는 `dash` 클립을 쓴다(`airDash` 클립은 데이터에만 남아 있다). 클립 전환은 `CLIP_BLEND` 0.05초다.
+- 바닥에 선 자세에서 발이 바닥 아래로 가면 그림만 올린다(`lowestFoot`/`restSole`). 충돌체와 무관하다.
+- 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v5.py`가 현재 클립 값의 출처다.
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
 
 ## 캐릭터 스케일 (4등신 개편)

@@ -6,7 +6,7 @@
  "ponytail": {
   "gravity": 1350,
   "inertia": 0.75,
-  "drag": 0.9,
+  "drag": 1.2,
   "turnImpulse": 6,
   "hangSpeed": 10,
   "joints": [
@@ -32,11 +32,11 @@
  "jacket": {
   "gravity": 900,
   "inertia": 0.5,
-  "drag": 0.6,
+  "drag": 0.9,
   "hangSpeed": 10,
   "joints": [
-   {"bone": "JacketTailNear", "stiffness": 160, "damping": 14, "minAngle": -12, "maxAngle": 30},
-   {"bone": "JacketTailFar", "stiffness": 160, "damping": 14, "minAngle": -12, "maxAngle": 30}
+   {"bone": "JacketTailNear", "stiffness": 160, "damping": 14, "minAngle": -12, "maxAngle": 38},
+   {"bone": "JacketTailFar", "stiffness": 160, "damping": 14, "minAngle": -12, "maxAngle": 38}
   ]
  }
 }

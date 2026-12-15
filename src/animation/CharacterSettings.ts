@@ -2,7 +2,7 @@ import type { AnimationController } from './AnimationController';
 import { defaultPhysics, type PhysicsParams } from './SpringPhysics';
 import type { KeyValueStorage } from '../config/Storage';
 
-export const CHARACTER_STORAGE_KEY = 'wft.character.v3'; // v3: enlarged bust + new bust physics defaults (saved v2 values would hide them)
+export const CHARACTER_STORAGE_KEY = 'wft.character.v4'; // v4: stronger hair / coat drag (애니메이션 전면 개선); saved v3 values would hide them
 
 export interface PartOverride { x: number; y: number; rotation: number; scale: number; z: number | null; visible: boolean }
 /** Debug-tuned character settings: physics parameters and per-part overrides. */

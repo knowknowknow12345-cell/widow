@@ -19,6 +19,17 @@ export interface Clip {
   order?: Record<string, number>;
   /** facial expression requested by the clip (expressions.json) */
   face?: string;
+  /**
+   * Combat overlay only: the clip drives the WHOLE body (legs, pelvis, rootX/rootY, hair and
+   * coat base angles), not just the upper body. Ignored on walls, ceilings and the wire.
+   */
+  full?: boolean;
+  /**
+   * Combat overlay only: clip time (0..1) of the hit pose. The attack's frame data maps its
+   * active-start frame onto this time, so the swing reaches the hit exactly when the hitbox and
+   * the slash effect appear (attack speed changes keep the sync).
+   */
+  impact?: number;
   /** seconds per loop / play-through */
   duration: number;
   loop: boolean;
@@ -27,16 +38,34 @@ export interface Clip {
 
 export const LOWER_BONES: readonly BoneName[] = ['Pelvis', 'ThighNear', 'ShinNear', 'FootNear', 'ThighFar', 'ShinFar', 'FootFar'];
 export const UPPER_BONES: readonly BoneName[] = ['Spine', 'Head', 'UpperArmNear', 'ForearmNear', 'HandNear', 'UpperArmFar', 'ForearmFar', 'HandFar'];
+/**
+ * Hair and coat: clips may author a base angle (e.g. the ponytail streaming back in a dash);
+ * the secondary springs then move around that pose.
+ */
+export const SECONDARY_BONES: readonly BoneName[] = ['PonytailRoot', 'PonytailMiddle', 'PonytailTip', 'JacketNear', 'JacketTailNear', 'JacketFar', 'JacketTailFar'];
 
-interface ClipJson { duration: number; loop: boolean; order?: Record<string, number>; face?: string; keys: [number, Pose][] }
+interface ClipJson { duration: number; loop: boolean; full?: boolean; impact?: number; order?: Record<string, number>; face?: string; keys: [number, Pose][] }
 
 /** All clips, loaded from animations.json (names are the keys). */
 export const CLIPS: Record<string, Clip> = Object.fromEntries(
   Object.entries((animJson as unknown as { clips: Record<string, ClipJson> }).clips).map(([name, c]) => [
     name,
-    { name, duration: c.duration, loop: c.loop, order: c.order, face: c.face, keys: c.keys.map(([t, pose]) => ({ t, pose })) },
+    { name, duration: c.duration, loop: c.loop, full: c.full, impact: c.impact, order: c.order, face: c.face, keys: c.keys.map(([t, pose]) => ({ t, pose })) },
   ]),
 );
+
+/**
+ * Clip time of an attack overlay: frames before the active start map onto 0..impact and the rest
+ * onto impact..1, so the clip's hit pose lands on the frame the hitbox appears.
+ * `t` = frame / total frames, `startupT` = startup / total frames.
+ */
+export function attackClipTime(c: Clip, t: number, startupT?: number): number {
+  if (c.impact === undefined || startupT === undefined) return t;
+  const im = c.impact;
+  if (startupT <= 0) return im + t * (1 - im);
+  if (t < startupT) return (t / startupT) * im;
+  return im + ((t - startupT) / Math.max(1e-6, 1 - startupT)) * (1 - im);
+}
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);

@@ -332,7 +332,7 @@ export class CombatController {
     this.scriptedClip = { clip, frames, total: frames };
   }
 
-  upperAnim(): { clip: string; t: number; ik?: { x: number; y: number } } | null {
+  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number } } | null {
     const p = this.world.player;
     if (this.scriptedClip) {
       const s = this.scriptedClip;
@@ -346,7 +346,9 @@ export class CombatController {
       let clip = a.clip;
       if (clip === 'airSlash' && isWallMove(p.move)) clip = 'wallSlash';
       else if (clip === 'airSlash' && (isCeilingMove(p.move) || p.move === 'corner')) clip = 'ceilingSlash';
-      return { clip, t: this.frame / totalFrames(a), ik };
+      // startupT lets the animation put the clip's hit pose (Clip.impact) on the active-start frame,
+      // the same frame the hitbox and the slash effect appear
+      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik };
     }
     if (this.charging && this.chargeFrames > 2) {
       if (this.chargeFrames <= 10) return { clip: 'chargeStart', t: (this.chargeFrames - 2) / 8 };
