@@ -69,10 +69,10 @@ describe('pose editor (개별 관절 조정, JSON 내보내기 / 가져오기)',
   });
 });
 describe('motion references (refs.json)', () => {
-  it('lists the 47 reference poses, each mapped to an existing clip and a time in 0..1', () => {
+  it('lists the 42 reference poses (spear poses removed with the spear), each mapped to an existing clip and a time in 0..1', () => {
     const poses = (REFS as { poses: { id: string; clip: string; t: number; box: number[] }[] }).poses;
-    expect(poses.length).toBe(47);
-    expect(new Set(poses.map((p) => p.id)).size).toBe(47);
+    expect(poses.length).toBe(42);
+    expect(new Set(poses.map((p) => p.id)).size).toBe(42);
     for (const p of poses) {
       expect(CLIPS[p.clip], `${p.id} -> ${p.clip}`).toBeDefined();
       expect(p.t).toBeGreaterThanOrEqual(0);

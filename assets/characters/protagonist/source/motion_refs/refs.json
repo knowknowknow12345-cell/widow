@@ -35,17 +35,12 @@
     {"id": "SwordAttack1", "label": "검 1타", "image": "ref5.webp", "box": [35, 40, 185, 160], "clip": "slash1", "t": 0.3},
     {"id": "SwordAttack2", "label": "검 2타", "image": "ref5.webp", "box": [250, 40, 290, 160], "clip": "slash2", "t": 0.35},
     {"id": "SwordAttack3", "label": "검 3타", "image": "ref5.webp", "box": [555, 30, 310, 170], "clip": "slash3", "t": 0.35},
-    {"id": "SpearThrust", "label": "창 찌르기", "image": "ref5.webp", "box": [925, 45, 300, 155], "clip": "spear", "t": 0.3},
-    {"id": "SpearRecover", "label": "창 회수", "image": "ref5.webp", "box": [1245, 45, 250, 155], "clip": "spear", "t": 0.85},
     {"id": "NeedleFire", "label": "실 바늘 발사", "image": "ref5.webp", "box": [20, 315, 270, 165], "clip": "needle", "t": 0.3},
     {"id": "BindBombThrow", "label": "실 구속 폭탄 투척", "image": "ref5.webp", "box": [305, 300, 310, 180], "clip": "bind", "t": 0.3},
     {"id": "ChargedSwordPrepare", "label": "차지 검 준비", "image": "ref5.webp", "box": [645, 295, 185, 185], "clip": "chargeSlash", "t": 0.12},
     {"id": "ChargedSwordSlam", "label": "차지 검 내려치기", "image": "ref5.webp", "box": [840, 320, 205, 160], "clip": "chargeSlash", "t": 0.35},
-    {"id": "ChargedSpearPrepare", "label": "차지 창 준비", "image": "ref5.webp", "box": [1060, 320, 200, 160], "clip": "spearCharge", "t": 0.08},
-    {"id": "ChargedSpearLunge", "label": "차지 창 돌진", "image": "ref5.webp", "box": [1275, 325, 255, 155], "clip": "spearCharge", "t": 0.3},
     {"id": "ChargedNeedleFire", "label": "차지 실 바늘", "image": "ref5.webp", "box": [55, 570, 420, 170], "clip": "needleBurst", "t": 0.3},
     {"id": "DashSwordAttack", "label": "대시 검 공격", "image": "ref5.webp", "box": [540, 580, 370, 160], "clip": "dashAtkSword", "t": 0.3},
-    {"id": "DashSpearAttack", "label": "대시 창 공격", "image": "ref5.webp", "box": [1030, 580, 460, 160], "clip": "dashAtkSpear", "t": 0.3},
     {"id": "DashNeedleAttack", "label": "대시 실 바늘", "image": "ref5.webp", "box": [30, 810, 600, 160], "clip": "dashAtkNeedle", "t": 0.3},
     {"id": "DashBindBombThrow", "label": "대시 실 구속 폭탄", "image": "ref5.webp", "box": [700, 800, 620, 170], "clip": "dashAtkBind", "t": 0.3}
   ]

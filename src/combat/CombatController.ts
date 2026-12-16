@@ -58,6 +58,14 @@ export class CombatController {
   private dashHeld = false;
   /** ←/→ held this tick (sword: walking slash instead of the standing combo). */
   private moveHeld = false;
+  /**
+   * Sword recovery left after the attack itself ended early (it left the ground, the wire spin):
+   * no new attack until it runs out, so a state change never skips the after-delay.
+   */
+  lockout = 0;
+  /** Combo continuation after a sword hit's recovery: its `next` may start within `comboTimer` frames. */
+  private comboFrom: AttackData | null = null;
+  private comboTimer = 0;
   /** Ground impacts (charged sword slam: shockwave + floor mark) so far, and listeners. */
   groundImpacts = 0;
   /** Where the last charged-sword shockwave started (debug). */
@@ -82,6 +90,9 @@ export class CombatController {
     this.hitbox.rects = [];
     this.resetCharge();
     this.scriptedClip = null;
+    this.lockout = 0;
+    this.comboFrom = null;
+    this.comboTimer = 0;
     this.world.fx.clearSprites('playerSword'); // cancelled / hit: the slash goes with the attack
   }
 
@@ -123,7 +134,7 @@ export class CombatController {
       this.charging = canCharge(this.weapon); // charge counts from the press; the bind bomb never charges
       this.chargeFrames = 0;
       this.chargedFrames = 0;
-    } else if (this.attackBuffer > 0 && p.move !== 'wireSpin') this.attackBuffer--;
+    } else if (this.attackBuffer > 0 && p.move !== 'wireSpin' && !this.recovering) this.attackBuffer--;
     if (this.charging) {
       if (input.held('attack')) {
         this.chargeFrames++;
@@ -139,7 +150,9 @@ export class CombatController {
         this.chargedFrames = 0;
       }
     }
-    if (this.chargeRelease > 0 && p.move !== 'wireSpin') this.chargeRelease--;
+    if (this.chargeRelease > 0 && p.move !== 'wireSpin' && !this.recovering) this.chargeRelease--;
+    if (this.lockout > 0) this.lockout--;
+    if (this.comboTimer > 0 && --this.comboTimer === 0) this.comboFrom = null;
 
     if (this.scriptedClip && --this.scriptedClip.frames <= 0) this.scriptedClip = null;
     if (this.switchFrames > 0) this.switchFrames--;
@@ -163,32 +176,47 @@ export class CombatController {
 
     // ---- start new attacks ----
     const a = this.attack;
-    const canChain = !a || this.state !== 'attack' || this.frame >= a.cancelFrom;
+    // sword: the next attack only after the whole recovery (reserved presses wait); others: their cancel frame
+    const canChain = this.lockout <= 0 && (!a || this.state !== 'attack' || (a.stiff === undefined && this.frame >= a.cancelFrom));
     const blocked = p.move === 'wireSpin' || p.move === 'wireFire';
     if (!blocked && canChain) {
       if (this.chargeRelease > 0) {
-        // ground charge on the floor; in the air only the sword and the spear have one (none on a
+        // ground charge on the floor; in the air only the sword has one (none on a
         // wall / ceiling / wire, none for the bind bomb)
         const air = !p.grounded;
         const ok = !SURFACE_STATES.has(p.move) && p.move !== 'wire';
         const c = ok ? this.chargeAttack(air) : null;
-        if (c && this.spendMp(c)) this.start(c);
+        if (c && this.canShoot(c) && this.spendMp(c)) this.start(c);
         this.chargeRelease = 0;
         this.attackBuffer = 0;
       } else if (this.attackBuffer > 0) {
         const next = this.choose();
-        if (next && this.spendMp(next)) { this.attackBuffer = 0; this.start(next); }
+        if (next && this.canShoot(next) && this.spendMp(next)) { this.attackBuffer = 0; this.start(next); }
         else if (!next) { /* wait for the combo window */ }
         else this.attackBuffer = 0;
       }
     }
 
     const atk = this.state === 'attack' ? this.attack : null;
-    p.speedMul = atk && p.grounded ? atk.speedMul : 1;
-    p.actionLock = !!atk && (atk.kind === 'ground' || atk.kind === 'charge' || atk.kind === 'dash') && this.frame < atk.cancelFrom;
+    const afterHit = !!atk && this.frame >= atk.startup + atk.active;
+    const stiff = this.stiffened;
+    // after the stiffness she moves at full speed even if the recovery is not over
+    p.speedMul = atk && p.grounded && !(atk.stiff !== undefined && afterHit) ? atk.speedMul : 1;
+    p.actionLock = !!atk && (((atk.kind === 'ground' || atk.kind === 'charge' || atk.kind === 'dash') && this.frame < atk.cancelFrom) || stiff);
+    if (stiff && !SURFACE_STATES.has(p.move)) {
+      // movement stiffness: no horizontal motion (arrow keys ignored), gravity and vertical speed untouched
+      p.forceVelX = 0;
+      p.rushHover = false;
+      p.vel.x = 0;
+    }
     // air charge attacks hold the height through the wind-up and the hit, then she falls normally
     p.attackHover = !!atk && atk.kind === 'charge' && !!atk.hover && !p.grounded && this.frame < atk.startup + atk.active;
     w.thread.handsBusy = !!atk;
+  }
+
+  /** Projectile attacks start only while their live limit has room (no motion without a shot). */
+  private canShoot(a: AttackData): boolean {
+    return !a.projectile || this.world.combatSys.shotsAvailable(a) > 0;
   }
 
   private spendMp(a: AttackData): boolean {
@@ -216,37 +244,53 @@ export class CombatController {
     }
     // moving on the ground: one walking slash (legs keep walking), never the combo
     if (moves.walk && this.moveHeld && !SURFACE_STATES.has(p.move)) return ATTACKS[moves.walk];
-    if (a && a.next && a.weapon === this.weapon) {
-      const end = a.startup + a.active;
-      if (this.frame >= end && this.frame <= end + (a.comboWindow ?? 0)) return ATTACKS[a.next];
-      if (this.frame < end) return null; // too early: keep the press buffered
-    }
+    // combo: the next hit right after the previous one's recovery (the press may come during it)
+    const c = this.comboFrom;
+    if (c && c.next && c.weapon === this.weapon && this.comboTimer > 0) return ATTACKS[c.next];
+    void a;
     return ATTACKS[moves.ground];
   }
 
-  /** The charge attack of the equipped weapon (null: the bind bomb). The spear's rush comes from Tuning. */
+  /** The charge attack of the equipped weapon (null: the bind bomb). */
   chargeAttack(air = false): AttackData | null {
     const m = WEAPON_MOVES[this.weapon];
     const id = air ? m.chargeAir : m.charge;
-    if (!id) return null;
-    const a = ATTACKS[id], t = this.world.tuning;
-    if (this.weapon !== 'spear') return a;
-    const active = Math.max(1, Math.round(t.spearChargeDuration * 60));
-    // real movement (moveX, walls stop it): distance / duration while the thrust is active
-    return { ...a, active, lunge: t.spearChargeDistance / Math.max(1e-3, active / 60), cancelFrom: a.startup + active + 4 };
+    return id ? ATTACKS[id] : null;
   }
 
-  /** Spin air attack timed by the spin settings: 10 effect frames, hit on spinHitStartFrame..spinHitEndFrame. */
+  /**
+   * Spin air attack: hit on effect frames spinHitStartFrame..spinHitEndFrame; the recovery after the hit
+   * window comes from CombatBalance (swordSpin, already in `a`). The body ball shows for the spin's
+   * 10 effect frames (spinDuration), separate from the attack's recovery.
+   */
   spinAirAttack(a: AttackData): AttackData {
     const t = this.world.tuning;
     const s = Math.max(1, Math.round(t.spinHitStartFrame)), e = Math.max(s, Math.round(t.spinHitEndFrame));
-    const total = Math.max(e, Math.round(t.spinDuration * 60));
-    return { ...a, startup: s - 1, active: e - s + 1, recovery: total - e, cancelFrom: e };
+    const stiff = a.stiff ?? 0;
+    return { ...a, startup: s - 1, active: e - s + 1, cancelFrom: e + stiff };
   }
 
-  /** Frames since a spin air attack started (renderer: body ball rotation), or null. */
+  /** Ticks of the spin visual (body ball + slash) of a spin air attack. */
+  get spinVisualFrames(): number {
+    return Math.max(1, Math.round(this.world.tuning.spinDuration * 60));
+  }
+
+  /** Frames since a spin air attack started while its body ball shows (renderer), or null. */
   get spinAttackFrames(): number | null {
-    return this.state === 'attack' && this.attack?.spin ? this.frame : null;
+    return this.state === 'attack' && this.attack?.spin && this.frame < this.spinVisualFrames ? this.frame : null;
+  }
+
+  /** In a sword attack's recovery or its lockout: new attacks wait, presses stay reserved. */
+  get recovering(): boolean {
+    return this.lockout > 0 || (this.state === 'attack' && this.attack?.stiff !== undefined);
+  }
+
+  /** Movement stiffness right after a sword attack's hit window (CombatBalance `stiff`). */
+  get stiffened(): boolean {
+    const a = this.state === 'attack' ? this.attack : null;
+    if (!a || a.stiff === undefined) return false;
+    const end = a.startup + a.active;
+    return this.frame >= end && this.frame < end + a.stiff;
   }
 
   /** The dash attack of the equipped weapon; the rush runs at the speed of the dash it came from. */
@@ -258,6 +302,8 @@ export class CombatController {
 
   private start(a: AttackData): void {
     const w = this.world, p = w.player;
+    this.comboFrom = null;
+    this.comboTimer = 0;
     // the previous attack's slash ends before the next one can appear (fast combos never stack)
     w.fx.clearSprites('playerSword');
     this.attack = a;
@@ -297,8 +343,14 @@ export class CombatController {
   }
 
   private endAttack(): void {
+    const a = this.attack;
     // the spin's slash and body ball end together (nothing of the spin stays)
-    if (this.attack?.spin) this.world.fx.sprites = this.world.fx.sprites.filter((s) => s.kind !== SPIN_FX_KIND || s.group !== 'playerSword');
+    if (a?.spin) this.world.fx.sprites = this.world.fx.sprites.filter((s) => s.kind !== SPIN_FX_KIND || s.group !== 'playerSword');
+    if (a && a.stiff !== undefined && this.state === 'attack') {
+      const total = totalFrames(a);
+      if (this.frame < total) this.lockout = Math.max(this.lockout, Math.ceil((total - this.frame) / Math.max(0.01, this.world.tuning.attackSpeed)));
+      else if (a.next) { this.comboFrom = a; this.comboTimer = a.comboWindow ?? 0; }
+    }
     this.world.player.forceVelX = null;
     this.state = 'none';
     this.attack = null;
@@ -314,13 +366,6 @@ export class CombatController {
     return d;
   }
 
-  /** True while a charge attack's rush (charged spear) is moving the player: afterimages + speed lines. */
-  rushing(): boolean {
-    const a = this.attack;
-    if (this.state !== 'attack' || !a || a.kind !== 'charge' || !a.lunge || this.rushStopped) return false;
-    return this.frame >= (a.lungeActiveOnly ? a.startup : 0) && this.frame < a.startup + a.active;
-  }
-
   private stepAttack(): void {
     const w = this.world, p = w.player, a = this.attack!;
     const prev = this.frame;
@@ -328,24 +373,20 @@ export class CombatController {
     const total = totalFrames(a);
     const activeStart = a.startup, activeEnd = a.startup + a.active;
 
-    if (a.lunge && this.frame < activeEnd && !this.rushStopped && (!a.lungeActiveOnly || this.frame >= activeStart)) {
-      this.applyRush(a);
-      if (a.kind === 'charge' && w.time.frame % 2 === 0) {
-        // speed lines behind the charged spear rush
-        w.fx.particles.push({ x: p.cx - this.dir * 10, y: p.cy - 20 + Math.random() * 30, vx: -this.dir * 260, vy: 0, life: 0.14, maxLife: 0.14, color: '#ff8cc6', size: 1, gravity: 0 });
-      }
-    } else if (a.lungeActiveOnly && this.frame < activeStart) {
-      p.forceVelX = 0; // the wind-up stands still
-    } else p.forceVelX = null;
+    if (a.lunge && this.frame < activeEnd && !this.rushStopped) this.applyRush(a);
+    else p.forceVelX = null;
     if (prev < activeStart && this.frame >= activeStart) {
       if (a.projectile) {
         const d = this.shotDir();
         const n = a.projectile.count ?? 1, spread = a.projectile.spread ?? 0;
+        // live limits (needles 3, charged volley 1, bombs 2): a needle volley only fills the free slots
+        const free = Math.min(n, w.combatSys.shotsAvailable(a));
         const h = this.handAtHit(a);
-        for (let i = 0; i < n; i++) {
+        const shot = w.combatSys.newShot();
+        for (let i = 0; i < free; i++) {
           const ang = n > 1 ? ((i / (n - 1)) - 0.5) * spread * (Math.PI / 180) : 0;
           const c = Math.cos(ang), s = Math.sin(ang);
-          w.combatSys.spawnPlayerProjectile(h.x, h.y, d.x * c - d.y * s, d.x * s + d.y * c, a);
+          w.combatSys.spawnPlayerProjectile(h.x, h.y, d.x * c - d.y * s, d.x * s + d.y * c, a, shot);
         }
         // charged needle: a pink magic ring at the hand
         if (a.kind === 'charge') { w.fx.ring(h.x, h.y, 16, 0.22); w.fx.burst(h.x, h.y, 8, '#ff8cc6', 120, 0.2, 0, 1); }
@@ -524,7 +565,7 @@ export class CombatController {
       const s = this.scriptedClip;
       return { clip: s.clip, t: 1 - s.frames / s.total, ik: s.ik };
     }
-    if (this.state === 'attack' && this.attack) {
+    if (this.state === 'attack' && this.attack && !(this.attack.spin && this.frame >= this.spinVisualFrames)) {
       const a = this.attack;
       const d = this.shotDir();
       const ik = a.projectile ? { x: p.cx + d.x * 40, y: p.cy - 8 + d.y * 40 } : undefined;

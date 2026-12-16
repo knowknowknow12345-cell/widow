@@ -83,7 +83,8 @@ export const DEFAULT_TUNING = {
   hitstopScale: 1,
   shakeScale: 1,
   invulnTime: 1,
-  bindDuration: 2.5,
+  /** Bind time (s) of the bomb's blast (spec "무기 간소화": 2 s; was 2.5). */
+  bindDuration: 2,
   heavyHurtDamage: 20,
   // --- Dash attack (X during a ground / air dash; "대시 어택 추가") ---
   /** Damage multiplier over the weapon's basic (first ground) attack. */
@@ -91,9 +92,13 @@ export const DEFAULT_TUNING = {
   bindBombSpeed: 330,
   bindBombAngle: 38,
   bindBombGravity: 900,
-  /** Charged spear: real rush distance (px) and its duration (s) after the wind-up. */
-  spearChargeDistance: 200,
-  spearChargeDuration: 0.27,
+  /** Live projectile limits (needles shared by basic / moving / air / dash shots; charged needle volleys; bombs incl. blast and bind). */
+  needleMax: 3,
+  needleChargeMax: 1,
+  bindBombMax: 2,
+  /** Bomb blast: radius in 64px-figure units (scaled with the body like other hit shapes: x1.5 = 96 px), damage per enemy (the bomb's own damage was 0). */
+  bombExplosionRadius: 64,
+  bombDamage: 0,
   dashAttackDamageMul: 1.5,
   /** Hit range multiplier over the basic attack (hitboxes, slash arc, projectile radius / reach). */
   dashAttackRangeMul: 1.3,
@@ -202,8 +207,11 @@ export const TUNING_META: TuningMeta[] = [
   m('bindBombSpeed', '실 구속 폭탄 투척 속도(px/s)', 'Combat', 60, 900, 10),
   m('bindBombAngle', '실 구속 폭탄 투척 각도(°)', 'Combat', 0, 80, 1),
   m('bindBombGravity', '실 구속 폭탄 중력(px/s²)', 'Combat', 0, 3000, 10),
-  m('spearChargeDistance', '차지 창 돌진 거리(px)', 'Combat', 20, 600, 5),
-  m('spearChargeDuration', '차지 창 돌진 시간(s)', 'Combat', 0.05, 1, 0.01),
+  m('needleMax', '실 바늘 최대 동시 개수', 'Combat', 1, 10, 1),
+  m('needleChargeMax', '차지 실 바늘 최대 발사 그룹', 'Combat', 1, 5, 1),
+  m('bindBombMax', '실 구속 폭탄 최대 동시 개수', 'Combat', 1, 6, 1),
+  m('bombExplosionRadius', '폭탄 폭발 반경(기준 64 = 실제 96px)', 'Combat', 16, 160, 2),
+  m('bombDamage', '폭탄 폭발 피해량', 'Combat', 0, 100, 1),
   m('dashAttackDamageMul', '대시 어택 피해 배율(기본 공격 대비)', 'Combat', 0, 5, 0.05),
   m('dashAttackRangeMul', '대시 어택 범위 배율(기본 공격 대비)', 'Combat', 0.5, 3, 0.05),
   m('dashAttackStartup', '대시 어택 전환 시간(s)', 'Combat', 0, 0.2, 0.005),

@@ -23,9 +23,11 @@ const xHold = (w: GameWorld, n: number, held: ('left' | 'right' | 'up' | 'down')
 };
 
 describe('weapons A/S', () => {
-  it('four weapons (no whip) in order, S next / A previous, wrapping around', () => {
+  it('three weapons (no whip, no spear) in order, S next / A previous, wrapping around', () => {
     const w = makeWorld();
-    expect(WEAPONS).toEqual(['sword', 'spear', 'needle', 'bind']);
+    expect(WEAPONS).toEqual(['sword', 'needle', 'bind']);
+    expect(WEAPONS as string[]).not.toContain('spear');
+    expect(Object.values(ATTACKS).some((a) => (a.weapon as string) === 'spear')).toBe(false);
     expect(WEAPONS as string[]).not.toContain('whip');
     expect(Object.values(ATTACKS).some((a) => (a.weapon as string) === 'whip')).toBe(false);
     expect(w.combat.weapon).toBe('sword');
@@ -33,8 +35,8 @@ describe('weapons A/S', () => {
     expect(w.combat.weapon).toBe('bind');
     step(w, [], ['nextWeapon']);
     step(w, [], ['nextWeapon']);
-    expect(w.combat.weapon).toBe('spear');
-    for (let i = 0; i < 3; i++) step(w, [], ['nextWeapon']);
+    expect(w.combat.weapon).toBe('needle');
+    for (let i = 0; i < 2; i++) step(w, [], ['nextWeapon']);
     expect(w.combat.weapon).toBe('sword');
   });
 
@@ -58,7 +60,7 @@ describe('weapons A/S', () => {
     expect(id).toBe('sword1');
     step(w, [], ['nextWeapon']);
     expect(w.combat.attack?.id).toBe('sword1');
-    expect(w.combat.weapon).toBe('spear');
+    expect(w.combat.weapon).toBe('needle');
   });
 
   it('switching resets the charge (temporary rule)', () => {
@@ -172,16 +174,6 @@ describe('X attack and charge', () => {
 });
 
 describe('weapon specifics', () => {
-  it('spear charge is a piercing dash', () => {
-    const w = dummyWorld(320);
-    selectWeapon(w, 'spear');
-    const x0 = w.player.cx;
-    xHold(w, 60);
-    run(w, 40);
-    expect(w.player.cx - x0).toBeGreaterThan(100);
-    expect(w.player.cx).toBeGreaterThan(w.enemies[0].box.x + w.enemies[0].box.w); // passed through
-  });
-
   it('needle fires a projectile in the arrow direction (↑ fires up)', () => {
     const w = makeWorld();
     selectWeapon(w, 'needle');
@@ -279,48 +271,6 @@ describe('weapon specifics', () => {
     expect(pr!.y).toBeLessThan(w.player.box.y + w.player.box.h);
   });
 
-  it('spear: one thrust; the pull-back (recovery) deals no damage and is not a second attack', () => {
-    const w = dummyWorld(250, 'dummy');
-    selectWeapon(w, 'spear');
-    expect(ATTACKS.spear1.next).toBeFalsy();
-    const e = w.enemies[0];
-    const hp0 = e.hp;
-    step(w, [], ['attack']);
-    const a = w.combat.attack!;
-    let hits = 0, prev = hp0;
-    for (let i = 0; i < totalFrames(a) + 4; i++) {
-      run(w, 1);
-      if (e.hp < prev) { hits++; prev = e.hp; if (w.combat.frame > a.startup + a.active) throw new Error('damage in recovery'); }
-    }
-    expect(hits).toBe(1);
-  });
-
-  it('charge spear really moves through collision: a wall stops the rush', () => {
-    const w = makeWorld([{ x: 300, y: 300, w: 20, h: 100 }]);
-    selectWeapon(w, 'spear');
-    xHold(w, 60);
-    for (let i = 0; i < 30; i++) {
-      run(w, 1);
-      expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(300.01);
-    }
-  });
-
-  it('charge spear rush distance follows the tuning (not a teleport: moves over several frames)', () => {
-    const w = dummyWorld(800);
-    selectWeapon(w, 'spear');
-    const x0 = w.player.cx;
-    xHold(w, 60);
-    const xs: number[] = [];
-    let after = false;
-    for (let i = 0; i < 30; i++) { run(w, 1); xs.push(w.player.cx); after ||= w.leavesAfterImages(); }
-    expect(after).toBe(true); // afterimages during the rush
-    const steps = xs.map((x, i) => x - (i ? xs[i - 1] : x0));
-    expect(Math.max(...steps)).toBeLessThan(w.tuning.spearChargeDistance / 3);
-    expect(steps.slice(0, 3).every((d) => Math.abs(d) < 0.01)).toBe(true); // the pull-back stands still
-    expect(w.player.cx - x0).toBeGreaterThan(w.tuning.spearChargeDistance * 0.7);
-    expect(w.player.cx - x0).toBeLessThan(w.tuning.spearChargeDistance * 1.3);
-  });
-
   it('sword charge slams the ground: a ground-impact event fires once', () => {
     const w = makeWorld();
     const got: { x: number; y: number }[] = [];
@@ -356,27 +306,6 @@ describe('weapon specifics', () => {
     run(w, 30);
     expect(w.player.box.y).toBeGreaterThan(y0 + 5); // falls afterwards
     expect(a.damage).toBe(ATTACKS.swordCharge.damage);
-  });
-
-  it('air charged spear: the rush runs along the air at the same height, a wall stops it', () => {
-    const w = makeWorld();
-    selectWeapon(w, 'spear');
-    const x0 = w.player.cx;
-    airRelease(w);
-    run(w, 1, ['jump']);
-    expect(w.combat.attack?.id).toBe('spearChargeAir');
-    const y0 = w.player.box.y;
-    let after = false;
-    while (w.combat.state === 'attack' && w.combat.frame < w.combat.attack!.startup + w.combat.attack!.active - 1) {
-      run(w, 1); after ||= w.leavesAfterImages();
-      expect(w.player.box.y).toBeCloseTo(y0, 5);
-    }
-    expect(after).toBe(true);
-    expect(w.player.cx - x0).toBeGreaterThan(w.tuning.spearChargeDistance * 0.7);
-    const w2 = makeWorld([{ x: 300, y: 200, w: 20, h: 200 }]);
-    selectWeapon(w2, 'spear');
-    airRelease(w2);
-    for (let i = 0; i < 40; i++) { run(w2, 1); expect(w2.player.box.x + w2.player.box.w).toBeLessThanOrEqual(300.01); }
   });
 
   it('no air charge for the needle (and none for the bomb)', () => {
@@ -447,7 +376,8 @@ describe('dash attack (X during a ground / air dash)', () => {
       const d = buildDashAttack(id, t, 620, false);
       expect(d.kind).toBe('dash');
       expect(d.active).toBe(12);
-      expect(d.recovery).toBe(5);
+      // the sword's dash attack takes its recovery / stiffness from CombatBalance (12F / 6F)
+      expect(d.recovery).toBe(id === 'sword' ? 12 : 5);
       expect(d.damage).toBeCloseTo(base.damage * 1.5);
       expect(d.pierce).toBe(false);
       expect(d.hitboxes.length).toBe(base.hitboxes.length);
@@ -662,15 +592,18 @@ describe('attack animation sync (hit pose = hitbox = slash effect)', () => {
 });
 
 describe('sword: walking slash vs standing combo', () => {
-  it('X while ←/→ is held: one walking slash, she keeps walking at full speed, never the combo', () => {
+  it('X while ←/→ is held: one walking slash, she keeps walking at full speed (except the 5F stiffness), never the combo', () => {
     const w = makeWorld(); settle(w, 2);
     run(w, 4, ['right']);
     const ids: string[] = [];
     for (let i = 0; i < 60; i++) {
+      const stiffBefore = w.combat.stiffened;
       step(w, ['right'], i % 5 === 0 ? ['attack'] : []);
       const id = w.combat.attack?.id;
       if (id && ids[ids.length - 1] !== id) ids.push(id);
-      if (w.combat.attack) expect(w.player.vel.x).toBeCloseTo(w.tuning.runSpeed, 3);
+      // walking through startup / hit; stopped while stiff (the speed is applied by the next movement step)
+      if (w.combat.attack && !w.combat.stiffened && !stiffBefore) expect(w.player.vel.x).toBeCloseTo(w.tuning.runSpeed, 3);
+      if (w.combat.stiffened) expect(w.player.vel.x).toBe(0);
     }
     expect(ids.length).toBeGreaterThan(0);
     expect(new Set(ids)).toEqual(new Set(['swordWalk']));

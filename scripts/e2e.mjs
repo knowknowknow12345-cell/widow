@@ -223,10 +223,10 @@ try {
 
   // A/S cycle with wrap
   const seq = [];
-  for (let i = 0; i < 4; i++) { await page.keyboard.press('KeyS'); await wait(40); seq.push((await st()).weapon); }
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyS'); await wait(40); seq.push((await st()).weapon); }
   await page.keyboard.press('KeyA'); await wait(40);
   const afterA = (await st()).weapon;
-  check('S cycles 4 weapons (no whip) with wrap-around, A goes back', seq.join(',') === 'needle,bind,sword,spear' && afterA === 'sword',
+  check('S cycles 3 weapons (no whip, no spear) with wrap-around, A goes back', seq.join(',') === 'bind,sword,needle' && afterA === 'sword',
     `${seq.join(',')} / A→${afterA}`);
 
   // sword slash sprite effects (검격 이펙트): combo sheets, no stacking, charge shockwave on the floor

@@ -216,7 +216,7 @@ describe('sword air attack = spin slash (same look as the wire spin)', () => {
   it('sword X in free air starts the spin: 10 frames, slash 1..10 in order, all gone at the end', () => {
     const w = airSpin();
     const a = w.combat.attack!;
-    expect([a.startup, a.active, a.recovery]).toEqual([2, 4, 4]);
+    expect([a.startup, a.active, a.recovery, a.stiff]).toEqual([2, 4, 12, 4]); // recovery / stiffness: CombatBalance
     expect(a.damage).toBe(11); // swordAir's damage, unchanged
     const seen: number[] = [];
     for (let i = 0; i < 12 && w.combat.spinAttackFrames !== null; i++) {
@@ -229,6 +229,10 @@ describe('sword air attack = spin slash (same look as the wire spin)', () => {
     expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(w.combat.spinAttackFrames).toBeNull();
     expect(spinFx(w).length).toBe(0);
+    // the ball is gone after its 10 frames; the rest of the recovery (to 6 + 12 = 18) shows the normal body
+    expect(w.combat.state).toBe('attack');
+    expect(w.combat.upperAnim()).toBeNull();
+    run(w, 8, ['jump']);
     expect(w.combat.state).toBe('none');
   });
 
@@ -252,7 +256,7 @@ describe('sword air attack = spin slash (same look as the wire spin)', () => {
 
   it('other weapons keep their own air attack', () => {
     const w = makeWorld();
-    w.combat.switchWeapon(1); // spear
+    w.combat.switchWeapon(1); // needle
     run(w, 2);
     run(w, 1, ['jump'], ['jump']);
     run(w, 2, ['jump']);

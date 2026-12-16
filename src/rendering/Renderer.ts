@@ -85,6 +85,7 @@ export class Renderer {
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
+    this.combatR.drawBlasts(g);
     this.combatR.drawSlashes(g);
     this.combatR.drawSpriteFx(g, pos.x, feetY);
     this.drawParticles();

@@ -6,8 +6,32 @@ import type { Hurtbox } from './Hurtbox';
 import { lineOfSight, raycast } from '../physics/Raycast';
 import { FIXED_DT } from '../core/GameTime';
 import { alertNearby } from '../enemies/EnemyAI';
+import { sz } from '../config/CharacterScale';
 
 let PROJ_ID = 1;
+let SHOT_ID = 1;
+let BLAST_ID = 1;
+
+/** Frames of the bomb blast visual (center flash, threads, ring) — about 10 frames. */
+export const BLAST_FRAMES = 10;
+
+/**
+ * A bind bomb after it went off. It keeps its slot (Tuning.bindBombMax) while the blast plays
+ * ('exploding') and while any enemy it bound is still bound ('binding'); then it is removed.
+ */
+export interface BombBlast {
+  id: number;
+  x: number; y: number;
+  radius: number;
+  frame: number;
+  state: 'exploding' | 'binding';
+  /** Enemies bound by this blast (its slot returns when all of them are free). */
+  bound: number[];
+  /** Enemies the blast reached (damage / bind once each). */
+  hit: number[];
+  /** Spawned this tick: frame 0 is shown before it advances. */
+  fresh: boolean;
+}
 
 export interface PlayerHitOptions {
   /** Enemy that dealt the hit. */
@@ -20,6 +44,10 @@ export interface PlayerHitOptions {
 /** Damage resolution between player, enemies and projectiles. */
 export class CombatSystem {
   projectiles: Projectile[] = [];
+  /** Bind bombs that went off (blast + bind phase). */
+  blasts: BombBlast[] = [];
+  /** Stats for tests / debug. */
+  bombsExploded = 0;
   readonly playerHurtbox: Hurtbox;
 
   constructor(private w: GameWorld) {
@@ -106,7 +134,34 @@ export class CombatSystem {
    * (`projectile.arc`) is thrown forward-up at bindBombAngle with bindBombSpeed and falls under
    * bindBombGravity (a parabola); only the horizontal sign of dx is used for it.
    */
-  spawnPlayerProjectile(x: number, y: number, dx: number, dy: number, a: AttackData): Projectile {
+  /** Live basic needles (basic, moving, air and dash shots share the limit). */
+  get needlesLive(): number {
+    return this.projectiles.filter((p) => !p.dead && p.group === 'needle').length;
+  }
+
+  /** Charged needle volleys still in the air (a volley counts once until all its needles are gone). */
+  get needleVolleysLive(): number {
+    return new Set(this.projectiles.filter((p) => !p.dead && p.group === 'needleCharge').map((p) => p.shot)).size;
+  }
+
+  /** Bombs holding a slot: flying, exploding or binding. */
+  get bombsActive(): number {
+    return this.projectiles.filter((p) => !p.dead && p.group === 'bomb').length + this.blasts.length;
+  }
+
+  /** Free shots for this attack's projectile under the live limits (0 = it may not fire). */
+  shotsAvailable(a: AttackData): number {
+    const pr = a.projectile, t = this.w.tuning;
+    if (!pr) return Infinity;
+    if (pr.kind === 'bind') return Math.max(0, t.bindBombMax - this.bombsActive);
+    if (a.kind === 'charge') return this.needleVolleysLive < t.needleChargeMax ? (pr.count ?? 1) : 0;
+    return Math.max(0, t.needleMax - this.needlesLive);
+  }
+
+  /** New volley id for spawnPlayerProjectile (shots fired together share it). */
+  newShot(): number { return SHOT_ID++; }
+
+  spawnPlayerProjectile(x: number, y: number, dx: number, dy: number, a: AttackData, shot = SHOT_ID++): Projectile {
     const pr = a.projectile!, t = this.w.tuning;
     let vx = dx * pr.speed, vy = dy * pr.speed, gravity: number | undefined;
     if (pr.arc) {
@@ -119,6 +174,7 @@ export class CombatSystem {
       id: PROJ_ID++, team: 'player', kind: pr.kind, x, y, vx, vy, gravity,
       radius: pr.radius, damage: pr.damage, life: pr.life, hit: new Set(), dead: false,
       bind: pr.kind === 'bind' ? t.bindDuration : undefined,
+      group: pr.kind === 'bind' ? 'bomb' : a.kind === 'charge' ? 'needleCharge' : 'needle', shot,
     };
     this.projectiles.push(out);
     return out;
@@ -154,13 +210,22 @@ export class CombatSystem {
     for (const pr of this.projectiles) {
       if (pr.dead) continue;
       pr.life -= dt;
-      if (pr.life <= 0) { pr.dead = true; continue; }
+      if (pr.life <= 0) {
+        if (pr.group === 'bomb') this.explode(pr, pr.x, pr.y); // longest flight time reached
+        else pr.dead = true;
+        continue;
+      }
       if (pr.kind === 'orb') pr.vy += 60 * dt;
       if (pr.gravity) pr.vy += pr.gravity * dt;
       const dx = pr.vx * dt, dy = pr.vy * dt;
       const len = Math.hypot(dx, dy);
       const hit = len > 0 ? raycast(w.collision, { x: pr.x, y: pr.y }, { x: dx, y: dy }, len) : null;
       if (hit) {
+        if (pr.group === 'bomb') {
+          // floor / wall / ceiling: the blast centre sits just off the surface (so it sees past it)
+          this.explode(pr, hit.point.x + hit.normal.x * 3, hit.point.y + hit.normal.y * 3);
+          continue;
+        }
         pr.x = hit.point.x; pr.y = hit.point.y; pr.dead = true;
         w.fx.burst(pr.x, pr.y, 4, pr.team === 'player' ? '#ff4fa8' : '#b49bff', 80, 0.2, 100, 1);
         continue;
@@ -172,12 +237,10 @@ export class CombatSystem {
           if (e.down || pr.hit.has(e.id)) continue;
           if (overlap(r, e.box)) {
             pr.hit.add(e.id);
-            if (pr.kind === 'bind') {
-              if (w.skills.applyBind(e, pr.bind ?? w.tuning.bindDuration)) {
-                w.fx.threadGhost(w.player.cx, w.player.cy - 8, e.cx, e.cy, false, 0.35);
-                if (w.combat.state !== 'attack') w.combat.playScripted('bindHold', 24); // hold pose while the thread tightens
-              }
-              w.time.hitstop(2 * w.tuning.hitstopScale);
+            if (pr.group === 'bomb') {
+              // direct hit: only the blast deals damage / binds (no double hit on this enemy)
+              this.explode(pr, pr.x, pr.y);
+              break;
             } else {
               const fake = { ...NEEDLE_HIT, damage: pr.damage };
               this.hitEnemy(e, fake, Math.sign(pr.vx) || 1);
@@ -192,13 +255,68 @@ export class CombatSystem {
       }
     }
     this.projectiles = this.projectiles.filter((p) => !p.dead);
+    this.updateBlasts();
   }
 
-  clear(): void { this.projectiles = []; }
+  /**
+   * Bind bomb goes off at (x, y), once. Every enemy whose box touches the circle (and is in sight of
+   * the centre) takes the blast damage and the bind, once each. Bosses / special enemies follow
+   * their bind resistance (ThreadSkills.applyBind); a bind never stacks (max of the timers).
+   */
+  explode(pr: Projectile, x: number, y: number): BombBlast | null {
+    const w = this.w, t = w.tuning;
+    if (pr.dead) return null;
+    pr.dead = true;
+    pr.x = x; pr.y = y;
+    const radius = sz(t.bombExplosionRadius);
+    const blast: BombBlast = { id: BLAST_ID++, x, y, radius, frame: 0, state: 'exploding', bound: [], hit: [], fresh: true };
+    this.blasts.push(blast);
+    this.bombsExploded++;
+    for (const e of w.enemies) {
+      if (e.down || blast.hit.includes(e.id)) continue;
+      const qx = Math.max(e.box.x, Math.min(x, e.box.x + e.box.w));
+      const qy = Math.max(e.box.y, Math.min(y, e.box.y + e.box.h));
+      if (Math.hypot(qx - x, qy - y) > radius) continue;
+      if (!lineOfSight(w.collision, { x, y }, { x: e.cx, y: e.cy }) && !lineOfSight(w.collision, { x, y }, { x: qx, y: qy })) continue;
+      blast.hit.push(e.id);
+      if (t.bombDamage > 0) this.hitEnemy(e, BOMB_HIT, Math.sign(e.cx - x) || 1, t.bombDamage);
+      if (!e.down && w.skills.applyBind(e, pr.bind ?? t.bindDuration)) blast.bound.push(e.id);
+    }
+    if (blast.bound.length && w.combat.state !== 'attack') w.combat.playScripted('bindHold', 24); // hold pose while the threads tighten
+    // leftover thread scraps drifting out and fading (the blast itself is drawn from `blasts`)
+    for (let i = 0; i < 14; i++) {
+      const a = w.fx.rand() * Math.PI * 2, sp = 40 + w.fx.rand() * 90;
+      const life = 0.35 + w.fx.rand() * 0.35;
+      w.fx.particles.push({ x: x + Math.cos(a) * radius * 0.3, y: y + Math.sin(a) * radius * 0.3, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20,
+        life, maxLife: life, color: i % 3 === 0 ? '#ffffff' : '#ff8cc6', size: 1, gravity: 60 });
+    }
+    w.time.hitstop(2 * t.hitstopScale);
+    w.camera.shake(2 * t.shakeScale, 8);
+    return blast;
+  }
+
+  /** Blast visual for BLAST_FRAMES, then 'binding' while an enemy it bound is still bound; then the slot frees. */
+  private updateBlasts(): void {
+    const w = this.w;
+    for (const b of this.blasts) {
+      if (b.fresh) { b.fresh = false; continue; }
+      b.frame++;
+      if (b.state === 'exploding' && b.frame >= BLAST_FRAMES) b.state = 'binding';
+    }
+    const stillBound = (b: BombBlast) => b.bound.some((id) => { const e = w.enemies.find((en) => en.id === id); return !!e && !e.down && e.bound; });
+    this.blasts = this.blasts.filter((b) => b.state === 'exploding' || stillBound(b));
+  }
+
+  clear(): void { this.projectiles = []; this.blasts = []; }
 }
 
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+const BOMB_HIT: AttackData = {
+  id: 'bombBlast', weapon: 'bind', kind: 'ground', clip: 'bind', startup: 0, active: 1, recovery: 0, damage: 0, hitboxes: [],
+  knockback: { x: 0, y: 0 }, hitstun: 10, hitstop: 2, shake: 1, speedMul: 1, cancelFrom: 0,
+};
 
 const NEEDLE_HIT: AttackData = {
   id: 'needleHit', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 0, active: 1, recovery: 0, damage: 7, hitboxes: [],

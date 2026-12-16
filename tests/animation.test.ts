@@ -170,7 +170,7 @@ describe('animation controller', () => {
   });
 
   it('every attack clip is a whole-body clip with a hit pose; ground and air poses differ per weapon', () => {
-    const pairs: [string, string][] = [['slash1', 'airSlash'], ['spear', 'spearAir'], ['bind', 'bindAir']];
+    const pairs: [string, string][] = [['slash1', 'airSlash'], ['bind', 'bindAir']];
     for (const [g, a] of pairs) {
       for (const n of [g, a]) {
         expect(CLIPS[n].full, n).toBe(true);
@@ -182,7 +182,7 @@ describe('animation controller', () => {
     }
     // weapons differ from each other at the hit
     const hit = (n: string) => samplePose(CLIPS[n], CLIPS[n].impact!);
-    const names = ['slash1', 'spear', 'needle', 'bind'];
+    const names = ['slash1', 'needle', 'bind'];
     for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
       const a = hit(names[i]), b = hit(names[j]);
       const d = (['Spine', 'UpperArmFar', 'ForearmFar', 'UpperArmNear', 'ForearmNear', 'ThighNear', 'rootY'] as const)
@@ -190,7 +190,7 @@ describe('animation controller', () => {
       expect(d, `${names[i]} vs ${names[j]}`).toBeGreaterThan(20);
     }
     // charge attacks are bigger than the basic ones: lower stance or a body turn
-    for (const [basic, charge] of [['slash1', 'chargeSlash'], ['spear', 'spearCharge'], ['needle', 'needleBurst']]) {
+    for (const [basic, charge] of [['slash1', 'chargeSlash'], ['needle', 'needleBurst']]) {
       const c = CLIPS[charge];
       const big = c.keys.some((k) => Math.abs(k.pose.rootY ?? 0) >= 12 || Math.abs(k.pose.body ?? 0) >= 10);
       expect(big, charge).toBe(true);
@@ -199,7 +199,7 @@ describe('animation controller', () => {
   });
 
   it('ground attacks keep both feet on the floor (no hop, no lifted foot)', () => {
-    const ground = ['slash1', 'slash2', 'slash3', 'chargeSlash', 'spear', 'spearCharge', 'bind', 'dashAtkSword', 'dashAtkSpear', 'dashAtkNeedle', 'dashAtkBind'];
+    const ground = ['slash1', 'slash2', 'slash3', 'chargeSlash', 'bind', 'dashAtkSword', 'dashAtkNeedle', 'dashAtkBind'];
     const rest = new AnimationController();
     rest.update(1 / 60, input({ move: 'idle' }));
     rest.rig.resetPose(); rest.rig.update();
@@ -307,7 +307,7 @@ describe('animation controller', () => {
     rest.update(1 / 60, input());
     expect(a.lowestFoot()).toBeLessThanOrEqual(rest.lowestFoot() + 0.01);
     // deep attack stances on the ground keep the feet on the floor too
-    for (const n of ['spearCharge', 'chargeSlash', 'dashAtkSword', 'slash3']) {
+    for (const n of ['chargeSlash', 'dashAtkSword', 'slash3']) {
       const b = new AnimationController();
       for (let i = 0; i < 10; i++) b.update(1 / 60, input({ move: 'idle', grounded: true, upper: { clip: n, t: 0.2, startupT: 0.1 } }));
       expect(b.lowestFoot(), n).toBeLessThanOrEqual(rest.lowestFoot() + 0.01);

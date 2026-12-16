@@ -17,4 +17,8 @@ export interface Projectile {
   gravity?: number;
   /** Bind duration in seconds (bind threads). */
   bind?: number;
+  /** Player shots: which live-count limit it belongs to (needle 3 / charged volley 1 / bomb 2). */
+  group?: 'needle' | 'needleCharge' | 'bomb';
+  /** Player shots: the volley it was fired in (a charged needle volley counts as one). */
+  shot?: number;
 }

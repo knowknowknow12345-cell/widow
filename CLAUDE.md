@@ -12,11 +12,11 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
 - 이동은 즉각 조작이다(미끄러짐 제거 요구사항, 기존 가속/감속 설정보다 우선한다).
   - 수평 속도는 `방향키 × 속도`로 매 틱 직접 대입한다. 지상과 공중 모두 가속, 감속, 마찰, 관성을 넣지 않는다.
-  - 예외는 대시, 공중 대시, 대시 점프(대시 속도 유지), 벽차기 잠금 0.04초, 와이어, 공격 돌진(`player.forceVelX`), 피격 넉백뿐이다. 끝나면 다음 틱에 바로 조작권을 돌려준다.
+  - 예외는 대시, 공중 대시, 대시 점프(대시 속도 유지), 벽차기 잠금 0.04초, 와이어, 공격 돌진과 검 공격 후 이동 경직(`player.forceVelX`), 피격 넉백뿐이다. 끝나면 다음 틱에 바로 조작권을 돌려준다.
   - 대시는 가변 길이다("대시 입력 및 지속 시간 개선"). 지상·공중 대시 모두 C를 누르고 있는 동안만 이어지고, 떼는 틱에 `endDash`로 끝나서 그 틱부터 일반 조작(방향키 × 달리기 속도, 없으면 0)이다. `dashDuration`/`airDashDuration`은 최대 시간이다. 재발동은 새 누름(`dashBuffer`)만 한다. 대시 점프는 C를 떼도 유지되고, 대시 점프 중 쓴 공중 대시가 끝나면 대시 점프 속도로 돌아간다. 대시 점프는 일반 점프 클립(jump/apex/fall)을 쓴다. 테스트에서 대시를 이어 가려면 `held`에 `'dash'`를 넣는다.
   - 시각적 관성(포니테일, 잔상)은 허용하지만 좌표와 충돌체에는 영향이 없어야 한다.
   - 관련 테스트: `movement.test.ts`의 "instant control", e2e의 즉시 정지/반전.
-- 대시 어택("대시 어택 추가"): 지상·공중 대시 중 X, 대시 1회당 1회(`player.dashAttackUsed`). `buildDashAttack`이 무기 기본 공격 × `dashAttack*` 설정(피해 1.5, 범위 1.3, 지속 0.2초, 후딜 0.08초)으로 만든다. 시작 틱에 `endDashForAttack`으로 대시를 끝내고 돌진(`forceVelX`, 공중은 `rushHover`로 높이 유지)이 속도를 맡는다. 캔슬 불가, 무적 없음, 첫 적에서 멈춤(`stopOnHit`). 대시 점프 중 X는 공중 공격이다.
+- 대시 어택("대시 어택 추가"): 지상·공중 대시 중 X, 대시 1회당 1회(`player.dashAttackUsed`). `buildDashAttack`이 무기 기본 공격 × `dashAttack*` 설정(피해 1.5, 범위 1.3, 지속 0.2초, 후딜 0.08초; 검은 `CombatBalance`의 후딜 12F·경직 6F)으로 만든다. 시작 틱에 `endDashForAttack`으로 대시를 끝내고 돌진(`forceVelX`, 공중은 `rushHover`로 높이 유지)이 속도를 맡는다. 판정이 끝날 때까지 캔슬 불가(검은 경직이 끝날 때까지), 무적 없음, 첫 적에서 멈춤(`stopOnHit`). 대시 점프 중 X는 공중 공격이다.
 - 와이어 쿨타임: 적 `wireCooldown` 1.5초, 지형 `wireTerrainCooldown` 0(없음), 빗나감 `wireMissCooldown`.
 - 와이어는 5방향(←, →, ↑, ↖, ↗)만 쏜다. 아래쪽(↓, ↙, ↘)은 금지이고 ↓는 방향 계산에서 뺀다. 방향은 `wireDirection()` 한 곳에서 계산한다(렌더러 조준 표시도 같은 함수를 쓴다).
 - 벽·천장 이동은 `SurfaceClimbController`가 맡는다(벽 슬라이드는 없다).
@@ -51,15 +51,23 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 공격 클립은 `full: true`(전신: 다리·골반·root·머리카락·재킷 기본 각도까지)와 `impact`(타격 자세의 클립 시간)를 가진다. `CombatController.upperAnim`이 `startupT`를 넘기고 `attackClipTime`이 startup 프레임을 `impact`에 맞춘다. 그래서 타격 자세, 히트박스, 참격 이펙트가 같은 프레임에 나온다(`combat.test.ts` "attack animation sync"). 벽·천장·와이어 중(`LEGS_BUSY`)에는 상체만 덮는다. 새 공격을 만들면 클립에 둘 다 넣는다.
 - 클립은 `SECONDARY_BONES`(포니테일·재킷) 기본 각도를 줄 수 있고, 스프링은 그 위에서 움직인다. 공중 대시는 `dash` 클립을 쓴다(`airDash` 클립은 데이터에만 남아 있다). 클립 전환은 `CLIP_BLEND` 0.05초다.
 - 바닥에 선 자세에서 발이 바닥 아래로 가면 그림만 올린다(`lowestFoot`/`restSole`). 충돌체와 무관하다.
-- 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v5.py`가 클립 값의 출처이고, `scripts/author_anim_v6.py`는 차지 검(`chargeSlash`), 벽 내려가기(`wallClimbDown`, v6 한 포즈), 벽 오르기(`wallClimbUp`, 벽을 보고 양손으로 기어오르기)를 덮어쓰고, 차지 유지 클립 삭제와 바늘 클립 상체 전용화를 적용한다. 레퍼런스 기반 v6 모션 개편은 사용자 판단으로 되돌렸다(이동·공격 모션은 b3b520d 상태, 차지 검만 새 모션). v5는 채찍 등 삭제된 클립도 다시 쓰므로 다시 실행하면 그 클립을 지워야 한다. 레퍼런스 47포즈(`source/motion_refs/refs.json`)와의 비교는 `node scripts/ref-compare.mjs [out.png] [id접두사,...] [배율]`.
+- 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v5.py`가 클립 값의 출처이고, `scripts/author_anim_v6.py`는 차지 검(`chargeSlash`), 벽 내려가기(`wallClimbDown`, v6 한 포즈), 벽 오르기(`wallClimbUp`, 벽을 보고 양손으로 기어오르기)를 덮어쓰고, 차지 유지 클립 삭제와 바늘 클립 상체 전용화를 적용한다. 레퍼런스 기반 v6 모션 개편은 사용자 판단으로 되돌렸다(이동·공격 모션은 b3b520d 상태, 차지 검만 새 모션). v5는 채찍 등 삭제된 클립도 다시 쓰므로 다시 실행하면 그 클립을 지워야 한다. 레퍼런스 42포즈(창 5포즈는 창 삭제와 함께 뺐다)(`source/motion_refs/refs.json`)와의 비교는 `node scripts/ref-compare.mjs [out.png] [id접두사,...] [배율]`.
 - 키는 `[t, pose, extras?]`이고 extras(`order`/`hide`/`face`/`weapon`/`free`)는 다음 키까지 단계값으로 유지된다. 클립 `events`(hit/projectile/effect/groundImpact). 투사체는 `PoseQuery.clipSocket`으로 손 위치에서 나간다.
-- 무기는 4종(실 검/창/바늘/구속 폭탄)이다. 채찍은 삭제됐고 다시 넣지 않는다. 폭탄은 차지가 없고(`canCharge`). 공중 차지는 검·창만 있다(`WEAPON_MOVES.chargeAir`: `swordChargeAir`/`spearChargeAir`, `hover`로 준비·타격 동안 높이 유지 = `player.attackHover`). 바늘·폭탄은 공중 차지 없음, 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 전용 자세는 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시).
+- 무기는 3종(실 검/바늘/구속 폭탄)이다. 채찍과 창은 삭제됐고 다시 넣지 않는다(창 클립은 `author_anim_v6.py`가 지운다). 폭탄은 차지가 없고(`canCharge`). 공중 차지는 검만 있다(`WEAPON_MOVES.chargeAir`: `swordChargeAir`, `hover`로 준비·타격 동안 높이 유지 = `player.attackHover`). 바늘·폭탄은 공중 차지 없음, 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 전용 자세는 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시).
 - 실 바늘은 모든 공격(기본·공중·차지·대시)을 왼손(가까운 팔, 소켓 `handL`)으로 쏜다: 투사체 생성(`handAtHit`), 조준 IK(`upper.ikArm: 'near'`), 손끝 바늘 그림이 모두 왼손. 바늘 클립에는 오른팔(먼 팔) 채널이 없어 오른팔은 이동 자세 그대로다. 기본·공중은 왼팔만 움직이고, 차지 바늘만 상체가 움직인다.
 - 검 3연격(`slash1` 가로베기 → `slash2` 올려베기 → `slash3` 위에서 크게 내려베기)은 제자리에서만 나온다. 세 동작 모두 앞다리(먼 쪽, Far)가 앞으로 나간 자세다(`author_anim_v6.py`의 "sword combo v7"). ←/→를 누른 채 X는 `swordWalk`(클립 `slashWalk`, 상체 전용, `full` 없음): 하체는 달리기 클립 그대로 걷고 속도는 그대로(`speedMul` 1), 1타만 있고 콤보로 이어지지 않는다(`WEAPON_MOVES.sword.walk`, `CombatController.choose`). 피해·프레임은 sword1과 같다.
 - 검 그림의 방향은 키의 앞팔 방향 + `weapon.angle`이다. 양손 잡기 IK가 앞팔을 굽혀도 칼날 방향은 키 값을 유지한다(`AnimationController.weaponRot`, `CombatRenderer.handWorld`).
 - 지상 공격(전신 오버레이 + 접지)은 `plantFeetOnFloor`로 두 발을 바닥에 붙인다(그림을 내려 뜨지 않게 하고, 다리 IK로 발목을 바닥 높이에, 발바닥 수평). 검 공격은 전부 양손(`upper.twoHand` → `gripWithBothHands`: 가까운 손이 앞손 바로 아래를 잡고, 앞팔이 너무 뻗어 닿지 않으면 손잡이를 당겨 온다).
 - 디버그 패널 "모션 검수": 파츠 경계·소켓·판정 미리보기·레퍼런스 비교·관절 편집·포즈 JSON(`PoseEditor`, LocalStorage `wft.poseEdits.v1`).
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
+
+## 검 경직·발사 제한·폭탄 (무기 간소화 및 전투 시스템 개선)
+- 검 공격의 후딜레이·이동 경직은 `src/config/CombatBalance.ts`의 `SWORD_RECOVERY`(공격 id별 `stiff`/`recovery`, 60Hz 틱)다. `AttackData`에 적용돼 `recovery`(판정 끝부터 센 전체 후딜레이), `stiff`, `cancelFrom` = 판정 끝 + 경직이 된다. 대시 공격(`buildDashAttack`)과 공중 회전(`spinAirAttack`)도 같은 표를 쓴다.
+- `CombatController`: `stiffened` 동안 `forceVelX = 0`, `actionLock`(점프·대시·와이어 막음), 중력은 그대로. 경직 뒤에는 `speedMul` 1(이동 가능). 검 공격 중에는 새 공격을 시작하지 않고(`canChain`), X·차지 해제는 버퍼가 줄지 않아 후딜레이가 끝나는 틱에 나간다. 콤보는 자연 종료 시 `comboFrom`/`comboTimer`(comboWindow)로 이어진다. 후딜레이 중 땅을 떠나는 등으로 공격이 먼저 끝나면 남은 시간이 `lockout`이 된다(착지·상태 변경·무기 전환으로 건너뛸 수 없음). 피격(`cancel`)은 모두 초기화한다.
+- 공중 회전 베기 몸 원은 10틱(`spinVisualFrames`) 동안만 그리고, 그 뒤 후딜레이 동안은 일반 몸(공격 자세 없음)이다.
+- 발사 제한: `CombatSystem.shotsAvailable`(바늘 `needleMax` 3·차지 바늘 묶음 `needleChargeMax` 1·폭탄 `bindBombMax` 2). 자리가 없으면 공격 자체를 시작하지 않는다(`canShoot`). 투사체 `group`/`shot`으로 센다.
+- 폭탄: 투사체(`group: 'bomb'`)가 적·지형(바닥·벽·천장)·수명 끝에서 `explode`를 한 번 부른다. `BombBlast`(state `exploding` 10틱 → 구속한 적이 풀릴 때까지 `binding`)가 슬롯을 차지한다. 반경 `sz(bombExplosionRadius)`(기준 64 → 96px), 적마다 한 번(피해 `bombDamage` 기본 0, 구속 `bindDuration` 2초, `applyBind`는 중첩 없이 최대값·보스 저항). 그림은 `CombatRenderer.drawBlasts`(픽셀 점·선)와 `explode`의 파티클.
+- 테스트: `tests/recovery.test.ts`, `tests/projectiles.test.ts`. 화면 확인: `node scripts/bomb-shots.mjs [outDir]`.
 
 ## 검격 이펙트 (검격 이펙트 구현 요구사항)
 - 사용자가 준 시트 5장이 원본이다: `assets/effects/sword/source/*.webp`(덮어쓰지 않는다). `python3 scripts/build_slash_fx.py`가 프레임 PNG(`assets/effects/sword/<kind>/01..10.png`)와 `meta.json`(캔버스 크기, 프레임 경계)과 검수 시트 `screenshots/slash-fx-sheet.png`를 만든다. 셀은 연결 요소 중심으로 나누고, 시트마다 캔버스·배율이 하나다(프레임별 정규화 없음, 시트의 가장 큰 프레임이 목표 크기).

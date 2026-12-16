@@ -114,7 +114,7 @@ ARM_CH = ('UpperArmNear', 'ForearmNear', 'HandNear', 'UpperArmFar', 'ForearmFar'
 for n in ('needle', 'needleAir'):
     C[n]['keys'] = [[k[0], {b: v for b, v in k[1].items() if b in ARM_CH}] + k[2:] for k in C[n]['keys']]
 
-# air charge attacks (sword / spear): the ground charge upper body with air legs and no root drop
+# air charge attack (sword): the ground charge upper body with air legs and no root drop
 LEG_CH = ('Pelvis', 'ThighNear', 'ShinNear', 'FootNear', 'ThighFar', 'ShinFar', 'FootFar', 'rootY', 'rootX')
 TUCK = {'ThighNear': -92, 'ShinNear': 104, 'FootNear': 24, 'ThighFar': -34, 'ShinFar': 102, 'FootFar': 20}
 AIR = {'ThighNear': -62, 'ShinNear': 50, 'FootNear': 20, 'ThighFar': 30, 'ShinFar': 62, 'FootFar': 22}
@@ -135,12 +135,6 @@ cs = C['chargeSlash']
 C['chargeSlashAir'] = {'duration': 1, 'loop': False, 'full': True, 'impact': cs['impact'], 'face': cs.get('face', 'effort'),
                        'events': [{'t': cs['impact'], 'type': 'hit'}, {'t': cs['impact'], 'type': 'effect'}],
                        'keys': air_from('chargeSlash', lambda t: TUCK if t < cs['impact'] else AIR)}
-sc = C['spearCharge']
-C['spearChargeAir'] = {'duration': 1, 'loop': False, 'full': True, 'impact': sc['impact'], 'face': sc.get('face', 'effort'),
-                       'events': [{'t': sc['impact'], 'type': 'hit'}],
-                       'keys': air_from('spearCharge', lambda t: TUCK if t < sc['impact'] else STREAM)}
-if 'order' in sc:
-    C['spearChargeAir']['order'] = sc['order']
 
 # needle attacks: shot from the LEFT hand (the near arm, socket handL). Basic / air: only the left arm moves.
 # Charged / dash needle: the right (far) arm has no keys any more, so it stays with the movement pose.
@@ -190,6 +184,10 @@ clip('slashWalk', 1, [
     key(1, dict(H1_END, Spine=16), weapon={'angle': 0}),
 ], impact=0.3, events=[{'t': 0.3, 'type': 'hit'}, {'t': 0.3, 'type': 'effect'}], face='effort')
 
+
+# weapon simplification: the spear weapon was removed (sword / needle / bind only)
+for n in ('spear', 'spearAir', 'spearCharge', 'spearChargeAir', 'dashAtkSpear', 'spearMulti'):
+    C.pop(n, None)
 
 anim_json.save(d)
 print('clips:', len(C))

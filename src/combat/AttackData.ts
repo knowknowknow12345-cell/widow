@@ -1,15 +1,16 @@
 import { sz } from '../config/CharacterScale';
+import { withSwordRecovery } from '../config/CombatBalance';
 /** A box relative to the attacker's centre; x is mirrored by facing. */
 export interface RelBox { x: number; y: number; w: number; h: number }
 
-/** Four weapons (the whip was removed in the combat overhaul). */
-export type WeaponId = 'sword' | 'spear' | 'needle' | 'bind';
+/** Three weapons ("무기 간소화": the spear was removed; the whip earlier). */
+export type WeaponId = 'sword' | 'needle' | 'bind';
 
 /** Weapon cycle order for A / S. */
-export const WEAPONS: WeaponId[] = ['sword', 'spear', 'needle', 'bind'];
+export const WEAPONS: WeaponId[] = ['sword', 'needle', 'bind'];
 
 export const WEAPON_LABELS: Record<WeaponId, string> = {
-  sword: '실 검', spear: '실 창', needle: '실 바늘', bind: '실 구속 폭탄',
+  sword: '실 검', needle: '실 바늘', bind: '실 구속 폭탄',
 };
 
 export type AttackKind = 'ground' | 'air' | 'dash' | 'charge' | 'wire';
@@ -47,7 +48,7 @@ export interface AttackData {
   speedMul: number;
   /** Data-driven MP cost (only applied when the MP limit is enabled). */
   mpCost?: number;
-  /** Forward velocity during startup+active (spear dash). */
+  /** Forward velocity during startup+active (dash attack rush). */
   lunge?: number;
   /** Fires projectiles at the end of startup (needle / bind). */
   projectile?: { kind: 'needle' | 'bind'; speed: number; damage: number; life: number; radius: number; count?: number; spread?: number;
@@ -67,7 +68,7 @@ export interface AttackData {
    * from the spin settings (CombatController.spinAirAttack).
    */
   spin?: boolean;
-  /** Hits every target in the hitbox (spear pierce); otherwise also true: listed for clarity. */
+  /** Hits every target in the hitbox; otherwise also true: listed for clarity. */
   pierce?: boolean;
   /**
    * Dash attack: hits the FIRST enemy only (no pierce), and the forward rush
@@ -75,8 +76,12 @@ export interface AttackData {
    */
   stopOnHit?: boolean;
   hover?: boolean;
-  /** The lunge only runs in the active window (charge spear: the wind-up stands still, then the rush). */
-  lungeActiveOnly?: boolean;
+  /**
+   * Sword attacks: movement stiffness (frames) at the start of the recovery (config/CombatBalance).
+   * During it the horizontal speed is 0 and jump / dash / wire are locked; the next attack waits for
+   * the whole recovery.
+   */
+  stiff?: number;
   /** Ground impact event at the active start (charge sword slam): effect now, a hook for future marks. */
   groundImpact?: boolean;
 }
@@ -134,29 +139,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: -10, y: -60, w: 88, h: 90 }], knockback: { x: 320, y: -200 }, hitstun: 45, hitstop: 8, shake: 3.5,
     speedMul: 1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -150, to: 100, width: 11 }, hover: true,
   }),
-  // ---------------------------------------------------------------- spear
-  spear1: A({
-    id: 'spear1', weapon: 'spear', kind: 'ground', clip: 'spear', startup: 5, active: 5, recovery: 11, damage: 13,
-    hitboxes: [{ x: 6, y: -14, w: 88, h: 12 }], knockback: { x: 170, y: -30 }, hitstun: 22, hitstop: 4, shake: 1.5,
-    speedMul: 0.15, pierce: true,
-  }),
-  spearAir: A({
-    id: 'spearAir', weapon: 'spear', kind: 'air', clip: 'spearAir', startup: 4, active: 7, recovery: 8, damage: 12,
-    hitboxes: [{ x: 4, y: -8, w: 70, h: 26 }], knockback: { x: 160, y: 60 }, hitstun: 22, hitstop: 4, shake: 1.5,
-    speedMul: 1, cancelFrom: 8, pierce: true,
-  }),
-  spearCharge: A({
-    id: 'spearCharge', weapon: 'spear', kind: 'charge', clip: 'spearCharge', startup: 7, active: 16, recovery: 14, damage: 30,
-    hitboxes: [{ x: -4, y: -20, w: 76, h: 26 }], knockback: { x: 320, y: -100 }, hitstun: 40, hitstop: 6, shake: 3.5,
-    // lunge distance / time come from Tuning (spearChargeDistance / spearChargeDuration), see chargeAttack()
-    speedMul: 1, cancelFrom: 26, mpCost: 15, lunge: 760, lungeActiveOnly: true, pierce: true,
-  }),
-  // air charged spear: the same rush (Tuning spearChargeDistance / Duration) along the air, height held
-  spearChargeAir: A({
-    id: 'spearChargeAir', weapon: 'spear', kind: 'charge', clip: 'spearChargeAir', startup: 7, active: 16, recovery: 14, damage: 30,
-    hitboxes: [{ x: -4, y: -20, w: 76, h: 26 }], knockback: { x: 320, y: -100 }, hitstun: 40, hitstop: 6, shake: 3.5,
-    speedMul: 1, cancelFrom: 26, mpCost: 15, lunge: 760, lungeActiveOnly: true, pierce: true, hover: true,
-  }),
   // ---------------------------------------------------------------- needle
   needle1: A({
     id: 'needle1', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 3, active: 1, recovery: 8, damage: 0,
@@ -194,7 +176,7 @@ const RAW_ATTACKS: Record<string, AttackData> = {
  */
 const scaleBox = (b: RelBox): RelBox => ({ x: sz(b.x), y: sz(b.y), w: sz(b.w), h: sz(b.h) });
 export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.entries(RAW_ATTACKS).map(([k, a]) => [k, {
-  ...a,
+  ...withSwordRecovery(a),
   hitboxes: a.hitboxes.map(scaleBox),
   arc: a.arc ? { ...a.arc, r: sz(a.arc.r), width: sz(a.arc.width) } : undefined,
   bindRadius: a.bindRadius !== undefined ? sz(a.bindRadius) : undefined,
@@ -202,12 +184,11 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
 }]));
 
 /** Attack ids per weapon. The bind bomb has no charge attack (holding X does not charge it). */
-/** `chargeAir`: charge attack released in the air (sword and spear only; null = no air charge). */
+/** `chargeAir`: charge attack released in the air (sword only; null = no air charge). */
 /** `walk`: X while moving on the ground (sword only: one walking slash, the 3-hit combo is standing only). */
 /** `airSpin`: the attack used in free air (not on a wall / ceiling) instead of `air`. */
 export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null; walk?: string; airSpin?: string }> = {
   sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir', walk: 'swordWalk', airSpin: 'swordSpin' },
-  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', chargeAir: 'spearChargeAir' },
   needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge', chargeAir: null },
   bind: { ground: 'bind1', air: 'bindAir', charge: null, chargeAir: null },
 };
@@ -228,7 +209,7 @@ export interface DashAttackTuning {
  * Weapon character of the dash attack. Shapes, damage and reach come from the
  * weapon's BASIC attack (WEAPON_MOVES.ground) scaled by the tuning; these are
  * only the per-weapon look and feel.
- * - sword: a wide forward slash (the arc sweeps the whole front).  - spear: a straight thrust.
+ * - sword: a wide forward slash (the arc sweeps the whole front).
  * - needle: two needles from the hand.  - bind: the bomb thrown forward-up (parabola).
  */
 const DASH_STYLE: Record<WeaponId, {
@@ -236,7 +217,6 @@ const DASH_STYLE: Record<WeaponId, {
   count?: number; spread?: number;
 }> = {
   sword: { clip: 'dashAtkSword', knockback: { x: 260, y: -80 }, arc: { from: -95, to: 70 } },
-  spear: { clip: 'dashAtkSpear', knockback: { x: 260, y: -60 } },
   needle: { clip: 'dashAtkNeedle', knockback: { x: 60, y: -20 }, count: 2, spread: 8 },
   bind: { clip: 'dashAtkBind', knockback: { x: 0, y: 0 } },
 };
@@ -256,7 +236,7 @@ export function buildDashAttack(weapon: WeaponId, t: DashAttackTuning, lunge: nu
   const k = t.dashAttackRangeMul, dm = t.dashAttackDamageMul;
   const startup = frameCount(t.dashAttackStartup), active = frameCount(t.dashAttackDuration), recovery = frameCount(t.dashAttackRecovery);
   const total = startup + active + recovery;
-  return {
+  return withSwordRecovery({
     id: `${weapon}DashAttack`, weapon, kind: 'dash', clip: st.clip,
     startup, active, recovery,
     damage: base.damage * dm,
@@ -285,7 +265,7 @@ export function buildDashAttack(weapon: WeaponId, t: DashAttackTuning, lunge: nu
       life: base.projectile.life * k, // reach = speed x life
       count: st.count, spread: st.spread,
     } : undefined,
-  };
+  });
 }
 
 /** The wire spin slash (spec 11.5): same for every weapon; damage comes from the tuning. */

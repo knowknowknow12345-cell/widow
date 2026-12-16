@@ -6,6 +6,7 @@ import { SLASH_FX, SLASH_FX_KINDS, type SlashFxKind } from '../config/SlashFx';
 import type { SpriteFx } from '../core/Effects';
 import SPIN_META from '../../assets/effects/spin/meta.json';
 import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND } from '../config/SpinFx';
+import { BLAST_FRAMES } from '../combat/CombatSystem';
 import { STAND_HEIGHT } from '../config/CharacterScale';
 
 // Sword slash frames (assets/effects/sword/<kind>/01..10.png), loaded once at start-up.
@@ -84,29 +85,6 @@ export class CombatRenderer {
         line(len, 3, PAL.threadBright, ang);
         line(len - 3, 1, '#ffffff', ang);
         g.fillStyle = PAL.threadDark; g.fillRect(Math.round(h.x) - 1, Math.round(h.y) - 1, 3, 3); // grip knot
-      } else if (a.weapon === 'spear') {
-        // thread spear: long thin pink shaft + a plain triangular head (longer reach than the sword)
-        const len = 64 * lenK;
-        const back = 14;
-        // the thrust (and the charged rush) is horizontal like its hitbox: the spear levels out from the
-        // forearm angle as the thrust lands, so a leaning pose never points it into the floor
-        const level = anim.facing > 0 ? 0 : Math.PI;
-        const k = c.frame < a.startup - 3 ? 0 : c.frame < a.startup ? (c.frame - (a.startup - 3)) / 3 : c.frame < a.startup + a.active + 4 ? 1 : 0.5;
-        const d = Math.atan2(Math.sin(level - ang), Math.cos(level - ang));
-        const ang2 = ang + d * k;
-        const bx = h.x - Math.cos(ang2) * back, by = h.y - Math.sin(ang2) * back;
-        const tx = h.x + Math.cos(ang2) * len, ty = h.y + Math.sin(ang2) * len;
-        g.strokeStyle = PAL.thread; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();
-        g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.globalAlpha = 0.6;
-        g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke(); g.globalAlpha = 1;
-        const cx = Math.cos(ang2), sy = Math.sin(ang2);
-        g.fillStyle = PAL.threadBright;
-        g.beginPath();
-        g.moveTo(tx + cx * 9, ty + sy * 9);
-        g.lineTo(tx - sy * 4, ty + cx * 4);
-        g.lineTo(tx + sy * 4, ty - cx * 4);
-        g.closePath(); g.fill();
       } else if (a.weapon === 'needle' && c.frame < a.startup) {
         // the needle forms at the LEFT hand's fingertips (no gun): a short bright sliver along the arm
         const l = this.handWorld(anim, feetX, feetY, anim.facing, true);
@@ -316,6 +294,76 @@ export class CombatRenderer {
         g.fillStyle = '#ffd080'; g.fillRect(Math.round(pr.x) - 2, Math.round(pr.y) - 1, 4, 2);
       }
     }
+  }
+
+  /**
+   * Bind bomb blast (BLAST_FRAMES ≈ 10 ticks), pixel-style canvas drawing: pink-white centre flash,
+   * threads shooting out in every direction, a ring opening to the blast radius, threads snapping
+   * onto every enemy it bound (the wrap stays drawn by EnemyRenderer while they are bound). The
+   * fading thread scraps are particles spawned by CombatSystem.explode.
+   */
+  drawBlasts(g: CanvasRenderingContext2D): void {
+    const px = (x: number, y: number, s = 1) => g.fillRect(Math.round(x), Math.round(y), s, s);
+    const line = (x0: number, y0: number, x1: number, y1: number) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+      for (let i = 0; i <= n; i++) px(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n);
+    };
+    for (const b of this.w.combatSys.blasts) {
+      const k = b.frame;
+      if (k >= BLAST_FRAMES) continue;
+      const fade = 1 - Math.max(0, (k - 5) / (BLAST_FRAMES - 5));
+      // 3) ring opening to the radius (fast at first)
+      const rr = b.radius * Math.min(1, 1 - Math.pow(1 - Math.min(1, (k + 1) / 6), 2));
+      g.globalAlpha = 0.9 * fade;
+      g.fillStyle = '#ff4fa8';
+      const steps = Math.max(24, Math.round(rr * 0.9));
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        px(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr, 2);
+      }
+      g.fillStyle = '#ffd0ea';
+      for (let i = 0; i < steps; i += 2) {
+        const a = (i / steps) * Math.PI * 2 + 0.1;
+        px(b.x + Math.cos(a) * (rr - 2), b.y + Math.sin(a) * (rr - 2));
+      }
+      // 2) threads shooting out in every direction (slightly crooked), white tips
+      const len = b.radius * Math.min(1, (k + 1) / 3) * 0.95;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + ((b.id * 7 + i * 3) % 5) * 0.06;
+        const l = len * (0.75 + ((b.id + i * 5) % 4) * 0.08);
+        const mx = b.x + Math.cos(a + 0.12) * l * 0.5, my = b.y + Math.sin(a + 0.12) * l * 0.5;
+        const ex = b.x + Math.cos(a) * l, ey = b.y + Math.sin(a) * l;
+        g.globalAlpha = 0.85 * fade;
+        g.fillStyle = '#ff8cc6';
+        line(b.x, b.y, mx, my); line(mx, my, ex, ey);
+        g.fillStyle = '#ffffff';
+        px(ex, ey);
+      }
+      // 1) centre flash: white, then pink, shrinking
+      const fr = Math.max(0, 9 - k * 1.6);
+      if (fr > 0) {
+        g.globalAlpha = 1;
+        g.fillStyle = k < 2 ? '#ffffff' : '#ffb3dc';
+        g.fillRect(Math.round(b.x - fr), Math.round(b.y - fr / 2), Math.round(fr * 2), Math.round(fr));
+        g.fillRect(Math.round(b.x - fr / 2), Math.round(b.y - fr), Math.round(fr), Math.round(fr * 2));
+        if (k < 3) { g.fillStyle = '#ff4fa8'; g.globalAlpha = 0.5; g.fillRect(Math.round(b.x - fr * 1.4), Math.round(b.y - 1), Math.round(fr * 2.8), 2); }
+      }
+      // 4) threads snapping onto each bound enemy and wrapping it
+      for (const id of b.bound) {
+        const e = this.w.enemies.find((en) => en.id === id);
+        if (!e) continue;
+        g.globalAlpha = fade;
+        g.fillStyle = '#ffd0ea';
+        if (k < 6) line(b.x, b.y, e.cx, e.cy);
+        g.fillStyle = '#ff4fa8';
+        const wraps = Math.min(4, 1 + Math.floor(k / 2));
+        for (let i = 0; i < wraps; i++) {
+          const yy = e.box.y + 6 + (i * (e.box.h - 12)) / 3;
+          line(e.box.x - 3, yy, e.box.x + e.box.w + 3, yy + 4);
+        }
+      }
+    }
+    g.globalAlpha = 1;
   }
 
   drawTexts(g: CanvasRenderingContext2D): void {
