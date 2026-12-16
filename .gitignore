@@ -1,7 +1,45 @@
-node_modules
-dist
-test-results
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# test / tool output
+test-results/
+playwright-report/
+coverage/
 screenshots/*.png
 screenshots/*/
 !screenshots/.keep
+
+# caches
+.vite/
+.cache/
+.eslintcache
 __pycache__/
+*.pyc
+
+# environment variables and credentials (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+.claude/settings.local.json
+
+# logs and temporary files
+*.log
+npm-debug.log*
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# editor folders
+.idea/
+.vscode/*
+!.vscode/extensions.json

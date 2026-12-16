@@ -1,0 +1,118 @@
+# AGENTS.md — 코딩 에이전트(Codex 등)용 작업 지침
+
+WIDOW, FORGOTTEN THREAD는 브라우저에서 실행되는 키보드 전용 2D 하이스피드 액션 프로토타입이다.
+TypeScript + Canvas 2D(내부 해상도 640×360, 정수 배율) + Vite로 만든다.
+
+이 파일은 Claude Code용 `CLAUDE.md`와 같은 규칙을 다른 에이전트에게 전한다.
+- 시스템별 세부 규칙(리그, 검격 이펙트, 회전 베기, 오프닝 등)은 `CLAUDE.md`가 기준이다. 해당 시스템을 고치기 전에 `CLAUDE.md`의 그 절을 읽는다.
+- 두 파일이 서로 다르면 `CLAUDE.md`를 따르고, 이 파일을 맞춰 고친다.
+- `CLAUDE.md`는 지우거나 덮어쓰지 않는다.
+
+## 저장소
+
+- GitHub: https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`.
+- **ACTORS 프로젝트와 무관한 신규 게임이다.** ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
+- 강제 푸시(`--force`)를 쓰지 않는다. API 키, 비밀번호, 토큰을 커밋하지 않는다.
+
+## 명령
+
+```bash
+npm install
+npm run dev          # 개발 서버 http://localhost:5173
+npm run build        # tsc 타입 체크 + vite 빌드 → dist/
+npm run test         # Vitest. 변경 후 항상 실행한다
+npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E. dist/를 쓰므로 build가 먼저다
+npx tsc --noEmit     # 타입 체크만
+```
+
+- e2e와 `scripts/*-shots.mjs`는 Playwright와 Chromium이 필요하다.
+- 화면 확인 스크립트(`node scripts/<name>-shots.mjs [outDir]`)는 `dist/`를 쓴다. 결과는 `screenshots/`에 저장되고 git에서 제외된다.
+- 파이썬 스크립트(`scripts/build_*.py`)는 사용자가 준 원본 이미지에서 파츠와 프레임을 다시 만든다. 필요할 때만 실행한다. Pillow, numpy, scipy가 필요하다.
+
+## 폴더 구조
+
+```
+src/
+  core/       Game(브라우저 셸), GameWorld(DOM 없는 시뮬레이션), GameLoop(고정 60Hz), GameTime, InputManager/Actions, Effects
+  physics/    CollisionWorld(스윕 AABB), Raycast
+  player/     Player, MovementController, SurfaceClimbController(벽·천장)
+  thread/     ThreadController(와이어), ThreadSkills
+  combat/     AttackData(공격 데이터), CombatController, CombatSystem, Hitbox, Projectile
+  enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI
+  animation/  리그·클립·2차 물리·표정 (데이터: assets/characters/protagonist/*.json)
+  rendering/  렌더러(상태를 읽기만 함), Screen, StoryRenderer(대화창·힌트·스탠딩 일러스트)
+  story/      Dialogue, RaidDirector(새 게임: 네 번째 습격), RaidSave(wft.save.v2), Abilities, StoryDirector(이전 은신처)
+  stages/     TestStage(A~I, ?stage=test), LabStage(연구 시설, 새 게임), HideoutStage(?stage=hideout)
+  config/     Tuning(모든 조정 수치 + 메타), CharacterScale, CombatBalance, SlashFx, SpinFx
+  audio/      Sfx (WebAudio 합성, 사운드 파일 없음)
+  ui/         DebugPanel (F1 또는 `)
+tests/        Vitest. GameWorld를 node에서 직접 구동한다
+assets/       사용자가 준 원본(source/)과 그 원본에서 만든 파츠·프레임·글꼴(Galmuri11, SIL OFL)
+scripts/      e2e, 화면 확인, 에셋 생성 스크립트
+docs/         진행 문서 (RAID4_OPENING_PROGRESS.md가 현재 오프닝·튜토리얼 기준)
+```
+
+## 절대 규칙
+
+- **조작키는 확정이다. 바꾸지 않는다.**
+  - ←→↑↓ 이동·방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기 순환, ESC 일시정지.
+  - Enter는 대화와 메뉴에만 쓴다.
+  - 마우스를 게임플레이에 쓰지 않는다.
+- **폐기된 시스템을 다시 넣지 않는다:** 웹스윙, 진자, 로프 길이·장력, 가드, 방어, 패링, 방패, 마우스 조준, 채찍, 창, 아래 방향 와이어.
+- 미확정 시스템(암살, 잠입)은 `[테스트]` 입력으로만 둔다. 정식 기능으로 확정하지 않는다.
+- 피해량, 차지 시간, 이동 속도, 점프 높이, 와이어 사거리는 요청 없이 바꾸지 않는다.
+  - 크기 때문에 일괄 1.5배 하지 않는다.
+  - 캐릭터 크기 때문에 카메라를 자동으로 축소하지 않는다.
+- **에셋 규칙**
+  - 외부 이미지나 유료 에셋을 쓰지 않는다.
+  - 주인공, 스탠딩 일러스트, 검, 검격 이펙트는 사용자가 준 원본에서 스크립트로 만든다.
+  - 그 밖의 그래픽은 코드로 그린다.
+  - **원본 이미지(`assets/**/source/`)는 절대 덮어쓰지 않는다.**
+  - 스탠딩 일러스트를 픽셀화하거나 다시 그리지 않는다.
+  - 표정을 새로 그려 넣지 않는다.
+- 저장 키 `wft.save.v1`(이전 은신처 저장)은 지우거나 덮어쓰지 않는다. 현재 저장은 `wft.save.v2`다.
+- 네 번째 조직의 이름, 보스, 연구 목적, 위도우의 배경 이야기는 정하지 않는다. 지어내지 않는다.
+- 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
+
+## 아키텍처 규칙
+
+- `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation, story)는 DOM API를 쓰지 않는다. 테스트가 node에서 구동한다.
+- 렌더러(`src/rendering`)와 UI(`src/ui`)는 상태를 읽기만 한다. 예외는 디버그 패널의 tuning·flags 쓰기와 시각 전용 `renderer.anim`이다.
+- 게임 로직은 키 코드가 아니라 `Action`(`InputState`)만 읽는다.
+  - 새 입력은 `ACTIONS`, `ACTION_LABELS`, `DEFAULT_BINDINGS`에 추가한다.
+- 위치는 반드시 `CollisionWorld.moveX/moveY`(스윕)로 바꾼다. 직접 대입하면 터널링이 생긴다.
+  - 예외는 텔레포트·리스폰 뒤의 `depenetrate`다.
+- **로직은 고정 60Hz 틱**(`FIXED_DT`, 프레임 수)으로 돈다.
+  - 렌더 delta를 로직에 쓰지 않는다.
+  - 히트스톱과 일시정지는 `GameTime`으로 처리한다.
+- **렌더 보간과 흔들림**
+  - 렌더는 `prevX/prevY`와 `alpha`로 보간한다. 픽셀 맞춤은 `snapView` 한 곳에서만 한다.
+  - 카메라를 따로 반올림하면 60Hz가 아닌 화면에서 흔들림(멀미)이 생긴다(`tests/renderjitter.test.ts`).
+- **이동은 즉각 조작이다.**
+  - 수평 속도는 `방향키 × 속도`를 매 틱 대입한다. 가속, 감속, 관성을 넣지 않는다.
+  - 예외(대시, 와이어, 넉백 등)는 `CLAUDE.md`에 있다.
+- 충돌체(`player.box`, 20×80)는 시각 포즈와 독립적이다. 애니메이션이 충돌체를 바꾸지 않는다.
+- **데이터 위치**
+  - 수치: `src/config/Tuning.ts`. 디버그 패널에 노출하려면 `TUNING_META`에 넣고 min ≤ 기본값 ≤ max를 지킨다.
+  - 공격: `AttackData.ts`
+  - 애니메이션: `animations.json`
+  - 레벨: `TestStage.ts`, `LabStage.ts`
+- 새 게임의 능력 잠금은 `world.abilities`다. 잠긴 기능의 코드를 지우지 말고 입구에서 막는다.
+
+## 테스트
+
+- `tests/helpers.ts`:
+  - `makeWorld(extraSolids, enemies)`: 평지 월드(바닥 y=400). `makeWorld`는 만들면서 이미 한 틱을 돈다.
+  - `run`, `step`, `until`: 입력을 넣는다.
+- 실제 스테이지 테스트는 `new GameWorld()` 다음에 `teleport('C')` 등을 쓴다.
+  - 연구 시설은 `tests/raid.test.ts`의 `newRaid()`, `playOpening()`, `lab()`을 쓴다.
+- 거리와 높이(틈 폭, 벽 높이, 천장 높이)는 실제 컨트롤러로 이동해서 검사한다.
+  - 이동 수치나 지형을 바꾸면 `stage`, `hideout`, `raid` 테스트를 돌린다.
+- 물리를 바꾸면 무작위 입력 견고성 테스트(`enemies`, `phase7`: NaN 없음, 지형 겹침 없음)를 통과시킨다.
+- 브라우저 동작이 바뀌면 `npm run build && npm run e2e`를 돌린다.
+
+## 커밋
+
+- 기능 단위로 커밋하고 `DEVELOPMENT_LOG.md`를 같이 갱신한다. 무엇을 바꿨는지, 무엇을 검증했는지, 무엇이 미검증인지 적는다.
+- 사용자에게 하는 보고는 한국어로 쓴다. 검증하지 못한 항목은 솔직하게 적는다.
+- `node_modules/`, `dist/`, 스크린샷, `.env*`와 인증 정보는 커밋하지 않는다(`.gitignore`).

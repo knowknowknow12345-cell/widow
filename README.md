@@ -18,12 +18,31 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
 ## 시작 화면 · 오프닝 · 튜토리얼
 
 첫 화면은 메인 메뉴입니다(↑↓ 선택, Z / Enter 결정).
-- **새 게임**: 위도우의 은신처(뒷골목 창고)에서 오프닝 대화 → 15단계 튜토리얼 → 엔딩 → 다음 스테이지(네 번째 습격, 아직 없음: 안내 화면).
-- **이어하기**: 저장된 튜토리얼 단계부터(LocalStorage `wft.save.v1`).
-- **개발용 테스트 맵**: 기존 A~I 샌드박스, 모든 능력 해금, 저장 안 함. 주소에 `?stage=test`를 붙여도 바로 들어갑니다.
+- **새 게임**: 네 번째 조직의 연구 시설 습격으로 시작합니다.
+  - 오프닝 컷신(장면 1~5)이 끝나면 타이틀이 나오고 조작이 시작됩니다.
+  - 그 뒤 시설을 지나가며 상황형 튜토리얼 힌트(01~13)가 나오고, 14는 자유 전투입니다.
+  - 마지막은 봉인된 격벽에서 끝납니다. 격벽 뒤는 아직 없습니다.
+- **이어하기**: 저장된 체크포인트부터 시작합니다(LocalStorage `wft.save.v2`). 이전 은신처 저장 `wft.save.v1`은 지우지 않습니다.
+- **개발용 진입**(주소 뒤에 붙임):
+  - `?stage=test`: 기존 A~I 테스트 맵. 모든 능력이 해금되고, 저장하지 않습니다.
+  - `?stage=raid4[&from=<구역>]`: 연구 시설. 저장하지 않습니다.
+  - `?stage=hideout`: 이전 은신처 튜토리얼.
 
 대화는 Z 또는 Enter로 넘깁니다(타이핑 중이면 전체 표시). 대화 중에는 게임 조작이 멈춥니다.
-새 게임에서는 차지 검·차지 바늘·와이어·구속 폭탄·천장 매달리기가 잠겨 있습니다. 진행 상황과 미해결 항목은 `docs/OPENING_TUTORIAL_PROGRESS.md`에 있습니다.
+
+새 게임에서는 와이어, 차지 공격, 구속 폭탄, 천장 매달리기가 잠겨 있습니다.
+
+전투 규칙:
+- 적에게 닿기만 해도 피해를 입습니다.
+- 연구 시설의 두 틈은 한 번 건넌 뒤에 떨어지면 즉사합니다. 처음 건너기 전에는 가장자리로 돌아옵니다.
+
+진행 상황은 `docs/RAID4_OPENING_PROGRESS.md`에 있습니다. 이전 은신처 튜토리얼은 `docs/OPENING_TUTORIAL_PROGRESS.md`입니다.
+
+## 저장소 · 개발 지침
+
+- 저장소: https://github.com/knowknowknow12345-cell/widow (기본 브랜치 `master`). ACTORS 프로젝트와는 별개의 저장소입니다.
+- 개발 규칙의 기준은 `CLAUDE.md`(Claude Code)와 `AGENTS.md`(Codex 등)입니다. 둘은 같은 규칙이고, 자세한 시스템별 규칙은 `CLAUDE.md`에 있습니다.
+- 작업 기록은 `DEVELOPMENT_LOG.md`에 남깁니다.
 
 ## 정식 조작 (확정 — 변경하지 않음)
 
@@ -166,16 +185,17 @@ src/
   animation/  Bone, CharacterRig(rig.json), Clips(animations.json), SpringPhysics(physics.json),
               FaceController(expressions.json), CharacterSettings(디버그 저장), AnimationController
   rendering/  Renderer(HUD 포함) 및 Stage/Character/Thread/Enemy/Combat/Stealth/Debug 렌더러, Screen,
-              Hideout(은신처 배경·소품), Portrait(초상화 호흡), Story(대화창·튜토리얼 UI·타이틀), Menu, Fonts
-  story/      Dialogue(대화 실행기), StoryDirector(오프닝·튜토리얼·엔딩), Tutorial(15단계 데이터·판정),
-              Abilities(능력 잠금), SaveData
+              Lab(연구 시설 배경·소품), Hideout(은신처), Portrait(스탠딩 일러스트 호흡), Story(대화창·힌트·타이틀), Menu, Fonts
+  story/      Dialogue(대화·컷신 실행기), RaidDirector(네 번째 습격 오프닝·힌트·체크포인트), RaidSave(저장 v2),
+              StoryDirector·Tutorial(이전 은신처), Abilities(능력 잠금), SaveData
   audio/      Sfx(WebAudio 합성 효과음)
   camera/     Camera
-  stages/     StageData, TestStage(A~I), HideoutStage(은신처)
+  stages/     StageData, TestStage(A~I), LabStage(연구 시설), HideoutStage(은신처)
   config/     Tuning(값 + 메타데이터), CharacterScale(96px 기준 크기·충돌체·적 배율), Storage
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)
-assets/       characters/protagonist (스프라이트 파츠와 데이터), portraits/widow (대화 초상화 파츠),
+assets/       characters/protagonist (스프라이트 파츠와 데이터), portraits/widow_v2 (스탠딩 일러스트 파츠), portraits/widow (이전 초상화 백업),
+              effects (검격·회전 베기 프레임), weapons/thread_sword (실 검 스프라이트),
               ui/dialogue (대화창 조각), fonts/galmuri (Galmuri11, SIL OFL)
 scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_4head_ref.py (build_4head.py는 헬퍼), compose_rig.py (build_from_reference.py / extract_sprites.py는 구버전), anim_json.py
 ```
