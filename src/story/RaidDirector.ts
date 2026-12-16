@@ -6,6 +6,7 @@ import { L_FLOOR, L_TILE, L_UPPER, LAB } from '../stages/LabStage';
 import { DialogueRunner, type DialogueLine, type SequenceStep } from './Dialogue';
 import { allUnlocked, type AbilityId } from './Abilities';
 import type { RaidSave } from './RaidSave';
+import { Stage01Director, STAGE01_ZONES } from './Stage01Director';
 
 /**
  * The real start of the game since the opening rework (오프닝 전면 개편 7–25): the 4th organisation's
@@ -22,6 +23,8 @@ export type RaidPhase = 'opening' | 'title' | 'play';
 
 export interface RaidCallbacks {
   save(data: RaidSave): void;
+  /** STAGE 01 cleared: go on to the next stage (a placeholder for now). */
+  finish?(next: string): void;
 }
 
 /** Title card length (명세 14: about 2–3 s). */
@@ -121,7 +124,7 @@ export const RAID_HINTS: RaidHint[] = [
 ];
 
 /** Zone order of the lab stage (hints of earlier zones are passed when the player moves on). */
-const ZONE_ORDER = ['lab', 'corridor', 'guardpost', 'broken', 'long', 'collapsed', 'skybridge', 'shaft', 'elite', 'platforms', 'ranged', 'interior'];
+const ZONE_ORDER = ['lab', 'corridor', 'guardpost', 'broken', 'long', 'collapsed', 'skybridge', 'shaft', 'elite', 'platforms', 'ranged', 'interior', ...STAGE01_ZONES];
 
 /** Hint panel state for the renderer. */
 export interface HintView { hint: RaidHint; alpha: number; done: boolean; t: number }
@@ -153,11 +156,14 @@ export class RaidDirector implements WorldDirector {
   hintView: HintView | null = null;
   private hintTimer = 0;
   readonly hintsDone = new Set<string>();
-  /** Bulkhead note at the end of the built part (extension point, not a story ending). */
+  /** The player reached the end of the tutorial at the bulkhead (tests; STAGE 01 continues behind it). */
   atExtensionPoint = false;
   // ---- internals
   private script: ScriptTick[] = [];
-  private scriptFn: (() => ScriptTick | null) | null = null;
+  /** Cutscene-only input (Stage01Director writes it too). */
+  scriptFn: (() => ScriptTick | null) | null = null;
+  /** STAGE 01 (승사전자): everything behind the bulkhead. */
+  readonly s1: Stage01Director;
   private focus: { x: number; y: number } | null = null;
   private lastZone = '';
   devUnlocked = false;
@@ -174,6 +180,7 @@ export class RaidDirector implements WorldDirector {
     for (const id of save.hintsDone) this.hintsDone.add(id);
     const d = this.doctor;
     this.phone = { x: d ? d.cx + 10 : 0, y: FLOOR_Y - 58, vx: 0, vy: 0, state: 'held', t: 0 };
+    this.s1 = new Stage01Director(this);
     if (save.openingSeen) this.resume();
     else this.playOpening();
   }
@@ -182,11 +189,11 @@ export class RaidDirector implements WorldDirector {
   /** Index of the current zone in the stage order. */
   get zoneIndex(): number { return ZONE_ORDER.indexOf(this.w.zone.id); }
   /** Cutscene running: HUD hidden, player input blocked. */
-  get cutscene(): boolean { return this.phase !== 'play' || this.dialogue.blocking; }
+  get cutscene(): boolean { return this.phase !== 'play' || this.dialogue.blocking || this.s1.blocking; }
 
   private setPhase(p: RaidPhase): void { this.phase = p; this.phaseTime = 0; }
 
-  private point(id: string): { x: number; y: number } {
+  point(id: string): { x: number; y: number } {
     return this.w.stage.points?.find((p) => p.id === id) ?? { x: this.w.player.cx, y: this.w.player.cy };
   }
 
@@ -371,6 +378,7 @@ export class RaidDirector implements WorldDirector {
     this.focus = null;
     this.openingView = null;
     this.sounds.push('doorOpen', 'bgmStart');
+    this.s1.noteMusic('bgmStart');
     this.save.openingSeen = true;
     this.save.checkpoint = 'lab';
     this.persist();
@@ -389,13 +397,16 @@ export class RaidDirector implements WorldDirector {
     if (d) { d.hp = 0; d.incapacitate(); d.downTimer = 600; d.scriptPose = 'down'; }
     this.restingGlass();
     w.teleport(ZONE_ORDER.includes(this.save.checkpoint) ? this.save.checkpoint : 'lab');
+    this.s1.restore(); // STAGE 01: beacon, cleared zones, the wreck, the chief
     this.lastZone = w.zone.id;
     this.setPhase('play');
     this.playT = 10;
     this.sounds.push('alarmStart', 'bgmStart');
+    this.s1.noteMusic('bgmStart');
     this.tracker.anchor();
     this.dialogue.setFade(1);
     this.dialogue.play([{ type: 'fade', to: 0, seconds: 0.8 }], undefined, false);
+    this.s1.afterResume();
   }
 
   /** Glass already on the floor (continue). */
@@ -423,6 +434,8 @@ export class RaidDirector implements WorldDirector {
       return InputState.EMPTY;
     }
 
+    // STAGE 01 runs every play tick, scripted walks included (its own timers, actors and triggers)
+    const free = this.phase === 'play' ? this.s1.update(input, events) : true;
     // cutscene-only input (never the player's keys)
     if (this.scriptFn) {
       const t = this.scriptFn();
@@ -436,7 +449,7 @@ export class RaidDirector implements WorldDirector {
     this.updateZone();
     this.updateGaps();
     this.updateHints();
-    return this.dialogue.blocking ? InputState.EMPTY : input;
+    return this.dialogue.blocking || !free ? InputState.EMPTY : input;
   }
 
   private updateProps(events: readonly WorldEvent[]): void {
@@ -586,11 +599,14 @@ export class RaidDirector implements WorldDirector {
     w.cameraFocus = { x: cur.x, y: cur.y };
   }
 
-  private persist(): void {
+  persist(): void {
     const abilities = this.devUnlocked ? { ...this.save.abilities } : { ...this.w.abilities };
     this.save.abilities = abilities;
     this.cb.save({ ...this.save, abilities: { ...abilities }, hintsDone: [...this.save.hintsDone] });
   }
+
+  /** STAGE 01 clear screen confirmed: the next stage (placeholder). */
+  finish(next: string): void { this.cb.finish?.(next); }
 
   /** Unlock an ability for real (later story); saved. Unlock timing is not decided yet (명세 20). */
   unlock(id: AbilityId): void {

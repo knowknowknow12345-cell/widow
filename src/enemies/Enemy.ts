@@ -66,6 +66,8 @@ export class Enemy {
   attack: EnemyAttackState | null = null;
   aiTimer = 0;
   patrolDir: 1 | -1 = 1;
+  /** No contact damage right now (a boss hanging in its rig, a cutscene). */
+  noContact = false;
   /** Boss phase / misc state for AI. */
   phase = 0;
   /** Boss: recovering after an attack (takes hitstun). */
@@ -129,7 +131,8 @@ export class Enemy {
     this.phase = 0;
     this.vulnerable = false;
     this.floating = false;
-    this.hurtbox.active = true;
+    this.hurtbox.active = !this.def.untargetable;
+    this.noContact = false;
   }
 
   /** Puts the enemy out of the fight. */

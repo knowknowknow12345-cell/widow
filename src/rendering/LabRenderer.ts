@@ -4,6 +4,7 @@ import type { Solid } from '../physics/Collision';
 import { L_FLOOR, L_TILE, L_UPPER, LAB } from '../stages/LabStage';
 import type { Prop, StageData } from '../stages/StageData';
 import { RaidDirector } from '../story/RaidDirector';
+import { SeungsaRenderer } from './SeungsaRenderer';
 
 /**
  * The 4th organisation's AT-energy research facility (오프닝 전면 개편 8): cold navy / grey / teal,
@@ -36,7 +37,10 @@ export class LabRenderer {
   private t = 0;
   private lastNow = 0;
 
-  constructor(private stage: StageData, private w: GameWorld) {}
+  /** STAGE 01 (승사전자) look beyond the bulkhead. */
+  readonly s1: SeungsaRenderer;
+
+  constructor(private stage: StageData, private w: GameWorld) { this.s1 = new SeungsaRenderer(w); }
 
   private get dir(): RaidDirector | null { return this.w.director instanceof RaidDirector ? this.w.director : null; }
 
@@ -82,6 +86,9 @@ export class LabRenderer {
     const now = performance.now() / 1000;
     this.t += this.lastNow ? Math.min(0.1, Math.max(0, now - this.lastNow)) : 1 / 60;
     this.lastNow = now;
+    this.s1.t = this.t;
+    const sd = this.dir?.s1; // STAGE 01 light state comes from the story director (read only)
+    if (sd) { this.s1.lights = sd.lights; this.s1.hangarAlarm = sd.hangarAlarm; }
     const grad = g.createLinearGradient(0, 0, 0, VIEW_H);
     grad.addColorStop(0, C.sky0); grad.addColorStop(1, C.sky1);
     g.fillStyle = grad; g.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -113,6 +120,7 @@ export class LabRenderer {
 
   drawMarkers(g: CanvasRenderingContext2D): void {
     for (const [x0, x1, y0, y1] of INTERIOR) this.drawWall(g, T(x0), T(x1), T(y0), T(y1));
+    this.s1.drawBack(g, this.w.camera.x, this.w.camera.viewW);
     this.drawBackWindow(g);
     this.drawPipes(g);
     for (const p of this.stage.props ?? []) this.drawProp(g, p);
@@ -366,6 +374,8 @@ export class LabRenderer {
       }
       case 'stairs':
         break;
+      default:
+        this.s1.drawProp(g, p);
     }
   }
 
@@ -432,6 +442,7 @@ export class LabRenderer {
   }
 
   private drawSolid(g: CanvasRenderingContext2D, s: Solid): void {
+    if (s.skin) { this.s1.drawSolid(g, s); return; }
     const F = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     if (s.oneWay) {
       F(C.steelDark, s.x, s.y, s.w, s.h); F(C.steelLight, s.x, s.y, s.w, 1);
@@ -479,6 +490,7 @@ export class LabRenderer {
     if (a > 0) { g.fillStyle = `rgba(120,0,20,${0.05 + 0.06 * a})`; g.fillRect(0, 0, VIEW_W, VIEW_H); }
     const d = this.dir;
     if (d && d.flicker > 0 && this.light(99) < 0.5) { g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, VIEW_W, VIEW_H); }
+    this.s1.drawOverlay(g, VIEW_W, VIEW_H);
     g.fillStyle = 'rgba(2,4,10,0.35)';
     g.fillRect(0, 0, VIEW_W, 6); g.fillRect(0, VIEW_H - 6, VIEW_W, 6);
     g.restore();

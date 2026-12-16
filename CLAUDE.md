@@ -8,7 +8,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 원격: `origin` = https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`(사용자 요청으로 연결). 강제 푸시하지 않는다. Codex 등 다른 에이전트용 같은 규칙은 `AGENTS.md`에 있다. 규칙을 바꾸면 둘 다 고친다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
 - 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v2/source/standing_new.webp`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
-- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다.
+- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)뿐이다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
 - 이동은 즉각 조작이다(미끄러짐 제거 요구사항, 기존 가속/감속 설정보다 우선한다).
@@ -122,7 +122,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - `src/story`는 DOM을 쓰지 않는다(`GameWorld.director` 훅). 대화 중 게임 입력은 `InputState.EMPTY`다. 적중 판정은 `world.events`(`CombatSystem.hitEnemy`가 기록)로 한다.
 - 능력 잠금은 `world.abilities`(`src/story/Abilities.ts`). 기본값은 모두 해금이라 테스트 맵과 기존 테스트는 영향이 없다. 잠긴 기능의 코드를 지우지 말고 입구(입력 버퍼, 무기 순환, HUD, 차지 시작)에서 막는다.
 - 은신처 거리(구덩이 15·22칸, 탑 14칸, 상자 3칸)는 `tests/hideout.test.ts`가 실제 이동으로 검사한다. 이동 수치를 바꾸면 이 테스트를 다시 돌린다. 은신처 바닥은 `noThread`(구덩이 벽에 매달려 대시 단계를 건너뛰지 못하게)다.
-- 네 번째 조직의 정체·보스·이야기는 정하지 않는다. 다음 스테이지는 안내 화면뿐이다.
+- (은신처 시절 규칙) 네 번째 조직은 이제 STAGE 01 명세로 승사전자로 정해졌다(아래 STAGE 01 절). 그 밖의 조직·다음 스테이지는 정하지 않는다. 다음 스테이지는 안내 화면뿐이다.
 - 화면 확인: `npm run build && node scripts/story-shots.mjs [outDir]`(은신처, `?stage=hideout`).
 
 ## 네 번째 습격 오프닝·현장 튜토리얼 (오프닝 전면 개편)
@@ -132,8 +132,19 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 오프닝 진입 경로(창 개구부 13칸, 박사 위치 24칸, 위도우 시작 -9칸)는 `tests/raid.test.ts`가 대사·사용 기술과 함께 검사한다. 이동 수치나 지형을 바꾸면 이 테스트를 돌린다. 시설 거리(`LAB`)도 같은 테스트가 실제 컨트롤러로 검사한다.
 - 천장 높이는 `LAB.ceiling`(바닥에서 천장까지의 칸 수), 연구실 문 개구부는 `LAB.labDoorH`다. 점프는 13.75칸이고, 어디서 뛰어도 머리가 닿지 않아야 한다(사용자 요청). `tests/raid.test.ts` "ceilings"가 서 있을 수 있는 모든 지점에서 실제로 점프해 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
 - 저장은 `wft.save.v2`(`RaidSave`)다. `wft.save.v1`은 절대 지우거나 덮어쓰지 않는다. 해금 시점은 정하지 않았다(`RaidDirector.unlock`만 확장점).
-- 네 번째 조직의 이름·보스·연구 목적·위도우 배경은 정하지 않는다. 격벽 뒤는 확장점이다.
+- 네 번째 조직은 승사전자다(STAGE 01 명세). 격벽은 이제 감지식 자동문이고 그 뒤가 STAGE 01이다. 위도우의 배경과 다음 조직은 정하지 않는다.
 - 화면 확인: `npm run build && node scripts/raid-shots.mjs [outDir] [w] [h]`. 이 스크립트와 e2e의 오프닝 검사는 실제 흐름(메뉴 → 새 게임)을 검사하려고 `?stage=test` 규칙의 예외로 메뉴에서 시작한다.
+
+## STAGE 01 — 승사전자 (STAGE 01: 승사전자 전체 구현)
+- 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다. 바꾸면 같이 고친다.
+- 네 번째 조직은 승사전자(陞巳電子, SEUNGSA ELECTRONICS)로 정해졌다(사용자 명세). 비밀 연구는 전기세를 줄이기 위한 AT 에너지 발전이고, 위도우가 찾는 것과 무관하다. 다음을 지어내지 않는다: 아포크라파의 설명·정체(보스 뒤 처음 언급, 승사전자와 무관, 표기 그대로), 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), 다음 스테이지의 조직·정보. AT 에너지의 색이나 물리 성질도 정하지 않는다.
+- 맵은 `src/stages/SeungsaStage.ts`(`S1` 상수)이고 `LabStage`가 이어 붙인다. 이동 수치는 바꾸지 않고 지형을 맞춘다. `tests/stage01route.test.ts`가 실제 컨트롤러 봇으로 사무 구역 → 격납고 문을 통과하고, 서 있을 수 있는 모든 곳에서 점프해 천장을 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
+- 기믹은 데이터(`StageData.gimmicks`, `src/gimmicks/GimmickData.ts`) + `GimmickSystem`(`GameWorld.gimmicks`, 이동 전 `preUpdate` / 이동 후 `postUpdate`)이다. 경고 그림 = 판정, 화면 밖 피격·끼임·즉사 프레스 없음. 새 종류는 쓸 때 추가한다(미래 종류를 미리 배치하지 않는다). 이동 발판·문은 동적 고체(`CollisionWorld.addDynamic`, `disabled`)이고 `moveX/moveY`로 태운다.
+- 이야기는 `src/story/Stage01Director.ts`(RaidDirector 소유, 플레이 중 매 틱, 연출 걷기 중에도)다. 고정 문장은 `Stage01Text.ts`에만 있고 고치지 않는다. 진행 플래그(`RaidSave.stage01`)는 앞으로만 간다(보스, 최고 책임자, 단말, 클리어). 연출은 끝나면 반드시 조작을 돌려준다.
+- Enter(`confirm`)는 데이터 보관실 단말 조사에만 임시로 게임 조작에 쓴다(명세가 허용한 임시 키). 다른 곳에서 게임 조작에 쓰지 않는다. 조사 중 이동은 막히고, 닫는 입력은 점프로 새지 않는다.
+- 연출 걷기는 `player.scriptSpeedMul`(연출 전용, 리스폰 때 1)로 느리게 한다. 이동 수치(`Tuning`)는 바꾸지 않는다.
+- 보스는 `AtBossAI`/`AtBossRenderer`, 판정은 그림과 별개(`atBossHitRects`). 잠긴 능력(차지, 와이어, 폭탄, 천장 매달리기)은 STAGE 01에서 해금하지 않는다(코드는 그대로 둔다).
+- 개발용 진입: `?stage=raid4&from=<구역>&s1=beacon=<id>,bossDefeated,chiefDead,terminals=t1+t2,investigationDone`(저장 안 함). 화면 확인: `npm run build && node scripts/stage01-shots.mjs [outDir]`(구역), `node scripts/stage01-story-shots.mjs [outDir] [boss,chief,data]`(보스·심문·조사·엔딩·클리어). 테스트: `tests/gimmicks.test.ts`, `tests/stage01route.test.ts`, `tests/stage01story.test.ts`, `tests/stage01save.test.ts`.
 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`

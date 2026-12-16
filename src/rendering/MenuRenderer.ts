@@ -43,7 +43,8 @@ export class MenuRenderer {
     g.fillStyle = '#000'; g.fillRect(0, 0, VIEW_W, VIEW_H);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     g.font = FONT_BOLD; g.fillStyle = '#f3e6cf';
-    g.fillText(stage === 'raid4' ? '네 번째 습격' : stage, VIEW_W / 2, 160);
+    // STAGE 02 is only a placeholder: no name, no organisation, no hint of what comes next
+    g.fillText(stage === 'raid4' ? '네 번째 습격' : stage === 'stage02' ? 'STAGE 02' : stage, VIEW_W / 2, 160);
     g.font = FONT; g.fillStyle = '#9a8eae';
     g.fillText('다음 스테이지는 아직 준비 중입니다.', VIEW_W / 2, 186);
     g.fillText('진행 상황은 저장되었습니다.', VIEW_W / 2, 204);

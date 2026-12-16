@@ -1,5 +1,6 @@
 import type { Solid } from '../physics/Collision';
 import type { EnemySpawn, Prop, StageData, StoryPoint, Zone } from './StageData';
+import { buildSeungsa, S1 } from './SeungsaStage';
 
 export const L_TILE = 16;
 /** Lower level floor (tile row): lab, corridors, the two broken bridges, the shaft. */
@@ -84,8 +85,7 @@ export function buildLabStage(): StageData {
   // ---- upper level
   for (const p of D.platforms) r(p.x, U - p.h, p.w, 1, { oneWay: true });
   r(D.rangedLedge.x, U - D.rangedLedge.h, D.rangedLedge.w, D.rangedLedge.h);
-  r(D.bulkhead, U - C.upper, W - D.bulkhead, C.upper); // sealed bulkhead: the facility continues later
-  r(W, 0, 2, BOTTOM);                         // right boundary
+  // the bulkhead at the end of the tutorial is a sensor door now (STAGE 01: the office lies behind it)
 
   const floorY = T(F), upY = T(U);
   const zones: Zone[] = [
@@ -171,7 +171,6 @@ export function buildLabStage(): StageData {
     { kind: 'labDesk', x: T(494), y: upY },
     { kind: 'emergencyLight', x: T(504), y: T(U - D.ceiling.upper + 3) },
     { kind: 'cabinet', x: T(520), y: upY },
-    { kind: 'blastDoor', x: T(D.bulkhead), y: upY },
   ];
 
   const points: StoryPoint[] = [
@@ -186,10 +185,14 @@ export function buildLabStage(): StageData {
     { id: 'bulkhead', x: T(D.bulkhead), y: upY },
   ];
 
+  // ---- STAGE 01: 승사전자 beyond the bulkhead (office → … → data room)
+  const s1 = buildSeungsa(id);
   return {
     id: 'lab',
-    width: T(W + 2), height: T(BOTTOM), killY: T(BOTTOM + 2), tile: L_TILE,
-    solids, zones, enemies, interactables: [], markers: [], props, points,
+    width: T(S1.width), height: T(S1.bottom), killY: T(S1.bottom + 2), tile: L_TILE,
+    solids: [...solids, ...s1.solids], zones: [...zones, ...s1.zones], enemies: [...enemies, ...s1.enemies],
+    interactables: [], markers: [], props: [...props, ...s1.props], points: [...points, ...s1.points],
+    gimmicks: s1.gimmicks,
     bossArena: { x0: -2, x1: -1, floorY },
   };
 }

@@ -17,11 +17,17 @@ import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
 import { allUnlocked, type AbilityUnlocks } from '../story/Abilities';
+import { GimmickSystem } from '../gimmicks/GimmickSystem';
 
 /** Things that happened during a tick (read by the story director / tutorial). */
 export type WorldEvent =
   | { type: 'hit'; attackId: string; weapon: string; kind: string; enemyId: number; enemyKind: string; damage: number }
-  | { type: 'safeReturn' };
+  | { type: 'safeReturn' }
+  | { type: 'checkpoint'; id: string; label: string; first: boolean }
+  | { type: 'pickup'; id: string }
+  | { type: 'zoneLock'; id: string; label: string }
+  | { type: 'zoneClear'; id: string }
+  | { type: 'bossPhase'; phase: number };
 
 /**
  * Story layer hook (opening / tutorial). DOM-free. It runs at the start of each
@@ -87,6 +93,10 @@ export class GameWorld {
   abilities: AbilityUnlocks = allUnlocked();
   /** Events of the last tick (cleared when the next tick starts). */
   events: WorldEvent[] = [];
+  /** Sound ids raised by world systems this tick (gimmicks); the app drains them into Sfx. */
+  sounds: string[] = [];
+  /** Environment gimmicks of the stage (conveyors, platforms, crushers, electricity, doors, ...). */
+  readonly gimmicks: GimmickSystem;
   /** Opening / tutorial director (null: plain sandbox). */
   director: WorldDirector | null = null;
   /** Camera look-at override for cutscenes (null: follow the player). */
@@ -115,6 +125,7 @@ export class GameWorld {
     this.combatSys = new CombatSystem(this);
     this.enemyMgr = new EnemyManager(this);
     this.skills = new ThreadSkills(this);
+    this.gimmicks = new GimmickSystem(this, this.stage.gimmicks);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.camera.setZoom(this.tuning.cameraZoom);
     this.camera.framingY = this.tuning.cameraFramingY;
@@ -135,6 +146,7 @@ export class GameWorld {
     this.combatSys?.clear();
     this.skills?.reset();
     this.hazards = [];
+    this.gimmicks?.onRespawn();
     this.fx.clear();
     this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
@@ -182,11 +194,13 @@ export class GameWorld {
     this.applyFlags();
     this.thread.preUpdate(input);
     updateHazards(this);
+    this.gimmicks.preUpdate();
     this.movement.update(input);
     this.combat.update(input);
     this.skills.update(input);
     this.enemyMgr.update(this.flags.aiStop);
     this.combatSys.updateProjectiles();
+    this.gimmicks.postUpdate();
     this.updatePlayerStatus();
     this.spawnAfterImages();
     this.updateZone();
@@ -307,7 +321,7 @@ export class GameWorld {
       if (p.cx >= z.x0 && p.cx < z.x1) {
         if (z !== this.zone) {
           this.zone = z;
-          this.checkpoint = { ...z.spawn };
+          if (!z.noCheckpoint) this.checkpoint = { ...z.spawn };
         }
         break;
       }

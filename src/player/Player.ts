@@ -113,6 +113,11 @@ export class Player {
   /** Ground speed multiplier imposed by the combat layer (ground attacks). */
   speedMul = 1;
   /**
+   * Cutscene walk (STAGE 01: the slow approach, walking out). Only the story director sets it, only
+   * while the player's own keys are blocked; 1 in play. Not a movement setting (Tuning is unchanged).
+   */
+  scriptSpeedMul = 1;
+  /**
    * Set by the combat layer while an attack has not reached its cancel frame:
    * jump / dash / wire inputs stay buffered until then.
    */
@@ -183,6 +188,7 @@ export class Player {
     this.deadFrames = 0;
     this.lockFrames = 0;
     this.speedMul = 1;
+    this.scriptSpeedMul = 1;
     this.actionLock = false;
   }
 

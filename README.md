@@ -21,11 +21,13 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
 - **새 게임**: 네 번째 조직의 연구 시설 습격으로 시작합니다.
   - 오프닝 컷신(장면 1~5)이 끝나면 타이틀이 나오고 조작이 시작됩니다.
   - 그 뒤 시설을 지나가며 상황형 튜토리얼 힌트(01~13)가 나오고, 14는 자유 전투입니다.
-  - 마지막은 봉인된 격벽에서 끝납니다. 격벽 뒤는 아직 없습니다.
+  - 튜토리얼 끝의 격벽이 열리면 STAGE 01 승사전자입니다: 사무 구역 → 생산 라인 → 부품 창고 → 전력 설비 → AT 연구 구역 → 격납고(보스 'AT 구동 방어 시스템') → 임원실 → 데이터 보관실 → STAGE CLEAR.
+  - 데이터 보관실 단말은 가까이에서 **Enter**로 조사합니다(임시 조사 키).
+  - 클리어 뒤 다음 스테이지는 안내 화면뿐입니다.
 - **이어하기**: 저장된 체크포인트부터 시작합니다(LocalStorage `wft.save.v2`). 이전 은신처 저장 `wft.save.v1`은 지우지 않습니다.
 - **개발용 진입**(주소 뒤에 붙임):
   - `?stage=test`: 기존 A~I 테스트 맵. 모든 능력이 해금되고, 저장하지 않습니다.
-  - `?stage=raid4[&from=<구역>]`: 연구 시설. 저장하지 않습니다.
+  - `?stage=raid4[&from=<구역>][&s1=...]`: 연구 시설·STAGE 01. 저장하지 않습니다. `s1`은 `beacon=<id>,bossDefeated,chiefDead,terminals=t1+t2,investigationDone`.
   - `?stage=hideout`: 이전 은신처 튜토리얼.
 
 대화는 Z 또는 Enter로 넘깁니다(타이핑 중이면 전체 표시). 대화 중에는 게임 조작이 멈춥니다.
@@ -36,7 +38,7 @@ npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 +
 - 적에게 닿기만 해도 피해를 입습니다.
 - 연구 시설의 두 틈은 한 번 건넌 뒤에 떨어지면 즉사합니다. 처음 건너기 전에는 가장자리로 돌아옵니다.
 
-진행 상황은 `docs/RAID4_OPENING_PROGRESS.md`에 있습니다. 이전 은신처 튜토리얼은 `docs/OPENING_TUTORIAL_PROGRESS.md`입니다.
+진행 상황은 `docs/RAID4_OPENING_PROGRESS.md`(오프닝·튜토리얼)와 `docs/STAGE01_SEUNGSA_PROGRESS.md`(STAGE 01)에 있습니다. 이전 은신처 튜토리얼은 `docs/OPENING_TUTORIAL_PROGRESS.md`입니다.
 
 ## 저장소 · 개발 지침
 

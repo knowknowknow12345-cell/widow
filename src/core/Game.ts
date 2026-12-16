@@ -19,6 +19,22 @@ import { Sfx } from '../audio/Sfx';
 export type GameMode = 'menu' | 'play' | 'transition';
 
 /**
+ * Dev entry only (`?stage=raid4&from=<zone>&s1=...`, never saved): STAGE 01 progress for screenshots and
+ * e2e. Comma list of `beacon=<id>`, `bossDefeated`, `chiefDead`, `terminals=t1+t2`, `investigationDone`.
+ */
+function devStage01(save: RaidSave, spec: string | null): RaidSave {
+  if (!spec) return save;
+  const s1 = { ...save.stage01 };
+  for (const part of spec.split(',')) {
+    const [k, v] = part.split('=');
+    if (k === 'beacon' && v) { s1.beacon = v; s1.beacons = [...s1.beacons, v]; }
+    else if (k === 'terminals' && v) s1.terminals = v.split('+');
+    else if (k === 'bossDefeated' || k === 'chiefDead' || k === 'investigationDone') s1[k] = true;
+  }
+  return { ...save, stage01: s1 };
+}
+
+/**
  * Browser shell: wires loop, input, screen, renderer and UI around GameWorld.
  *
  * Boot: the main menu (새 게임 / 이어하기 / 개발용 테스트 맵 / 개발용 은신처). Since the opening rework
@@ -65,7 +81,7 @@ export class Game {
     const stage = q.get('stage');
     if (stage === 'test') this.startTest();
     else if (stage === 'hideout') this.startHideout(newSave());
-    else if (stage === 'raid4') this.startRaid(newRaidSave(), false, q.get('from'));
+    else if (stage === 'raid4') this.startRaid(devStage01(newRaidSave(), q.get('s1')), false, q.get('from'));
   }
 
   get menuItems(): MenuItem[] {
@@ -73,7 +89,7 @@ export class Game {
     const legacy = !save && hasLegacySave(this.storage);
     return [
       { id: 'new', label: '새 게임', enabled: true },
-      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? `네 번째 습격 · ${this.zoneName(save.checkpoint)}` : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
+      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? (save.stage01.stageClear ? 'STAGE 01 승사전자 · 클리어' : `네 번째 습격 · ${this.zoneName(save.checkpoint)}`) : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
       { id: 'test', label: '개발용 테스트 맵', enabled: true, note: '모든 능력 해금 · 저장 안 함' },
       { id: 'hideout', label: '개발용 은신처', enabled: true, note: '이전 튜토리얼 · 저장 안 함' },
     ];
@@ -108,7 +124,10 @@ export class Game {
     loadTuning(tuning, this.storage);
     const world = new GameWorld(tuning, buildLabStage());
     if (from) save = { ...save, openingSeen: true, checkpoint: from };
-    this.raid = new RaidDirector(world, save, { save: (d) => { if (persist) writeRaidSave(this.storage, d); } });
+    this.raid = new RaidDirector(world, save, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      finish: (next) => this.goToStage(next), // STAGE 01 clear → next-stage placeholder
+    });
     this.createWorld(world);
   }
 
@@ -172,6 +191,8 @@ export class Game {
     w.update(input);
     if (this.story) while (this.story.sounds.length) this.sfx.play(this.story.sounds.shift()!);
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
+    for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
+    w.sounds.length = 0;
   }
 
   private menuTick(input: InputState): void {

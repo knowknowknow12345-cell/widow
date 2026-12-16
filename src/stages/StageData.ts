@@ -1,9 +1,13 @@
 import type { Solid } from '../physics/Collision';
+import type { GimmickSpec } from '../gimmicks/GimmickData';
+import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
   | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
   // 4th raid (lab facility): the doctor of the opening and the facility guards
-  | 'doctor' | 'guard' | 'guardRanged' | 'guardElite';
+  | 'doctor' | 'guard' | 'guardRanged' | 'guardElite'
+  // STAGE 01 (승사전자): fixed defence turret, the AT-powered defence system (boss), the executive (story)
+  | 'turret' | 'atBoss' | 'chief';
 
 export interface EnemySpawn {
   kind: EnemyKind;
@@ -12,6 +16,8 @@ export interface EnemySpawn {
   y: number;
   patrol?: [number, number];
   facing?: 1 | -1;
+  /** Combat-zone group (STAGE 01): waits out of the world until its zone locks. */
+  group?: string;
 }
 
 export interface Zone {
@@ -21,6 +27,8 @@ export interface Zone {
   x1: number;
   /** respawn point (feet) */
   spawn: { x: number; y: number };
+  /** Entering does not move the respawn point (STAGE 01: checkpoint beacons do). */
+  noCheckpoint?: boolean;
 }
 
 export interface Interactable {
@@ -37,7 +45,9 @@ export interface Prop {
   kind: 'bed' | 'sofa' | 'desk' | 'lamp' | 'board' | 'coatRack' | 'locker' | 'crates' | 'shelf' | 'door' | 'sign' | 'window' | 'pipe' | 'mat'
     // lab facility (LabRenderer)
     | 'labDesk' | 'monitors' | 'tank' | 'cabinet' | 'server' | 'alarm' | 'labLight' | 'console' | 'labDoor' | 'blastDoor'
-    | 'research' | 'cables' | 'vent' | 'debris' | 'warning' | 'equipment' | 'emergencyLight' | 'stairs';
+    | 'research' | 'cables' | 'vent' | 'debris' | 'warning' | 'equipment' | 'emergencyLight' | 'stairs'
+    // STAGE 01 (SeungsaRenderer)
+    | SeungsaPropKind;
   /** Optional width in px (stairs, debris). */
   w?: number;
   x: number;
@@ -64,4 +74,6 @@ export interface StageData {
   bossArena: { x0: number; x1: number; floorY: number };
   props?: Prop[];
   points?: StoryPoint[];
+  /** Environment gimmicks (GimmickSystem). */
+  gimmicks?: GimmickSpec[];
 }

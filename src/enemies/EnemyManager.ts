@@ -7,11 +7,59 @@ import { updateEnemyAI } from './EnemyAI';
 
 /** Owns enemy instances: physics, status timers, contact damage and AI dispatch. */
 export class EnemyManager {
+  /** Enemies taking part in the world (AI, hits, drawing). */
   readonly list: Enemy[];
+  /**
+   * Combat-zone enemies waiting for their zone (STAGE 01 명세 20), by group. They are out of `list`
+   * until the zone locks, so nothing else (targeting, hits, drawing) sees them.
+   */
+  private readonly reserve = new Map<string, Enemy[]>();
 
   constructor(private w: GameWorld) {
-    this.list = w.stage.enemies.map((s) => new Enemy(s));
+    this.list = [];
+    for (const s of w.stage.enemies) {
+      const e = new Enemy(s);
+      if (s.group) {
+        const g = this.reserve.get(s.group) ?? [];
+        g.push(e);
+        this.reserve.set(s.group, g);
+      } else this.list.push(e);
+    }
   }
+
+  /** Brings a combat-zone group into the fight (already aware of the player). */
+  activateGroup(group: string): Enemy[] {
+    const g = this.reserve.get(group) ?? [];
+    this.reserve.delete(group);
+    for (const e of g) {
+      e.reset(this.w.tuning.enemySizeScale);
+      e.alert = 'combat';
+      e.awareness = 1.5;
+      e.cooldown = 45;
+      this.list.push(e);
+    }
+    return g;
+  }
+
+  /** Active members of a group (empty while it waits). */
+  groupMembers(group: string): Enemy[] { return this.list.filter((e) => e.spawn.group === group); }
+
+  /** Sends a group back to waiting, fully reset (death inside a locked zone, 명세 21). */
+  deactivateGroup(group: string): void {
+    const back = this.groupMembers(group);
+    if (!back.length) return;
+    for (const e of back) { e.reset(this.w.tuning.enemySizeScale); this.list.splice(this.list.indexOf(e), 1); }
+    this.reserve.set(group, [...(this.reserve.get(group) ?? []), ...back]);
+  }
+
+  /** A zone cleared earlier (save): its enemies never come back. */
+  dropGroup(group: string): void {
+    this.reserve.delete(group);
+    for (const e of this.groupMembers(group)) this.list.splice(this.list.indexOf(e), 1);
+  }
+
+  /** Waiting group (tests). */
+  reserved(group: string): Enemy[] { return this.reserve.get(group) ?? []; }
 
   reset(onlyBoss = false): void {
     for (const e of this.list) if (!onlyBoss || e.def.boss) e.reset(this.w.tuning.enemySizeScale);
@@ -43,7 +91,7 @@ export class EnemyManager {
       }
       this.physics(e, true);
       // contact damage
-      if (e.def.contactDamage > 0 && e.canAct && !aiStop && overlaps(e.box, w.player.box)) {
+      if (e.def.contactDamage > 0 && e.canAct && !e.noContact && !aiStop && overlaps(e.box, w.player.box)) {
         w.combatSys.hurtPlayer(e.def.contactDamage, e.cx, { attacker: e });
       }
     }

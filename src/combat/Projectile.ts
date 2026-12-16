@@ -3,7 +3,7 @@ import type { Team } from './Hitbox';
 export interface Projectile {
   id: number;
   team: Team;
-  kind: 'needle' | 'bind' | 'bullet' | 'orb';
+  kind: 'needle' | 'bind' | 'bullet' | 'orb' | 'energy';
   x: number; y: number; vx: number; vy: number;
   radius: number;
   damage: number;

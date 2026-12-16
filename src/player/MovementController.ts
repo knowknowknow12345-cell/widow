@@ -291,7 +291,7 @@ export class MovementController {
       p.vel.x = p.forceVelX; // combat lunge owns the horizontal speed
     } else if (p.grounded) {
       // instant: full speed on press, zero on release, immediate reversal (no slide)
-      const max = (p.crouching ? t.crouchSpeed : p.sneaking ? t.sneakSpeed : t.runSpeed) * p.speedMul;
+      const max = (p.crouching ? t.crouchSpeed : p.sneaking ? t.sneakSpeed : t.runSpeed) * p.speedMul * p.scriptSpeedMul;
       this.faceInput(ax);
       p.vel.x = ax * max;
     } else {

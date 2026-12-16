@@ -2,6 +2,8 @@ import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
 import { PAL } from './Palette';
 import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
+import { AtBossRenderer } from './AtBossRenderer';
+import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 
 /** Placeholder pixel figures for enemies (code-drawn, replaceable by sprites). */
 export class EnemyRenderer {
@@ -13,18 +15,27 @@ export class EnemyRenderer {
   private ox = 0;
   private oy = 0;
 
-  constructor(private w: GameWorld) {}
+  readonly atR: AtBossRenderer;
+
+  constructor(private w: GameWorld) { this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
+    const now = performance.now() / 1000;
     for (const e of this.w.enemies) {
-      if (e.box.x > this.w.camera.x + this.w.camera.viewW + 60 || e.box.x + e.box.w < this.w.camera.x - 60) continue;
+      const margin = e.def.atBoss ? 260 : 60;
+      if (e.box.x > this.w.camera.x + this.w.camera.viewW + margin || e.box.x + e.box.w < this.w.camera.x - margin) continue;
+      if (e.def.atBoss) this.atR.drawTelegraphs(g, e, now);
+      if (e.def.turret) this.drawTurretAim(g, e, frame);
       g.save();
       this.ox = (e.prevX - e.box.x) * (1 - this.alpha);
       this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
       const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
       this.k = (e.def.boss ? BOSS_SCALE : ENEMY_SCALE) * e.sizeScale;
+      if (e.def.atBoss) { this.atR.draw(g, e, now); g.restore(); continue; }
+      if (e.def.kind === 'chief') { this.drawChief(g, e, frame); g.restore(); continue; }
       if (e.def.story) { this.drawDoctor(g, e, frame); g.restore(); continue; }
+      if (e.def.turret) { this.drawTurret(g, e, frame); g.restore(); if (!e.down) this.drawStatus(g, e, frame); continue; }
       if (e.down) {
         g.globalAlpha = Math.max(0.35, 1 - e.downTimer / 240);
         g.rotate(-Math.PI / 2 * e.facing * Math.min(1, e.downTimer / 12));
@@ -180,6 +191,100 @@ export class EnemyRenderer {
    * RaidDirector (`scriptPose`): phone / listen / laugh / startled / turn / down. No face details beyond
    * glasses; never fights.
    */
+  /**
+   * Fixed defence turret (STAGE 01): navy / white housing on a floor mount, a barrel that follows the
+   * aim. Destroyed: a smoking, dark shell (no collapse rotation).
+   */
+  private drawTurret(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const f = e.facing, B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, f > 0 ? x : -x - w, y, w, h);
+    const k = this.k;
+    B('#252b36', -9, -3, 18, 3);           // mount plate
+    B('#3a4250', -3, -7, 6, 4);            // post
+    if (e.down) {
+      B('#1c2027', -8, -12, 16, 6); B('#2a2f38', -2, -14, 10, 2);
+      if (frame % 20 < 10) { g.fillStyle = 'rgba(120,120,130,0.5)'; g.fillRect(Math.round(-2 * k), Math.round((-18 - (frame % 20) / 2) * k), 3, 3); }
+      return;
+    }
+    B('#1b2a4a', -8, -14, 16, 8); B('#dfe6ee', -8, -14, 16, 2); // housing
+    const a = e.attack;
+    const lamp = a ? (a.frame > TURRET.track ? (frame % 6 < 3 ? '#ffffff' : '#ff3a46') : '#ff3a46') : e.alert === 'combat' ? '#ffd060' : '#3ad070';
+    B(lamp, -6, -11, 3, 2);
+    // barrel: angle toward the aim point (locked after the tracking phase)
+    const m = turretMuzzle(e);
+    let ang = 0;
+    if (a && a.tx !== undefined && a.ty !== undefined) ang = Math.atan2(a.ty - m.y, Math.abs(a.tx - m.x));
+    g.save();
+    g.translate(Math.round(f * 2 * k), Math.round(-10 * k));
+    g.rotate(ang * f);
+    g.fillStyle = e.flash > 0 ? '#ffffff' : '#4a5668';
+    g.fillRect(f > 0 ? 0 : Math.round(-10 * k), Math.round(-1.5 * k), Math.round(10 * k), Math.max(2, Math.round(3 * k)));
+    g.restore();
+  }
+
+  /** Turret aim line in world space: dotted while tracking, solid blinking once locked (the shot follows it). */
+  private drawTurretAim(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const a = e.attack;
+    if (!a || e.down || a.frame >= a.windup || a.tx === undefined || a.ty === undefined) return;
+    const m = turretMuzzle(e);
+    const dx = a.tx - m.x, dy = a.ty - m.y, l = Math.hypot(dx, dy) || 1;
+    const locked = a.frame > TURRET.track;
+    g.strokeStyle = locked ? (frame % 6 < 3 ? 'rgba(255,255,255,0.9)' : 'rgba(255,58,70,0.9)') : 'rgba(255,58,70,0.45)';
+    g.lineWidth = 1;
+    g.setLineDash(locked ? [] : [4, 3]);
+    g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x + (dx / l) * TURRET.range * 1.3, m.y + (dy / l) * TURRET.range * 1.3); g.stroke();
+    g.setLineDash([]);
+  }
+
+  /**
+   * The executive (STAGE 01 명세 36): an adult man in a dark suit, white shirt, dark tie. Minimal figure
+   * (no name, age or title). Poses from the director: idle, backAway, cornered, grabbed, snap, limp,
+   * fall, dead (lying; no blood, no gore).
+   */
+  private drawChief(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
+    const pose = e.scriptPose ?? 'idle', t = e.scriptPoseTime;
+    const f = e.facing;
+    const B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, x * f + (f < 0 ? -w : 0), y, w, h);
+    const suit = '#2a2f3a', suitShade = '#1d212a', shirt = '#e6ecf2', tie = '#5a1e28', skin = '#dcbfa2', hair = '#2a2420', shoe = '#121418';
+    if (pose === 'dead') {
+      g.scale(-f, 1);
+      B(suit, -22, -5, 16, 4); B(shoe, -26, -5, 4, 4); B(suit, -8, -7, 18, 6); B(shirt, 4, -7, 3, 4); B(tie, 5, -6, 1, 3);
+      B(skin, 10, -6, 8, 6); B(hair, 14, -7, 4, 6); B(suit, -2, -1, 12, 1);
+      return;
+    }
+    if (pose === 'fall') {
+      const k = Math.min(1, t / 16);
+      g.rotate(f * (Math.PI / 2) * k * k * 0.95);
+    }
+    const tremble = pose === 'backAway' || pose === 'cornered' || pose === 'grabbed' ? (Math.floor(frame / 3) % 2) * 0.5 : 0;
+    const lean = pose === 'cornered' ? -1.5 : pose === 'grabbed' ? 1.5 : 0;
+    const lift = pose === 'grabbed' || pose === 'snap' ? -2 : 0;
+    const limp = pose === 'limp' || pose === 'fall';
+    // legs
+    B(suitShade, -4, -14 + lift, 3, 14 - (lift ? 0 : 0)); B(suitShade, 1, -14 + lift, 3, 14);
+    B(shoe, -5, -2 + lift, 4, 2); B(shoe, 1, -2 + lift, 4, 2);
+    // jacket, shirt, tie
+    const bx = tremble + lean;
+    B(suit, -6 + bx, -36 + lift, 12, 23); B(suitShade, -6 + bx, -15 + lift, 12, 2);
+    B(shirt, -2 + bx, -36 + lift, 4, 7); B(tie, -1 + bx, -35 + lift, 2, 8);
+    // head: drops sideways after the snap (no gore), hangs when limp
+    const snapped = pose === 'snap' || limp;
+    const hx = bx + (snapped ? 3 : lean * 0.5), hy = -48 + lift + (snapped ? 3 : 0);
+    B(skin, -5 + hx, hy, 10, 11); B(hair, -5 + hx, hy - 1, 10, 3); B(hair, -6 + hx, hy, 2, 5);
+    if (!snapped) {
+      B('#1a1d24', 1 + hx, hy + 4, 2, 1); B('#1a1d24', 4 + hx, hy + 4, 1, 1);
+      if (pose === 'backAway' || pose === 'cornered' || pose === 'grabbed') B('#3a1e1e', 2 + hx, hy + 8, 2, 2); // mouth open (fear)
+    } else B('#1a1d24', 1 + hx, hy + 5, 3, 1); // eyes shut
+    // arms: raised in front (fear) while backing away / cornered, slack when limp
+    if (pose === 'backAway' || pose === 'cornered') { B(suit, 4 + bx, -36 + lift, 3, 6); B(suit, 6 + bx, -40 + lift, 3, 5); B(skin, 7 + bx, -43 + lift, 3, 3); B(suitShade, -7 + bx, -34 + lift, 3, 6); B(skin, -6 + bx, -38 + lift, 3, 3); }
+    else if (pose === 'grabbed') { B(suit, 4 + bx, -34 + lift, 3, 8); B(skin, 5 + bx, -27 + lift, 3, 2); B(suitShade, -7 + bx, -34 + lift, 3, 12); }
+    else { B(suit, 4 + bx, -36 + lift, 3, 14); B(skin, 4 + bx, -22 + lift, 3, 3); B(suitShade, -7 + bx, -36 + lift, 3, 14); }
+    // Widow's hand on his collar (grab → snap): her red sleeve reaching in from the front side
+    if (pose === 'grabbed' || pose === 'snap') {
+      B('#8e1c3a', 7 + bx, -37 + lift, 9, 3); B('#c8325a', 7 + bx, -37 + lift, 9, 1);
+      B('#f1d9cf', 2 + bx, -38 + lift, 5, 4); B('#d8bfb4', 2 + bx, -35 + lift, 5, 1);
+    }
+  }
+
   private drawDoctor(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
     const pose = e.scriptPose ?? 'idle';
     const t = e.scriptPoseTime;

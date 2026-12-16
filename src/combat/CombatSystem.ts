@@ -90,7 +90,7 @@ export class CombatSystem {
   defeat(e: Enemy): void {
     e.hp = 0;
     e.incapacitate();
-    e.vel.y = -160;
+    if (!e.def.atBoss) e.vel.y = -160; // the hangar robot does not hop: the director plays its destruction
     this.w.fx.burst(e.cx, e.cy, 26, '#ff4fa8', 260, 0.6, 300, 2);
     this.w.camera.shake(3 * this.w.tuning.shakeScale, 12);
   }

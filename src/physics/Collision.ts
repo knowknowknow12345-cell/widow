@@ -7,6 +7,12 @@ export interface Solid extends AABB {
   oneWay?: boolean;
   /** Threads cannot attach to this surface. */
   noThread?: boolean;
+  /** Dynamic solid switched off (an open automatic door): ignored by every query. */
+  disabled?: boolean;
+  /** Dynamic solid (moving platform / door): not in the static grid, may move or switch off. */
+  dynamic?: boolean;
+  /** Renderer look (STAGE 01 themes); no effect on collision. */
+  skin?: string;
 }
 
 export const EPS = 1e-4;
@@ -32,6 +38,15 @@ export interface MoveResult {
 export class CollisionWorld {
   private grid = new Map<number, Solid[]>();
   private static readonly CELL = 128;
+  /**
+   * Dynamic solids (moving platforms, automatic doors, STAGE 01 gimmicks). Kept out of the grid: they
+   * may move or switch off (`disabled`) any tick. Only the gimmick system changes them, before the
+   * player and enemies move.
+   */
+  readonly dynamic: Solid[] = [];
+
+  /** Registers a dynamic solid (gimmick system). */
+  addDynamic(s: Solid): void { s.dynamic = true; this.dynamic.push(s); }
 
   constructor(public readonly solids: Solid[]) {
     for (const s of solids) {
@@ -66,6 +81,10 @@ export class CollisionWorld {
           if (r.x <= s.x + s.w && r.x + r.w >= s.x && r.y <= s.y + s.h && r.y + r.h >= s.y) out.push(s);
         }
       }
+    }
+    for (const s of this.dynamic) {
+      if (s.disabled) continue;
+      if (r.x <= s.x + s.w && r.x + r.w >= s.x && r.y <= s.y + s.h && r.y + r.h >= s.y) out.push(s);
     }
     return out;
   }
