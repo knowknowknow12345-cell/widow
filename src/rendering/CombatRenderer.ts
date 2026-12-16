@@ -57,7 +57,7 @@ const SHEET_META = (SLASH_META as { sheets: Record<string, { w: number; h: numbe
 export class CombatRenderer {
   constructor(private w: GameWorld) {}
 
-  private handWorld(anim: AnimationController, feetX: number, feetY: number, facing: number, left = false) {
+  handWorld(anim: AnimationController, feetX: number, feetY: number, facing: number, left = false) {
     const hand = anim.socketWorld(left ? 'handL' : 'handR', feetX, feetY, facing);
     // the sword keeps its keyed direction when the two-hand grip IK bends the front arm
     const rot = (!left && anim.weaponRot !== null) ? anim.weaponRot : anim.rig.bone(left ? 'ForearmNear' : 'ForearmFar').worldRotation;
@@ -68,24 +68,10 @@ export class CombatRenderer {
   drawWeapon(g: CanvasRenderingContext2D, anim: AnimationController, feetX: number, feetY: number, frame: number): void {
     const w = this.w, c = w.combat, p = w.player;
     const h = this.handWorld(anim, feetX, feetY, anim.facing);
-    const line = (len: number, width: number, color: string, ang = h.ang) => {
-      g.strokeStyle = color; g.lineWidth = width;
-      g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(h.x + Math.cos(ang) * len, h.y + Math.sin(ang) * len); g.stroke();
-    };
     if (c.state === 'attack' && c.attack) {
       const a = c.attack;
-      // per-key weapon grip from the clip (KeyExtras.weapon): angle relative to the forearm, length scale
-      const wp = anim.weapon;
-      const ang = h.ang + ((wp?.angle ?? 0) * Math.PI / 180) * (anim.facing > 0 ? 1 : -1);
-      const lenK = wp?.len ?? 1;
-      if (a.weapon === 'sword') {
-        // thread saber: glowing pink blade, white-hot core (not a metal sword)
-        const len = (a.kind === 'charge' ? 40 : a.kind === 'dash' ? 34 : 30) * lenK;
-        g.globalAlpha = 0.45; line(len + 1, 5, PAL.thread, ang); g.globalAlpha = 1;
-        line(len, 3, PAL.threadBright, ang);
-        line(len - 3, 1, '#ffffff', ang);
-        g.fillStyle = PAL.threadDark; g.fillRect(Math.round(h.x) - 1, Math.round(h.y) - 1, 3, 3); // grip knot
-      } else if (a.weapon === 'needle' && c.frame < a.startup) {
+      // the sword is the ThreadSwordRenderer sprite (formed / unravelled, front / back layer)
+      if (a.weapon === 'needle' && c.frame < a.startup) {
         // the needle forms at the LEFT hand's fingertips (no gun): a short bright sliver along the arm
         const l = this.handWorld(anim, feetX, feetY, anim.facing, true);
         g.strokeStyle = PAL.threadBright; g.lineWidth = 1;
@@ -96,8 +82,8 @@ export class CombatRenderer {
       }
     }
     if (c.charging && c.chargeFrames > 4) {
+      // no sword while the charge is held (it forms on release): thread gathers at the hand only
       const k = c.chargeRatio;
-      line(10 + 10 * k, 1, k >= 1 ? (frame % 6 < 3 ? '#ffffff' : PAL.thread) : PAL.threadDark);
       if (frame % 3 === 0) w.fx.particles.push({ x: h.x + (Math.random() - 0.5) * 20, y: h.y + (Math.random() - 0.5) * 20, vx: 0, vy: 0, life: 0.15, maxLife: 0.15, color: k >= 1 ? '#ffffff' : PAL.thread, size: 1, gravity: 0 });
       if (k >= 1) { g.strokeStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(p.cx, p.cy - 4, 18 + (frame % 10), 0, Math.PI * 2); g.stroke(); }
     }

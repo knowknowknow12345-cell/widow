@@ -18,14 +18,16 @@ export type Pose = Partial<Record<BoneName, number>> & { rootX?: number; rootY?:
  * - hide: parts hidden from this key on (e.g. the hands slid into the trouser pockets in a dash)
  * - face: expression from this key on
  * - free: limbs the wall / ceiling IK leaves alone (one hand holds the surface, the other is free)
- * - weapon: weapon held in the far hand — angle (deg, relative to the forearm; 0 = along it),
- *   dx/dy offset (px, along / across the forearm) and length scale
+ * - weapon: weapon held in the far hand (the thread sword sprite's per-key data):
+ *   angle (swordAngle: deg, relative to the forearm; 0 = along it), dx/dy (handX/handY: px offset of
+ *   the grip from the hand socket, along / across the forearm), len (swordScale), hide (swordVisible
+ *   false) and layer (swordRenderLayer: 'front' over the body, the default, or 'back' under it)
  */
 export interface KeyExtras {
   order?: Record<string, number>;
   hide?: string[];
   face?: string;
-  weapon?: { angle?: number; dx?: number; dy?: number; len?: number };
+  weapon?: { angle?: number; dx?: number; dy?: number; len?: number; hide?: boolean; layer?: 'front' | 'back' };
   /** limbs NOT planted on the wall / ceiling by the surface IK at this key (e.g. the free hand) */
   free?: ('armNear' | 'armFar' | 'legNear' | 'legFar')[];
 }

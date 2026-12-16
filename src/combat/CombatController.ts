@@ -280,6 +280,12 @@ export class CombatController {
     return this.state === 'attack' && this.attack?.spin && this.frame < this.spinVisualFrames ? this.frame : null;
   }
 
+  /** A sword combo hit is reserved for the end of this attack (the sword sprite stays formed into it; visual only). */
+  get swordComboQueued(): boolean {
+    const a = this.attack;
+    return this.state === 'attack' && !!a && a.weapon === 'sword' && !!a.next && this.attackBuffer > 0;
+  }
+
   /** In a sword attack's recovery or its lockout: new attacks wait, presses stay reserved. */
   get recovering(): boolean {
     return this.lockout > 0 || (this.state === 'attack' && this.attack?.stiff !== undefined);

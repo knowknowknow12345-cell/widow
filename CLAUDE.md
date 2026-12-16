@@ -6,7 +6,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을 쓴다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -57,6 +57,14 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 실 바늘은 모든 공격(기본·공중·차지·대시)을 왼손(가까운 팔, 소켓 `handL`)으로 쏜다: 투사체 생성(`handAtHit`), 조준 IK(`upper.ikArm: 'near'`), 손끝 바늘 그림이 모두 왼손. 바늘 클립에는 오른팔(먼 팔) 채널이 없어 오른팔은 이동 자세 그대로다. 기본·공중은 왼팔만 움직이고, 차지 바늘만 상체가 움직인다.
 - 검 3연격(`slash1` 가로베기 → `slash2` 올려베기 → `slash3` 위에서 크게 내려베기)은 제자리에서만 나온다. 세 동작 모두 앞다리(먼 쪽, Far)가 앞으로 나간 자세다(`author_anim_v6.py`의 "sword combo v7"). ←/→를 누른 채 X는 `swordWalk`(클립 `slashWalk`, 상체 전용, `full` 없음): 하체는 달리기 클립 그대로 걷고 속도는 그대로(`speedMul` 1), 1타만 있고 콤보로 이어지지 않는다(`WEAPON_MOVES.sword.walk`, `CombatController.choose`). 피해·프레임은 sword1과 같다.
 - 검 그림의 방향은 키의 앞팔 방향 + `weapon.angle`이다. 양손 잡기 IK가 앞팔을 굽혀도 칼날 방향은 키 값을 유지한다(`AnimationController.weaponRot`, `CombatRenderer.handWorld`).
+
+## 실 검 스프라이트 (실 검 스프라이트 적용)
+- 원본: `assets/weapons/thread_sword/source/thread_sword_source.png`(사용자 이미지, 덮어쓰지 않는다). `python3 scripts/build_thread_sword.py`가 여백을 자르고 비율을 유지한 채 게임 길이(기본 0.8 × 96 = 77px, 1 스프라이트 px = 1 게임 px)로 한 번 줄여서 `assets/weapons/thread_sword.png`(투명 PNG, 손잡이 왼쪽·검끝 오른쪽, 원본 색 7개로 스냅)와 `thread_sword.json`(크기, 손잡이 피벗, 검끝)을 만든다. 검수 시트는 `screenshots/thread-sword-sheet.png`. 캐릭터 파츠에는 검이 없어서 중복 표시가 없다.
+- 그림 전용이다. 히트박스·피해·프레임·경직·후딜레이는 `AttackData`/`CombatBalance` 그대로다.
+- 렌더: `ThreadSwordRenderer`. 회전축은 이미지 중앙이 아니라 손잡이 가운데(`pivot`)이고 먼 손 소켓(`handR`)에 붙는다. 방향은 위 규칙(앞팔 + `weapon.angle`), 왼쪽을 보면 칼날 축 기준으로 뒤집는다(가드 모양이 회전이 아니라 반전). nearest. 크기는 Tuning `swordLengthRatio`(SWORD_LENGTH_RATIO, 0.8) × 96 × 키의 `len`.
+- 키 데이터(`KeyExtras.weapon`): `angle`(swordAngle), `dx`/`dy`(handX/handY, 손 소켓에서 앞팔 방향/수직 px), `len`(swordScale), `hide`(swordVisible false), `layer`('front' 기본 = 몸 위, 'back' = 몸 아래, swordRenderLayer). 단계값(다음 키까지 유지)이다. 이번에 바꾼 키: `slash2` 시작 각도 40 → 100(바닥을 뚫지 않게 아래 뒤쪽), `chargeSlash`/`chargeSlashAir` 타격 24 → -30(검끝이 검격 아래 끝·바닥 쪽), `wallSlash` 전 키 -40(JSON 직접 수정, 저작 스크립트 없음). `author_anim_v6.py`도 같은 값으로 맞췄다.
+- 표시 규칙은 `src/rendering/SwordVisual.ts`(순수 함수, `tests/threadsword.test.ts`): 검 공격 중에만 보인다(공중 회전 `spin` 제외, 차지 모으는 중·바늘·폭탄·이동·벽·와이어 중에는 없음). 시작 프레임부터 손잡이 → 검끝으로 `swordFormMs`(40ms) 동안 생기고(공격은 늦어지지 않음), 후딜레이의 마지막 `swordDissolveMs`(65ms) 동안 검끝 → 손잡이로 풀린다(판정 프레임 중에는 풀리지 않음). 콤보 다음 타가 예약되면(`CombatController.swordComboQueued`) 풀리지 않고, 다음 타는 이미 완성된 검으로 시작한다(`carried`). 피격·취소로 공격이 끊기면 그 틱에 사라지고 남은 검이 점(모트)으로 흩어진다. 생성·소멸 경계의 실 솔기와 분홍 점은 렌더러 전용 목록이다(`fx.particles`를 쓰지 않음).
+- 화면 확인: `npm run build && node scripts/sword-shots.mjs [outDir] [debug]`(공격마다 생성·타격·마지막 판정·소멸 프레임, 왼쪽 보기, 벽·천장 베기).
 - 지상 공격(전신 오버레이 + 접지)은 `plantFeetOnFloor`로 두 발을 바닥에 붙인다(그림을 내려 뜨지 않게 하고, 다리 IK로 발목을 바닥 높이에, 발바닥 수평). 검 공격은 전부 양손(`upper.twoHand` → `gripWithBothHands`: 가까운 손이 앞손 바로 아래를 잡고, 앞팔이 너무 뻗어 닿지 않으면 손잡이를 당겨 온다).
 - 디버그 패널 "모션 검수": 파츠 경계·소켓·판정 미리보기·레퍼런스 비교·관절 편집·포즈 JSON(`PoseEditor`, LocalStorage `wft.poseEdits.v1`).
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.

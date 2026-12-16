@@ -118,6 +118,11 @@ export const DEFAULT_TUNING = {
   slashFxOffsetY: 0,
   /** Charged sword slash = slash_03 x this (its lower end sits on the shockwave point). */
   chargeSlashFxScale: 0.85,
+  /** Thread sword sprite ("실 검 스프라이트 적용"): pommel-to-point length as a share of the 96 px standing height (SWORD_LENGTH_RATIO). Visual only. */
+  swordLengthRatio: 0.8,
+  /** Sword forming (hilt -> point) at an attack's start and unravelling (point -> hilt) at the end of its recovery, ms. Visual only: frames and recovery do not change. */
+  swordFormMs: 40,
+  swordDissolveMs: 65,
   /** Pink mark left on the floor by the charged sword (s). */
   groundMarkLife: 0.5,
   // --- Camera ---
@@ -227,6 +232,9 @@ export const TUNING_META: TuningMeta[] = [
   m('slashFxOffsetX', '검격 X 오프셋', 'Effects', -60, 60, 1),
   m('slashFxOffsetY', '검격 Y 오프셋', 'Effects', -60, 60, 1),
   m('chargeSlashFxScale', '차지 검격 크기(3타 대비)', 'Effects', 0.5, 1.6, 0.05),
+  m('swordLengthRatio', '실 검 길이(캐릭터 키 배수)', 'Effects', 0.4, 1.2, 0.05),
+  m('swordFormMs', '실 검 생성 시간(ms)', 'Effects', 0, 120, 5),
+  m('swordDissolveMs', '실 검 소멸 시간(ms)', 'Effects', 0, 160, 5),
   m('groundMarkLife', '지면 검격 자국 지속(s)', 'Effects', 0.2, 1.5, 0.05),
   m('cameraLookAhead', 'Look Ahead', 'Camera', 0, 200, 2),
   m('cameraSmoothing', '카메라 추적 속도', 'Camera', 1, 30, 0.5),

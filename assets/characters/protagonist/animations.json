@@ -167,7 +167,7 @@
    [1, {"Spine": 14, "Head": -8, "UpperArmFar": -96, "ForearmFar": -10, "UpperArmNear": -50, "ForearmNear": -40, "Pelvis": 0, "ThighFar": -58, "ShinFar": 62, "FootFar": -6, "ThighNear": 38, "ShinNear": 18, "FootNear": 22, "rootY": 9}, {"weapon": {"angle": 0}}]
   ]},
   "slash2": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "face": "effort", "events": [{"t": 0.35, "type": "hit"}, {"t": 0.35, "type": "effect"}], "keys": [
-   [0, {"Spine": 20, "Head": -10, "UpperArmFar": 24, "ForearmFar": -14, "UpperArmNear": 10, "ForearmNear": -30, "Pelvis": 0, "ThighFar": -44, "ShinFar": 40, "FootFar": -4, "ThighNear": 40, "ShinNear": 24, "FootNear": 16, "rootY": 13, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketFar": 0, "JacketTailFar": 0}, {"weapon": {"angle": 40}}],
+   [0, {"Spine": 20, "Head": -10, "UpperArmFar": 24, "ForearmFar": -14, "UpperArmNear": 10, "ForearmNear": -30, "Pelvis": 0, "ThighFar": -44, "ShinFar": 40, "FootFar": -4, "ThighNear": 40, "ShinNear": 24, "FootNear": 16, "rootY": 13, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketFar": 0, "JacketTailFar": 0}, {"weapon": {"angle": 100}}],
    [0.35, {"Spine": -4, "Head": -6, "UpperArmFar": -146, "ForearmFar": -8, "UpperArmNear": -120, "ForearmNear": -20, "Pelvis": 0, "ThighFar": -58, "ShinFar": 62, "FootFar": -6, "ThighNear": 38, "ShinNear": 18, "FootNear": 22, "rootY": 4, "PonytailRoot": 74, "PonytailMiddle": 32, "PonytailTip": 22, "JacketTailNear": 30, "JacketTailFar": 26}, {"order": {"upper_arm_far": 112, "forearm_far": 113, "hand_far": 114}, "weapon": {"angle": 0}}],
    [1, {"Spine": -10, "Head": -8, "UpperArmFar": -168, "ForearmFar": -10, "UpperArmNear": -150, "ForearmNear": -20, "Pelvis": 0, "ThighFar": -58, "ShinFar": 62, "FootFar": -6, "ThighNear": 38, "ShinNear": 18, "FootNear": 22, "rootY": 3}, {"order": {"upper_arm_far": 112, "forearm_far": 113, "hand_far": 114}, "weapon": {"angle": 0}}]
   ]},
@@ -177,9 +177,9 @@
    [1, {"Spine": 32, "Head": -14, "UpperArmFar": -34, "ForearmFar": -10, "UpperArmNear": 0, "ForearmNear": -40, "Pelvis": 0, "ThighFar": -80, "ShinFar": 92, "FootFar": -10, "ThighNear": 56, "ShinNear": 14, "FootNear": 30, "rootY": 17}, {"weapon": {"angle": -20}}]
   ]},
   "wallSlash": {"duration": 1, "loop": false, "face": "effort", "keys": [
-   [0, {"Spine": -14, "Head": 4, "UpperArmFar": 136, "ForearmFar": -35}],
-   [0.3, {"Spine": 14, "Head": -6, "UpperArmFar": -94, "ForearmFar": -10}],
-   [1, {"Spine": 10, "Head": -4, "UpperArmFar": -44, "ForearmFar": -25}]
+   [0, {"Spine": -14, "Head": 4, "UpperArmFar": 136, "ForearmFar": -35}, {"weapon": {"angle": -40}}],
+   [0.3, {"Spine": 14, "Head": -6, "UpperArmFar": -94, "ForearmFar": -10}, {"weapon": {"angle": -40}}],
+   [1, {"Spine": 10, "Head": -4, "UpperArmFar": -44, "ForearmFar": -25}, {"weapon": {"angle": -40}}]
   ]},
   "ceilingSlash": {"duration": 1, "loop": false, "face": "effort", "keys": [
    [0, {"Spine": 10, "UpperArmFar": -169, "ForearmFar": -25}],
@@ -195,7 +195,7 @@
   "chargeSlash": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "order": {"upper_arm_near": 135, "forearm_near": 136, "hand_near": 137}, "face": "effort", "events": [{"t": 0.35, "type": "hit"}, {"t": 0.35, "type": "effect"}, {"t": 0.35, "type": "groundImpact"}], "keys": [
    [0, {"Spine": -16, "Head": 6, "UpperArmFar": -170, "ForearmFar": -14, "UpperArmNear": -150, "ForearmNear": -40, "body": -6, "ThighFar": -40, "ShinFar": 30, "ThighNear": 40, "ShinNear": 24, "rootY": 4, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketFar": 0, "JacketTailFar": 0}, {"order": {"upper_arm_far": 112, "forearm_far": 113, "hand_far": 114}, "weapon": {"angle": 0, "len": 1.1}}],
    [0.22, {"Spine": -20, "Head": 6, "UpperArmFar": -176, "ForearmFar": -14, "UpperArmNear": -150, "ForearmNear": -40, "body": -6, "ThighFar": -40, "ShinFar": 30, "ThighNear": 40, "ShinNear": 24, "rootY": 2, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketFar": 0, "JacketTailFar": 0}, {"order": {"upper_arm_far": 112, "forearm_far": 113, "hand_far": 114}, "weapon": {"len": 1.1}}],
-   [0.35, {"Spine": 30, "Head": -16, "UpperArmFar": -64, "ForearmFar": -6, "UpperArmNear": -10, "ForearmNear": -20, "body": 10, "Pelvis": 0, "ThighFar": -80, "ShinFar": 92, "FootFar": -10, "ThighNear": 56, "ShinNear": 14, "FootNear": 30, "rootY": 21, "PonytailRoot": 26, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 20, "JacketTailFar": 18}, {"weapon": {"angle": 24, "len": 1.1}}],
+   [0.35, {"Spine": 30, "Head": -16, "UpperArmFar": -64, "ForearmFar": -6, "UpperArmNear": -10, "ForearmNear": -20, "body": 10, "Pelvis": 0, "ThighFar": -80, "ShinFar": 92, "FootFar": -10, "ThighNear": 56, "ShinNear": 14, "FootNear": 30, "rootY": 21, "PonytailRoot": 26, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 20, "JacketTailFar": 18}, {"weapon": {"angle": -30, "len": 1.1}}],
    [1, {"Spine": 26, "Head": -14, "UpperArmFar": -58, "ForearmFar": -10, "UpperArmNear": -4, "ForearmNear": -30, "body": 6, "Pelvis": 0, "ThighFar": -80, "ShinFar": 92, "FootFar": -10, "ThighNear": 56, "ShinNear": 14, "FootNear": 30, "rootY": 19}]
   ]},
   "needle": {"duration": 1, "loop": false, "impact": 0.3, "face": "focus", "keys": [
@@ -272,7 +272,7 @@
   "chargeSlashAir": {"duration": 1, "loop": false, "full": true, "impact": 0.35, "face": "effort", "events": [{"t": 0.35, "type": "hit"}, {"t": 0.35, "type": "effect"}], "keys": [
    [0, {"Spine": -16, "Head": 6, "UpperArmFar": -170, "ForearmFar": -14, "UpperArmNear": -150, "ForearmNear": -40, "body": -6, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketFar": 0, "JacketTailFar": 0, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}, {"order": {"upper_arm_far": 112, "forearm_far": 113, "hand_far": 114}, "weapon": {"angle": 0, "len": 1.1}}],
    [0.22, {"Spine": -20, "Head": 6, "UpperArmFar": -176, "ForearmFar": -14, "UpperArmNear": -150, "ForearmNear": -40, "body": -6, "PonytailRoot": 0, "PonytailMiddle": 0, "PonytailTip": 0, "JacketNear": 0, "JacketTailNear": 0, "JacketFar": 0, "JacketTailFar": 0, "ThighNear": -92, "ShinNear": 104, "FootNear": 24, "ThighFar": -34, "ShinFar": 102, "FootFar": 20}, {"order": {"upper_arm_far": 112, "forearm_far": 113, "hand_far": 114}, "weapon": {"len": 1.1}}],
-   [0.35, {"Spine": 30, "Head": -16, "UpperArmFar": -64, "ForearmFar": -6, "UpperArmNear": -10, "ForearmNear": -20, "body": 10, "PonytailRoot": 26, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 20, "JacketTailFar": 18, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}, {"weapon": {"angle": 24, "len": 1.1}}],
+   [0.35, {"Spine": 30, "Head": -16, "UpperArmFar": -64, "ForearmFar": -6, "UpperArmNear": -10, "ForearmNear": -20, "body": 10, "PonytailRoot": 26, "PonytailMiddle": 10, "PonytailTip": 6, "JacketTailNear": 20, "JacketTailFar": 18, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}, {"weapon": {"angle": -30, "len": 1.1}}],
    [1, {"Spine": 26, "Head": -14, "UpperArmFar": -58, "ForearmFar": -10, "UpperArmNear": -4, "ForearmNear": -30, "body": 6, "ThighNear": -62, "ShinNear": 50, "FootNear": 20, "ThighFar": 30, "ShinFar": 62, "FootFar": 22}]
   ]},
   "slashWalk": {"duration": 1, "loop": false, "impact": 0.3, "face": "effort", "events": [{"t": 0.3, "type": "hit"}, {"t": 0.3, "type": "effect"}], "keys": [

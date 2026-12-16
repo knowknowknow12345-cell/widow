@@ -1,0 +1,26 @@
+{
+  "source": "assets/weapons/thread_sword/source/thread_sword_source.png",
+  "sourceCrop": [
+    483,
+    206,
+    1017,
+    344
+  ],
+  "w": 77,
+  "h": 26,
+  "length": 77,
+  "builtLengthRatio": 0.8,
+  "standHeight": 96,
+  "pivot": [
+    10.56,
+    13.1
+  ],
+  "tip": [
+    77,
+    13.1
+  ],
+  "pommel": [
+    0,
+    13.1
+  ]
+}

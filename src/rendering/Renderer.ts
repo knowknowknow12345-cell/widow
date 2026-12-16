@@ -13,6 +13,7 @@ import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState
 import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
 import { CombatRenderer, preloadSlashFx } from './CombatRenderer';
+import { ThreadSwordRenderer, preloadThreadSword } from './ThreadSwordRenderer';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
 
@@ -30,6 +31,7 @@ export class Renderer {
   private lastTime = 0;
   private enemyR: EnemyRenderer;
   private combatR: CombatRenderer;
+  private swordR: ThreadSwordRenderer;
   private debugR: DebugRenderer;
   /** 모션 검수 overlays (debug panel: 캐릭터 애니메이션 · 모션 검수) */
   readonly inspector: MotionInspector;
@@ -47,6 +49,8 @@ export class Renderer {
     this.enemyR = new EnemyRenderer(world);
     this.combatR = new CombatRenderer(world);
     preloadSlashFx();
+    this.swordR = new ThreadSwordRenderer(world);
+    preloadThreadSword();
     this.debugR = new DebugRenderer(world);
     this.inspector = new MotionInspector(world);
     this.stealthR = new StealthRenderer(world);
@@ -78,16 +82,23 @@ export class Renderer {
       const t = (spinTicks + (w.time.hitstopFrames > 0 ? 0 : alpha)) / 60;
       this.combatR.drawSpinBody(g, pos.x, pos.y, p.facing, t);
     } else {
+      // thread sword: its own sprite on the far hand, under or over the body per key (swordRenderLayer)
+      this.swordR.update(this.anim, alpha);
+      const hand = this.combatR.handWorld(this.anim, pos.x, feetY, this.anim.facing);
+      this.swordR.draw(g, this.anim, hand, 'back', this.frame);
       this.drawPlayer(pos);
       this.drawSurfaceThreads(pos);
+      this.swordR.draw(g, this.anim, hand, 'front', this.frame);
       this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
     }
+    if (spinTicks !== null) this.swordR.update(this.anim, alpha); // hidden in the spin (no sword drawn)
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawBlasts(g);
     this.combatR.drawSlashes(g);
     this.combatR.drawSpriteFx(g, pos.x, feetY);
+    this.swordR.drawMotes(g);
     this.drawParticles();
     this.combatR.drawTexts(g);
     this.debugR.draw(g);

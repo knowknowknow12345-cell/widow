@@ -74,7 +74,7 @@ attack('chargeSlash', [
     key(0, SW_PREP, order=FAR_FRONT, weapon={'angle': 0, 'len': 1.1}),
     key(0.22, M(SW_PREP, {'Spine': -20, 'UpperArmFar': -176, 'rootY': 2}), order=FAR_FRONT, weapon={'len': 1.1}),
     key(0.35, M({'Spine': 30, 'Head': -16, 'UpperArmFar': -64, 'ForearmFar': -6, 'UpperArmNear': -10, 'ForearmNear': -20, 'body': 10}, DEEP, {'rootY': 21}, HAIR_BACK_S),
-        weapon={'angle': 24, 'len': 1.1}),
+        weapon={'angle': -30, 'len': 1.1}),
     key(1, M({'Spine': 26, 'Head': -14, 'UpperArmFar': -58, 'ForearmFar': -10, 'UpperArmNear': -4, 'ForearmNear': -30, 'body': 6}, DEEP, {'rootY': 19})),
 ], 0.35, ['hit', 'effect', 'groundImpact'], face='effort')
 
@@ -162,7 +162,7 @@ V2_WIND = {'Spine': 20, 'Head': -10, 'UpperArmFar': 24, 'ForearmFar': -14, 'Uppe
 V2_HIT = {'Spine': -4, 'Head': -6, 'UpperArmFar': -146, 'ForearmFar': -8, 'UpperArmNear': -120, 'ForearmNear': -20}
 V2_END = {'Spine': -10, 'Head': -8, 'UpperArmFar': -168, 'ForearmFar': -10, 'UpperArmNear': -150, 'ForearmNear': -20}
 attack('slash2', [
-    key(0, M(V2_WIND, WIDE, {'rootY': 13}, HAIR_REST), weapon={'angle': 40}),
+    key(0, M(V2_WIND, WIDE, {'rootY': 13}, HAIR_REST), weapon={'angle': 100}),
     key(0.35, M(V2_HIT, LUNGE, {'rootY': 4}, HAIR_UP), order=FAR_FRONT, weapon={'angle': 0}),
     key(1, M(V2_END, LUNGE, {'rootY': 3}), order=FAR_FRONT, weapon={'angle': 0}),
 ], 0.35, ['hit', 'effect'], face='effort')
