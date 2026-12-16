@@ -31,7 +31,10 @@ describe('4-head scale revision', () => {
 
   it('attack data keeps damage and timing; only shapes scale', () => {
     const a = ATTACKS.sword1;
-    expect(a.damage).toBe(10);
+    expect(a.damage).toBe(15);
+    // user request: sword damage raised x1.5, thread needle shots 4 each
+    expect([ATTACKS.sword2.damage, ATTACKS.sword3.damage, ATTACKS.swordAir.damage, ATTACKS.swordCharge.damage]).toEqual([18, 27, 17, 60]);
+    for (const id of ['needle1', 'needleAir', 'needleCharge']) expect(ATTACKS[id].projectile!.damage).toBe(4);
     expect(a.startup).toBe(3);
     expect(a.active).toBe(4);
     expect(a.hitboxes[0].w).toBeGreaterThan(0);

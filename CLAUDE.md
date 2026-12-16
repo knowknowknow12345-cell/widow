@@ -95,8 +95,13 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 로직: `ThreadController.startSpin`이 `Effects.sprite`(kind `spin_slash`, 그룹 `playerSpin`, 발 중심 + 몸 절반 높이를 매 틱 따라감)를 만든다. `spinFrame`은 `phaseFrames`에서 계산하고 `spinHitActive`(3~6프레임)일 때만 원형 판정이 켜진다. 적마다 한 번(`spinHitbox.hit`는 `startSpin`에서만 초기화). 끝·`abort`(피격·상태 변경·리스폰)에서 `endSpinFx`가 검격과 판정을 지운다.
 - 렌더: `thread.phase === 'spin'`이면 관절 캐릭터·무기·표면 실을 그리지 않고 `CombatRenderer.drawSpinBody`(크기·중심 고정, 오른쪽 보기 시계 방향·왼쪽 보기 반전+반시계, nearest)를 그린다. 검격은 `drawSpriteFx`에서 몸 다음(몸 위), 파티클 전에 그린다. 회전 중에는 잔상을 만들지 않는다(와이어 이동 잔상은 남아서 사라진다).
 - 몸 원 크기는 `build_spin_fx.py`의 `BODY_SIZE_MUL`(시트 점 크기 대비 1.25, 74px)이다.
-- 검 공중 공격도 같은 회전 베기다(`swordSpin`, `WEAPON_MOVES.sword.airSpin`). 자유 공중·와이어 이동 중 X에서 나오고, 벽·천장·모서리에서는 기존 `swordAir`(상체 베기 + slash_03)다. 프레임은 `CombatController.spinAirAttack`이 회전 설정에서 만든다(시작 2 / 판정 4 / 후딜 4 = 검격 3~6프레임 판정, 총 10틱). 판정은 몸 중심 원(`spinRadius`, 앞뒤 모두, 적마다 1회), 피해·넉백은 swordAir 값(11). 검격은 `start`에서 `playerSword` 그룹으로 생성되고 `endAttack`/`cancel`에서 지워진다. 렌더러는 `combat.spinAttackFrames`가 있으면 몸 원을 그린다. 착지해도 10틱을 끝까지 재생한다.
+- 검 공중 공격도 같은 회전 베기다(`swordSpin`, `WEAPON_MOVES.sword.airSpin`). 자유 공중·와이어 이동 중 X에서 나오고, 벽·천장·모서리에서는 기존 `swordAir`(상체 베기 + slash_03)다. 프레임은 `CombatController.spinAirAttack`이 회전 설정에서 만든다(시작 2 / 판정 4 / 후딜 4 = 검격 3~6프레임 판정, 총 10틱). 판정은 몸 중심 원(`spinRadius`, 앞뒤 모두, 적마다 1회), 피해·넉백은 swordAir 값(피해 17). 검격은 `start`에서 `playerSword` 그룹으로 생성되고 `endAttack`/`cancel`에서 지워진다. 렌더러는 `combat.spinAttackFrames`가 있으면 몸 원을 그린다. 착지해도 10틱을 끝까지 재생한다.
 - 화면 확인: `npm run build && node scripts/spin-shots.mjs [outDir] [debug]`. 테스트: `tests/spin.test.ts`, `tests/wire.test.ts`.
+
+## 피해량 (사용자 요청)
+- 검 피해는 이전 값의 1.5배다: sword1·swordWalk 15, sword2 18, sword3 27, swordAir·swordSpin 17, 차지 검 60(지상·공중). 대시 공격은 여기에 1.5배를 곱하고 반올림한다(23).
+- 실 바늘 피해는 발당 4다: 기본·공중, 차지 묶음 5발 각각, `NEEDLE_HIT`. 대시 바늘은 4 × 1.5 = 6이다.
+- 다른 피해량은 사용자 요청 없이 바꾸지 않는다. `tests/scale.test.ts`가 값을 검사한다.
 
 ## 캐릭터 스케일 (4등신 개편)
 - 크기 기준은 `src/config/CharacterScale.ts` 한 곳이다: `STAND_HEIGHT` 96(rig), `SIZE_SCALE` 1.5(이전 64px 대비), `PLAYER_COLLIDER` 20×80 / 웅크림 50 / grip 15(머리카락·포니테일·재킷 제외), `ENEMY_SCALE` 1.8, `BOSS_SCALE` 1.5.

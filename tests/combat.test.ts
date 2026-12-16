@@ -397,7 +397,7 @@ describe('dash attack (X during a ground / air dash)', () => {
     // changing the setting changes the attack
     const longer = buildDashAttack('sword', { ...t, dashAttackDuration: 0.4, dashAttackDamageMul: 2 }, 620, false);
     expect(longer.active).toBe(24);
-    expect(longer.damage).toBe(20);
+    expect(longer.damage).toBe(30);
   });
 
   it('ground: X during a dash starts the dash attack, rushes forward, then stops with no slide', () => {
@@ -518,7 +518,7 @@ describe('dash attack (X during a ground / air dash)', () => {
     groundDash(w, 1);
     step(w, ['right', 'dash'], ['attack']);
     run(w, total(w) + 2);
-    expect(hp1 - e1.hp).toBe(15); // sword basic 10 x 1.5
+    expect(hp1 - e1.hp).toBe(23); // sword basic 15 x 1.5 = 22.5, rounded
     expect(e2.hp).toBe(hp2); // the enemy behind is not reached
     expect(w.combat.hitsLanded).toBe(1);
   });

@@ -217,7 +217,7 @@ describe('sword air attack = spin slash (same look as the wire spin)', () => {
     const w = airSpin();
     const a = w.combat.attack!;
     expect([a.startup, a.active, a.recovery, a.stiff]).toEqual([2, 4, 12, 0]); // recovery / stiffness: CombatBalance (no stiffness in the air)
-    expect(a.damage).toBe(11); // swordAir's damage, unchanged
+    expect(a.damage).toBe(17); // swordAir's damage
     const seen: number[] = [];
     for (let i = 0; i < 12 && w.combat.spinAttackFrames !== null; i++) {
       const fx = spinFx(w);
@@ -250,7 +250,7 @@ describe('sword air attack = spin slash (same look as the wire spin)', () => {
       }
       expect(at.length).toBe(1);
       expect(at[0]).toBe(2); // combat frame 2 = effect frame 3
-      expect(hp - e.hp).toBeCloseTo(11 * w.tuning.damageMultiplier, 5);
+      expect(hp - e.hp).toBeCloseTo(17 * w.tuning.damageMultiplier, 5);
     }
   });
 

@@ -95,7 +95,7 @@ const A = (a: Omit<AttackData, 'cancelFrom'> & { cancelFrom?: number }): AttackD
 const RAW_ATTACKS: Record<string, AttackData> = {
   // ---------------------------------------------------------------- sword
   sword1: A({
-    id: 'sword1', weapon: 'sword', kind: 'ground', clip: 'slash1', startup: 3, active: 4, recovery: 11, damage: 10,
+    id: 'sword1', weapon: 'sword', kind: 'ground', clip: 'slash1', startup: 3, active: 4, recovery: 11, damage: 15,
     hitboxes: [{ x: 0, y: -31, w: 52, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
     next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 34, from: -110, to: 40, width: 5 },
   }),
@@ -103,22 +103,22 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   // only, the legs keep walking (speedMul 1 = normal move speed). One hit, no combo. Same damage and
   // frames as sword1.
   swordWalk: A({
-    id: 'swordWalk', weapon: 'sword', kind: 'ground', clip: 'slashWalk', startup: 3, active: 4, recovery: 11, damage: 10,
+    id: 'swordWalk', weapon: 'sword', kind: 'ground', clip: 'slashWalk', startup: 3, active: 4, recovery: 11, damage: 15,
     hitboxes: [{ x: 0, y: -31, w: 52, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
     speedMul: 1, arc: { r: 34, from: -110, to: 40, width: 5 },
   }),
   sword2: A({
-    id: 'sword2', weapon: 'sword', kind: 'ground', clip: 'slash2', startup: 3, active: 4, recovery: 11, damage: 12,
+    id: 'sword2', weapon: 'sword', kind: 'ground', clip: 'slash2', startup: 3, active: 4, recovery: 11, damage: 18,
     hitboxes: [{ x: 0, y: -48, w: 67, h: 62 }], knockback: { x: 110, y: -30 }, hitstun: 20, hitstop: 3, shake: 1.2,
     next: 'sword3', comboWindow: 12, speedMul: 0.15, arc: { r: 36, from: 60, to: -40, width: 5 },
   }),
   sword3: A({
-    id: 'sword3', weapon: 'sword', kind: 'ground', clip: 'slash3', startup: 4, active: 5, recovery: 16, damage: 18,
+    id: 'sword3', weapon: 'sword', kind: 'ground', clip: 'slash3', startup: 4, active: 5, recovery: 16, damage: 27,
     hitboxes: [{ x: -2, y: -59, w: 75, h: 75 }], knockback: { x: 180, y: -330 }, hitstun: 34, hitstop: 6, shake: 2.5,
     speedMul: 0.1, cancelFrom: 14, arc: { r: 40, from: 70, to: -150, width: 7 },
   }),
   swordAir: A({
-    id: 'swordAir', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 3, active: 9, recovery: 6, damage: 11,
+    id: 'swordAir', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 3, active: 9, recovery: 6, damage: 17,
     hitboxes: [{ x: -14, y: -44, w: 68, h: 64 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
     speedMul: 1, cancelFrom: 6, arc: { r: 36, from: -150, to: 100, width: 5 },
   }),
@@ -126,19 +126,19 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   // 3-6 (startup 2, active 4, recovery 4 at the default spin settings); damage / knockback of swordAir.
   // On a wall / ceiling the sword air attack stays swordAir (no free spin there).
   swordSpin: A({
-    id: 'swordSpin', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 2, active: 4, recovery: 4, damage: 11,
+    id: 'swordSpin', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 2, active: 4, recovery: 4, damage: 17,
     hitboxes: [{ x: -62, y: -62, w: 124, h: 124 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
     speedMul: 1, cancelFrom: 6, omni: true, spin: true,
   }),
   swordCharge: A({
-    id: 'swordCharge', weapon: 'sword', kind: 'charge', clip: 'chargeSlash', startup: 8, active: 7, recovery: 18, damage: 40,
+    id: 'swordCharge', weapon: 'sword', kind: 'charge', clip: 'chargeSlash', startup: 8, active: 7, recovery: 18, damage: 60,
     hitboxes: [{ x: -6, y: -56, w: 86, h: 76 }], knockback: { x: 320, y: -240 }, hitstun: 45, hitstop: 8, shake: 4,
     speedMul: 0.1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -110, to: 75, width: 11 }, groundImpact: true,
   }),
   // air charged sword: the same overhead-to-front cut in the air; the height is held through the
   // wind-up and the hit (`hover`), then she falls normally. Same damage as the ground charge.
   swordChargeAir: A({
-    id: 'swordChargeAir', weapon: 'sword', kind: 'charge', clip: 'chargeSlashAir', startup: 8, active: 7, recovery: 14, damage: 40,
+    id: 'swordChargeAir', weapon: 'sword', kind: 'charge', clip: 'chargeSlashAir', startup: 8, active: 7, recovery: 14, damage: 60,
     hitboxes: [{ x: -10, y: -60, w: 88, h: 90 }], knockback: { x: 320, y: -200 }, hitstun: 45, hitstop: 8, shake: 3.5,
     speedMul: 1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -150, to: 100, width: 11 }, hover: true,
   }),
@@ -146,17 +146,17 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   needle1: A({
     id: 'needle1', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 3, active: 1, recovery: 8, damage: 0,
     hitboxes: [], knockback: { x: 50, y: -20 }, hitstun: 12, hitstop: 1, shake: 0.4,
-    speedMul: 0.6, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 7, life: 0.7, radius: 3 },
+    speedMul: 0.6, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 4, life: 0.7, radius: 3 },
   }),
   needleAir: A({
     id: 'needleAir', weapon: 'needle', kind: 'air', clip: 'needleAir', startup: 3, active: 1, recovery: 8, damage: 0,
     hitboxes: [], knockback: { x: 50, y: -20 }, hitstun: 12, hitstop: 1, shake: 0.4,
-    speedMul: 1, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 7, life: 0.7, radius: 3 },
+    speedMul: 1, cancelFrom: 5, projectile: { kind: 'needle', speed: 660, damage: 4, life: 0.7, radius: 3 },
   }),
   needleCharge: A({
     id: 'needleCharge', weapon: 'needle', kind: 'charge', clip: 'needleBurst', startup: 5, active: 1, recovery: 14, damage: 0,
     hitboxes: [], knockback: { x: 80, y: -40 }, hitstun: 16, hitstop: 2, shake: 1.5,
-    speedMul: 0.6, cancelFrom: 10, mpCost: 15, projectile: { kind: 'needle', speed: 680, damage: 9, life: 0.8, radius: 3, count: 5, spread: 40 },
+    speedMul: 0.6, cancelFrom: 10, mpCost: 15, projectile: { kind: 'needle', speed: 680, damage: 4, life: 0.8, radius: 3, count: 5, spread: 40 },
   }),
   // ---------------------------------------------------------------- bind
   bind1: A({

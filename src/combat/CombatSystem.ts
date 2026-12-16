@@ -322,6 +322,6 @@ const BOMB_HIT: AttackData = {
 };
 
 const NEEDLE_HIT: AttackData = {
-  id: 'needleHit', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 0, active: 1, recovery: 0, damage: 7, hitboxes: [],
+  id: 'needleHit', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 0, active: 1, recovery: 0, damage: 4, hitboxes: [],
   knockback: { x: 50, y: -30 }, hitstun: 12, hitstop: 1, shake: 0.4, speedMul: 1, cancelFrom: 0,
 };
