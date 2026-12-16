@@ -23,6 +23,7 @@ export class EnemyRenderer {
       }
       if (e.def.flying) this.drawFlyer(g, e, frame);
       else if (e.def.boss) this.drawBoss(g, e, frame);
+      else if (e.def.training) this.drawTrainingDummy(g, e);
       else if (e.def.stationary) this.drawDummy(g, e);
       else this.drawHumanoid(g, e, frame);
       g.restore();
@@ -54,6 +55,72 @@ export class EnemyRenderer {
     this.body(g, e, c, -6, -52, 12, 11);
     this.body(g, e, '#2a2018', -10, -2, 20, 2);
     if (e.def.infinite) { g.fillStyle = '#a0ff80'; g.font = '8px monospace'; g.textAlign = 'center'; g.fillText('∞', 0, Math.round(-55 * this.k)); }
+  }
+
+  /**
+   * Hideout training dummy (명세 11): a worn canvas-and-leather figure with wooden
+   * arms on a metal stand. Hits make it sway away from the hit for 0.4 s
+   * (visual only; the dummy never moves). The high dummy hangs from a chain,
+   * the far one wears a painted target.
+   */
+  private drawTrainingDummy(g: CanvasRenderingContext2D, e: Enemy): void {
+    const hanging = e.def.kind === 'trainingDummyHigh';
+    const k = this.k;
+    // sway: damped swing away from the hit, pivot at the stand foot (or the chain hook)
+    if (e.hitSway > 0) {
+      const t = 24 - e.hitSway;
+      const ang = e.hitDir * 0.16 * (e.hitSway / 24) * Math.cos(t * 0.45);
+      const py = hanging ? Math.round(-62 * k) : Math.round(-3 * k);
+      g.translate(0, py); g.rotate(ang); g.translate(0, -py);
+    }
+    const B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, x, y, w, h);
+    if (hanging) {
+      // chain up to the beam (drawn long enough to leave the screen top)
+      g.fillStyle = '#4a4f5a';
+      for (let y = -60; y > -200; y -= 4) this.rect(g, -1, y - 2, 2, 3);
+      g.fillStyle = '#7d8390';
+      for (let y = -62; y > -200; y -= 4) this.rect(g, -1, y, 2, 1);
+      B('#5a606c', -3, -61, 6, 3); // hook
+      B('#3d2b1d', -1, -24, 2, 3); // stub under the hips
+    } else {
+      // metal stand: base plate, bolts, pole
+      B('#2c3038', -12, -3, 24, 3);
+      B('#4a505c', -11, -3, 22, 1);
+      B('#8a909c', -9, -2, 1, 1); B('#8a909c', 8, -2, 1, 1);
+      B('#555b68', -2, -22, 4, 19);
+      B('#767d8a', -2, -22, 1, 19);
+      B('#3a3f4a', -4, -10, 8, 2); // clamp
+    }
+    // hips: leather wrap
+    B('#4a3424', -7, -25, 14, 4);
+    B('#5e4430', -7, -25, 14, 1);
+    // torso: patched canvas sack
+    B('#7c6a52', -9, -45, 18, 21);
+    B('#8e7b60', -9, -45, 18, 2);
+    B('#6a5a45', -9, -27, 18, 3);
+    B('#9a876a', 3, -40, 4, 5); // patch
+    B('#5a4a38', 3, -40, 4, 1); B('#5a4a38', 3, -36, 4, 1);
+    for (let y = -43; y < -26; y += 3) B('#54452f', -1, y, 1, 2); // seam stitches
+    // leather strap across the chest
+    for (let i = 0; i < 14; i++) B('#3e2c1e', -8 + i, -43 + i, 2, 2);
+    if (e.def.kind === 'trainingDummyFar') {
+      // painted target
+      B('#d8c9a8', -6, -40, 12, 12); B('#a8303e', -5, -39, 10, 10); B('#d8c9a8', -3, -37, 6, 6); B('#a8303e', -1, -35, 2, 2);
+    }
+    // wooden arms (stubs on pegs)
+    B('#6e5236', -14, -44, 5, 4); B('#5a422c', -14, -40, 4, 9); B('#7e6042', -14, -44, 5, 1);
+    B('#6e5236', 9, -44, 5, 4); B('#5a422c', 10, -40, 4, 9); B('#7e6042', 9, -44, 5, 1);
+    B('#3a3f4a', -10, -44, 1, 3); B('#3a3f4a', 9, -44, 1, 3); // pegs
+    // neck + head (canvas, rope tie, stitched eyes)
+    B('#5e4430', -2, -48, 4, 3);
+    B('#857257', -6, -59, 12, 11);
+    B('#968266', -6, -59, 12, 2);
+    B('#6a5a45', -6, -50, 12, 2);
+    B('#b49a6a', -6, -49, 12, 1); // rope
+    // stitched X eyes, a sewn seam for a mouth (worn, expressionless)
+    B('#2c2220', -4, -56, 1, 1); B('#2c2220', -2, -56, 1, 1); B('#2c2220', -3, -55, 1, 1); B('#2c2220', -4, -54, 1, 1); B('#2c2220', -2, -54, 1, 1);
+    B('#2c2220', 2, -56, 1, 1); B('#2c2220', 4, -56, 1, 1); B('#2c2220', 3, -55, 1, 1); B('#2c2220', 2, -54, 1, 1); B('#2c2220', 4, -54, 1, 1);
+    B('#4e3e2e', -3, -52, 1, 1); B('#4e3e2e', -1, -52, 1, 1); B('#4e3e2e', 1, -52, 1, 1);
   }
 
   private drawHumanoid(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {

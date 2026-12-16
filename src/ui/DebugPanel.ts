@@ -1,3 +1,4 @@
+import { StoryDirector } from '../story/StoryDirector';
 import { RIG_DATA } from '../animation/CharacterRig';
 import MANIFEST from '../../assets/characters/protagonist/parts/manifest.json';
 import type { InputManager } from '../core/InputManager';
@@ -114,6 +115,20 @@ export class DebugPanel {
         { kind: 'button', label: '1틱 진행 (일시정지 중, 검격 프레임 확인)', run: () => { w.time.paused = true; w.debugSteps++; } },
       ],
     });
+    const story = w.director instanceof StoryDirector ? w.director : null;
+    if (story) {
+      // developer-only: never saved, not reachable from normal play (명세 8)
+      groups.push({
+        title: '튜토리얼 (개발용)',
+        items: [
+          { kind: 'button', label: '모든 능력 해금 (이번 실행만, 저장 안 함)', run: () => { story.devUnlockAll(); this.flash('모두 해금 (저장 안 함)'); } },
+          { kind: 'button', label: '다음 단계로 건너뛰기', run: () => story.devSkipTo(story.stepIndex + 1) },
+          { kind: 'button', label: '이전 단계로', run: () => story.devSkipTo(story.stepIndex - 1) },
+          { kind: 'button', label: '튜토리얼 끝으로 (엔딩)', run: () => story.devSkipTo(15) },
+          { kind: 'num', label: '초상화 배율 (1 = 원본 픽셀 격자)', get: () => this.renderer?.storyR.portraitScale ?? 1, set: (v) => { if (this.renderer) this.renderer.storyR.portraitScale = v; }, min: 1, max: 1.5, step: 0.05, def: 1 },
+        ],
+      });
+    }
     groups.push({
       title: '구역 이동',
       items: w.stage.zones.map((z): Item => ({ kind: 'button', label: z.name, run: () => w.teleport(z.id) })),

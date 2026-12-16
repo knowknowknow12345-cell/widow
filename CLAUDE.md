@@ -6,8 +6,8 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
-- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 초상화와 대화창은 사용자가 준 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
 - 이동은 즉각 조작이다(미끄러짐 제거 요구사항, 기존 가속/감속 설정보다 우선한다).
@@ -105,6 +105,17 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 카메라 줌(`cameraZoom`, 기본 1)은 수동 설정이다. 캐릭터 크기 때문에 자동으로 축소하지 않는다. 화면 크기 계산은 `camera.viewW/viewH`를 쓴다(`VIEW_W/H`는 캔버스 크기).
 - 지형은 일괄 확대하지 않았다. 80px 충돌체 때문에 고친 곳만 `TestStage.ts` 주석에 적혀 있다(B 낮은 천장, G 엄폐물, H 입구). `tests/scale.test.ts`가 검사한다.
 - 디버그용 `enemySizeScale`(적 초기화 시 적용)과 `attackRangeScale`은 기본 1이다.
+
+## 오프닝·튜토리얼 (오프닝 및 튜토리얼 구현)
+- 진행 상황·완료 조건·확장 방법·명세와 다른 점은 `docs/OPENING_TUTORIAL_PROGRESS.md`가 기준이다. 바꾸면 같이 고친다.
+- 부팅: `Game`이 메인 메뉴를 띄운다. `?stage=test`는 테스트 맵(모든 능력)으로 바로 들어간다. 자동화 스크립트(e2e, *-shots)는 이 주소를 쓴다. 새 스크립트도 `?stage=test`를 붙인다.
+- 초상화 원본 `assets/portraits/widow/source/original.webp`는 덮어쓰지 않는다. 파츠·설정은 `python3 scripts/build_portrait.py`로만 만든다(휴지 0px 불일치를 출력). 호흡 값은 그 스크립트의 `motion`(부모 기준 상대 px, lag, swayX)이고, 바꾸면 `python3 scripts/check_portrait_breath.py`가 새 틈 0px인지 본다. 대화창 조각은 `scripts/build_dialogue_ui.py`.
+- 표정은 원본에 중립만 있다. 새 표정을 그려 넣지 않는다. 없는 `expressionId`는 neutral로 그린다.
+- `src/story`는 DOM을 쓰지 않는다(`GameWorld.director` 훅). 대화 중 게임 입력은 `InputState.EMPTY`다. 적중 판정은 `world.events`(`CombatSystem.hitEnemy`가 기록)로 한다.
+- 능력 잠금은 `world.abilities`(`src/story/Abilities.ts`). 기본값은 모두 해금이라 테스트 맵과 기존 테스트는 영향이 없다. 잠긴 기능의 코드를 지우지 말고 입구(입력 버퍼, 무기 순환, HUD, 차지 시작)에서 막는다.
+- 은신처 거리(구덩이 15·22칸, 탑 14칸, 상자 3칸)는 `tests/hideout.test.ts`가 실제 이동으로 검사한다. 이동 수치를 바꾸면 이 테스트를 다시 돌린다. 은신처 바닥은 `noThread`(구덩이 벽에 매달려 대시 단계를 건너뛰지 못하게)다.
+- 네 번째 조직의 정체·보스·이야기는 정하지 않는다. 다음 스테이지는 안내 화면뿐이다.
+- 화면 확인: `npm run build && node scripts/story-shots.mjs [outDir]`.
 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`

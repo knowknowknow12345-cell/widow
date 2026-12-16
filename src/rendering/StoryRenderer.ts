@@ -1,0 +1,282 @@
+import FRAME_URL from '../../assets/ui/dialogue/dialogue_frame.png?url';
+import PLATE_URL from '../../assets/ui/dialogue/dialogue_nameplate.png?url';
+import NEXT_URL from '../../assets/ui/dialogue/dialogue_next.png?url';
+import UI from '../../assets/ui/dialogue/dialogue_ui.json';
+import { VIEW_H, VIEW_W } from '../camera/Camera';
+import type { GameWorld } from '../core/GameWorld';
+import type { StoryDirector } from '../story/StoryDirector';
+import { TITLE_SECONDS } from '../story/StoryDirector';
+import type { DialogueView } from '../story/Dialogue';
+import { FONT, FONT_BOLD } from './Fonts';
+import { PortraitRenderer, PORTRAIT } from './PortraitRenderer';
+
+/**
+ * Screen-space story UI (오프닝·튜토리얼 명세 7, 10, 13): dialogue portrait and
+ * box, tutorial panel, goal arrow, fades and the title card. Reads state only.
+ * Draw order (명세 7): world → overlay → portrait → box → name plate → text → ▼.
+ */
+const load = (src: string): HTMLImageElement => { const im = new Image(); im.src = src; return im; };
+const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+
+/** Dialogue layout on the 640x360 canvas (명세 7: box 2–3 % margins, ~20 % height; portrait left). */
+export const DIALOGUE_LAYOUT = {
+  boxX: 12, boxW: VIEW_W - 24, boxH: 72, boxBottom: 10,
+  portraitX: 26,
+  /** How far the portrait's bottom reaches below the box top (the box covers the lower body). */
+  portraitSink: 46,
+  lineHeight: 16,
+};
+
+const ease = (k: number) => 1 - (1 - k) * (1 - k);
+
+export class StoryRenderer {
+  private frame = load(FRAME_URL);
+  private plate = load(PLATE_URL);
+  private next = load(NEXT_URL);
+  readonly portrait = new PortraitRenderer();
+  /** Visual clock for breathing (never reset between lines). */
+  private clock = 0;
+  private last = 0;
+  /** Portrait scale (debug: 1 keeps the source pixel grid; other values are nearest-scaled). */
+  portraitScale = 1;
+
+  constructor(private w: GameWorld) {}
+
+  draw(g: CanvasRenderingContext2D, d: StoryDirector, now: number): void {
+    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    this.last = now;
+    this.clock += dt;
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    if (d.showTutorialUi) this.drawTutorial(g, d);
+    if (d.objective) this.drawObjective(g, d.objective);
+    const gx = d.goalX;
+    if (gx !== null && !d.dialogue.blocking) this.drawGoalArrow(g, gx);
+    this.drawDialogue(g, d.dialogue.view);
+    const fade = d.dialogue.view.fade;
+    if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, VIEW_W, VIEW_H); }
+    if (d.phase === 'title' || d.phase === 'next') this.drawTitle(g, d.phaseTime, d.phase === 'next');
+    g.restore();
+  }
+
+  // ------------------------------------------------------------------ dialogue
+
+  drawDialogue(g: CanvasRenderingContext2D, v: DialogueView): void {
+    if (v.box <= 0 && v.portrait <= 0) return;
+    const L = DIALOGUE_LAYOUT;
+    const boxY = VIEW_H - L.boxBottom - L.boxH;
+    // portrait: slides in from the left and fades (0.25 s)
+    if (v.portrait > 0) {
+      const k = ease(v.portrait), s = this.portraitScale;
+      const ph = Math.round(PORTRAIT.height * s);
+      const px = Math.round(L.portraitX - (1 - k) * 28);
+      const py = boxY + L.portraitSink - ph;
+      if (s === 1) this.portrait.draw(g, px, py, this.clock, v.expressionId, true, k);
+      else {
+        g.save();
+        g.translate(px, py); g.scale(s, s);
+        this.portrait.draw(g, 0, 0, this.clock, v.expressionId, true, k);
+        g.restore();
+      }
+    }
+    if (v.box <= 0) return;
+    // box: rises 8 px and fades (0.18 s)
+    const kb = ease(v.box);
+    const by = Math.round(boxY + (1 - kb) * 8);
+    g.save();
+    g.globalAlpha = kb;
+    this.drawFrame(g, L.boxX, by, L.boxW, L.boxH);
+    // name plate (hexagon, stretched only in its plain middle)
+    g.font = FONT_BOLD;
+    const nameW = Math.ceil(g.measureText(v.speakerName).width);
+    const pw = Math.max(UI.nameplate.w, nameW + 28);
+    const plx = L.boxX + UI.layout.plateX, ply = by + UI.layout.plateY;
+    this.drawPlate(g, plx, ply, pw);
+    g.fillStyle = UI.colors.name;
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.fillText(v.speakerName, plx + Math.round(pw / 2), ply + Math.round(UI.nameplate.h / 2) + 1);
+    // text (typewriter)
+    g.font = FONT;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillStyle = UI.colors.text;
+    const lines = wrap(g, v.text.slice(0, v.shown), L.boxW - UI.layout.textX * 2);
+    lines.forEach((ln, i) => g.fillText(ln, L.boxX + UI.layout.textX, by + UI.layout.textY + 6 + i * L.lineHeight));
+    // ▼ next icon (bobs 1 px)
+    if (v.waiting && ok(this.next)) {
+      const bob = Math.floor(this.clock * 2.5) % 2;
+      g.drawImage(this.next, L.boxX + L.boxW - 24, by + L.boxH - 18 + bob);
+    }
+    g.restore();
+  }
+
+  /** 9-slice: corners as they are, edges and centre tiled (the frame's ornaments stay unstretched). */
+  private drawFrame(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+    const im = this.frame, s = UI.frame.slice, fw = UI.frame.w, fh = UI.frame.h;
+    if (!ok(im)) { g.fillStyle = UI.colors.inner; g.fillRect(x, y, w, h); return; }
+    const mw = fw - s.left - s.right, mh = fh - s.top - s.bottom;
+    const tw = w - s.left - s.right, th = h - s.top - s.bottom;
+    const tile = (sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => {
+      // repeat the source strip without scaling
+      for (let yy = 0; yy < dh; yy += Math.max(1, sh)) {
+        const hh = Math.min(Math.max(1, sh), dh - yy);
+        for (let xx = 0; xx < dw; xx += sw) {
+          const ww = Math.min(sw, dw - xx);
+          g.drawImage(im, sx, sy, ww, hh, dx + xx, dy + yy, ww, hh);
+        }
+      }
+    };
+    // the frame has no middle row (top + bottom = full height): extra height repeats the top slice's last row
+    const midSy = mh > 0 ? s.top : s.top - 1, midSh = mh > 0 ? mh : 1;
+    g.drawImage(im, 0, 0, s.left, s.top, x, y, s.left, s.top);
+    g.drawImage(im, fw - s.right, 0, s.right, s.top, x + w - s.right, y, s.right, s.top);
+    g.drawImage(im, 0, fh - s.bottom, s.left, s.bottom, x, y + h - s.bottom, s.left, s.bottom);
+    g.drawImage(im, fw - s.right, fh - s.bottom, s.right, s.bottom, x + w - s.right, y + h - s.bottom, s.right, s.bottom);
+    tile(s.left, 0, mw, s.top, x + s.left, y, tw, s.top);
+    tile(s.left, fh - s.bottom, mw, s.bottom, x + s.left, y + h - s.bottom, tw, s.bottom);
+    if (th > 0) {
+      tile(0, midSy, s.left, midSh, x, y + s.top, s.left, th);
+      tile(fw - s.right, midSy, s.right, midSh, x + w - s.right, y + s.top, s.right, th);
+      tile(s.left, midSy, mw, midSh, x + s.left, y + s.top, tw, th);
+    }
+  }
+
+  private drawPlate(g: CanvasRenderingContext2D, x: number, y: number, w: number): void {
+    const im = this.plate, s = UI.nameplate.slice, pw = UI.nameplate.w, ph = UI.nameplate.h;
+    if (!ok(im)) { g.fillStyle = UI.colors.plateInner; g.fillRect(x, y, w, ph); return; }
+    g.drawImage(im, 0, 0, s.left, ph, x, y, s.left, ph);
+    g.drawImage(im, pw - s.right, 0, s.right, ph, x + w - s.right, y, s.right, ph);
+    const mw = pw - s.left - s.right, tw = w - s.left - s.right;
+    for (let xx = 0; xx < tw; xx += mw) {
+      const ww = Math.min(mw, tw - xx);
+      g.drawImage(im, s.left, 0, ww, ph, x + s.left + xx, y, ww, ph);
+    }
+  }
+
+  // ------------------------------------------------------------------ tutorial
+
+  private drawTutorial(g: CanvasRenderingContext2D, d: StoryDirector): void {
+    const step = d.step;
+    if (!step) return;
+    const done = d.phase === 'stepDone';
+    const W = 336, H = step.hint ? 50 : 36, x = Math.round((VIEW_W - W) / 2), y = 6;
+    g.fillStyle = 'rgba(14,10,24,0.82)'; g.fillRect(x, y, W, H);
+    g.fillStyle = done ? '#ffb3dc' : '#6a3a5e'; g.fillRect(x, y, W, 1); g.fillRect(x, y + H - 1, W, 1);
+    g.fillRect(x, y, 1, H); g.fillRect(x + W - 1, y, 1, H);
+    g.textBaseline = 'top';
+    g.font = '8px monospace';
+    g.textAlign = 'left';
+    g.fillStyle = '#ff4fa8';
+    g.fillText('TRAINING', x + 6, y + 4);
+    g.textAlign = 'right';
+    g.fillStyle = '#c9b8d8';
+    const n = String(d.stepIndex + 1).padStart(2, '0'), total = String(d.stepCount).padStart(2, '0');
+    g.font = FONT;
+    g.fillText(`진행도 ${n} / ${total}`, x + W - 6, y + 3);
+    // title + key caps
+    g.textAlign = 'left';
+    g.fillStyle = done ? '#ffd6ec' : '#f3e6cf';
+    g.fillText(step.title, x + 6, y + 18);
+    let kx = x + 8 + Math.ceil(g.measureText(step.title).width) + 6;
+    g.font = '8px monospace';
+    for (const k of step.keys) {
+      const kw = Math.max(13, Math.ceil(g.measureText(k).width) + 6);
+      g.fillStyle = '#2a2236'; g.fillRect(kx, y + 18, kw, 12);
+      g.fillStyle = '#8a7aa0'; g.fillRect(kx, y + 29, kw, 1);
+      g.fillStyle = '#e9e3f5'; g.textAlign = 'center';
+      g.fillText(k, kx + kw / 2, y + 20);
+      g.textAlign = 'left';
+      kx += kw + 3;
+    }
+    const prog = step.progress?.(d.tracker);
+    if (prog && !done) { g.fillStyle = '#ffb3dc'; g.textAlign = 'right'; g.font = FONT; g.fillText(prog, x + W - 6, y + 18); }
+    if (step.hint) {
+      g.font = FONT; g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.62)';
+      g.fillText(step.hint, x + 6, y + 33);
+    }
+    if (done) {
+      // check mark + flash
+      const k = Math.min(1, d.phaseTime / 0.25);
+      g.fillStyle = `rgba(255,79,168,${0.25 * (1 - k)})`; g.fillRect(x, y, W, H);
+      g.fillStyle = '#ff4fa8';
+      const cx = x + W - 22, cy = y + 22;
+      for (let i = 0; i < 4; i++) g.fillRect(cx - 6 + i, cy + i - 1, 2, 2);
+      for (let i = 0; i < 8; i++) g.fillRect(cx - 2 + i, cy + 2 - i, 2, 2);
+      g.font = FONT; g.textAlign = 'right'; g.fillStyle = '#ffd6ec';
+      g.fillText('완료', cx - 10, y + 18);
+    }
+  }
+
+  private drawObjective(g: CanvasRenderingContext2D, text: string): void {
+    g.font = FONT;
+    const w = Math.ceil(g.measureText(text).width) + 24, x = Math.round((VIEW_W - w) / 2);
+    g.fillStyle = 'rgba(14,10,24,0.78)'; g.fillRect(x, 6, w, 20);
+    g.fillStyle = '#ff4fa8'; g.fillRect(x, 6, 2, 20);
+    g.fillStyle = '#f3e6cf'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.fillText(text, x + w / 2, 10);
+  }
+
+  /** Pink arrow at the screen edge toward an off-screen goal. */
+  private drawGoalArrow(g: CanvasRenderingContext2D, gx: number): void {
+    const cam = this.w.camera;
+    const sx = (gx - cam.x) * cam.zoom;
+    if (sx > 24 && sx < VIEW_W - 24) return;
+    const right = sx >= VIEW_W - 24;
+    const bob = Math.floor(this.clock * 3) % 2;
+    const x = right ? VIEW_W - 14 - bob : 14 + bob, y = Math.round(VIEW_H / 2 - 20);
+    g.fillStyle = '#ff4fa8';
+    for (let i = 0; i < 7; i++) {
+      const hgt = (7 - i) * 2 - 1;
+      g.fillRect(right ? x - 6 + i : x + 6 - i, y - hgt / 2, 1, hgt);
+    }
+  }
+
+  // ------------------------------------------------------------------ title
+
+  /** "WIDOW / Forgotten Thread" with a pink thread drawn across (명세 13). */
+  private drawTitle(g: CanvasRenderingContext2D, t: number, hold: boolean): void {
+    const k = hold ? 1 : t;
+    g.fillStyle = '#000'; g.fillRect(0, 0, VIEW_W, VIEW_H);
+    const a = Math.min(1, k / 0.8) * (hold ? 1 : Math.min(1, Math.max(0, (TITLE_SECONDS - t) / 0.6)));
+    g.save();
+    g.globalAlpha = a;
+    const cy = 168;
+    // thread: grows from the left, gently waving, then a short stitch under the title
+    const grow = Math.min(1, k / 1.6);
+    g.fillStyle = '#ff4fa8';
+    const x0 = 120, x1 = 120 + Math.round(400 * grow);
+    for (let x = x0; x < x1; x++) {
+      const yy = cy + 14 + Math.round(Math.sin(x * 0.045 + k * 2.2) * 2);
+      g.fillRect(x, yy, 1, 1);
+    }
+    if (grow >= 1) {
+      g.fillStyle = '#ffb3dc';
+      const sx = 120 + ((Math.floor(k * 60) * 3) % 400);
+      g.fillRect(sx, cy + 13 + Math.round(Math.sin(sx * 0.045 + k * 2.2) * 2), 2, 2);
+    }
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#f3e6cf';
+    g.font = 'bold 40px Galmuri11Bold, Galmuri11, monospace';
+    g.fillText('WIDOW', VIEW_W / 2, cy);
+    g.font = FONT;
+    g.fillStyle = '#ffb3dc';
+    g.fillText('Forgotten Thread', VIEW_W / 2, cy + 34);
+    g.restore();
+  }
+}
+
+/** Word wrap (Korean breaks at spaces; very long words break anywhere). */
+export function wrap(g: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.split(/(\s+)/)) {
+    const tryLine = line + word;
+    if (g.measureText(tryLine).width <= maxW || line === '') { line = tryLine; continue; }
+    out.push(line.trimEnd());
+    line = word.trimStart();
+  }
+  if (line) out.push(line);
+  return out;
+}

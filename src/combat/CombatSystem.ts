@@ -59,8 +59,11 @@ export class CombatSystem {
     const w = this.w, t = w.tuning, p = w.player;
     if (e.down) return;
     const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier);
+    w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
     if (!e.def.infinite) e.hp -= dmg;
     e.flash = 6;
+    e.hitDir = dir;
+    e.hitSway = 24;
     const boss = !!e.def.boss;
     // bosses have super armour except during their recovery window (stagger > 0)
     if (!boss || e.stagger > 0 || e.vulnerable) e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
@@ -174,7 +177,7 @@ export class CombatSystem {
       id: PROJ_ID++, team: 'player', kind: pr.kind, x, y, vx, vy, gravity,
       radius: pr.radius, damage: pr.damage, life: pr.life, hit: new Set(), dead: false,
       bind: pr.kind === 'bind' ? t.bindDuration : undefined,
-      group: pr.kind === 'bind' ? 'bomb' : a.kind === 'charge' ? 'needleCharge' : 'needle', shot,
+      group: pr.kind === 'bind' ? 'bomb' : a.kind === 'charge' ? 'needleCharge' : 'needle', shot, source: a.id,
     };
     this.projectiles.push(out);
     return out;
@@ -242,7 +245,7 @@ export class CombatSystem {
               this.explode(pr, pr.x, pr.y);
               break;
             } else {
-              const fake = { ...NEEDLE_HIT, damage: pr.damage };
+              const fake = { ...NEEDLE_HIT, damage: pr.damage, id: pr.source ?? NEEDLE_HIT.id };
               this.hitEnemy(e, fake, Math.sign(pr.vx) || 1);
             }
             pr.dead = true;

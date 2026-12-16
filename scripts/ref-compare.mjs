@@ -18,7 +18,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 2000, height: 2000 } });
 page.on('pageerror', (e) => console.log('ERR', e));
 page.on('console', (m) => m.type() === 'error' && console.log('console', m.text()));
-await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=test`);
 await page.waitForTimeout(800);
 await page.evaluate(async ({ refs, scale }) => {
   const { AnimationController } = await import('/src/animation/AnimationController.ts');

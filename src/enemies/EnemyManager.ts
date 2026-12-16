@@ -22,6 +22,7 @@ export class EnemyManager {
     const w = this.w, dt = FIXED_DT;
     for (const e of this.list) {
       if (e.flash > 0) e.flash--;
+      if (e.hitSway > 0) e.hitSway--;
       if (e.hitstun > 0) e.hitstun--;
       if (e.stagger > 0) e.stagger--;
       if (e.cooldown > 0) e.cooldown--;

@@ -16,10 +16,14 @@ import { CombatRenderer, preloadSlashFx } from './CombatRenderer';
 import { ThreadSwordRenderer, preloadThreadSword } from './ThreadSwordRenderer';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
+import { HideoutRenderer } from './HideoutRenderer';
+import { StoryRenderer } from './StoryRenderer';
+import { StoryDirector } from '../story/StoryDirector';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: StageRenderer;
+  private stageR: StageRenderer | HideoutRenderer;
+  readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
   /** 조립 검증 모드 result text: differing px / original px (read-only for the debug panel). */
@@ -44,7 +48,8 @@ export class Renderer {
 
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld) {
     g.imageSmoothingEnabled = false;
-    this.stageR = new StageRenderer(world.stage);
+    this.stageR = world.stage.id === 'hideout' ? new HideoutRenderer(world.stage) : new StageRenderer(world.stage);
+    this.storyR = new StoryRenderer(world);
     this.threadR = new ThreadRenderer(world);
     this.enemyR = new EnemyRenderer(world);
     this.combatR = new CombatRenderer(world);
@@ -107,7 +112,11 @@ export class Renderer {
     if (w.flags.showBones) this.drawBones(pos.x, feetY);
     this.inspector.draw(g, this.anim, pos.x, feetY);
     g.restore();
-    this.drawHud();
+    if (this.stageR instanceof HideoutRenderer) this.stageR.drawOverlay(g, cx);
+    const dir = w.director instanceof StoryDirector ? w.director : null;
+    // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
+    if (!dir || (!dir.dialogue.blocking && dir.dialogue.view.fade <= 0 && dir.phase !== 'walkOut')) this.drawHud();
+    if (dir) this.storyR.draw(g, dir, performance.now());
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
 
@@ -280,8 +289,9 @@ export class Renderer {
       g.fillStyle = k >= 1 ? (this.frame % 6 < 3 ? '#ffffff' : PAL.threadBright) : PAL.threadDark;
       g.fillRect(10, 54, Math.round(100 * k), 2);
     }
-    // wire cooldown
+    // wire cooldown (hidden while the wire is locked)
     const wx = 130, wy = 8;
+    if (w.abilities.wire) {
     g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(wx - 4, wy - 2, 56, 22);
     g.textAlign = 'left';
     const cdK = th.cooldownTotal > 0 ? Math.max(0, th.cooldown) / th.cooldownTotal : 0;
@@ -291,8 +301,9 @@ export class Renderer {
     g.fillStyle = th.readyFlash > 0 && th.readyFlash % 6 < 3 ? '#ffffff' : cdK > 0 ? '#9a8ab0' : PAL.thread;
     g.fillText(cdK > 0 ? `V ${th.cooldown.toFixed(1)}s` : 'V 와이어', wx, wy + 8);
     if (th.readyFlash > 0) { g.strokeStyle = '#ffffff'; g.strokeRect(wx - 3.5, wy - 1.5, 54, 20); }
+    }
     // air dash pips
-    const ax = 192;
+    const ax = w.abilities.wire ? 192 : 130;
     g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(ax - 4, wy - 2, 50, 22);
     g.fillStyle = PAL.ui; g.fillText('공중대시', ax, wy + 8);
     const total = Math.max(1, t.airDashCount);
@@ -309,7 +320,14 @@ export class Renderer {
       .filter(Boolean).join(' ');
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
-    if (this.showKeyGuide) {
+    const story = w.director instanceof StoryDirector;
+    if (this.showKeyGuide && story) {
+      // hideout: only what is unlocked; no test / debug keys in normal play
+      g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.5)';
+      const m = w.player.move;
+      g.fillText(isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  Z 벽차기  X 공격'
+        : '←→ 이동  Z 점프  X 공격  C 대시  A/S 무기  ESC 일시정지', 6, VIEW_H - 5);
+    } else if (this.showKeyGuide) {
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
       const m = w.player.move;
       const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·↖·↗·앞)'

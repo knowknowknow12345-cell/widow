@@ -50,6 +50,9 @@ export class Enemy {
   bindImmune = 0;
   stagger = 0;
   flash = 0;
+  /** Training dummy sway: direction of the last hit and frames left (visual only). */
+  hitDir = 0;
+  hitSway = 0;
   downTimer = 0;
   /** Frames until it can attack again. */
   cooldown = 0;

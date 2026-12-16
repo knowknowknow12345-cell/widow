@@ -15,7 +15,7 @@ await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(Stri
 const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('ERR', e));
-await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=test`);
 await page.waitForTimeout(800);
 const res = await page.evaluate(async () => {
   const { AnimationController } = await import('/src/animation/AnimationController.ts');

@@ -5,6 +5,7 @@ import type { KeyValueStorage } from '../config/Storage';
  *
  * OFFICIAL (확정) controls: left/right/up/down (arrows), jump Z, attack X,
  * dash C, wire V, prevWeapon A, nextWeapon S, pause Esc.
+ * Dialogue / menus: Z or Enter (confirm). confirm is never read by gameplay.
  * Wall / ceiling cling (arrow toward a wall, ↑ under a ceiling) is official and
  * uses only the arrows / Z / X / V.
  * TEST-ONLY (미확정, 정식 조작 아님): crouch (↓ on the ground) is derived from
@@ -12,7 +13,7 @@ import type { KeyValueStorage } from '../config/Storage';
  * assassinate F are separate test keys. debug* actions are tooling.
  */
 export const ACTIONS = [
-  'left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'wire', 'prevWeapon', 'nextWeapon', 'pause',
+  'left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'wire', 'prevWeapon', 'nextWeapon', 'pause', 'confirm',
   'testSneak', 'testAssassinate',
   'debugPanel', 'debugRespawn', 'debugResetEnemies', 'debugGod',
 ] as const;
@@ -25,7 +26,7 @@ export const OFFICIAL_ACTIONS: ReadonlySet<Action> = new Set<Action>([
 export const ACTION_LABELS: Record<Action, string> = {
   left: '왼쪽 이동', right: '오른쪽 이동', up: '위쪽 방향', down: '아래쪽 방향',
   jump: '점프 / 벽차기', attack: '공격 (유지: 차지)', dash: '대시 / 공중 대시', wire: '와이어 액션',
-  prevWeapon: '이전 무기', nextWeapon: '다음 무기', pause: '일시정지',
+  prevWeapon: '이전 무기', nextWeapon: '다음 무기', pause: '일시정지', confirm: '대화 진행 / 메뉴 선택 (Z와 같음)',
   testSneak: '[테스트] 잠입 자세', testAssassinate: '[테스트] 암살',
   debugPanel: '[디버그] 패널', debugRespawn: '[디버그] 플레이어 초기화',
   debugResetEnemies: '[디버그] 적 초기화', debugGod: '[디버그] 무적',
@@ -44,6 +45,7 @@ export const DEFAULT_BINDINGS: Record<Action, string[]> = {
   prevWeapon: ['KeyA'],
   nextWeapon: ['KeyS'],
   pause: ['Escape'],
+  confirm: ['Enter', 'NumpadEnter'],
   testSneak: ['KeyD'],
   testAssassinate: ['KeyF'],
   // Browsers may reserve function keys, so each debug key has an alternate.

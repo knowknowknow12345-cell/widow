@@ -164,7 +164,7 @@ export class ThreadController implements ThreadMovementHooks {
     // something else changed the movement state (e.g. a respawn): drop the wire
     if (this.active && !WIRE_STATES.has(p.move)) this.abort('state');
 
-    if (input.pressed('wire')) this.buffer = 8;
+    if (input.pressed('wire') && this.w.abilities.wire) this.buffer = 8; // locked wire: V does nothing (no cooldown, no HUD)
     else if (this.buffer > 0) this.buffer--;
     if (this.buffer > 0 && this.phase === 'idle' && this.cooldown <= 0 && !p.actionLock) {
       this.buffer = 0;

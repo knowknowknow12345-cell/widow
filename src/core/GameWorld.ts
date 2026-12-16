@@ -16,6 +16,21 @@ import type { Enemy } from '../enemies/Enemy';
 import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
+import { allUnlocked, type AbilityUnlocks } from '../story/Abilities';
+
+/** Things that happened during a tick (read by the story director / tutorial). */
+export type WorldEvent =
+  | { type: 'hit'; attackId: string; weapon: string; kind: string; enemyId: number; enemyKind: string; damage: number }
+  | { type: 'safeReturn' };
+
+/**
+ * Story layer hook (opening / tutorial). DOM-free. It runs at the start of each
+ * tick with the raw input and the previous tick's events, and returns the input
+ * gameplay should see (InputState.EMPTY while a dialogue or cutscene blocks it).
+ */
+export interface WorldDirector {
+  update(input: InputState, events: readonly WorldEvent[]): InputState;
+}
 
 /** Test switches (debug panel, spec 20.4). */
 export interface WorldFlags {
@@ -68,6 +83,23 @@ export class GameWorld {
   /** Last input given to update() (read-only use by renderers). */
   lastInput: InputState = InputState.EMPTY;
   private afterImageTimer = 0;
+  /** Ability unlocks (all by default: test map and unit tests). */
+  abilities: AbilityUnlocks = allUnlocked();
+  /** Events of the last tick (cleared when the next tick starts). */
+  events: WorldEvent[] = [];
+  /** Opening / tutorial director (null: plain sandbox). */
+  director: WorldDirector | null = null;
+  /** Camera look-at override for cutscenes (null: follow the player). */
+  cameraFocus: { x: number; y: number } | null = null;
+  /**
+   * Tutorial safety (명세 12): falling out returns the player to the last safe
+   * ground, no HP is lost and progress is kept. Only the hideout turns it on.
+   */
+  safeMode = false;
+  /** Last standing spot with ground under the whole collider (safe mode). */
+  lastSafe: { x: number; y: number } | null = null;
+  /** Safe-mode returns so far (tests). */
+  safeReturns = 0;
   checkpoint: { x: number; y: number };
   zone: Zone;
 
@@ -134,6 +166,8 @@ export class GameWorld {
 
   /** One fixed 60Hz step. */
   update(input: InputState = InputState.EMPTY): void {
+    if (this.director) input = this.director.update(input, this.events);
+    this.events = [];
     this.lastInput = input;
     this.handleSystemInput(input);
     const p = this.player;
@@ -151,10 +185,13 @@ export class GameWorld {
     this.updatePlayerStatus();
     this.spawnAfterImages();
     this.updateZone();
-    if (p.box.y > this.stage.killY) this.respawn();
+    if (this.safeMode) this.updateSafety();
+    else if (p.box.y > this.stage.killY) this.respawn();
     this.fx.followX = p.cx;
     this.fx.followY = p.box.y + p.box.h;
     this.fx.update(FIXED_DT);
+    const f = this.cameraFocus;
+    if (f) { this.camera.update(f.x, f.y, 0, 0, this.tuning, FIXED_DT, false); return; }
     this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'airDash');
   }
 
@@ -168,7 +205,7 @@ export class GameWorld {
     if (input.pressed('dash')) p.dashBuffer = Math.max(p.dashBuffer, 6);
     if (input.pressed('attack')) {
       this.combat.attackBuffer = 8;
-      this.combat.charging = true;
+      this.combat.charging = this.combat.chargeAllowed;
       this.combat.chargeFrames = 0;
     }
     if (this.combat.charging && !input.held('attack')) {
@@ -176,13 +213,38 @@ export class GameWorld {
       this.combat.charging = false;
       this.combat.chargeFrames = 0;
     }
-    if (input.pressed('wire')) this.thread.bufferPress();
+    if (input.pressed('wire') && this.abilities.wire) this.thread.bufferPress();
     if (input.pressed('prevWeapon')) this.combat.switchWeapon(-1);
     if (input.pressed('nextWeapon')) this.combat.switchWeapon(1);
   }
 
+  /** Safe mode: remember solid standing spots; a fall returns there with no damage. */
+  private updateSafety(): void {
+    const p = this.player, b = p.box, c = this.collision;
+    if (p.grounded && !p.dead && c.solidAt(b.x + 1, b.y + b.h + 1) && c.solidAt(b.x + b.w - 1, b.y + b.h + 1)) {
+      this.lastSafe = { x: b.x, y: b.y };
+    }
+    if (p.dead || b.y > this.stage.killY) { // never dies in the tutorial
+      const s = this.lastSafe ?? { x: this.checkpoint.x - b.w / 2, y: this.checkpoint.y - b.h };
+      const hp = Math.max(1, p.hp);
+      this.respawnAt(s.x + b.w / 2, s.y + b.h);
+      p.hp = hp; // no HP loss
+      this.safeReturns++;
+      this.events.push({ type: 'safeReturn' });
+    }
+  }
+
+  /** Respawn with the collider's feet centre at (x, feetY). */
+  respawnAt(x: number, feetY: number): void {
+    const cp = this.checkpoint;
+    this.checkpoint = { x, y: feetY };
+    this.respawn();
+    this.checkpoint = cp;
+  }
+
   private applyFlags(): void {
     this.movement.flags.infiniteAirDash = this.flags.infiniteAirDash;
+    this.movement.flags.ceilingCling = this.abilities.ceilingHang;
     this.thread.noCooldown = this.flags.noWireCooldown;
   }
 

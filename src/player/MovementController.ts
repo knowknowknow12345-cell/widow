@@ -16,6 +16,8 @@ export interface ThreadMovementHooks {
 /** Test switches that change movement rules (debug panel). */
 export interface MovementFlags {
   infiniteAirDash: boolean;
+  /** Ceiling hanging (locked with the wire ability in the hideout tutorial). */
+  ceilingCling: boolean;
 }
 
 /** Distance (px) at which a wall still counts for a wall jump. */
@@ -40,7 +42,7 @@ const WALL_JUMP_REACH = 4;
  */
 export class MovementController {
   thread: ThreadMovementHooks | null = null;
-  flags: MovementFlags = { infiniteAirDash: false };
+  flags: MovementFlags = { infiniteAirDash: false, ceilingCling: true };
   /** Wall / ceiling movement and corner transitions. */
   readonly surface: SurfaceClimbController;
 

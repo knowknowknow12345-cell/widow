@@ -10,7 +10,8 @@ try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = req
 
 mkdirSync('screenshots', { recursive: true });
 const PORT = 4179;
-const url = `http://127.0.0.1:${PORT}/`;
+const base = `http://127.0.0.1:${PORT}/`;
+const url = `${base}?stage=test`;
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 
@@ -527,6 +528,60 @@ try {
   check('hidden tab pauses simulation and resumes', h1 - h0 <= 1 && h2 > h1 + 5, `hidden Δ=${h1 - h0} resumed Δ=${h2 - h1}`);
 
   await page.screenshot({ path: 'screenshots/e2e-final.png' });
+
+  // ---------- opening / tutorial (main menu → new game), real keyboard ----------
+  const p2 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  p2.on('pageerror', (e) => errors.push(String(e)));
+  p2.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await p2.goto(base);
+  await p2.evaluate(() => localStorage.clear());
+  await p2.reload();
+  await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+  const mode0 = await p2.evaluate(() => window.__game.mode);
+  check('boot shows the main menu (continue disabled without a save)', mode0 === 'menu' && await p2.evaluate(() => !window.__game.menuItems[1].enabled), mode0);
+  await p2.keyboard.press('Enter');
+  await p2.waitForTimeout(200);
+  const op_s0 = await p2.evaluate(() => ({ stage: window.__game.world.stage.id, phase: window.__game.story.phase, fade: window.__game.story.dialogue.view.fade }));
+  check('Enter on 새 게임 starts the hideout opening from black', op_s0.stage === 'hideout' && op_s0.phase === 'opening' && op_s0.fade > 0.9, JSON.stringify(op_s0));
+  await p2.waitForFunction(() => window.__game.story.dialogue.phase === 'typing', null, { timeout: 8000 });
+  const op_y0 = await p2.evaluate(() => window.__game.world.player.box.y);
+  await p2.keyboard.press('KeyZ'); await p2.waitForTimeout(50);
+  const op_t1 = await p2.evaluate(() => { const v = window.__game.story.dialogue.view; return { shown: v.shown, len: v.text.length, ph: window.__game.story.dialogue.phase }; });
+  check('Z during typing shows the whole line', op_t1.shown === op_t1.len && op_t1.ph === 'waiting', JSON.stringify(op_t1));
+  // advance every opening line with Z; the player must never jump
+  let op_maxRise = 0;
+  for (let i = 0; i < 200; i++) {
+    const s = await p2.evaluate(() => ({ ph: window.__game.story.phase, d: window.__game.story.dialogue.phase, y: window.__game.world.player.box.y }));
+    op_maxRise = Math.max(op_maxRise, op_y0 - s.y);
+    if (s.ph !== 'opening') break;
+    if (s.d === 'waiting') await p2.keyboard.press('KeyZ');
+    await p2.waitForTimeout(40);
+  }
+  for (let i = 0; i < 8; i++) { const y = await p2.evaluate(() => window.__game.world.player.box.y); op_maxRise = Math.max(op_maxRise, op_y0 - y); await p2.waitForTimeout(30); }
+  const op_s1 = await p2.evaluate(() => ({ ph: window.__game.story.phase, step: window.__game.story.stepIndex, lines: window.__game.story.dialogue.linesShown }));
+  check('opening: 7 lines, then tutorial step 1; Z presses never made her jump', op_s1.ph === 'step' && op_s1.step === 0 && op_s1.lines === 7 && op_maxRise < 1, JSON.stringify({ ...op_s1, op_maxRise }));
+  // locked abilities in real input
+  await p2.keyboard.down('ArrowUp'); await p2.keyboard.press('KeyV'); await p2.keyboard.up('ArrowUp');
+  await p2.keyboard.down('KeyX'); await p2.waitForTimeout(900);
+  const op_lk = await p2.evaluate(() => ({ fired: window.__game.world.thread.fired, cd: window.__game.world.thread.cooldown, charging: window.__game.world.combat.charging }));
+  await p2.keyboard.up('KeyX');
+  check('locked: V fires nothing (no cooldown), holding X never charges', op_lk.fired === 0 && op_lk.cd === 0 && !op_lk.charging, JSON.stringify(op_lk));
+  // step 1 with real arrows
+  await p2.keyboard.down('ArrowRight'); await p2.waitForTimeout(500); await p2.keyboard.up('ArrowRight');
+  await p2.keyboard.down('ArrowLeft'); await p2.waitForTimeout(500); await p2.keyboard.up('ArrowLeft');
+  await p2.waitForTimeout(1200);
+  const op_s2 = await p2.evaluate(() => ({ step: window.__game.story.stepIndex, save: JSON.parse(localStorage.getItem('wft.save.v1')) }));
+  check('step 1 (move ←→) completes and is saved', op_s2.step === 1 && op_s2.save.tutorialStep === 1 && op_s2.save.openingSeen, JSON.stringify({ step: op_s2.step, saved: op_s2.save.tutorialStep }));
+  await p2.screenshot({ path: 'screenshots/e2e-tutorial.png' });
+  // continue from the save after a reload
+  await p2.reload();
+  await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+  const op_cont = await p2.evaluate(() => window.__game.menuItems[1]);
+  await p2.keyboard.press('ArrowDown'); await p2.keyboard.press('Enter');
+  await p2.waitForTimeout(1500);
+  const op_s3 = await p2.evaluate(() => ({ ph: window.__game.story.phase, step: window.__game.story.stepIndex }));
+  check('이어하기 resumes at the saved step without the opening', op_cont.enabled && op_s3.step === 1 && op_s3.ph === 'step', JSON.stringify({ op_cont, ...op_s3 }));
+  await p2.close();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('e2e run', false, String(e && e.stack || e));

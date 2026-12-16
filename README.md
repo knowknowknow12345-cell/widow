@@ -15,6 +15,16 @@ npm run test       # Vitest 단위/시뮬레이션 테스트
 npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 + screenshots/
 ```
 
+## 시작 화면 · 오프닝 · 튜토리얼
+
+첫 화면은 메인 메뉴입니다(↑↓ 선택, Z / Enter 결정).
+- **새 게임**: 위도우의 은신처(뒷골목 창고)에서 오프닝 대화 → 15단계 튜토리얼 → 엔딩 → 다음 스테이지(네 번째 습격, 아직 없음: 안내 화면).
+- **이어하기**: 저장된 튜토리얼 단계부터(LocalStorage `wft.save.v1`).
+- **개발용 테스트 맵**: 기존 A~I 샌드박스, 모든 능력 해금, 저장 안 함. 주소에 `?stage=test`를 붙여도 바로 들어갑니다.
+
+대화는 Z 또는 Enter로 넘깁니다(타이핑 중이면 전체 표시). 대화 중에는 게임 조작이 멈춥니다.
+새 게임에서는 차지 검·차지 바늘·와이어·구속 폭탄·천장 매달리기가 잠겨 있습니다. 진행 상황과 미해결 항목은 `docs/OPENING_TUTORIAL_PROGRESS.md`에 있습니다.
+
 ## 정식 조작 (확정 — 변경하지 않음)
 
 | 키 | 동작 |
@@ -155,13 +165,18 @@ src/
   enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI(패턴 표)
   animation/  Bone, CharacterRig(rig.json), Clips(animations.json), SpringPhysics(physics.json),
               FaceController(expressions.json), CharacterSettings(디버그 저장), AnimationController
-  rendering/  Renderer(HUD 포함) 및 Stage/Character/Thread/Enemy/Combat/Stealth/Debug 렌더러, Screen
+  rendering/  Renderer(HUD 포함) 및 Stage/Character/Thread/Enemy/Combat/Stealth/Debug 렌더러, Screen,
+              Hideout(은신처 배경·소품), Portrait(초상화 호흡), Story(대화창·튜토리얼 UI·타이틀), Menu, Fonts
+  story/      Dialogue(대화 실행기), StoryDirector(오프닝·튜토리얼·엔딩), Tutorial(15단계 데이터·판정),
+              Abilities(능력 잠금), SaveData
+  audio/      Sfx(WebAudio 합성 효과음)
   camera/     Camera
-  stages/     StageData, TestStage(A~I)
+  stages/     StageData, TestStage(A~I), HideoutStage(은신처)
   config/     Tuning(값 + 메타데이터), CharacterScale(96px 기준 크기·충돌체·적 배율), Storage
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)
-assets/       characters/protagonist (스프라이트 파츠와 데이터)
+assets/       characters/protagonist (스프라이트 파츠와 데이터), portraits/widow (대화 초상화 파츠),
+              ui/dialogue (대화창 조각), fonts/galmuri (Galmuri11, SIL OFL)
 scripts/      e2e.mjs (Playwright, 키보드만 사용), pose-gallery.mjs, build_4head_ref.py (build_4head.py는 헬퍼), compose_rig.py (build_from_reference.py / extract_sprites.py는 구버전), anim_json.py
 ```
 

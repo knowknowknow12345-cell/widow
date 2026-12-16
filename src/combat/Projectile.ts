@@ -21,4 +21,6 @@ export interface Projectile {
   group?: 'needle' | 'needleCharge' | 'bomb';
   /** Player shots: the volley it was fired in (a charged needle volley counts as one). */
   shot?: number;
+  /** Player shots: id of the attack that fired it (tutorial / stats). */
+  source?: string;
 }

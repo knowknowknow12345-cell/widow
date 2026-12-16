@@ -1,0 +1,43 @@
+{
+ "source": "assets/portraits/widow/source/original.webp",
+ "frame": {
+  "file": "dialogue_frame.png",
+  "w": 287,
+  "h": 64,
+  "slice": {
+   "left": 40,
+   "right": 46,
+   "top": 34,
+   "bottom": 30
+  }
+ },
+ "nameplate": {
+  "file": "dialogue_nameplate.png",
+  "w": 66,
+  "h": 22,
+  "slice": {
+   "left": 10,
+   "right": 10
+  },
+  "overlapFrame": 14
+ },
+ "next": {
+  "file": "dialogue_next.png",
+  "w": 6,
+  "h": 5
+ },
+ "colors": {
+  "inner": "#26192b",
+  "plateInner": "#411b33",
+  "text": "#f3e6cf",
+  "name": "#f0d9de"
+ },
+ "layout": {
+  "textX": 19,
+  "textY": 11,
+  "nextX": 265,
+  "nextY": 48,
+  "plateX": 13,
+  "plateY": -13
+ }
+}

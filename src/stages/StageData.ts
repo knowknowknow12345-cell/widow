@@ -1,7 +1,7 @@
 import type { Solid } from '../physics/Collision';
 
 export type EnemyKind =
-  | 'dummy' | 'infiniteDummy' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss';
+  | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss';
 
 export interface EnemySpawn {
   kind: EnemyKind;
@@ -30,7 +30,21 @@ export interface Interactable {
 
 export interface Marker { x: number; y: number; text: string }
 
+/** Decorative prop drawn by the hideout renderer (no collision). x = centre, y = floor (px). */
+export interface Prop {
+  kind: 'bed' | 'sofa' | 'desk' | 'lamp' | 'board' | 'coatRack' | 'locker' | 'crates' | 'shelf' | 'door' | 'sign' | 'window' | 'pipe' | 'mat';
+  x: number;
+  y: number;
+  /** Optional label (signs). */
+  text?: string;
+}
+
+/** A named spot for the story layer (tutorial goals, ending trigger). */
+export interface StoryPoint { id: string; x: number; y: number }
+
 export interface StageData {
+  /** Stage id ('test' | 'hideout'); also picks the renderer theme. */
+  id?: string;
   width: number;
   height: number;
   killY: number;
@@ -41,4 +55,6 @@ export interface StageData {
   interactables: Interactable[];
   markers: Marker[];
   bossArena: { x0: number; x1: number; floorY: number };
+  props?: Prop[];
+  points?: StoryPoint[];
 }

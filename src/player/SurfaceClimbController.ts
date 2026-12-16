@@ -82,6 +82,7 @@ export class SurfaceClimbController {
   }
 
   canClingCeiling(): boolean {
+    if (!this.mv.flags.ceilingCling) return false;
     return clingable(this.world.touching(this.p.box, 'up'));
   }
 
@@ -207,6 +208,7 @@ export class SurfaceClimbController {
     const target = { x: dir > 0 ? faceX + 1 : faceX - 1 - b.w, y: bottom, w: b.w, h: b.h };
     const mid = { x: b.x, y: bottom, w: b.w, h: b.h };
     if (!this.free(mid) || !this.free(target)) return false;
+    if (!this.mv.flags.ceilingCling) return false;
     if (!clingable(w.solidAt(target.x + target.w / 2, bottom - 0.5))) return false;
     this.startCorner('wallToCeiling', target, ['y', 'x'], 'ceiling', dir, dir);
     return true;

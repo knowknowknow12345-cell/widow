@@ -8,6 +8,7 @@ import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
 import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND } from '../config/SpinFx';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
+import { chargeUnlocked, weaponUnlocked } from '../story/Abilities';
 import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, GROUND_MARK_W, SLASH_FX, SLASH_FX_FRAMES, SWORD_ATTACK_FX } from '../config/SlashFx';
 
 export type CombatState = 'none' | 'attack' | 'assassinate';
@@ -75,8 +76,27 @@ export class CombatController {
   constructor(private world: GameWorld) {}
 
   get weapon(): WeaponId { return WEAPONS[this.weaponIndex]; }
-  get prevWeapon(): WeaponId { return WEAPONS[(this.weaponIndex + WEAPONS.length - 1) % WEAPONS.length]; }
-  get nextWeapon(): WeaponId { return WEAPONS[(this.weaponIndex + 1) % WEAPONS.length]; }
+  get prevWeapon(): WeaponId { return WEAPONS[this.cycleIndex(-1)]; }
+  get nextWeapon(): WeaponId { return WEAPONS[this.cycleIndex(1)]; }
+  /** Weapons that may be selected (locked ones are skipped by A/S and hidden from the HUD). */
+  get availableWeapons(): WeaponId[] { return WEAPONS.filter((wp) => weaponUnlocked(this.world.abilities, wp)); }
+  /** Can the current weapon charge (has a charge move and it is unlocked)? */
+  get chargeAllowed(): boolean { return canCharge(this.weapon) && chargeUnlocked(this.world.abilities, this.weapon); }
+
+  /** Index of the next unlocked weapon in direction `delta` (the current one when none other). */
+  private cycleIndex(delta: number): number {
+    const n = WEAPONS.length;
+    for (let k = 1; k < n; k++) {
+      const i = (this.weaponIndex + delta * k + n * n) % n;
+      if (weaponUnlocked(this.world.abilities, WEAPONS[i])) return i;
+    }
+    return this.weaponIndex;
+  }
+
+  /** A locked weapon (e.g. the save locked the bomb again) falls back to the sword. */
+  ensureWeaponUnlocked(): void {
+    if (!weaponUnlocked(this.world.abilities, this.weapon)) this.weaponIndex = 0;
+  }
   get chargeMax(): number { return frames(this.world.tuning.chargeTime); }
   get charged(): boolean { return this.charging && this.chargeFrames >= this.chargeMax; }
   /** 0..1 charge progress. */
@@ -105,7 +125,9 @@ export class CombatController {
 
   /** Cycle weapons; the running attack keeps its own data (spec 12.3). */
   switchWeapon(delta: number): void {
-    this.weaponIndex = (this.weaponIndex + delta + WEAPONS.length) % WEAPONS.length;
+    const next = this.cycleIndex(delta);
+    if (next === this.weaponIndex) return; // nothing else unlocked
+    this.weaponIndex = next;
     this.weaponSwitches++;
     this.switchFrames = 12;
     this.resetCharge();
@@ -131,7 +153,7 @@ export class CombatController {
     this.moveHeld = input.axisX() !== 0;
     if (input.pressed('attack')) {
       this.attackBuffer = 8;
-      this.charging = canCharge(this.weapon); // charge counts from the press; the bind bomb never charges
+      this.charging = this.chargeAllowed; // charge counts from the press; the bind bomb never charges, locked charges never start
       this.chargeFrames = 0;
       this.chargedFrames = 0;
     } else if (this.attackBuffer > 0 && p.move !== 'wireSpin' && !this.recovering) this.attackBuffer--;

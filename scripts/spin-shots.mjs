@@ -13,7 +13,7 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'previe
 await new Promise((r) => server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) r(); }));
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=test`);
 await page.waitForFunction(() => window.__game && window.__game.world.time.frame > 30);
 await page.evaluate((dbg) => { const w = window.__game.world; w.flags.showSlashFx = dbg; w.flags.showHitboxes = dbg; w.flags.aiStop = true; }, debug);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
