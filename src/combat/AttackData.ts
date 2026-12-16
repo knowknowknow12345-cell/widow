@@ -105,6 +105,13 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: -6, y: -56, w: 86, h: 76 }], knockback: { x: 320, y: -240 }, hitstun: 45, hitstop: 8, shake: 4,
     speedMul: 0.1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -110, to: 75, width: 11 }, groundImpact: true,
   }),
+  // air charged sword: the same overhead-to-front cut in the air; the height is held through the
+  // wind-up and the hit (`hover`), then she falls normally. Same damage as the ground charge.
+  swordChargeAir: A({
+    id: 'swordChargeAir', weapon: 'sword', kind: 'charge', clip: 'chargeSlashAir', startup: 8, active: 7, recovery: 14, damage: 40,
+    hitboxes: [{ x: -10, y: -60, w: 88, h: 90 }], knockback: { x: 320, y: -200 }, hitstun: 45, hitstop: 8, shake: 3.5,
+    speedMul: 1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -150, to: 100, width: 11 }, hover: true,
+  }),
   // ---------------------------------------------------------------- spear
   spear1: A({
     id: 'spear1', weapon: 'spear', kind: 'ground', clip: 'spear', startup: 5, active: 5, recovery: 11, damage: 13,
@@ -121,6 +128,12 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: -4, y: -20, w: 76, h: 26 }], knockback: { x: 320, y: -100 }, hitstun: 40, hitstop: 6, shake: 3.5,
     // lunge distance / time come from Tuning (spearChargeDistance / spearChargeDuration), see chargeAttack()
     speedMul: 1, cancelFrom: 26, mpCost: 15, lunge: 760, lungeActiveOnly: true, pierce: true,
+  }),
+  // air charged spear: the same rush (Tuning spearChargeDistance / Duration) along the air, height held
+  spearChargeAir: A({
+    id: 'spearChargeAir', weapon: 'spear', kind: 'charge', clip: 'spearChargeAir', startup: 7, active: 16, recovery: 14, damage: 30,
+    hitboxes: [{ x: -4, y: -20, w: 76, h: 26 }], knockback: { x: 320, y: -100 }, hitstun: 40, hitstop: 6, shake: 3.5,
+    speedMul: 1, cancelFrom: 26, mpCost: 15, lunge: 760, lungeActiveOnly: true, pierce: true, hover: true,
   }),
   // ---------------------------------------------------------------- needle
   needle1: A({
@@ -167,11 +180,12 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
 }]));
 
 /** Attack ids per weapon. The bind bomb has no charge attack (holding X does not charge it). */
-export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null }> = {
-  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge' },
-  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge' },
-  needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge' },
-  bind: { ground: 'bind1', air: 'bindAir', charge: null },
+/** `chargeAir`: charge attack released in the air (sword and spear only; null = no air charge). */
+export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null }> = {
+  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir' },
+  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', chargeAir: 'spearChargeAir' },
+  needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge', chargeAir: null },
+  bind: { ground: 'bind1', air: 'bindAir', charge: null, chargeAir: null },
 };
 
 /** Whether holding X charges this weapon (every weapon but the bind bomb). */

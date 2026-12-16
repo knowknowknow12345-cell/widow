@@ -53,7 +53,9 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 바닥에 선 자세에서 발이 바닥 아래로 가면 그림만 올린다(`lowestFoot`/`restSole`). 충돌체와 무관하다.
 - 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v5.py`가 클립 값의 출처이고, `scripts/author_anim_v6.py`는 차지 검(`chargeSlash`), 벽 내려가기(`wallClimbDown`, v6 한 포즈), 벽 오르기(`wallClimbUp`, 벽을 보고 양손으로 기어오르기)를 덮어쓰고, 차지 유지 클립 삭제와 바늘 클립 상체 전용화를 적용한다. 레퍼런스 기반 v6 모션 개편은 사용자 판단으로 되돌렸다(이동·공격 모션은 b3b520d 상태, 차지 검만 새 모션). v5는 채찍 등 삭제된 클립도 다시 쓰므로 다시 실행하면 그 클립을 지워야 한다. 레퍼런스 47포즈(`source/motion_refs/refs.json`)와의 비교는 `node scripts/ref-compare.mjs [out.png] [id접두사,...] [배율]`.
 - 키는 `[t, pose, extras?]`이고 extras(`order`/`hide`/`face`/`weapon`/`free`)는 다음 키까지 단계값으로 유지된다. 클립 `events`(hit/projectile/effect/groundImpact). 투사체는 `PoseQuery.clipSocket`으로 손 위치에서 나간다.
-- 무기는 4종(실 검/창/바늘/구속 폭탄)이다. 채찍은 삭제됐고 다시 넣지 않는다. 폭탄은 차지가 없고(`canCharge`), 차지 공격은 지상 전용, 차지를 모으는 동안 전용 자세는 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시). 실 바늘 공격(`needle`/`needleAir`/`needleBurst`)은 상체만 덮는 클립(`full` 없음)이라 하체는 이동 클립(달리기·idle·점프)을 따른다.
+- 무기는 4종(실 검/창/바늘/구속 폭탄)이다. 채찍은 삭제됐고 다시 넣지 않는다. 폭탄은 차지가 없고(`canCharge`). 공중 차지는 검·창만 있다(`WEAPON_MOVES.chargeAir`: `swordChargeAir`/`spearChargeAir`, `hover`로 준비·타격 동안 높이 유지 = `player.attackHover`). 바늘·폭탄은 공중 차지 없음, 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 전용 자세는 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시).
+- 실 바늘 기본·공중 공격(`needle`/`needleAir`)은 팔 채널만 가진 상체 오버레이라 팔만 움직이고 몸통·머리·하체는 이동 클립을 따른다. 차지 바늘(`needleBurst`)만 상체가 움직인다.
+- 지상 공격(전신 오버레이 + 접지)은 `plantFeetOnFloor`로 두 발을 바닥에 붙인다(그림을 내려 뜨지 않게 하고, 다리 IK로 발목을 바닥 높이에, 발바닥 수평). 검 공격은 전부 양손(`upper.twoHand` → `gripWithBothHands`: 가까운 손이 앞손 바로 아래를 잡고, 앞팔이 너무 뻗어 닿지 않으면 손잡이를 당겨 온다).
 - 디버그 패널 "모션 검수": 파츠 경계·소켓·판정 미리보기·레퍼런스 비교·관절 편집·포즈 JSON(`PoseEditor`, LocalStorage `wft.poseEdits.v1`).
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
 

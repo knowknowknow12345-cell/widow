@@ -198,6 +198,43 @@ describe('animation controller', () => {
     }
   });
 
+  it('ground attacks keep both feet on the floor (no hop, no lifted foot)', () => {
+    const ground = ['slash1', 'slash2', 'slash3', 'chargeSlash', 'spear', 'spearCharge', 'bind', 'dashAtkSword', 'dashAtkSpear', 'dashAtkNeedle', 'dashAtkBind'];
+    const rest = new AnimationController();
+    rest.update(1 / 60, input({ move: 'idle' }));
+    rest.rig.resetPose(); rest.rig.update();
+    const ankle = { n: rest.rig.bone('FootNear').worldY, f: rest.rig.bone('FootFar').worldY };
+    for (const n of ground) for (const t of [0, 0.15, 0.3, 0.5, 0.75, 1]) {
+      const a = new AnimationController();
+      for (let i = 0; i < 6; i++) a.update(1 / 60, input({ move: 'idle', grounded: true, upper: { clip: n, t, startupT: CLIPS[n].impact } }));
+      expect(Math.abs(a.rig.bone('FootNear').worldY - ankle.n), `${n}@${t} near`).toBeLessThan(1.5);
+      expect(Math.abs(a.rig.bone('FootFar').worldY - ankle.f), `${n}@${t} far`).toBeLessThan(1.5);
+    }
+  });
+
+  it('sword attacks are two-handed: the near hand grips next to the front hand', () => {
+    for (const n of ['slash1', 'slash2', 'slash3', 'chargeSlash', 'airSlash', 'dashAtkSword', 'chargeSlashAir']) {
+      const a = new AnimationController();
+      const grounded = !n.includes('air') && !n.includes('Air');
+      for (let i = 0; i < 6; i++) a.update(1 / 60, input({ move: grounded ? 'idle' : 'fall', grounded, upper: { clip: n, t: CLIPS[n].impact!, startupT: CLIPS[n].impact, twoHand: true } }));
+      const hn = a.rig.bone('HandNear'), hf = a.rig.bone('HandFar');
+      const pn = hn.pointAt(hn.length * 0.5), pf = hf.pointAt(hf.length * 0.5);
+      expect(Math.hypot(pn.x - pf.x, pn.y - pf.y), n).toBeLessThan(10);
+    }
+  });
+
+  it('needle (basic / air): only the arms move; the charged needle moves the upper body', () => {
+    const torso = ['Spine', 'Head'] as const;
+    for (const n of ['needle', 'needleAir']) for (const k of CLIPS[n].keys) for (const b of torso) expect(k.pose[b], `${n} ${b}`).toBeUndefined();
+    expect(CLIPS.needleBurst.keys.some((k) => Math.abs(k.pose.Spine ?? 0) > 5)).toBe(true);
+    const plain = new AnimationController(), shot = new AnimationController();
+    for (let i = 0; i < 10; i++) {
+      plain.update(1 / 60, input({ move: 'idle' }));
+      shot.update(1 / 60, input({ move: 'idle', upper: { clip: 'needle', t: 0.3, startupT: 0.2 } }));
+    }
+    for (const b of torso) expect(shot.rig.bone(b).angle, b).toBeCloseTo(plain.rig.bone(b).angle, 5);
+  });
+
   it('needle shots are upper-body only: the legs follow the movement (run while moving, idle stance standing)', () => {
     for (const n of ['needle', 'needleAir', 'needleBurst']) {
       expect(CLIPS[n].full, n).toBeFalsy();

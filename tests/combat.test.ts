@@ -326,16 +326,61 @@ describe('weapon specifics', () => {
     expect(got[0].x).toBeGreaterThan(w.player.cx);
   });
 
-  it('no charge in the air: releasing X mid-air does not start a charge attack', () => {
-    const w = makeWorld();
+  /** Charge on the ground, jump while holding X, release in the air. */
+  const airRelease = (w: GameWorld) => {
     step(w, [], ['attack']);
-    for (let i = 0; i < 60; i++) step(w, ['attack']); // fully charged on the ground
+    for (let i = 0; i < 60; i++) step(w, ['attack']);
     run(w, 1, ['jump', 'attack'], ['jump']);
     run(w, 8, ['jump', 'attack']);
     expect(w.player.grounded).toBe(false);
     step(w, ['jump'], [], ['attack']);
+  };
+
+  it('air charged sword: released in the air, holds the height through wind-up and hit, then falls', () => {
+    const w = makeWorld();
+    airRelease(w);
+    run(w, 1, ['jump']);
+    const a = w.combat.attack!;
+    expect(a.id).toBe('swordChargeAir');
+    const y0 = w.player.box.y;
+    while (w.combat.state === 'attack' && w.combat.frame < a.startup + a.active - 1) {
+      run(w, 1, ['jump']);
+      expect(w.player.box.y).toBeCloseTo(y0, 5);
+    }
+    run(w, 30);
+    expect(w.player.box.y).toBeGreaterThan(y0 + 5); // falls afterwards
+    expect(a.damage).toBe(ATTACKS.swordCharge.damage);
+  });
+
+  it('air charged spear: the rush runs along the air at the same height, a wall stops it', () => {
+    const w = makeWorld();
+    selectWeapon(w, 'spear');
+    const x0 = w.player.cx;
+    airRelease(w);
+    run(w, 1, ['jump']);
+    expect(w.combat.attack?.id).toBe('spearChargeAir');
+    const y0 = w.player.box.y;
+    let after = false;
+    while (w.combat.state === 'attack' && w.combat.frame < w.combat.attack!.startup + w.combat.attack!.active - 1) {
+      run(w, 1); after ||= w.leavesAfterImages();
+      expect(w.player.box.y).toBeCloseTo(y0, 5);
+    }
+    expect(after).toBe(true);
+    expect(w.player.cx - x0).toBeGreaterThan(w.tuning.spearChargeDistance * 0.7);
+    const w2 = makeWorld([{ x: 300, y: 200, w: 20, h: 200 }]);
+    selectWeapon(w2, 'spear');
+    airRelease(w2);
+    for (let i = 0; i < 40; i++) { run(w2, 1); expect(w2.player.box.x + w2.player.box.w).toBeLessThanOrEqual(300.01); }
+  });
+
+  it('no air charge for the needle (and none for the bomb)', () => {
+    const w = makeWorld();
+    selectWeapon(w, 'needle');
+    airRelease(w);
     run(w, 2, ['jump']);
     expect(w.combat.attack?.kind ?? 'none').not.toBe('charge');
+    expect(WEAPON_MOVES.needle.chargeAir).toBeNull();
+    expect(WEAPON_MOVES.bind.chargeAir).toBeNull();
   });
 
   it('sword combo: three distinct hits, each damages once', () => {

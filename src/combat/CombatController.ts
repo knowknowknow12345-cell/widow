@@ -70,6 +70,7 @@ export class CombatController {
 
   cancel(): void {
     this.world.player.forceVelX = null;
+    this.world.player.attackHover = false;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -144,7 +145,7 @@ export class CombatController {
 
     // a ground attack is cancelled once movement leaves the ground (jump / dash / wire)
     const a0 = this.attack;
-    if (a0 && this.state === 'attack' && (a0.kind === 'ground' || (a0.kind === 'charge' && !a0.lunge))) {
+    if (a0 && this.state === 'attack' && (a0.kind === 'ground' || (a0.kind === 'charge' && !a0.lunge && !a0.hover))) {
       if (!p.grounded || p.move === 'dash' || WIRE_MOVES.has(p.move)) this.endAttack();
     }
     // the wire spin replaces weapon attacks while it lasts
@@ -158,9 +159,12 @@ export class CombatController {
     const blocked = p.move === 'wireSpin' || p.move === 'wireFire';
     if (!blocked && canChain) {
       if (this.chargeRelease > 0) {
-        // charge attacks are ground moves: no air charge (decided earlier), none for the bind bomb
-        const c = this.chargeAttack();
-        if (c && p.grounded && !SURFACE_STATES.has(p.move) && this.spendMp(c)) this.start(c);
+        // ground charge on the floor; in the air only the sword and the spear have one (none on a
+        // wall / ceiling / wire, none for the bind bomb)
+        const air = !p.grounded;
+        const ok = !SURFACE_STATES.has(p.move) && p.move !== 'wire';
+        const c = ok ? this.chargeAttack(air) : null;
+        if (c && this.spendMp(c)) this.start(c);
         this.chargeRelease = 0;
         this.attackBuffer = 0;
       } else if (this.attackBuffer > 0) {
@@ -174,6 +178,8 @@ export class CombatController {
     const atk = this.state === 'attack' ? this.attack : null;
     p.speedMul = atk && p.grounded ? atk.speedMul : 1;
     p.actionLock = !!atk && (atk.kind === 'ground' || atk.kind === 'charge' || atk.kind === 'dash') && this.frame < atk.cancelFrom;
+    // air charge attacks hold the height through the wind-up and the hit, then she falls normally
+    p.attackHover = !!atk && atk.kind === 'charge' && !!atk.hover && !p.grounded && this.frame < atk.startup + atk.active;
     w.thread.handsBusy = !!atk;
   }
 
@@ -205,8 +211,9 @@ export class CombatController {
   }
 
   /** The charge attack of the equipped weapon (null: the bind bomb). The spear's rush comes from Tuning. */
-  chargeAttack(): AttackData | null {
-    const id = WEAPON_MOVES[this.weapon].charge;
+  chargeAttack(air = false): AttackData | null {
+    const m = WEAPON_MOVES[this.weapon];
+    const id = air ? m.chargeAir : m.charge;
     if (!id) return null;
     const a = ATTACKS[id], t = this.world.tuning;
     if (this.weapon !== 'spear') return a;
@@ -401,7 +408,7 @@ export class CombatController {
     this.scriptedClip = { clip, frames, total: frames };
   }
 
-  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number } } | null {
+  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; twoHand?: boolean } | null {
     const p = this.world.player;
     if (this.scriptedClip) {
       const s = this.scriptedClip;
@@ -417,7 +424,8 @@ export class CombatController {
       else if (clip === 'airSlash' && (isCeilingMove(p.move) || p.move === 'corner')) clip = 'ceilingSlash';
       // startupT lets the animation put the clip's hit pose (Clip.impact) on the active-start frame,
       // the same frame the hitbox and the slash effect appear
-      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik };
+      // every sword attack is swung with both hands (the near hand grips below the front hand)
+      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik, twoHand: a.weapon === 'sword' };
     }
     // holding X has NO pose of its own (the movement pose stays); the charge shows as an effect / HUD
     if (this.switchFrames > 0) return { clip: 'weaponSwitch', t: 1 - this.switchFrames / 12 };

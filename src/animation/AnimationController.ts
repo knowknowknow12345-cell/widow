@@ -47,7 +47,8 @@ export interface AnimInput {
    * Overlay from the combat layer (upper body, or the whole body for `full` clips).
    * t = frame / total frames; startupT = startup / total frames (hit-pose sync, `Clip.impact`).
    */
-  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number } } | null;
+  /** combat overlay; `twoHand`: the near hand grips the weapon too (sword) */
+  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; twoHand?: boolean } | null;
 }
 
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
@@ -305,6 +306,10 @@ export class AnimationController {
       const t = CharacterRig.toRig(s.upper.ik, s.feetX, s.feetY, this.facing);
       rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
     }
+    // ground attacks keep both feet on the floor: never a hop, never a lifted foot
+    if (s.upper && this.lastUpperFull && this.upperWeight > 0 && s.grounded && !LEGS_BUSY.has(s.move) && !pv.clip) this.plantFeetOnFloor();
+    // two-handed sword: the near hand grips the hilt just below the front hand
+    if (s.upper?.twoHand && this.upperWeight > 0) this.gripWithBothHands();
 
     // hands / feet planted on the wall or ceiling (IK onto the surface plane); the key says which limbs stay free
     this.plantOnSurface(s, sampleExtras(c, this.baseU)?.free ?? [], WALL_FACING_CLIPS.has(clip));
@@ -359,6 +364,57 @@ export class AnimationController {
   private readonly ankleHeight = -this.rig.bone('FootNear').restWorld.f;
   /** lowest foot point in the rest pose (the soles on the floor); declared after ankleHeight, which it uses */
   private readonly restSole = (() => { this.rig.resetPose(); this.rig.update(); return this.lowestFoot(); })();
+  /** rest-pose ankle heights and foot rotations (feet flat on the floor) */
+  private readonly restAnkle = { near: this.rig.bone('FootNear').worldY, far: this.rig.bone('FootFar').worldY };
+  private readonly restFootRot = { near: this.rig.bone('FootNear').worldRotation, far: this.rig.bone('FootFar').worldRotation };
+
+  /**
+   * Both feet on the floor (attack stances): first the figure is lowered until the lowest foot is on
+   * the floor (an attack never hops), then each ankle that is still above it is put on it by leg IK,
+   * with the sole flat. Visual only (the collider never moves).
+   */
+  private plantFeetOnFloor(): void {
+    const rig = this.rig;
+    const lift = this.restSole - this.lowestFoot();
+    if (lift > 0) { rig.rootOffsetY += lift; rig.update(); }
+    const legs: [BoneName, BoneName, 'FootNear' | 'FootFar', 'near' | 'far'][] = [['ThighNear', 'ShinNear', 'FootNear', 'near'], ['ThighFar', 'ShinFar', 'FootFar', 'far']];
+    // a few passes: put each ankle on the floor height (from above or below), sole flat; if a leg is
+    // too short to reach, lower the whole figure by what is missing and try again
+    for (let pass = 0; pass < 4; pass++) {
+      let short = 0;
+      for (const [u, l, f, k] of legs) {
+        const foot = rig.bone(f);
+        rig.solveTwoBoneIK(u, l, { x: foot.worldX, y: this.restAnkle[k] }, 0, 1, false);
+        foot.angle += this.restFootRot[k] - foot.worldRotation;
+        rig.update();
+        short = Math.max(short, this.restAnkle[k] - rig.bone(f).worldY);
+      }
+      if (short <= 0.3) break;
+      rig.rootOffsetY += short;
+      rig.update();
+    }
+  }
+
+  /**
+   * Two-handed weapon grip: the front (far) hand holds the hilt, the near hand grips just below it. When
+   * the front arm is stretched beyond what the near arm can reach (3/4 view: the near shoulder is on the
+   * far side of the body), the grip is pulled in until both hands reach it.
+   */
+  private gripWithBothHands(): void {
+    const rig = this.rig, w = this.upperWeight;
+    const hf = rig.bone('HandFar'), ff = rig.bone('ForearmFar');
+    const un = rig.bone('UpperArmNear'), fn = rig.bone('ForearmNear'), hn = rig.bone('HandNear');
+    let g = hf.pointAt(hf.length);
+    const sx = un.worldX, sy = un.worldY;
+    const reach = (Math.hypot(fn.localX, fn.localY) + Math.hypot(hn.localX, hn.localY) + hn.length) * 0.92;
+    const d = Math.hypot(g.x - sx, g.y - sy);
+    if (d > reach) {
+      g = { x: sx + (g.x - sx) * (reach / d), y: sy + (g.y - sy) * (reach / d) };
+      rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', g, 0, w);
+    }
+    const back = ff.worldRotation;
+    rig.solveTwoBoneIK('UpperArmNear', 'ForearmNear', { x: g.x - Math.cos(back) * 4, y: g.y - Math.sin(back) * 4 }, 0, w);
+  }
 
   private plantOnSurface(s: AnimInput, free: readonly string[], facingWall = false): void {
     const wall = s.move === 'wallCling' || s.move === 'wallClimb';

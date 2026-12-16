@@ -108,5 +108,39 @@ for n in ('charge', 'chargeStart', 'chargeComplete', 'chargeFull'):
 for n in ('needle', 'needleAir', 'needleBurst'):
     C[n].pop('full', None)
 
+# needle (basic / air): ONLY the arms move; torso, head and root stay with the movement clip. The charged
+# needle (needleBurst) keeps its upper-body motion.
+ARM_CH = ('UpperArmNear', 'ForearmNear', 'HandNear', 'UpperArmFar', 'ForearmFar', 'HandFar')
+for n in ('needle', 'needleAir'):
+    C[n]['keys'] = [[k[0], {b: v for b, v in k[1].items() if b in ARM_CH}] + k[2:] for k in C[n]['keys']]
+
+# air charge attacks (sword / spear): the ground charge upper body with air legs and no root drop
+LEG_CH = ('Pelvis', 'ThighNear', 'ShinNear', 'FootNear', 'ThighFar', 'ShinFar', 'FootFar', 'rootY', 'rootX')
+TUCK = {'ThighNear': -92, 'ShinNear': 104, 'FootNear': 24, 'ThighFar': -34, 'ShinFar': 102, 'FootFar': 20}
+AIR = {'ThighNear': -62, 'ShinNear': 50, 'FootNear': 20, 'ThighFar': 30, 'ShinFar': 62, 'FootFar': 22}
+STREAM = {'ThighNear': 30, 'ShinNear': 30, 'FootNear': 30, 'ThighFar': 56, 'ShinFar': 24, 'FootFar': 30}
+
+
+def air_from(src, legs_for):
+    """keys of clip `src` with its legs / root replaced: legs_for(t) gives the air legs of each key"""
+    out = []
+    for k in C[src]['keys']:
+        pose = {b: v for b, v in k[1].items() if b not in LEG_CH}
+        pose.update(legs_for(k[0]))
+        out.append([k[0], pose] + k[2:])
+    return out
+
+
+cs = C['chargeSlash']
+C['chargeSlashAir'] = {'duration': 1, 'loop': False, 'full': True, 'impact': cs['impact'], 'face': cs.get('face', 'effort'),
+                       'events': [{'t': cs['impact'], 'type': 'hit'}, {'t': cs['impact'], 'type': 'effect'}],
+                       'keys': air_from('chargeSlash', lambda t: TUCK if t < cs['impact'] else AIR)}
+sc = C['spearCharge']
+C['spearChargeAir'] = {'duration': 1, 'loop': False, 'full': True, 'impact': sc['impact'], 'face': sc.get('face', 'effort'),
+                       'events': [{'t': sc['impact'], 'type': 'hit'}],
+                       'keys': air_from('spearCharge', lambda t: TUCK if t < sc['impact'] else STREAM)}
+if 'order' in sc:
+    C['spearChargeAir']['order'] = sc['order']
+
 anim_json.save(d)
 print('clips:', len(C))

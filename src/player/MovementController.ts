@@ -317,7 +317,7 @@ export class MovementController {
     if (p.vel.y >= 0) p.jumpCutArmed = false;
 
     this.applyGravity();
-    if (p.forceVelX !== null && p.rushHover) p.vel.y = 0; // air dash attack: no drop during the rush
+    if ((p.forceVelX !== null && p.rushHover) || p.attackHover) p.vel.y = 0; // air dash / air charge attack: no drop
     this.integrate();
 
     // state selection
