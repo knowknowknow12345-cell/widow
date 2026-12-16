@@ -6,7 +6,7 @@
 
 ---
 
-# STAGE 01 — 승사전자 (진행 중, 브랜치 `stage01-seungsa`)
+# STAGE 01 — 승사전자 (완료, 브랜치 `stage01-seungsa` → `master`)
 
 진행 상황의 기준은 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
 
@@ -21,6 +21,19 @@
 - 이야기: `Stage01Director`(RaidDirector 소유). 체크포인트 저장·이어하기, 구역 음악, 알림, 보스 등장 연출(방송 3줄 + 위도우 대사), 보스 체력 바, 보스전 카메라, 사망 시 보스 초기화(재도전은 대사 생략), 파괴 연출과 저장, 심문(정확한 대사 3줄), 데이터 단말 4개(Enter 조사, 순서 자유), 엔딩 대사 2줄, STAGE CLEAR, 다음 스테이지 자리표시.
 - 그림: `SeungsaRenderer`(로고·구역 배경·소품), `GimmickRenderer`, `AtBossRenderer`, 포탑·최고 책임자, `Stage01UiRenderer`(알림·보스 바·문서 단말·클리어 화면).
 - 테스트 383 → 393(`tests/stage01route.test.ts` 2, `tests/stage01story.test.ts` 8).
+
+## Phase E — 검증·수정·문서
+- 실제 Chromium에서 이야기 장면을 키 입력으로 진행(`scripts/stage01-story-shots.mjs`)하며 찾은 문제를 고쳤다:
+  - 연출 걷기 중에는 `RaidDirector`가 일찍 반환해서 STAGE 01 로직(최고 책임자 이동 등)이 멈췄다 → 플레이 중 매 틱 실행.
+  - STAGE CLEAR 화면이 UI 레이어의 페이드에 가려 검게 보였다 → 클리어 화면이 직접 검정을 칠하고 페이드를 0으로.
+  - 보스 잔해가 바닥 아래로 기울었다 → 다리가 꺾이고 앞쪽 트랙을 축으로 앞으로 무너짐.
+  - 보스 바 아래에 개발용 키 안내가 겹쳤다 → 바가 있는 동안 키 안내 숨김.
+  - 2페이즈 과부하가 무작위로 늦게 나올 수 있었다 → 2페이즈 첫 패턴 + 5패턴마다 최소 1회.
+  - 멱살 장면에 손이 없었다 → 최고 책임자 그림 쪽에 소매·손.
+- 개발용 진입 `&s1=...`(저장 안 함).
+- 문서: CLAUDE.md·AGENTS.md(네 번째 조직 규칙을 승사전자로 갱신, Enter 임시 조사 키, STAGE 01 절), README, `docs/RAID4_OPENING_PROGRESS.md`, `docs/STAGE01_SEUNGSA_PROGRESS.md`.
+- 미검증: 사람이 처음부터 끝까지 이어서 한 플레이, 보스 체감 난이도, 합성 소리 품질.
+- 검증: tsc 통과, Vitest 393/393, e2e 58/58, build 통과, 구역 화면 19장·이야기 장면 36장(페이지 오류 없음).
 
 ---
 
