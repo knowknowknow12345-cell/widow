@@ -102,6 +102,8 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 검 피해는 이전 값의 1.5배다: sword1·swordWalk 15, sword2 18, sword3 27, swordAir·swordSpin 17, 차지 검 60(지상·공중). 대시 공격은 여기에 1.5배를 곱하고 반올림한다(23).
 - 실 바늘 피해는 발당 4다: 기본·공중, 차지 묶음 5발 각각, `NEEDLE_HIT`. 대시 바늘은 4 × 1.5 = 6이다.
 - 다른 피해량은 사용자 요청 없이 바꾸지 않는다. `tests/scale.test.ts`가 값을 검사한다.
+- 접촉 피해(사용자 요청): 적에게 닿기만 해도 `EnemyDef.contactDamage`만큼 피해를 입는다(`EnemyManager`, 적이 행동 가능할 때만: 쓰러짐·경직·구속·비틀거림 중에는 없음). 값은 경비원 5, 사격 경비원 4, 정예 경비원 7, 근접·순찰 8, 원거리 6, 공중형 10, 엘리트 10, 보스 12이다. 박사·허수아비·표적은 0이다. 피격 무적 동안에는 다시 맞지 않는다. `tests/enemies.test.ts` "contact damage"가 검사한다.
+- 틈 즉사(사용자 요청): 연구 시설의 두 틈은 한 번 건넌 뒤(체크포인트가 너머 구역)에는 떨어지면 즉사(`CombatSystem.killPlayer`)한다. 건너기 전에는 안전 복귀 그대로다. 죽은 몸이 `killY` 아래로 떨어져도 죽음 타이머가 끝날 때까지 기다렸다가 다시 시작한다.
 
 ## 캐릭터 스케일 (4등신 개편)
 - 크기 기준은 `src/config/CharacterScale.ts` 한 곳이다: `STAND_HEIGHT` 96(rig), `SIZE_SCALE` 1.5(이전 64px 대비), `PLAYER_COLLIDER` 20×80 / 웅크림 50 / grip 15(머리카락·포니테일·재킷 제외), `ENEMY_SCALE` 1.8, `BOSS_SCALE` 1.5.

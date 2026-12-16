@@ -191,7 +191,7 @@ export class GameWorld {
     this.spawnAfterImages();
     this.updateZone();
     if (this.safeMode) this.updateSafety();
-    else if (p.box.y > this.stage.killY) this.respawn();
+    else if (p.box.y > this.stage.killY && !p.dead) this.respawn(); // a death plays out its timer (then respawns)
     this.fx.followX = p.cx;
     this.fx.followY = p.box.y + p.box.h;
     this.fx.update(FIXED_DT);

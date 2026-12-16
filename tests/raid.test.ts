@@ -256,6 +256,35 @@ describe('abilities, hints, checkpoints, save', () => {
     expect(w.player.feetY).toBe(FLOOR_Y);
   });
 
+  it('a gap whose tutorial was passed (crossed once) kills; one not crossed yet still returns safely (user request)', () => {
+    const { w, d } = newRaid();
+    playOpening(w, d);
+    d.devTeleport('skybridge'); // gap 1 crossed: checkpoint is beyond it
+    for (let i = 0; i < 5; i++) tick(w);
+    expect(d.gapLethal('skybridge')).toBe(true);
+    expect(d.gapLethal('shaft')).toBe(false);
+    // gap 2 is not passed yet: safe return, no damage
+    const hp = w.player.hp;
+    for (let i = 0; i < 300 && d.gapReturns === 0; i++) tick(w, ['right']);
+    expect(d.gapReturns).toBe(1);
+    expect(w.player.hp).toBe(hp);
+    expect(d.gapDeaths).toBe(0);
+    // back to gap 1: falling in is instant death
+    d.devTeleport('collapsed');
+    for (let i = 0; i < 300 && !w.player.dead; i++) tick(w, ['right']);
+    expect(w.player.dead).toBe(true);
+    expect(w.player.hp).toBe(0);
+    expect(d.gapDeaths).toBe(1);
+    expect(d.gapReturns).toBe(1);
+    const deaths = w.deaths;
+    for (let i = 0; i < 200 && w.player.dead; i++) tick(w);
+    expect(w.player.dead).toBe(false); // the death plays out, then the usual respawn at the checkpoint
+    expect(w.deaths).toBe(deaths + 1);
+    expect(w.player.hp).toBe(w.tuning.maxHp);
+    expect(w.player.feetY).toBe(FLOOR_Y);
+    expect(w.zone.id).toBe('skybridge'); // the last checkpoint, like any death
+  });
+
   it('save: opening seen, checkpoint per zone, hints; the old hideout save is untouched', () => {
     const storage = new MemoryStorage();
     storage.setItem(LEGACY_SAVE_KEY, '{"version":1,"stage":"hideout","tutorialStep":4}');

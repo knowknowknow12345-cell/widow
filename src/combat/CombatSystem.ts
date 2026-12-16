@@ -95,6 +95,23 @@ export class CombatSystem {
     this.w.camera.shake(3 * this.w.tuning.shakeScale, 12);
   }
 
+  /**
+   * Instant death (a bottomless gap whose tutorial was already passed). Ignores the hurt
+   * invulnerability; the debug god / infinite-HP switches keep her alive (returns false).
+   */
+  killPlayer(): boolean {
+    const w = this.w, p = w.player;
+    if (p.dead) return true;
+    if (w.flags.god || w.flags.infiniteHp) return false;
+    w.thread.abort('hurt');
+    w.combat.cancel();
+    p.hp = 0;
+    p.dashJump = false;
+    p.setMove('dead');
+    p.deadFrames = 0;
+    return true;
+  }
+
   /** Enemy/boss/hazard -> player. There is no guard or parry in this game. */
   hurtPlayer(amount: number, srcX: number, opt: PlayerHitOptions = {}): 'hit' | 'ignored' {
     const w = this.w, p = w.player, t = w.tuning;

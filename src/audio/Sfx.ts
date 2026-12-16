@@ -67,6 +67,7 @@ export class Sfx {
       case 'bgmStart': this.startBgm(); break;
       case 'bgmStop': this.stopBgm(); break;
       case 'fallReturn': tone(330, 0, 0.08, 0.04, 'triangle'); break;
+      case 'fallDeath': tone(220, 0, 0.25, 0.06, 'sawtooth'); tone(110, 0.12, 0.45, 0.06, 'sawtooth'); break;
       default: break;
     }
   }

@@ -163,6 +163,8 @@ export class RaidDirector implements WorldDirector {
   devUnlocked = false;
   /** Gap falls caught (tests). */
   gapReturns = 0;
+  /** Gap falls that killed (tests). */
+  gapDeaths = 0;
 
   constructor(readonly w: GameWorld, readonly save: RaidSave, private cb: RaidCallbacks) {
     this.tracker = new RaidTracker(w);
@@ -490,12 +492,22 @@ export class RaidDirector implements WorldDirector {
     }
   }
 
-  /** Falling into one of the open gaps returns the player to its near edge, no damage (명세 17 STEP 07). */
+  /**
+   * Falling into one of the open gaps: while its tutorial is not passed yet, the player returns
+   * to its near edge with no damage (명세 17 STEP 07). Once she has crossed it (the save's checkpoint
+   * reached the zone beyond: skybridge for gap 1, shaft for gap 2), a fall is instant death
+   * (user request) and she respawns at the checkpoint like any other death.
+   */
   private updateGaps(): void {
     const w = this.w, p = w.player;
     if (p.dead || p.feetY < FLOOR_Y + T(LAB.fallReturn)) return;
-    for (const g of [LAB.gap1, LAB.gap2]) {
+    for (const [g, beyond] of [[LAB.gap1, 'skybridge'], [LAB.gap2, 'shaft']] as const) {
       if (p.cx > T(g.x0) - 30 && p.cx < T(g.x1) + 30) {
+        if (this.gapLethal(beyond) && w.combatSys.killPlayer()) {
+          this.gapDeaths++;
+          this.sounds.push('fallDeath');
+          return;
+        }
         const hp = p.hp;
         w.respawnAt(T(g.x0 - 3), FLOOR_Y);
         p.hp = hp;
@@ -505,6 +517,11 @@ export class RaidDirector implements WorldDirector {
         return;
       }
     }
+  }
+
+  /** The gap before `beyond` was crossed already (tutorial passed): falling in kills. */
+  gapLethal(beyond: string): boolean {
+    return ZONE_ORDER.indexOf(this.save.checkpoint) >= ZONE_ORDER.indexOf(beyond);
   }
 
   private updateHints(): void {

@@ -4,6 +4,8 @@ import { GameWorld } from '../src/core/GameWorld';
 import { canSee } from '../src/enemies/EnemyAI';
 import { BOSS_ATTACKS, BOSS_PATTERN_IDS, bossHitRects, forceBossPattern } from '../src/enemies/BossAI';
 import { makeWorld } from './helpers';
+import { ENEMY_DEFS } from '../src/enemies/EnemyDefs';
+import type { EnemyKind } from '../src/stages/StageData';
 import { bs } from '../src/config/CharacterScale';
 
 const tick = (w: GameWorld, n = 1, held: any[] = [], pressed: any[] = []) => {
@@ -63,6 +65,44 @@ describe('perception and alert states', () => {
   });
 });
 
+describe('contact damage (user request: touching an enemy hurts)', () => {
+  it('every hostile enemy hurts on touch; story / training targets do not', () => {
+    for (const kind of ['melee', 'patrol', 'ranged', 'flyer', 'elite', 'guard', 'guardRanged', 'guardElite', 'boss'] as EnemyKind[]) {
+      expect(ENEMY_DEFS[kind].contactDamage, kind).toBeGreaterThan(0);
+    }
+    for (const kind of ['doctor', 'dummy', 'trainingDummy'] as EnemyKind[]) expect(ENEMY_DEFS[kind].contactDamage, kind).toBe(0);
+  });
+
+  it('walking into a guard hurts by its contact damage, knocks back, then the hurt invulnerability holds', () => {
+    const w = makeWorld([], [{ kind: 'guard', x: 330, y: 400, facing: -1 }]);
+    const hp = w.player.hp;
+    for (let i = 0; i < 120 && w.player.hp === hp; i++) tick(w, 1, ['right']);
+    expect(hp - w.player.hp).toBe(ENEMY_DEFS.guard.contactDamage);
+    expect(w.player.invuln).toBeGreaterThan(0);
+    expect(w.player.vel.x).toBeLessThan(0); // pushed away from the guard
+  });
+
+  it('a downed / hit-stunned enemy does not hurt on touch', () => {
+    const w = makeWorld([], [{ kind: 'guard', x: 215, y: 400, facing: -1 }]);
+    const g = w.enemies[0];
+    const touch = (): void => {
+      tick(w, 40); // any hurt state from the spawn is over
+      w.player.placeAt(g.cx, 400); // standing inside the guard
+      w.player.hp = w.tuning.maxHp;
+      w.player.invuln = 0;
+    };
+    touch();
+    g.hitstun = 30;
+    tick(w, 1);
+    expect(w.player.hp).toBe(w.tuning.maxHp);
+    g.hitstun = 0;
+    touch();
+    g.hitstun = 0;
+    tick(w, 1);
+    expect(w.player.hp).toBe(w.tuning.maxHp - ENEMY_DEFS.guard.contactDamage); // control: an able guard does hurt
+  });
+});
+
 describe('assassination', () => {
   it('unaware normal enemy is incapacitated instantly from behind', () => {
     const w = makeWorld([], [{ kind: 'patrol', x: 225, y: 400, facing: 1 }]); // faces away from the player
@@ -86,7 +126,8 @@ describe('assassination', () => {
   });
 
   it('elite takes ambush damage instead of dying; boss is never assassinated', () => {
-    const w = makeWorld([], [{ kind: 'elite', x: 225, y: 400, facing: 1 }, { kind: 'boss', x: 600, y: 400 }]);
+    // right behind the elite but not touching it (touching an enemy now hurts)
+    const w = makeWorld([], [{ kind: 'elite', x: 243, y: 400, facing: 1 }, { kind: 'boss', x: 600, y: 400 }]);
     const elite = w.enemies[0];
     tick(w, 2);
     tick(w, 1, [], ['testAssassinate']);
