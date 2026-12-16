@@ -21,7 +21,43 @@ export interface ThreadGhost {
   ax: number; ay: number; bx: number; by: number; life: number; maxLife: number; snap: boolean;
 }
 
+/**
+ * Frame-based sprite effect (sword slashes, charge shockwave). Plays frames 1..frames once at
+ * `fps` (Tuning.slashFxFps, default 60 = one frame per fixed tick) and is removed after the last.
+ * Hitstop freezes it with the rest of gameplay (Effects.update is not called then).
+ */
+export interface SpriteFx {
+  kind: string;
+  /** World anchor point (see config/SlashFx: canvas `anchor` goes here). */
+  x: number; y: number;
+  /** While `followTicks` > 0 the anchor is player feet centre + (ox, oy) each tick (renderer: interpolated). */
+  ox: number; oy: number;
+  followTicks: number;
+  facing: number;
+  scale: number;
+  flipY: boolean;
+  /** Seconds played; frame index = floor(elapsed * fps). */
+  elapsed: number;
+  fps: number;
+  frames: number;
+  /** 'playerSword' slashes replace each other; 'world' ones (shockwave) stay where they started. */
+  group: 'playerSword' | 'world';
+  /** Attack instance that spawned it (CombatController.attacksStarted). */
+  attackId: number;
+  /** One-shot callback when the frame index reaches `onFrame.frame` (0-based); runs once even if frames are skipped. */
+  onFrame?: { frame: number; fired: boolean; run: (fx: SpriteFx) => void };
+  /** Skip the advance of the tick it was spawned on (frame 1 is shown first). */
+  fresh: boolean;
+}
+/** Pink cut left on the floor by the charged sword: bright -> dark -> gone (no hitbox, no terrain change). */
+export interface GroundMark { x: number; y: number; w: number; life: number; maxLife: number }
+
 export class Effects {
+  sprites: SpriteFx[] = [];
+  groundMarks: GroundMark[] = [];
+  /** Player feet centre, set by GameWorld before update (anchor of following sprite effects). */
+  followX = 0;
+  followY = 0;
   particles: Particle[] = [];
   texts: FloatText[] = [];
   afterImages: AfterImage[] = [];
@@ -73,7 +109,47 @@ export class Effects {
     this.threadGhosts.push({ ax, ay, bx, by, life, maxLife: life, snap });
   }
 
+  /** Spawn a sprite effect; a new 'playerSword' slash ends the previous ones at once (no stacking in combos). */
+  sprite(fx: Omit<SpriteFx, 'elapsed' | 'fresh'>): SpriteFx {
+    if (fx.group === 'playerSword') this.clearSprites('playerSword');
+    // spawned by another sprite's frame event during update(): already in step, no skipped tick
+    const s: SpriteFx = { ...fx, elapsed: 0, fresh: !this.updating };
+    this.sprites.push(s);
+    return s;
+  }
+
+  clearSprites(group: SpriteFx['group']): void {
+    this.sprites = this.sprites.filter((s) => s.group !== group);
+  }
+
+  spriteFrame(s: SpriteFx): number {
+    return Math.floor(s.elapsed * s.fps + 1e-6);
+  }
+
+  groundMark(x: number, y: number, w: number, life: number): void {
+    this.groundMarks.push({ x, y, w, life, maxLife: life });
+  }
+
+  private updating = false;
+
   update(dt: number): void {
+    this.updating = true;
+    const list = this.sprites.slice();
+    for (const s of list) {
+      if (s.fresh) { s.fresh = false; continue; }
+      s.elapsed += dt;
+      if (s.followTicks > 0) {
+        s.followTicks--;
+        s.x = this.followX + s.ox;
+        s.y = this.followY + s.oy;
+      }
+      const f = this.spriteFrame(s);
+      if (s.onFrame && !s.onFrame.fired && f >= s.onFrame.frame) { s.onFrame.fired = true; s.onFrame.run(s); }
+    }
+    this.updating = false;
+    this.sprites = this.sprites.filter((s) => this.spriteFrame(s) < s.frames);
+    for (const m of this.groundMarks) m.life -= dt;
+    this.groundMarks = this.groundMarks.filter((m) => m.life > 0);
     for (const p of this.particles) {
       p.vy += p.gravity * dt;
       p.x += p.vx * dt;
@@ -96,5 +172,6 @@ export class Effects {
 
   clear(): void {
     this.particles = []; this.texts = []; this.afterImages = []; this.slashes = []; this.rings = []; this.threadGhosts = [];
+    this.sprites = []; this.groundMarks = [];
   }
 }

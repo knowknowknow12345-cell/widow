@@ -31,11 +31,13 @@ export interface WorldFlags {
   showColliders: boolean;
   showBones: boolean;
   showVision: boolean;
+  /** Sword slash sprites: canvas outline, anchor, frame number, shockwave point. */
+  showSlashFx: boolean;
 }
 
 export const DEFAULT_FLAGS: WorldFlags = {
   god: false, infiniteHp: false, infiniteMp: false, noWireCooldown: false, infiniteAirDash: false, aiStop: false,
-  showHitboxes: false, showColliders: false, showBones: false, showVision: false,
+  showHitboxes: false, showColliders: false, showBones: false, showVision: false, showSlashFx: false,
 };
 
 /**
@@ -61,6 +63,8 @@ export class GameWorld {
   flags: WorldFlags = { ...DEFAULT_FLAGS };
   /** Game speed multiplier for the browser loop (debug). The simulation step itself stays fixed. */
   timeScale = 1;
+  /** Debug: ticks to run while paused (frame-by-frame inspection). */
+  debugSteps = 0;
   /** Last input given to update() (read-only use by renderers). */
   lastInput: InputState = InputState.EMPTY;
   private afterImageTimer = 0;
@@ -148,6 +152,8 @@ export class GameWorld {
     this.spawnAfterImages();
     this.updateZone();
     if (p.box.y > this.stage.killY) this.respawn();
+    this.fx.followX = p.cx;
+    this.fx.followY = p.box.y + p.box.h;
     this.fx.update(FIXED_DT);
     this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'airDash');
   }

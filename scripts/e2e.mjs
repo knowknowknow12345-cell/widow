@@ -229,6 +229,32 @@ try {
   check('S cycles 4 weapons (no whip) with wrap-around, A goes back', seq.join(',') === 'needle,bind,sword,spear' && afterA === 'sword',
     `${seq.join(',')} / A→${afterA}`);
 
+  // sword slash sprite effects (검격 이펙트): combo sheets, no stacking, charge shockwave on the floor
+  await goto('A'); await wait(150);
+  const fxWatch = () => page.evaluate(() => {
+    const g = window.__fxWatch = { kinds: [], maxSword: 0, marks: 0, impacts: 0, on: true };
+    const loop = () => {
+      const w = window.__game.world;
+      for (const s of w.fx.sprites) if (!g.kinds.includes(s.kind)) g.kinds.push(s.kind);
+      g.maxSword = Math.max(g.maxSword, w.fx.sprites.filter((s) => s.group === 'playerSword').length);
+      g.marks = Math.max(g.marks, w.fx.groundMarks.length);
+      if (g.on) requestAnimationFrame(loop);
+    };
+    loop();
+  });
+  const fxResult = () => page.evaluate(() => { const g = window.__fxWatch; g.on = false; const w = window.__game.world; return { ...g, left: w.fx.sprites.length }; });
+  await fxWatch();
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('KeyX'); await wait(90); }
+  await wait(900);
+  const fx1 = await fxResult();
+  check('sword combo plays slash_01 → 02 → 03 sprites, one at a time, none left after', ['slash_01', 'slash_02', 'slash_03'].every((k) => fx1.kinds.includes(k)) && fx1.maxSword === 1 && fx1.left === 0, JSON.stringify(fx1));
+  await goto('A'); await wait(150);
+  await fxWatch();
+  await page.keyboard.down('KeyX'); await wait(1100); await page.keyboard.up('KeyX');
+  await wait(1000);
+  const fx2 = await fxResult();
+  check('charged sword: slash_03 + ground shockwave + floor mark, all gone after', fx2.kinds.includes('slash_03') && fx2.kinds.includes('slash_charge_impact') && fx2.marks === 1 && fx2.left === 0, JSON.stringify(fx2));
+
   // blur clears held keys
   await page.keyboard.down('ArrowRight');
   await wait(100);

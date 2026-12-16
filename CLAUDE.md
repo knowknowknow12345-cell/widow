@@ -6,7 +6,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을 쓴다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -58,6 +58,15 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 지상 공격(전신 오버레이 + 접지)은 `plantFeetOnFloor`로 두 발을 바닥에 붙인다(그림을 내려 뜨지 않게 하고, 다리 IK로 발목을 바닥 높이에, 발바닥 수평). 검 공격은 전부 양손(`upper.twoHand` → `gripWithBothHands`: 가까운 손이 앞손 바로 아래를 잡고, 앞팔이 너무 뻗어 닿지 않으면 손잡이를 당겨 온다).
 - 디버그 패널 "모션 검수": 파츠 경계·소켓·판정 미리보기·레퍼런스 비교·관절 편집·포즈 JSON(`PoseEditor`, LocalStorage `wft.poseEdits.v1`).
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
+
+## 검격 이펙트 (검격 이펙트 구현 요구사항)
+- 사용자가 준 시트 5장이 원본이다: `assets/effects/sword/source/*.webp`(덮어쓰지 않는다). `python3 scripts/build_slash_fx.py`가 프레임 PNG(`assets/effects/sword/<kind>/01..10.png`)와 `meta.json`(캔버스 크기, 프레임 경계)과 검수 시트 `screenshots/slash-fx-sheet.png`를 만든다. 셀은 연결 요소 중심으로 나누고, 시트마다 캔버스·배율이 하나다(프레임별 정규화 없음, 시트의 가장 큰 프레임이 목표 크기).
+- 이펙트는 그림 전용이다. 피해·히트박스는 `AttackData` 그대로이고 충격파·자국에는 판정이 없다.
+- 기록: `Effects.sprites`(SpriteFx: 프레임 = floor(elapsed × fps), 10프레임 후 제거, `followTicks` 동안 플레이어 발 중심 + 오프셋을 따라감), `Effects.groundMarks`. 히트스톱 중에는 `fx.update`가 돌지 않아 같이 멈춘다.
+- 생성은 `CombatController.spawnSwordFx`(공격 활성 시작 프레임 = 히트박스·타격 자세 프레임). 공격 시작(`start`)과 `cancel`(피격 포함)이 `playerSword` 그룹을 지운다. 그래서 콤보 중 검격이 겹치지 않는다.
+- 차지 검: 메인 검격의 `onFrame`(5번째 프레임, 한 번만, 프레임을 건너뛰어도 실행)이 `groundImpact`를 부른다. 앞쪽 바닥을 찾고(벽·구덩이면 플레이어 쪽으로 물러나며 찾음, 없으면 생성 안 함) 충격파(월드 고정, 자기 타이머)와 자국을 만든다.
+- 배치·크기 데이터는 `src/config/SlashFx.ts`, 디버그 조정값은 `Tuning`의 `slashFx*`/`chargeSlashFxScale`/`groundMarkLife`. 디버그 패널: '검격 이펙트 기준점·프레임 표시', '1틱 진행'. 화면 확인은 `npm run build && node scripts/slash-shots.mjs [outDir] [debug]`.
+- 관련 테스트: `tests/slashfx.test.ts`, e2e 검격 항목.
 
 ## 캐릭터 스케일 (4등신 개편)
 - 크기 기준은 `src/config/CharacterScale.ts` 한 곳이다: `STAND_HEIGHT` 96(rig), `SIZE_SCALE` 1.5(이전 64px 대비), `PLAYER_COLLIDER` 20×80 / 웅크림 50 / grip 15(머리카락·포니테일·재킷 제외), `ENEMY_SCALE` 1.8, `BOSS_SCALE` 1.5.

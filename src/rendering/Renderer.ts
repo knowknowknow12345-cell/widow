@@ -12,7 +12,7 @@ import { MotionInspector } from './MotionInspector';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
-import { CombatRenderer } from './CombatRenderer';
+import { CombatRenderer, preloadSlashFx } from './CombatRenderer';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
 
@@ -46,6 +46,7 @@ export class Renderer {
     this.threadR = new ThreadRenderer(world);
     this.enemyR = new EnemyRenderer(world);
     this.combatR = new CombatRenderer(world);
+    preloadSlashFx();
     this.debugR = new DebugRenderer(world);
     this.inspector = new MotionInspector(world);
     this.stealthR = new StealthRenderer(world);
@@ -68,6 +69,7 @@ export class Renderer {
     const p = w.player;
     const feetY = pos.y + p.box.h / 2;
     this.updateAnimation(pos);
+    this.combatR.drawGroundMarks(g);
     this.enemyR.draw(g, this.frame);
     this.drawAfterImages();
     this.drawPlayer(pos);
@@ -77,9 +79,11 @@ export class Renderer {
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawSlashes(g);
+    this.combatR.drawSpriteFx(g, pos.x, feetY);
     this.drawParticles();
     this.combatR.drawTexts(g);
     this.debugR.draw(g);
+    if (w.flags.showSlashFx) this.combatR.drawSpriteFxDebug(g, pos.x, feetY);
     this.drawWireHint();
     if (w.flags.showBones) this.drawBones(pos.x, feetY);
     this.inspector.draw(g, this.anim, pos.x, feetY);

@@ -55,6 +55,11 @@ export class Game {
     const input = this.input.snapshot();
     if (input.pressed('debugPanel')) this.debug.toggle();
     if (input.pressed('pause')) this.world.time.paused = !this.world.time.paused;
+    if (this.world.time.paused && this.world.debugSteps > 0 && !this.autoPaused) {
+      this.world.debugSteps--; // debug: one tick while paused
+      this.world.update(input);
+      return;
+    }
     if (this.autoPaused || this.world.time.paused) {
       this.world.handleSystemInput(input);
       return;

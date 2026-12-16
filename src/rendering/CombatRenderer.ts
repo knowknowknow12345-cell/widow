@@ -1,6 +1,32 @@
 import type { GameWorld } from '../core/GameWorld';
 import type { AnimationController } from '../animation/AnimationController';
 import { PAL } from './Palette';
+import SLASH_META from '../../assets/effects/sword/meta.json';
+import { SLASH_FX, SLASH_FX_KINDS, type SlashFxKind } from '../config/SlashFx';
+import type { SpriteFx } from '../core/Effects';
+
+// Sword slash frames (assets/effects/sword/<kind>/01..10.png), loaded once at start-up.
+const SLASH_URLS = import.meta.glob('../../assets/effects/sword/*/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const SLASH_IMAGES: Partial<Record<SlashFxKind, HTMLImageElement[]>> = {};
+function slashImages(kind: SlashFxKind): HTMLImageElement[] {
+  let list = SLASH_IMAGES[kind];
+  if (!list) {
+    list = [];
+    for (let i = 1; i <= 10; i++) {
+      const key = Object.keys(SLASH_URLS).find((k) => k.endsWith(`/${kind}/${String(i).padStart(2, '0')}.png`));
+      const im = new Image();
+      if (key) im.src = SLASH_URLS[key];
+      list.push(im);
+    }
+    SLASH_IMAGES[kind] = list;
+  }
+  return list;
+}
+/** Start loading every slash frame (called once by the renderer's constructor). */
+export function preloadSlashFx(): void {
+  for (const k of SLASH_FX_KINDS) slashImages(k);
+}
+const SHEET_META = (SLASH_META as { sheets: Record<string, { w: number; h: number }> }).sheets;
 
 /** Weapons formed from thread, slash arcs, projectiles, damage numbers. */
 export class CombatRenderer {
@@ -85,6 +111,85 @@ export class CombatRenderer {
       g.beginPath(); g.ellipse(x, y, r, r * 0.45, a, 0, Math.PI * 2); g.stroke();
     }
     g.fillStyle = '#ffffff'; g.fillRect(Math.round(x - r / 2), Math.round(y - r / 2), 1, 1);
+  }
+
+  /** Where a sprite effect is anchored this render frame (following ones use the interpolated player). */
+  spriteAnchor(s: SpriteFx, feetX: number, feetY: number): { x: number; y: number } {
+    return s.followTicks > 0 ? { x: feetX + s.ox, y: feetY + s.oy } : { x: s.x, y: s.y };
+  }
+
+  /** Canvas rectangle of a sprite effect in world space (debug outline). */
+  spriteRect(s: SpriteFx, feetX: number, feetY: number): { x: number; y: number; w: number; h: number; ax: number; ay: number } {
+    const kind = s.kind as SlashFxKind;
+    const m = SHEET_META[kind], def = SLASH_FX[kind];
+    const a = this.spriteAnchor(s, feetX, feetY);
+    const w = m.w * s.scale, h = m.h * s.scale;
+    const left = s.facing > 0 ? a.x - def.anchor[0] * w : a.x - (1 - def.anchor[0]) * w;
+    const top = s.flipY ? a.y - (1 - def.anchor[1]) * h : a.y - def.anchor[1] * h;
+    return { x: left, y: top, w, h, ax: a.x, ay: a.y };
+  }
+
+  /** Frame-based slash / shockwave sprites: nearest-neighbour, mirrored by facing (and flipY on ceilings). */
+  drawSpriteFx(g: CanvasRenderingContext2D, feetX: number, feetY: number): void {
+    const prev = g.imageSmoothingEnabled;
+    g.imageSmoothingEnabled = false;
+    for (const s of this.w.fx.sprites) {
+      const kind = s.kind as SlashFxKind;
+      const m = SHEET_META[kind], def = SLASH_FX[kind];
+      if (!m || !def) continue;
+      const f = this.w.fx.spriteFrame(s);
+      const im = slashImages(kind)[f];
+      if (!im || !im.complete || !im.naturalWidth) continue;
+      const a = this.spriteAnchor(s, feetX, feetY);
+      g.save();
+      g.translate(Math.round(a.x), Math.round(a.y));
+      g.scale(s.facing * s.scale, (s.flipY ? -1 : 1) * s.scale);
+      g.drawImage(im, -def.anchor[0] * m.w, -def.anchor[1] * m.h);
+      g.restore();
+    }
+    g.imageSmoothingEnabled = prev;
+  }
+
+  /** Debug: canvas outline, anchor cross, kind / frame label; shockwave spawn point. */
+  drawSpriteFxDebug(g: CanvasRenderingContext2D, feetX: number, feetY: number): void {
+    g.lineWidth = 1;
+    g.font = '7px monospace';
+    g.textAlign = 'left';
+    for (const s of this.w.fx.sprites) {
+      if (!SHEET_META[s.kind]) continue;
+      const r = this.spriteRect(s, feetX, feetY);
+      g.strokeStyle = s.group === 'world' ? 'rgba(255,220,80,0.8)' : 'rgba(80,255,200,0.8)';
+      g.strokeRect(Math.round(r.x) + 0.5, Math.round(r.y) + 0.5, Math.round(r.w), Math.round(r.h));
+      g.fillStyle = '#00ff78';
+      g.fillRect(Math.round(r.ax) - 3, Math.round(r.ay), 7, 1);
+      g.fillRect(Math.round(r.ax), Math.round(r.ay) - 3, 1, 7);
+      g.fillText(`${s.kind} ${this.w.fx.spriteFrame(s) + 1}/${s.frames}`, Math.round(r.x), Math.round(r.y) - 2);
+    }
+    const imp = this.w.combat.lastImpact;
+    if (imp) { g.strokeStyle = '#ffdc50'; g.strokeRect(Math.round(imp.x) - 3.5, Math.round(imp.y) - 3.5, 7, 7); }
+  }
+
+  /** Pink cut on the floor after the charged slam: bright, then darker and transparent (0.4-0.6 s). */
+  drawGroundMarks(g: CanvasRenderingContext2D): void {
+    for (const m of this.w.fx.groundMarks) {
+      const k = m.life / m.maxLife; // 1 -> 0
+      const mix = (a: number[], b: number[]) => a.map((v, i) => Math.round(b[i] + (v - b[i]) * k));
+      const edge = mix([255, 79, 168], [90, 24, 56]);
+      const core = mix([255, 230, 244], [160, 50, 110]);
+      g.globalAlpha = Math.min(1, k * 1.4);
+      const x0 = Math.round(m.x), y0 = Math.round(m.y);
+      // tapered streak lying on the floor surface (drawn over the terrain, never into it)
+      const rows: [number, number, number[]][] = [[-1, 1, edge], [-2, 0.7, edge], [-2, 0.4, core], [-3, 0.35, edge]];
+      for (const [dy, frac, col] of rows) {
+        const hw = Math.round((m.w / 2) * frac);
+        g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+        g.fillRect(x0 - hw, y0 + dy, hw * 2, 1);
+      }
+      // a few short cracks
+      g.fillStyle = `rgb(${edge[0]},${edge[1]},${edge[2]})`;
+      for (const [dx, len] of [[-22, 3], [-9, 4], [12, 4], [25, 2]]) g.fillRect(x0 + dx, y0 - 1 - len, 1, len);
+    }
+    g.globalAlpha = 1;
   }
 
   drawSlashes(g: CanvasRenderingContext2D): void {

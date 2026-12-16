@@ -96,6 +96,17 @@ export const DEFAULT_TUNING = {
   dashAttackDuration: 0.2,
   /** Delay after the attack before control returns (s). */
   dashAttackRecovery: 0.08,
+  // --- Sword slash sprite effects (검격 이펙트; per-sheet placement in config/SlashFx.ts) ---
+  /** Playback rate of the 10-frame slash sheets (frames/s): 60 = 10 ticks = 0.167 s. */
+  slashFxFps: 60,
+  /** Debug: size multiplier and offset (px, x mirrored by facing) applied to every sword slash. */
+  slashFxScale: 1,
+  slashFxOffsetX: 0,
+  slashFxOffsetY: 0,
+  /** Charged sword slash = slash_03 x this. */
+  chargeSlashFxScale: 1.2,
+  /** Pink mark left on the floor by the charged sword (s). */
+  groundMarkLife: 0.5,
   // --- Camera ---
   cameraLookAhead: 72,
   cameraSmoothing: 10,
@@ -190,6 +201,12 @@ export const TUNING_META: TuningMeta[] = [
   m('afterImageLife', '잔상 지속 시간(s)', 'Effects', 0.05, 1, 0.01),
   m('afterImageMax', '최대 잔상 개수', 'Effects', 0, 20, 1),
   m('shakeScale', '카메라 흔들림 강도', 'Effects', 0, 3, 0.1),
+  m('slashFxFps', '검격 재생 FPS', 'Effects', 5, 120, 1),
+  m('slashFxScale', '검격 크기 배율', 'Effects', 0.5, 2, 0.05),
+  m('slashFxOffsetX', '검격 X 오프셋', 'Effects', -60, 60, 1),
+  m('slashFxOffsetY', '검격 Y 오프셋', 'Effects', -60, 60, 1),
+  m('chargeSlashFxScale', '차지 검격 크기(3타 대비)', 'Effects', 1, 1.6, 0.05),
+  m('groundMarkLife', '지면 검격 자국 지속(s)', 'Effects', 0.2, 1.5, 0.05),
   m('cameraLookAhead', 'Look Ahead', 'Camera', 0, 200, 2),
   m('cameraSmoothing', '카메라 추적 속도', 'Camera', 1, 30, 0.5),
   m('cameraDeadzoneX', '데드존 X', 'Camera', 0, 120, 1),

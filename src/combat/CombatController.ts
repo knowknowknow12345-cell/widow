@@ -7,6 +7,7 @@ import { clipSocket } from '../animation/PoseQuery';
 import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
+import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, CHARGE_IMPACT_X, GROUND_MARK_W, SLASH_FX, SLASH_FX_FRAMES, SWORD_ATTACK_FX } from '../config/SlashFx';
 
 export type CombatState = 'none' | 'attack' | 'assassinate';
 
@@ -54,8 +55,10 @@ export class CombatController {
   /** Dash attack: dash frames that were left when it started, its air / ground origin, and C held now. */
   private dashLeft = 0;
   private dashHeld = false;
-  /** Ground impacts (charged sword slam) so far, and listeners: a hook for future ground marks. */
+  /** Ground impacts (charged sword slam: shockwave + floor mark) so far, and listeners. */
   groundImpacts = 0;
+  /** Where the last charged-sword shockwave started (debug). */
+  lastImpact: { x: number; y: number } | null = null;
   readonly onGroundImpact: ((x: number, y: number) => void)[] = [];
 
   constructor(private world: GameWorld) {}
@@ -76,6 +79,7 @@ export class CombatController {
     this.hitbox.rects = [];
     this.resetCharge();
     this.scriptedClip = null;
+    this.world.fx.clearSprites('playerSword'); // cancelled / hit: the slash goes with the attack
   }
 
   resetCharge(): void {
@@ -231,6 +235,8 @@ export class CombatController {
 
   private start(a: AttackData): void {
     const w = this.world, p = w.player;
+    // the previous attack's slash ends before the next one can appear (fast combos never stack)
+    w.fx.clearSprites('playerSword');
     this.attack = a;
     this.state = 'attack';
     this.frame = 0;
@@ -310,18 +316,9 @@ export class CombatController {
         // charged needle: a pink magic ring at the hand
         if (a.kind === 'charge') { w.fx.ring(h.x, h.y, 16, 0.22); w.fx.burst(h.x, h.y, 8, '#ff8cc6', 120, 0.2, 0, 1); }
       }
-      if (a.groundImpact) {
-        // charged sword slam: the blade hits the floor in front (big pink impact; hook for future marks)
-        const gx = p.cx + this.dir * 34, gy = p.box.y + p.box.h;
-        this.groundImpacts++;
-        w.fx.ring(gx, gy - 2, 34, 0.3);
-        w.fx.burst(gx, gy - 2, 22, '#ff4fa8', 260, 0.35, 500, 2);
-        w.fx.burst(gx, gy - 2, 10, '#ffffff', 180, 0.2, 400, 1);
-        w.camera.shake(2 * w.tuning.shakeScale, 8);
-        for (const f of this.onGroundImpact) f(gx, gy);
-      }
       if (a.bindRadius && w.combatSys.areaBind(p.cx, p.cy, a.bindRadius) > 0) this.playScripted('bindTighten', 20);
-      if (a.arc) {
+      if (SWORD_ATTACK_FX[a.id]) this.spawnSwordFx(a);
+      else if (a.arc) {
         const life = Math.max(0.1, (a.active / 60) / w.tuning.attackSpeed + 0.06);
         w.fx.slash(0, -6, a.arc.from, a.arc.to, a.arc.r, this.dir, a.arc.width, life, '#ff4fa8', true);
       }
@@ -374,6 +371,65 @@ export class CombatController {
     const feetY = p.box.y + p.box.h;
     if (SURFACE_STATES.has(p.move)) return { x: p.cx + this.dir * 12, y: p.cy - 14 };
     return { x: p.cx + s.x * this.dir, y: feetY + s.y };
+  }
+
+  /**
+   * Sword slash sprite (config/SlashFx): appears on the active-start frame (same frame as the hitbox
+   * and the hit pose), follows the player while the attack is active, then stays where it is and
+   * fades out with its own frames. The charged ground slash starts the ground shockwave when the
+   * slash reaches frame CHARGE_IMPACT_FRAME (its own timer from then on).
+   */
+  private spawnSwordFx(a: AttackData): void {
+    const w = this.world, p = w.player, t = w.tuning;
+    const use = SWORD_ATTACK_FX[a.id];
+    const def = SLASH_FX[use.kind];
+    const off = use.offset ?? def.offset;
+    // hanging from a ceiling the body is upside down: mirror the slash vertically about the collider
+    const flipY = isCeilingMove(p.move) || p.move === 'corner';
+    const ox = (off[0] + t.slashFxOffsetX) * this.dir;
+    const oy0 = off[1] + t.slashFxOffsetY;
+    const oy = flipY ? -p.box.h - oy0 : oy0;
+    const feetY = p.box.y + p.box.h;
+    const dir = this.dir;
+    const id = this.attacksStarted;
+    w.fx.sprite({
+      kind: use.kind, x: p.cx + ox, y: feetY + oy, ox, oy,
+      followTicks: Math.ceil(a.active / Math.max(0.01, t.attackSpeed)),
+      facing: dir,
+      scale: def.scale * (use.scale ?? 1) * (a.kind === 'charge' ? t.chargeSlashFxScale : 1) * t.slashFxScale,
+      flipY, fps: t.slashFxFps, frames: SLASH_FX_FRAMES, group: 'playerSword', attackId: id,
+      onFrame: a.groundImpact ? { frame: CHARGE_IMPACT_FRAME - 1, fired: false, run: () => this.groundImpact(dir, id) } : undefined,
+    });
+  }
+
+  /**
+   * Charged sword: shockwave + floor mark where the blade meets the ground ahead. Only on real
+   * ground (searched just below the feet; stepping back toward the player if the spot is a pit or
+   * a wall), never floating. Both stay at their world position. Visual only: no extra damage.
+   */
+  private groundImpact(dir: number, attackId: number): void {
+    const w = this.world, p = w.player, t = w.tuning;
+    const feet = p.box.y + p.box.h;
+    let gx = 0, gy: number | null = null;
+    for (let back = 0; back <= CHARGE_IMPACT_X && gy === null; back += 8) {
+      gx = p.cx + dir * (CHARGE_IMPACT_X - back);
+      if (w.collision.solidAt(gx, feet - 4)) continue; // a wall face, not floor
+      for (let y = feet - 3; y <= feet + CHARGE_IMPACT_SEARCH; y++) {
+        const s = w.collision.solidAt(gx, y);
+        if (s) { gy = s.y; break; }
+      }
+    }
+    if (gy === null) return;
+    this.groundImpacts++;
+    this.lastImpact = { x: gx, y: gy };
+    w.fx.sprite({
+      kind: 'slash_charge_impact', x: gx, y: gy, ox: 0, oy: 0, followTicks: 0, facing: dir,
+      scale: SLASH_FX.slash_charge_impact.scale * t.slashFxScale, flipY: false,
+      fps: t.slashFxFps, frames: SLASH_FX_FRAMES, group: 'world', attackId,
+    });
+    w.fx.groundMark(gx, gy, GROUND_MARK_W, t.groundMarkLife);
+    w.camera.shake(2.5 * t.shakeScale, 8);
+    for (const f of this.onGroundImpact) f(gx, gy);
   }
 
   /** Forward rush of a lunge / dash attack: applied by the movement layer next tick (terrain via moveX). */

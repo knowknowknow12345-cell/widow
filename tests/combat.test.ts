@@ -648,9 +648,9 @@ describe('attack animation sync (hit pose = hitbox = slash effect)', () => {
         const ct = attackClipTime(CLIPS[u.clip], u.t, u.startupT);
         if (impactTick < 0 && ct >= CLIPS[u.clip].impact! - 1e-6) impactTick = i;
         if (boxTick < 0 && w.combat.hitbox.rects.length) boxTick = i;
-        const before = w.fx.slashes.length;
+        const before = w.fx.slashes.length + w.fx.sprites.length;
         run(w, 1);
-        if (fxTick < 0 && w.fx.slashes.length > before) fxTick = i + 1;
+        if (fxTick < 0 && w.fx.slashes.length + w.fx.sprites.length > before) fxTick = i + 1;
       }
       expect(a.arc, start).toBeDefined();
       expect(boxTick, start).toBeGreaterThanOrEqual(0);

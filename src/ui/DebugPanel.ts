@@ -107,9 +107,11 @@ export class DebugPanel {
         flag('공격 판정 표시', 'showHitboxes'),
         flag('본(뼈대) 표시', 'showBones'),
         flag('적 시야 표시', 'showVision'),
+        flag('검격 이펙트 기준점·프레임 표시', 'showSlashFx'),
         { kind: 'num', label: '게임 속도', get: () => w.timeScale, set: (v) => { w.timeScale = v; }, min: 0.1, max: 2, step: 0.05, def: 1 },
         { kind: 'flag', label: '키 안내 표시', get: () => this.renderer?.showKeyGuide ?? true, set: (v) => { if (this.renderer) this.renderer.showKeyGuide = v; } },
         { kind: 'flag', label: '일시정지', get: () => w.time.paused, set: (v) => { w.time.paused = v; } },
+        { kind: 'button', label: '1틱 진행 (일시정지 중, 검격 프레임 확인)', run: () => { w.time.paused = true; w.debugSteps++; } },
       ],
     });
     groups.push({
@@ -568,8 +570,17 @@ export function debugStatsText(w: GameWorld, fps: number): string {
     `와이어     ${th.phase}  방향 ${th.dir.x.toFixed(2)},${th.dir.y.toFixed(2)}  대상 ${tgtText}`,
     `와이어 쿨  ${Math.max(0, th.cooldown).toFixed(2)}s${th.ready ? ' 준비' : ''}  최근 ${th.lastResult ?? '-'} / 중단 ${th.lastAbort ?? '-'}`,
     `회전 무적  ${p.spinInvuln}f   피격 무적 ${p.invuln}f   히트스톱 ${w.time.hitstopFrames}f`,
+    `검격       ${slashFxText(w)}`,
     `무적 ${w.flags.god ? 'ON' : 'OFF'}  무한HP ${w.flags.infiniteHp ? 'ON' : 'OFF'}  AI정지 ${w.flags.aiStop ? 'ON' : 'OFF'}  사망 ${w.deaths}`,
   ].join('\n');
+}
+
+function slashFxText(w: GameWorld): string {
+  const list = w.fx.sprites;
+  const cur = list.length ? list[list.length - 1] : null;
+  const imp = w.combat.lastImpact;
+  return `${cur ? `${cur.kind} ${w.fx.spriteFrame(cur) + 1}/${cur.frames}` : '-'}  활성 ${list.length}  자국 ${w.fx.groundMarks.length}  ${w.tuning.slashFxFps}fps` +
+    `  충격파 ${imp ? `${imp.x.toFixed(0)},${imp.y.toFixed(0)}` : '-'}`;
 }
 
 function el(tag: string, cls = '', text?: string): HTMLElement {
