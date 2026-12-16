@@ -173,6 +173,11 @@ export class GameWorld {
     const p = this.player;
     p.prevX = p.box.x;
     p.prevY = p.box.y;
+    // render interpolation: everything that moves per tick remembers where the tick started
+    // (also through hitstop, so a frozen frame never swings between two positions)
+    this.camera.prevX = this.camera.x;
+    this.camera.prevY = this.camera.y;
+    for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; }
     if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
     this.applyFlags();
     this.thread.preUpdate(input);

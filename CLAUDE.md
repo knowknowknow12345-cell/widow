@@ -136,6 +136,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 위치는 반드시 `CollisionWorld.moveX/moveY`(스윕)를 거쳐 바꾼다. 직접 대입하면 터널링이 생긴다. 예외는 텔레포트나 리스폰 뒤의 `depenetrate`다.
 - 히트스톱이나 일시정지는 `GameTime`으로 처리한다. 메인 스레드를 막는 대기를 쓰지 않는다.
 - 고정 60Hz 틱 기준 프레임 수와 `FIXED_DT`를 쓴다. 렌더 delta를 로직에 쓰지 않는다.
+- 렌더 보간: 주인공·카메라·적은 `prevX/prevY`(틱 시작 위치)와 `alpha`로 보간해서 그린다. 픽셀 맞춤은 `snapView` 한 곳에서 한다(주인공을 화면에 고정하고 배경이 정수 픽셀로 흐름). 카메라를 따로 반올림하거나 틱 위치에 그리면 60Hz가 아닌 화면에서 흔들림(멀미)이 생긴다(`tests/renderjitter.test.ts`). 렌더러의 시각 애니메이션 시간은 그린 프레임 수가 아니라 실제 시간으로 센다.
 
 ## 테스트 작성
 - `tests/helpers.ts`의 `makeWorld(extraSolids, enemies)`로 평지 테스트 월드(바닥 y=400, 플레이어 x=200)를 만든다. 입력은 `run(w, frames, held, pressedFirst)`, `step(w, held, pressed, released)`, `until(w, cond, max)`로 넣는다.

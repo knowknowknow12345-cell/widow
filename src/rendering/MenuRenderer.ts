@@ -39,7 +39,6 @@ export class MenuRenderer {
   }
 
   drawTransition(g: CanvasRenderingContext2D, stage: string): void {
-    this.t += 1 / 60;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#000'; g.fillRect(0, 0, VIEW_W, VIEW_H);
     g.textAlign = 'center'; g.textBaseline = 'alphabetic';

@@ -7,6 +7,11 @@ import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 export class EnemyRenderer {
   /** Figure scale: the placeholder figures were drawn for the 64px era and scale with the colliders. */
   private k = 1;
+  /** Render interpolation factor for this frame (set by Renderer). */
+  alpha = 1;
+  /** Offset from the tick position to the interpolated one, for the enemy being drawn. */
+  private ox = 0;
+  private oy = 0;
 
   constructor(private w: GameWorld) {}
 
@@ -14,7 +19,9 @@ export class EnemyRenderer {
     for (const e of this.w.enemies) {
       if (e.box.x > this.w.camera.x + this.w.camera.viewW + 60 || e.box.x + e.box.w < this.w.camera.x - 60) continue;
       g.save();
-      const x = Math.round(e.cx), y = Math.round(e.feetY);
+      this.ox = (e.prevX - e.box.x) * (1 - this.alpha);
+      this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
+      const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
       this.k = (e.def.boss ? BOSS_SCALE : ENEMY_SCALE) * e.sizeScale;
       if (e.down) {
@@ -204,7 +211,7 @@ export class EnemyRenderer {
   }
 
   private drawStatus(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
-    const x = Math.round(e.cx), y = Math.round(e.box.y) - 10;
+    const x = Math.round(e.cx + this.ox), y = Math.round(e.box.y + this.oy) - 10;
     g.font = '8px monospace';
     g.textAlign = 'center';
     if (e.def.ai && !e.def.boss) {

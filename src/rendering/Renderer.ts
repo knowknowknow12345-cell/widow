@@ -1,7 +1,7 @@
 import type { GameWorld } from '../core/GameWorld';
 import { StageRenderer } from './StageRenderer';
 import { PAL } from './Palette';
-import { VIEW_H, VIEW_W } from '../camera/Camera';
+import { VIEW_H, VIEW_W, snapView } from '../camera/Camera';
 import { ThreadRenderer } from './ThreadRenderer';
 import { CharacterRig } from '../animation/CharacterRig';
 import { WEAPON_LABELS } from '../combat/AttackData';
@@ -66,18 +66,26 @@ export class Renderer {
     const g = this.g, w = this.world, cam = w.camera;
     g.imageSmoothingEnabled = false;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const cx = cam.renderX(), cy = cam.renderY();
+    // camera and player are both interpolated between ticks and snapped together (snapView):
+    // a camera that only moved per tick, or separate rounding, made the scene shimmer on
+    // displays whose frames do not line up with the 60Hz ticks
+    const raw = this.playerPos(alpha);
+    const camAt = cam.viewAt(alpha);
+    const view = snapView(camAt.x, camAt.y, raw.x, raw.y);
+    const cx = view.cx, cy = view.cy;
+    this.enemyR.alpha = alpha;
     this.stageR.drawBackground(g, cx, cy);
     g.save();
     if (cam.zoom !== 1) g.scale(cam.zoom, cam.zoom);
     g.translate(-cx, -cy);
     this.stageR.drawMarkers(g);
     this.stageR.drawTerrain(g, cx, cy, cam.viewW, cam.viewH);
-    this.frame++;
-    const pos = this.playerPos(alpha);
+    // blink/shimmer counter in 60Hz units of real time (a per-drawn-frame count ran 2x+ fast on high-refresh screens)
+    this.frame = Math.floor(performance.now() * 0.06);
+    const pos = { x: view.px, y: view.py };
     const p = w.player;
     const feetY = pos.y + p.box.h / 2;
-    this.updateAnimation(pos);
+    this.updateAnimation(raw); // springs get the smooth position; drawing uses the snapped one
     this.combatR.drawGroundMarks(g);
     this.enemyR.draw(g, this.frame);
     this.drawAfterImages();

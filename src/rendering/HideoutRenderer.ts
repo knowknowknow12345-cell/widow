@@ -22,6 +22,7 @@ const C = {
 
 export class HideoutRenderer {
   private t = 0;
+  private lastNow = 0;
   private dust: { x: number; y: number; v: number; s: number }[] = [];
 
   constructor(private stage: StageData) {
@@ -60,7 +61,10 @@ export class HideoutRenderer {
   // ------------------------------------------------------------------ screen-space back layers
 
   drawBackground(g: CanvasRenderingContext2D, camX: number, camY: number): void {
-    this.t += 1 / 60;
+    // real time, not drawn frames: on a 120/144Hz screen per-frame steps ran the flicker and dust 2-2.4x fast
+    const now = performance.now() / 1000;
+    this.t += this.lastNow ? Math.min(0.1, Math.max(0, now - this.lastNow)) : 1 / 60;
+    this.lastNow = now;
     const grad = g.createLinearGradient(0, 0, 0, VIEW_H);
     grad.addColorStop(0, C.bgTop);
     grad.addColorStop(1, C.bgBottom);

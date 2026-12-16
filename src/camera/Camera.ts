@@ -12,6 +12,9 @@ export const VIEW_H = 360;
 export class Camera {
   x = 0;
   y = 0;
+  /** Position at the start of the last tick: the renderer interpolates prev → x like the player. */
+  prevX = 0;
+  prevY = 0;
   shakeX = 0;
   shakeY = 0;
   private shakeTime = 0;
@@ -44,6 +47,8 @@ export class Camera {
     this.x = tx - this.viewW / 2;
     this.y = ty - this.viewH / 2 + this.framingY;
     this.clampToBounds();
+    this.prevX = this.x;
+    this.prevY = this.y;
   }
 
   shake(magnitude: number, frames: number): void {
@@ -61,6 +66,8 @@ export class Camera {
    * @param fastMove true during wire / dash / air dash: tighter tracking
    */
   update(tx: number, ty: number, vx: number, vy: number, t: Tuning, dt: number, fastMove: boolean): void {
+    this.prevX = this.x;
+    this.prevY = this.y;
     this.setZoom(t.cameraZoom);
     this.framingY = t.cameraFramingY;
     // dead zone around the focus point
@@ -115,12 +122,28 @@ export class Camera {
     this.y = clamp(this.y, b.y0, Math.max(b.y0, b.y1 - this.viewH));
   }
 
-  /** Integer render offset (pixel snap happens only here). */
-  renderX(): number { return Math.round(this.x + this.shakeX); }
-  renderY(): number { return Math.round(this.y + this.shakeY); }
+  /** Camera between the last two ticks (alpha = GameLoop interpolation factor), shake included. */
+  viewAt(alpha: number): { x: number; y: number } {
+    return {
+      x: this.prevX + (this.x - this.prevX) * alpha + this.shakeX,
+      y: this.prevY + (this.y - this.prevY) * alpha + this.shakeY,
+    };
+  }
 
   /** Internal screen pixel -> world (uses the unshaken camera). */
   screenToWorld(sx: number, sy: number): { x: number; y: number } {
     return { x: this.x + sx / this.zoom, y: this.y + sy / this.zoom };
   }
+}
+
+/**
+ * Pixel snap for one rendered frame. Rounding the player and the camera separately makes the
+ * player's screen position flicker by 1px whenever the two fractions cross .5 at different
+ * frames (micro-jitter while running). Here the player's world position is snapped first and
+ * the camera is derived from the rounded *screen* offset, so the player sits still on screen
+ * while the world scrolls in whole pixels.
+ */
+export function snapView(camX: number, camY: number, px: number, py: number): { cx: number; cy: number; px: number; py: number } {
+  const spx = Math.round(px), spy = Math.round(py);
+  return { cx: spx - Math.round(px - camX), cy: spy - Math.round(py - camY), px: spx, py: spy };
 }

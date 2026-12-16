@@ -30,6 +30,9 @@ export class Enemy {
   readonly id = NEXT_ID++;
   readonly def: EnemyDef;
   box: AABB;
+  /** box position at the start of the last tick (render interpolation only). */
+  prevX = 0;
+  prevY = 0;
   vel = new Vec2();
   facing: 1 | -1 = 1;
   hp: number;
@@ -103,6 +106,8 @@ export class Enemy {
     const s = this.spawn;
     this.box.x = s.x - this.box.w / 2;
     this.box.y = (this.def.flying ? s.y - 40 : s.y) - this.box.h;
+    this.prevX = this.box.x;
+    this.prevY = this.box.y;
     this.vel.set(0, 0);
     this.facing = s.facing ?? -1;
     this.hp = this.def.hp;

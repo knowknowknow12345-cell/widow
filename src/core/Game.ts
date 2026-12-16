@@ -125,6 +125,7 @@ export class Game {
     const input = this.input.snapshot();
     if (this.mode === 'menu') { this.menuTick(input); return; }
     if (this.mode === 'transition') {
+      this.menuR.tick(); // animation time per 60Hz tick, not per drawn frame
       if (input.pressed('jump') || input.pressed('confirm')) location.href = location.pathname; // back to the menu
       return;
     }
@@ -163,7 +164,8 @@ export class Game {
     if (this.mode === 'menu') { this.menuR.draw(this.ctx, this.menuItems, this.menuIndex); return; }
     if (this.mode === 'transition') { this.menuR.drawTransition(this.ctx, this.transitionStage); return; }
     this.loop.timeScale = this.world.timeScale;
-    this.renderer!.render(alpha);
+    // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
+    this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha);
     this.debug?.update(performance.now());
   }
 
