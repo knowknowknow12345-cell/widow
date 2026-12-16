@@ -62,7 +62,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
 
 ## 검 경직·발사 제한·폭탄 (무기 간소화 및 전투 시스템 개선)
-- 검 공격의 후딜레이·이동 경직은 `src/config/CombatBalance.ts`의 `SWORD_RECOVERY`(공격 id별 `stiff`/`recovery`, 60Hz 틱)다. `AttackData`에 적용돼 `recovery`(판정 끝부터 센 전체 후딜레이), `stiff`, `cancelFrom` = 판정 끝 + 경직이 된다. 대시 공격(`buildDashAttack`)과 공중 회전(`spinAirAttack`)도 같은 표를 쓴다.
+- 검 공격의 후딜레이·이동 경직은 `src/config/CombatBalance.ts`의 `SWORD_RECOVERY`(공격 id별 `stiff`/`recovery`, 60Hz 틱)다. `AttackData`에 적용돼 `recovery`(판정 끝부터 센 전체 후딜레이), `stiff`, `cancelFrom` = 판정 끝 + 경직이 된다. 대시 공격(`buildDashAttack`)과 공중 회전(`spinAirAttack`)도 같은 표를 쓴다. 걷기 베기(`swordWalk`)·공중 공격(`swordAir`, `swordSpin`)은 경직 0(이동이 멈추지 않음, 사용자 요청)이고 후딜레이만 있다.
 - `CombatController`: `stiffened` 동안 `forceVelX = 0`, `actionLock`(점프·대시·와이어 막음), 중력은 그대로. 경직 뒤에는 `speedMul` 1(이동 가능). 검 공격 중에는 새 공격을 시작하지 않고(`canChain`), X·차지 해제는 버퍼가 줄지 않아 후딜레이가 끝나는 틱에 나간다. 콤보는 자연 종료 시 `comboFrom`/`comboTimer`(comboWindow)로 이어진다. 후딜레이 중 땅을 떠나는 등으로 공격이 먼저 끝나면 남은 시간이 `lockout`이 된다(착지·상태 변경·무기 전환으로 건너뛸 수 없음). 피격(`cancel`)은 모두 초기화한다.
 - 공중 회전 베기 몸 원은 10틱(`spinVisualFrames`) 동안만 그리고, 그 뒤 후딜레이 동안은 일반 몸(공격 자세 없음)이다.
 - 발사 제한: `CombatSystem.shotsAvailable`(바늘 `needleMax` 3·차지 바늘 묶음 `needleChargeMax` 1·폭탄 `bindBombMax` 2). 자리가 없으면 공격 자체를 시작하지 않는다(`canShoot`). 투사체 `group`/`shot`으로 센다.

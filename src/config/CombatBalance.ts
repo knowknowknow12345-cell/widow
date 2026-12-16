@@ -4,7 +4,8 @@
  *
  * Sword recovery: `recovery` = the whole after-delay, counted from the end of the hit window;
  * `stiff` = the movement stiffness at its start (horizontal speed 0, no jump / dash / wire; gravity
- * keeps working in the air). The stiffness is part of the recovery, never added to it. After the
+ * keeps working in the air). The stiffness is part of the recovery, never added to it. The walking
+ * slash and the air attacks have no stiffness (user request: movement never stops), only the recovery. After the
  * stiffness she can move again, but the next attack waits for the whole recovery (the press is kept).
  */
 export interface SwordRecovery { stiff: number; recovery: number }
@@ -13,10 +14,10 @@ export const SWORD_RECOVERY: Record<string, SwordRecovery> = {
   sword1: { stiff: 4, recovery: 6 },            // 일반 1타
   sword2: { stiff: 4, recovery: 6 },            // 일반 2타
   sword3: { stiff: 8, recovery: 12 },           // 일반 3타
-  swordWalk: { stiff: 5, recovery: 8 },         // 이동 중 공격
-  swordAir: { stiff: 4, recovery: 10 },         // 공중 공격 (벽·천장)
+  swordWalk: { stiff: 0, recovery: 8 },         // 이동 중 공격 (경직 없음: 걸음이 멈추지 않음, 요청)
+  swordAir: { stiff: 0, recovery: 10 },         // 공중 공격 (벽·천장) (경직 없음, 요청)
   swordDashAttack: { stiff: 6, recovery: 12 },  // 대시 공격
-  swordSpin: { stiff: 4, recovery: 12 },        // 공중 회전 베기 (검 공중 공격)
+  swordSpin: { stiff: 0, recovery: 12 },        // 공중 회전 베기 (검 공중 공격) (경직 없음, 요청)
   swordCharge: { stiff: 10, recovery: 18 },     // 차지 검 공격
   swordChargeAir: { stiff: 10, recovery: 18 },  // 공중 차지 검 공격
 };

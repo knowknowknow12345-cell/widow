@@ -216,7 +216,7 @@ describe('sword air attack = spin slash (same look as the wire spin)', () => {
   it('sword X in free air starts the spin: 10 frames, slash 1..10 in order, all gone at the end', () => {
     const w = airSpin();
     const a = w.combat.attack!;
-    expect([a.startup, a.active, a.recovery, a.stiff]).toEqual([2, 4, 12, 4]); // recovery / stiffness: CombatBalance
+    expect([a.startup, a.active, a.recovery, a.stiff]).toEqual([2, 4, 12, 0]); // recovery / stiffness: CombatBalance (no stiffness in the air)
     expect(a.damage).toBe(11); // swordAir's damage, unchanged
     const seen: number[] = [];
     for (let i = 0; i < 12 && w.combat.spinAttackFrames !== null; i++) {

@@ -10,10 +10,10 @@ type W = ReturnType<typeof makeWorld>;
 const hitEnd = (w: W) => { const a = w.combat.attack!; return a.startup + a.active; };
 
 describe('sword recovery table', () => {
-  it('the spec table (60 FPS frames): stiffness is part of the recovery', () => {
+  it('the table (60 FPS frames): stiffness is part of the recovery; walking / air attacks have none (request)', () => {
     const spec: Record<string, [number, number]> = {
-      sword1: [4, 6], sword2: [4, 6], sword3: [8, 12], swordWalk: [5, 8], swordAir: [4, 10],
-      swordDashAttack: [6, 12], swordSpin: [4, 12], swordCharge: [10, 18], swordChargeAir: [10, 18],
+      sword1: [4, 6], sword2: [4, 6], sword3: [8, 12], swordWalk: [0, 8], swordAir: [0, 10],
+      swordDashAttack: [6, 12], swordSpin: [0, 12], swordCharge: [10, 18], swordChargeAir: [10, 18],
     };
     for (const [id, [stiff, rec]] of Object.entries(spec)) {
       expect(SWORD_RECOVERY[id], id).toEqual({ stiff, recovery: rec });
@@ -70,16 +70,22 @@ describe('ground stiffness', () => {
     expect(w.player.box.y).toBeLessThan(y);
   });
 
-  it('3rd hit: 8F stiffness; walking slash: 5F', () => {
+  it('walking slash: she never stops (no stiffness), but the next attack still waits for its 8F recovery', () => {
     const w = makeWorld(); settle(w, 2);
-    const stiffOf = (id: string): number => {
-      let n = 0;
-      for (let i = 0; i < 80 && (w.combat.attack?.id === id || n === 0); i++) { run(w, 1, ['right']); if (w.combat.attack?.id === id && w.combat.stiffened) n++; if (w.combat.state !== 'attack' && n) break; }
-      return n;
-    };
+    run(w, 3, ['right']);
     run(w, 1, ['right'], ['attack']);
     expect(w.combat.attack?.id).toBe('swordWalk');
-    expect(stiffOf('swordWalk')).toBe(5);
+    const a = w.combat.attack!;
+    let ticks = 1;
+    step(w, ['right'], ['attack']); // reserved
+    ticks++;
+    while (w.combat.attacksStarted === 1 && ticks < 60) {
+      expect(w.combat.stiffened).toBe(false);
+      expect(w.player.vel.x).toBe(w.tuning.runSpeed);
+      run(w, 1, ['right']); ticks++;
+    }
+    expect(ticks - 1).toBe(totalFrames(a)); // the reserved press fired right after the recovery
+    expect(a.recovery).toBe(8);
   });
 });
 
@@ -150,25 +156,43 @@ describe('combo and reservation', () => {
   });
 });
 
-describe('air stiffness', () => {
-  it('air: no horizontal motion during the stiffness, gravity keeps working; landing keeps the recovery', () => {
+describe('air attacks', () => {
+  it('air spin: horizontal control never stops (no stiffness); the next air attack waits for the 12F recovery', () => {
     const w = makeWorld(); settle(w, 2);
     w.tuning.hitstopScale = 0;
     run(w, 1, ['jump'], ['jump']);
-    run(w, 6, ['jump']);
-    step(w, ['right'], ['attack']);
+    run(w, 3, ['jump']);
+    step(w, ['right', 'jump'], ['attack']);
     const a = w.combat.attack!;
     expect(a.id).toBe('swordSpin');
+    step(w, ['right', 'jump'], ['attack']); // reserved
+    let ticks = 2;
+    while (w.combat.attacksStarted === 1 && ticks < 60) {
+      expect(w.combat.stiffened).toBe(false);
+      expect(w.player.vel.x).toBe(w.tuning.runSpeed);
+      run(w, 1, ['right', 'jump']); ticks++;
+    }
+    expect(ticks - 1).toBe(totalFrames(a));
+  });
+
+  it('air charged slash keeps its stiffness: no horizontal motion, gravity keeps working', () => {
+    const w = makeWorld(); settle(w, 2);
+    w.tuning.hitstopScale = 0;
+    step(w, [], ['attack']);
+    for (let i = 0; i < 60; i++) step(w, ['attack']);
+    step(w, ['attack', 'jump'], ['jump']);
+    run(w, 3, ['attack', 'jump']);
+    step(w, ['jump'], [], ['attack']);
+    run(w, 1, ['jump']);
+    expect(w.combat.attack?.id).toBe('swordChargeAir');
     while (!w.combat.stiffened) run(w, 1, ['right']);
     const vys: number[] = [];
     while (w.combat.stiffened) {
       run(w, 1, ['right']);
-      if (w.combat.stiffened) { expect(w.player.vel.x).toBe(0); vys.push(w.player.vel.y); }
+      if (w.combat.stiffened && !w.player.grounded) { expect(w.player.vel.x).toBe(0); vys.push(w.player.vel.y); }
     }
-    for (let i = 1; i < vys.length; i++) expect(vys[i]).toBeGreaterThan(vys[i - 1]); // falling faster: gravity on
-    // after the stiffness she moves again in the air
-    run(w, 2, ['right']);
-    expect(w.player.vel.x).toBeGreaterThan(0);
+    expect(vys.length).toBeGreaterThan(2);
+    for (let i = 1; i < vys.length; i++) expect(vys[i]).toBeGreaterThan(vys[i - 1]); // gravity on
   });
 });
 
