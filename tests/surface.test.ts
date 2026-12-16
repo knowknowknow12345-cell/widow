@@ -103,11 +103,24 @@ describe('wall cling (replaces the wall slide)', () => {
     expect(w.player.feetY).toBe(400);
   });
 
-  it('arrow away from the wall lets go; Z is the wall jump', () => {
+  it('side arrows never let go (request); Z is the wall jump', () => {
     const a = onWall();
-    go(a, 1, ['left']);
-    expect(a.player.move).toBe('fall');
-    expect(a.player.vel.x).toBeLessThan(0);
+    const x0 = a.player.box.x, y0 = a.player.box.y;
+    go(a, 30, ['left']); // away from the wall
+    expect(a.player.move).toBe('wallCling');
+    expect([a.player.box.x, a.player.box.y]).toEqual([x0, y0]);
+    go(a, 30, ['right']); // into the wall
+    expect(a.player.move).toBe('wallCling');
+    expect([a.player.box.x, a.player.box.y]).toEqual([x0, y0]);
+    go(a, 20, ['left', 'up']); // diagonal: climbs, stays on
+    expect(a.player.move).toBe('wallClimb');
+    expect(a.player.box.y).toBeLessThan(y0);
+    expect(a.player.facing).toBe(-1); // still facing away from the wall
+    // wall jump with the away arrow held still works
+    const c = onWall();
+    step(c, ['left'], ['jump']);
+    expect(c.player.move).toBe('jump');
+    expect(c.player.vel.x).toBeLessThan(0);
     const b = onWall();
     step(b, [], ['jump']);
     expect(b.player.move).toBe('jump');

@@ -24,7 +24,8 @@ export const clingable = (s: Solid | null): s is Solid => !!s && !s.noThread;
  * Wall / ceiling movement (spec "벽·천장 이동 시스템"). The heroine sticks to
  * surfaces with threads: no gravity, no sliding, no time or MP limit.
  *
- *   wall:    ↑ climb, ↓ climb down, no arrow = hold still, away arrow = let go,
+ *   wall:    ↑ climb, ↓ climb down, no arrow or a side arrow = hold still (a side arrow never lets go,
+ *            request "벽에 붙은 상태에서 옆 방향키를 눌러도 벽에서 떨어지지 않게"),
  *            Z = wall jump (the existing kick, faster than climbing), C = dash away
  *   ceiling: ←/→ move, no arrow = hold still, ↓ or Z = drop
  *
@@ -144,7 +145,7 @@ export class SurfaceClimbController {
     const dir = p.clingDir;
     const solid = this.wallSolid(p.box, dir);
     if (!clingable(solid)) { this.fall(); mv.stepNormal(input); return; }
-    const ax = input.axisX(), ay = input.axisY();
+    const ay = input.axisY(); // ←/→ do nothing here: the away arrow no longer lets go
     p.facing = dir > 0 ? -1 : 1;
     p.wallNear = dir;
 
@@ -152,12 +153,6 @@ export class SurfaceClimbController {
     // C does nothing while clinging to a wall (요청 "벽에 붙어있을 때 대쉬 눌러도 대쉬 안나가게"):
     // the press is dropped, so it does not fire later as an air dash right after a wall kick
     p.dashBuffer = 0;
-    if (ax === -dir) { // away arrow: let go
-      this.fall();
-      mv.stepNormal(input);
-      return;
-    }
-
     p.vel.set(0, 0);
     w.moveX(p.box, dir * 1.5); // stay flush with the wall
     const sx = this.faceSampleX(p.box, dir);

@@ -116,8 +116,14 @@ describe('wire: terrain travel', () => {
     const x = w.player.cx;
     run(w, 3);
     expect(Math.abs(w.player.cx - x)).toBeLessThan(0.5);
+    // it hangs on the wall: the away arrow no longer lets go (request), ↑ climbs at once
+    expect(w.player.move).toBe('wallCling');
     run(w, 1, ['left']);
-    expect(w.player.vel.x).toBe(-w.tuning.runSpeed);
+    expect(w.player.move).toBe('wallCling');
+    expect(w.player.vel.x).toBe(0);
+    const y = w.player.box.y;
+    run(w, 1, ['up']);
+    expect(w.player.box.y - y).toBeCloseTo(-w.tuning.wallClimbUpSpeed / 60, 3);
   });
 });
 
