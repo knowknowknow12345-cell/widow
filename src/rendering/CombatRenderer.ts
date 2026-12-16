@@ -4,6 +4,9 @@ import { PAL } from './Palette';
 import SLASH_META from '../../assets/effects/sword/meta.json';
 import { SLASH_FX, SLASH_FX_KINDS, type SlashFxKind } from '../config/SlashFx';
 import type { SpriteFx } from '../core/Effects';
+import SPIN_META from '../../assets/effects/spin/meta.json';
+import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND } from '../config/SpinFx';
+import { STAND_HEIGHT } from '../config/CharacterScale';
 
 // Sword slash frames (assets/effects/sword/<kind>/01..10.png), loaded once at start-up.
 const SLASH_URLS = import.meta.glob('../../assets/effects/sword/*/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -25,7 +28,28 @@ function slashImages(kind: SlashFxKind): HTMLImageElement[] {
 /** Start loading every slash frame (called once by the renderer's constructor). */
 export function preloadSlashFx(): void {
   for (const k of SLASH_FX_KINDS) slashImages(k);
+  spinImages();
 }
+// Wire spin slash (assets/effects/spin: slash/01..10.png on one square canvas centred on the body, body.png)
+const SPIN_URLS = import.meta.glob('../../assets/effects/spin/**/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const SPIN = SPIN_META as { slashSize: number; slashDiameter: number; bodySize: number };
+let spinFrames: HTMLImageElement[] | null = null;
+let spinBody: HTMLImageElement | null = null;
+function spinImages(): { frames: HTMLImageElement[]; body: HTMLImageElement } {
+  if (!spinFrames || !spinBody) {
+    const load = (suffix: string) => {
+      const im = new Image();
+      const key = Object.keys(SPIN_URLS).find((k) => k.endsWith(suffix));
+      if (key) im.src = SPIN_URLS[key];
+      return im;
+    };
+    spinFrames = [];
+    for (let i = 1; i <= SPIN_EFFECT_FRAME_COUNT; i++) spinFrames.push(load(`/spin/slash/${String(i).padStart(2, '0')}.png`));
+    spinBody = load('/spin/body.png');
+  }
+  return { frames: spinFrames, body: spinBody };
+}
+const ready = (im: HTMLImageElement | undefined): im is HTMLImageElement => !!im && im.complete && im.naturalWidth > 0;
 const SHEET_META = (SLASH_META as { sheets: Record<string, { w: number; h: number }> }).sheets;
 
 /** Weapons formed from thread, slash arcs, projectiles, damage numbers. */
@@ -136,6 +160,7 @@ export class CombatRenderer {
     const prev = g.imageSmoothingEnabled;
     g.imageSmoothingEnabled = false;
     for (const s of this.w.fx.sprites) {
+      if (s.kind === SPIN_FX_KIND) { this.drawSpinSlash(g, s, feetX, feetY); continue; }
       const kind = s.kind as SlashFxKind;
       const m = SHEET_META[kind], def = SLASH_FX[kind];
       if (!m || !def) continue;
@@ -153,12 +178,59 @@ export class CombatRenderer {
     g.imageSmoothingEnabled = prev;
   }
 
+  /** Size (world px) of the spin slash canvas: the largest frame's diameter = spinFxSizeMul × H. */
+  spinSlashSize(): number {
+    return (SPIN.slashSize * this.w.tuning.spinFxSizeMul * STAND_HEIGHT) / SPIN.slashDiameter;
+  }
+
+  /** One spin slash frame, canvas centre on the body centre (same centre every frame), mirrored by facing. */
+  private drawSpinSlash(g: CanvasRenderingContext2D, s: SpriteFx, feetX: number, feetY: number): void {
+    const im = spinImages().frames[this.w.fx.spriteFrame(s)];
+    if (!ready(im)) return;
+    const c = this.spriteAnchor(s, feetX, feetY), size = this.spinSlashSize();
+    g.save();
+    g.translate(Math.round(c.x), Math.round(c.y));
+    g.scale(s.facing, 1);
+    g.drawImage(im, -size / 2, -size / 2, size, size);
+    g.restore();
+  }
+
+  /**
+   * The curled spinning body that replaces the jointed rig during the wire spin: fixed size and
+   * centre, rotated `spinRotationsPerSecond` turns a second (clockwise facing right, mirrored and
+   * counter-clockwise facing left), nearest-neighbour. `t` = seconds since the spin started.
+   */
+  drawSpinBody(g: CanvasRenderingContext2D, cx: number, cy: number, facing: number, t: number): void {
+    const im = spinImages().body;
+    if (!ready(im)) return;
+    const prev = g.imageSmoothingEnabled;
+    g.imageSmoothingEnabled = false;
+    const turns = t * this.w.tuning.spinRotationsPerSecond;
+    g.save();
+    g.translate(Math.round(cx), Math.round(cy));
+    g.rotate(facing * turns * Math.PI * 2);
+    g.scale(facing, 1);
+    g.drawImage(im, -SPIN.bodySize / 2, -SPIN.bodySize / 2);
+    g.restore();
+    g.imageSmoothingEnabled = prev;
+  }
+
   /** Debug: canvas outline, anchor cross, kind / frame label; shockwave spawn point. */
   drawSpriteFxDebug(g: CanvasRenderingContext2D, feetX: number, feetY: number): void {
     g.lineWidth = 1;
     g.font = '7px monospace';
     g.textAlign = 'left';
     for (const s of this.w.fx.sprites) {
+      if (s.kind === SPIN_FX_KIND) {
+        const c = this.spriteAnchor(s, feetX, feetY), half = this.spinSlashSize() / 2;
+        g.strokeStyle = 'rgba(80,255,200,0.8)';
+        g.strokeRect(Math.round(c.x - half) + 0.5, Math.round(c.y - half) + 0.5, Math.round(half * 2), Math.round(half * 2));
+        g.fillStyle = '#00ff78';
+        g.fillRect(Math.round(c.x) - 3, Math.round(c.y), 7, 1);
+        g.fillRect(Math.round(c.x), Math.round(c.y) - 3, 1, 7);
+        g.fillText(`spin ${this.w.fx.spriteFrame(s) + 1}/${s.frames}${this.w.thread.spinHitActive ? ' HIT' : ''}`, Math.round(c.x - half), Math.round(c.y - half) - 2);
+        continue;
+      }
       if (!SHEET_META[s.kind]) continue;
       const r = this.spriteRect(s, feetX, feetY);
       g.strokeStyle = s.group === 'world' ? 'rgba(255,220,80,0.8)' : 'rgba(80,255,200,0.8)';

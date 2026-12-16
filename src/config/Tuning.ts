@@ -1,3 +1,4 @@
+import { SPIN_ATTACK_DURATION, SPIN_EFFECT_FPS, SPIN_EFFECT_SIZE_MULTIPLIER, SPIN_HIT_END_FRAME, SPIN_HIT_START_FRAME, SPIN_ROTATIONS_PER_SECOND } from './SpinFx';
 import type { KeyValueStorage } from './Storage';
 
 /**
@@ -61,9 +62,15 @@ export const DEFAULT_TUNING = {
   /** Fraction of the VERTICAL wire speed kept when a wire move is cancelled (horizontal always stops). */
   wireExitSpeed: 0.45,
   spinDamage: 25,
-  spinDuration: 0.25,
+  /** Spin slash length = its 10 effect frames at 60 fps (spec: SPIN_ATTACK_DURATION 10/60; was 0.25). */
+  spinDuration: SPIN_ATTACK_DURATION,
   spinInvuln: 0.25,
   spinRadius: 62,
+  spinRotationsPerSecond: SPIN_ROTATIONS_PER_SECOND,
+  spinFxFps: SPIN_EFFECT_FPS,
+  spinFxSizeMul: SPIN_EFFECT_SIZE_MULTIPLIER,
+  spinHitStartFrame: SPIN_HIT_START_FRAME,
+  spinHitEndFrame: SPIN_HIT_END_FRAME,
   // --- Combat / stats ---
   maxHp: 100,
   maxMp: 100,
@@ -179,6 +186,11 @@ export const TUNING_META: TuningMeta[] = [
   m('spinDuration', '회전 베기 지속(s)', 'Wire', 0.05, 1, 0.01),
   m('spinInvuln', '회전 베기 무적(s)', 'Wire', 0, 1, 0.01),
   m('spinRadius', '회전 베기 반경', 'Wire', 10, 120, 1),
+  m('spinRotationsPerSecond', '회전 베기 초당 회전 수', 'Wire', 1, 30, 0.5),
+  m('spinFxFps', '회전 검격 재생 FPS', 'Wire', 10, 120, 1),
+  m('spinFxSizeMul', '회전 검격 최대 지름(캐릭터 키 배수)', 'Wire', 0.5, 3, 0.05),
+  m('spinHitStartFrame', '회전 베기 판정 시작 프레임', 'Wire', 1, 10, 1),
+  m('spinHitEndFrame', '회전 베기 판정 끝 프레임', 'Wire', 1, 10, 1),
   m('attackSpeed', '공격 속도', 'Combat', 0.25, 3, 0.05),
   m('chargeTime', '차지 시간(s)', 'Combat', 0.1, 3, 0.05),
   m('damageMultiplier', '피해량 배율', 'Combat', 0, 5, 0.1),

@@ -71,6 +71,13 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 배치·크기 데이터는 `src/config/SlashFx.ts`, 디버그 조정값은 `Tuning`의 `slashFx*`/`chargeSlashFxScale`/`groundMarkLife`. 디버그 패널: '검격 이펙트 기준점·프레임 표시', '1틱 진행'. 화면 확인은 `npm run build && node scripts/slash-shots.mjs [outDir] [debug]`.
 - 관련 테스트: `tests/slashfx.test.ts`, e2e 검격 항목.
 
+## 와이어 회전 베기 (공중 회전 베기 모션 및 검격 요구사항)
+- 원본: `assets/effects/spin/source/spin_body.webp`(웅크린 회전 몸), `spin_slash.webp`(5×2, 10프레임 원형 검격, 가운데 점 포함). 덮어쓰지 않는다. `python3 scripts/build_spin_fx.py`가 `body.png`, `slash/01..10.png`, `meta.json`, 검수 시트 `screenshots/spin-fx-sheet.png`를 만든다. 프레임마다 가운데 점의 중심을 지우기 전에 재고, 모든 프레임을 그 점 중심의 같은 정사각 캔버스에 놓는다(캔버스 중심 = 몸 중심). 점은 검격 프레임에서 지우고 몸 이미지로만 그린다(두 번 그리지 않음).
+- 기본값은 `src/config/SpinFx.ts`(명세 이름), 실시간 값은 Tuning `spinDuration`(10/60), `spinRotationsPerSecond` 12, `spinFxFps` 60, `spinFxSizeMul` 1.5(최대 지름 = 배수 × 96), `spinHitStartFrame`/`spinHitEndFrame` 3/6. 피해 25·반경 62·무적(회전하는 동안만)은 기존 그대로다.
+- 로직: `ThreadController.startSpin`이 `Effects.sprite`(kind `spin_slash`, 그룹 `playerSpin`, 발 중심 + 몸 절반 높이를 매 틱 따라감)를 만든다. `spinFrame`은 `phaseFrames`에서 계산하고 `spinHitActive`(3~6프레임)일 때만 원형 판정이 켜진다. 적마다 한 번(`spinHitbox.hit`는 `startSpin`에서만 초기화). 끝·`abort`(피격·상태 변경·리스폰)에서 `endSpinFx`가 검격과 판정을 지운다.
+- 렌더: `thread.phase === 'spin'`이면 관절 캐릭터·무기·표면 실을 그리지 않고 `CombatRenderer.drawSpinBody`(크기·중심 고정, 오른쪽 보기 시계 방향·왼쪽 보기 반전+반시계, nearest)를 그린다. 검격은 `drawSpriteFx`에서 몸 다음(몸 위), 파티클 전에 그린다. 회전 중에는 잔상을 만들지 않는다(와이어 이동 잔상은 남아서 사라진다).
+- 화면 확인: `npm run build && node scripts/spin-shots.mjs [outDir] [debug]`. 테스트: `tests/spin.test.ts`, `tests/wire.test.ts`.
+
 ## 캐릭터 스케일 (4등신 개편)
 - 크기 기준은 `src/config/CharacterScale.ts` 한 곳이다: `STAND_HEIGHT` 96(rig), `SIZE_SCALE` 1.5(이전 64px 대비), `PLAYER_COLLIDER` 20×80 / 웅크림 50 / grip 15(머리카락·포니테일·재킷 제외), `ENEMY_SCALE` 1.8, `BOSS_SCALE` 1.5.
 - 적 몸 크기와 적 공격 판정은 `es()`/`bs()`, 주인공 공격 판정(히트박스·호 반경·구속 반경·투사체 반경)은 `sz()`로 커진다. 피해량, 체력, 프레임, 넉백, 차지 시간은 크기 때문에 바꾸지 않는다.

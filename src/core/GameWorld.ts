@@ -215,11 +215,11 @@ export class GameWorld {
     return this.player.cx >= a.x0 && this.player.cx <= a.x1;
   }
 
-  /** True in the states that leave afterimages (spec 9.4). */
+  /** True in the states that leave afterimages (spec 9.4). Not the wire spin: the rig is hidden then (body ball). */
   leavesAfterImages(): boolean {
     const p = this.player;
     return p.move === 'dash' || p.move === 'airDash' || (p.dashJump && !p.grounded)
-      || this.thread.phase === 'travel' || this.thread.phase === 'chase' || p.move === 'wireSpin'
+      || this.thread.phase === 'travel' || this.thread.phase === 'chase'
       || (this.combat.state === 'attack' && this.combat.attack?.kind === 'dash')
       || this.combat.rushing(); // the charged spear's rush
   }

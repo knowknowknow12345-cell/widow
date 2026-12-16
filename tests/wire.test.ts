@@ -152,7 +152,7 @@ describe('wire: enemy chase + spin slash', () => {
     expect(w.player.vel.x).toBe(-w.tuning.runSpeed);
   });
 
-  it('spin invulnerability lasts only during the spin (0.25s) and cannot be chained', () => {
+  it('spin invulnerability lasts only during the spin (10 frames = 10/60 s) and cannot be chained', () => {
     const w = enemyWorld();
     fire(w, []);
     until(w, () => w.thread.phase === 'spin', 60);
@@ -164,8 +164,7 @@ describe('wire: enemy chase + spin slash', () => {
       run(w, 1);
       if (!frozen) spinFrames++;
     }
-    expect(spinFrames).toBeLessThanOrEqual(16);
-    expect(spinFrames).toBeGreaterThanOrEqual(13);
+    expect(spinFrames).toBe(10);
     expect(w.player.spinInvuln).toBe(0);
     // re-fire immediately: on cooldown, nothing happens
     fire(w, []);

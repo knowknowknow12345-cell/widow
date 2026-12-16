@@ -42,8 +42,8 @@ export interface SpriteFx {
   elapsed: number;
   fps: number;
   frames: number;
-  /** 'playerSword' slashes replace each other; 'world' ones (shockwave) stay where they started. */
-  group: 'playerSword' | 'world';
+  /** 'playerSword' slashes replace each other; 'world' ones (shockwave) stay where they started; 'playerSpin' = wire spin slash (ThreadController). */
+  group: 'playerSword' | 'world' | 'playerSpin';
   /** Attack instance that spawned it (CombatController.attacksStarted). */
   attackId: number;
   /** One-shot callback when the frame index reaches `onFrame.frame` (0-based); runs once even if frames are skipped. */
@@ -113,7 +113,7 @@ export class Effects {
 
   /** Spawn a sprite effect; a new 'playerSword' slash ends the previous ones at once (no stacking in combos). */
   sprite(fx: Omit<SpriteFx, 'elapsed' | 'fresh'>): SpriteFx {
-    if (fx.group === 'playerSword') this.clearSprites('playerSword');
+    if (fx.group === 'playerSword' || fx.group === 'playerSpin') this.clearSprites(fx.group);
     // spawned by another sprite's frame event during update(): already in step, no skipped tick
     const s: SpriteFx = { ...fx, elapsed: 0, fresh: !this.updating };
     this.sprites.push(s);

@@ -7,6 +7,7 @@ import { overlaps } from '../physics/Collision';
 import { FIXED_DT } from '../core/GameTime';
 import { Hitbox } from '../combat/Hitbox';
 import { wireSpinAttack } from '../combat/AttackData';
+import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND, spinEffectFrame } from '../config/SpinFx';
 import type { ThreadMovementHooks } from '../player/MovementController';
 import type { Player } from '../player/Player';
 import { isCeilingMove, isWallMove } from '../player/PlayerState';
@@ -219,6 +220,7 @@ export class ThreadController implements ThreadMovementHooks {
     this.phase = 'idle';
     this.target = null;
     p.spinInvuln = 0;
+    if (wasSpin) this.endSpinFx();
     if (a && reason !== 'hurt') w.fx.threadGhost(a.x, a.y, p.cx, p.cy - 6, reason === 'blocked' || reason === 'targetHidden', 0.18);
     if (WIRE_STATES.has(p.move)) {
       if (!wasSpin) {
@@ -380,8 +382,30 @@ export class ThreadController implements ThreadMovementHooks {
     p.spinInvuln = frames(t.spinInvuln);
     this.spinHitbox.reset();
     p.setMove('wireSpin');
-    w.fx.ring(p.cx, p.cy, t.spinRadius, frames(t.spinDuration) / 60);
-    w.fx.slash(0, -6, -90, 270, t.spinRadius * 0.8, p.facing, 4, frames(t.spinDuration) / 60, '#ff4fa8', true);
+    // the user's 10-frame spin slash, centred on the body centre and following it every tick
+    // (feet centre + half the collider height = p.cy); the renderer swaps the rig for the body ball
+    w.fx.sprite({
+      kind: SPIN_FX_KIND, x: p.cx, y: p.cy, ox: 0, oy: -p.box.h / 2, followTicks: 1 << 30,
+      facing: p.facing, scale: 1, flipY: false, fps: t.spinFxFps, frames: SPIN_EFFECT_FRAME_COUNT,
+      group: 'playerSpin', attackId: this.spins,
+    });
+  }
+
+  /** Spin over or cancelled: nothing of it may stay on screen. */
+  private endSpinFx(): void {
+    this.w.fx.clearSprites('playerSpin');
+    this.spinHitbox.rects = [];
+  }
+
+  /** 0-based spin slash frame shown this tick. */
+  get spinFrame(): number {
+    return this.phase === 'spin' ? spinEffectFrame(this.phaseFrames, this.w.tuning.spinFxFps) : -1;
+  }
+
+  /** The spin only cuts on effect frames spinHitStartFrame..spinHitEndFrame (1-based), not while it fades. */
+  get spinHitActive(): boolean {
+    const t = this.w.tuning, f = this.spinFrame + 1;
+    return f >= t.spinHitStartFrame && f <= t.spinHitEndFrame;
   }
 
   /** Circle (spin radius) vs enemy boxes. */
@@ -397,7 +421,8 @@ export class ThreadController implements ThreadMovementHooks {
     p.vel.set(0, 0);
     p.spinInvuln = Math.max(0, frames(t.spinInvuln) - this.phaseFrames);
     const r = t.spinRadius;
-    this.spinHitbox.rects = [this.spinHitRect()];
+    this.spinHitbox.rects = this.spinHitActive ? [this.spinHitRect()] : [];
+    // each enemy at most once per spin (the Hitbox hit set is only reset in startSpin)
     for (const h of this.spinHitbox.collect(w.hurtboxes())) {
       const e = w.enemies.find((en) => en.id === h.id);
       if (!e) continue;
@@ -408,7 +433,7 @@ export class ThreadController implements ThreadMovementHooks {
       w.combatSys.hitEnemy(e, wireSpinAttack(t.spinDamage), Math.sign(e.cx - p.cx) || p.facing);
     }
     if (this.phaseFrames >= total) {
-      this.spinHitbox.rects = [];
+      this.endSpinFx();
       this.phase = 'idle';
       this.target = null;
       p.spinInvuln = 0;

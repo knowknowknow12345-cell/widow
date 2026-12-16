@@ -4,7 +4,7 @@ import { PAL } from './Palette';
 
 export type SocketLookup = (name: SocketName) => { x: number; y: number };
 
-/** Draws active threads (multiple strands, fire extension, spin ring) and thread ghosts. */
+/** Draws active threads (multiple strands, fire extension) and thread ghosts. */
 export class ThreadRenderer {
   constructor(private world: GameWorld) {}
 
@@ -36,19 +36,6 @@ export class ThreadRenderer {
         g.strokeRect(Math.round(a.x - r), Math.round(a.y - r), r * 2, r * 2);
       }
       if (grow >= 1) { g.fillStyle = PAL.threadBright; g.fillRect(Math.round(a.x) - 1, Math.round(a.y) - 1, 3, 3); }
-    }
-
-    // spin slash: thread ring around the body
-    if (th.phase === 'spin') {
-      const r = this.world.tuning.spinRadius;
-      const k = th.phaseFrames;
-      g.strokeStyle = PAL.threadBright; g.lineWidth = 1;
-      for (let i = 0; i < 3; i++) {
-        const a0 = k * 0.7 + i * 2.09;
-        g.globalAlpha = 0.9 - i * 0.2;
-        g.beginPath(); g.arc(alphaPos.x, alphaPos.y - 4, r - i * 3, a0, a0 + 1.6); g.stroke();
-      }
-      g.globalAlpha = 1;
     }
 
     // ghosts: retracting / snapping threads

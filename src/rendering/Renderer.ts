@@ -72,9 +72,16 @@ export class Renderer {
     this.combatR.drawGroundMarks(g);
     this.enemyR.draw(g, this.frame);
     this.drawAfterImages();
-    this.drawPlayer(pos);
-    this.drawSurfaceThreads(pos);
-    this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
+    // wire spin: the jointed rig (and its weapon) is replaced by the spinning body image
+    const spinning = w.thread.phase === 'spin';
+    if (spinning) {
+      const t = (w.thread.phaseFrames + (w.time.hitstopFrames > 0 ? 0 : alpha)) / 60;
+      this.combatR.drawSpinBody(g, pos.x, pos.y, p.facing, t);
+    } else {
+      this.drawPlayer(pos);
+      this.drawSurfaceThreads(pos);
+      this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
+    }
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
