@@ -1,4 +1,5 @@
-"""Authoring pass v6 — now ONLY the charged sword attack (chargeSlash: sword overhead, slammed into the floor).
+"""Authoring pass v6 — now ONLY the charged sword attack (chargeSlash: sword overhead, slammed into the floor),
+the wall climb down pose (v6 WallSlide, kept by request) and the new wall climb up crawl.
 
 The rest of the v6 reference-based motions (run / dash / jump / wall / ceiling / wire / other attacks) were
 rejected by the user and reverted to the earlier motions (commit b3b520d, author_anim_v5.py); their v6
@@ -76,6 +77,25 @@ attack('chargeSlash', [
     key(1, M({'Spine': 26, 'Head': -14, 'UpperArmFar': -58, 'ForearmFar': -10, 'UpperArmNear': -4, 'ForearmNear': -30, 'body': 6}, DEEP, {'rootY': 19})),
 ], 0.35, ['hit', 'effect', 'groundImpact'], face='effort')
 
+
+# ================================================================ wall climb (user request)
+# down: the v6 WallSlide pose (kept): one hand up on the wall, looking down, knees bent; the far hand free
+SLIDE = M({'Spine': 14, 'Head': 22, 'UpperArmNear': -150, 'ForearmNear': -20, 'UpperArmFar': -20, 'ForearmFar': -90},
+          {'ThighFar': -76, 'ShinFar': 116, 'ThighNear': -50, 'ShinNear': 106, 'rootY': 8}, {'PonytailRoot': -20, 'PonytailMiddle': -6})
+clip('wallClimbDown', 0.4, [key(0, SLIDE, free=['armFar'], order=NEAR_FRONT), key(1, SLIDE, free=['armFar'], order=NEAR_FRONT)], loop=True)
+
+# up: drawn TURNED TOWARD the wall (AnimationController.WALL_FACING_CLIPS, wall in front = +x). Chest pressed to
+# the wall (rootX, lean in), looking up, crawling hand over hand with BOTH hands (IK keeps the hands and feet
+# on the wall plane), the knee under the lower hand comes up. Both arms are drawn over the head and hair.
+CRAWL = {'rootX': -3, 'Spine': 6, 'Head': -26}
+UP_A = M(CRAWL, {'UpperArmFar': -176, 'ForearmFar': -4, 'UpperArmNear': -128, 'ForearmNear': -40,
+                 'ThighFar': -20, 'ShinFar': 40, 'FootFar': -10, 'ThighNear': -70, 'ShinNear': 112, 'FootNear': -10, 'rootY': 2}, HAIR_REST)
+UP_M = M(CRAWL, {'UpperArmFar': -152, 'ForearmFar': -22, 'UpperArmNear': -152, 'ForearmNear': -22,
+                 'ThighFar': -46, 'ShinFar': 80, 'FootFar': -10, 'ThighNear': -46, 'ShinNear': 80, 'FootNear': -10, 'rootY': 0}, HAIR_REST)
+UP_B = M(CRAWL, {'UpperArmFar': -128, 'ForearmFar': -40, 'UpperArmNear': -176, 'ForearmNear': -4,
+                 'ThighFar': -70, 'ShinFar': 112, 'FootFar': -10, 'ThighNear': -20, 'ShinNear': 40, 'FootNear': -10, 'rootY': 2}, HAIR_REST)
+clip('wallClimbUp', 0.5, [key(0, UP_A, face='focus'), key(0.25, UP_M, face='focus'), key(0.5, UP_B, face='focus'),
+                          key(0.75, UP_M, face='focus'), key(1, UP_A, face='focus')], loop=True)
 
 anim_json.save(d)
 print('clips:', len(C))

@@ -65,8 +65,15 @@ export const INVERTED_CLIPS: ReadonlySet<string> = new Set(['ceilingCling', 'cei
  * in the movement direction, so inverted clips are drawn with -facing.
  */
 export function visualFacing(clip: string, facing: number): number {
-  return INVERTED_CLIPS.has(clip) ? -facing : facing;
+  return INVERTED_CLIPS.has(clip) || WALL_FACING_CLIPS.has(clip) ? -facing : facing;
 }
+
+/**
+ * Clips drawn turned TOWARD the wall (visual only: the player's logical facing stays away from the
+ * wall, so wires / attacks are unchanged). The wall plane is then in front of the rig (+x).
+ * wallClimbUp: chest against the wall, looking up, crawling up hand over hand.
+ */
+export const WALL_FACING_CLIPS: ReadonlySet<string> = new Set(['wallClimbUp']);
 
 /**
  * Selects/blends clips from the movement state (lower + upper layers), adds the
@@ -300,7 +307,7 @@ export class AnimationController {
     }
 
     // hands / feet planted on the wall or ceiling (IK onto the surface plane); the key says which limbs stay free
-    this.plantOnSurface(s, sampleExtras(c, this.baseU)?.free ?? []);
+    this.plantOnSurface(s, sampleExtras(c, this.baseU)?.free ?? [], WALL_FACING_CLIPS.has(clip));
 
     // dynamic draw order + expression from the active clips (upper layer wins while it plays)
     const upperClip = s.upper && CLIPS[s.upper.clip] ? CLIPS[s.upper.clip] : null;
@@ -353,12 +360,14 @@ export class AnimationController {
   /** lowest foot point in the rest pose (the soles on the floor); declared after ankleHeight, which it uses */
   private readonly restSole = (() => { this.rig.resetPose(); this.rig.update(); return this.lowestFoot(); })();
 
-  private plantOnSurface(s: AnimInput, free: readonly string[]): void {
+  private plantOnSurface(s: AnimInput, free: readonly string[], facingWall = false): void {
     const wall = s.move === 'wallCling' || s.move === 'wallClimb';
     const ceil = s.move === 'ceilingCling' || s.move === 'ceilingMove';
     if (!wall && !ceil) return;
     const rig = this.rig;
-    const planeX = -STAND_W / 2, planeY = -STAND_H;
+    // the wall is behind the rig (she faces away from it), or in front for the clips turned toward it
+    const wallSide = facingWall ? 1 : -1;
+    const planeX = wallSide * STAND_W / 2, planeY = -STAND_H;
     const limbs: [BoneName, BoneName, BoneName, boolean, string][] = [
       ['UpperArmNear', 'ForearmNear', 'HandNear', true, 'armNear'], ['UpperArmFar', 'ForearmFar', 'HandFar', true, 'armFar'],
       ['ThighNear', 'ShinNear', 'FootNear', false, 'legNear'], ['ThighFar', 'ShinFar', 'FootFar', false, 'legFar'],
@@ -370,7 +379,7 @@ export class AnimationController {
       const end = rig.bone(e);
       const p = arm ? end.pointAt(end.length) : { x: end.worldX, y: end.worldY };
       // feet: the ankle sits a boot-height away from the plane
-      const t = wall ? { x: planeX + (arm ? 0 : 1), y: p.y } : { x: p.x, y: planeY + (arm ? 0 : this.ankleHeight) };
+      const t = wall ? { x: planeX - wallSide * (arm ? 0 : 1), y: p.y } : { x: p.x, y: planeY + (arm ? 0 : this.ankleHeight) };
       rig.solveTwoBoneIK(u, l, t, 0, 1, arm);
     }
   }
