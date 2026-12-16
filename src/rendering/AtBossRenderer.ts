@@ -100,18 +100,19 @@ export class AtBossRenderer {
     const W = (c: string) => (flash ? '#ffffff' : c);
     // lights: 0 dormant, boot ramps, 1 running; destruction fades them out
     let lit = s.mode === 'dormant' ? 0 : s.mode === 'boot' ? s.boot : 1;
-    let tilt = 0, sink = 0, shake = 0;
+    let tilt = 0, shake = 0, kneel = 0;
     const dt = e.down ? e.downTimer : 0;
     if (e.down) {
       // destruction: shake + overload (0–80), collapse (80–130), wreck (lights off)
       shake = dt < 80 ? Math.round(Math.sin(dt * 1.7) * 2) : 0;
       const k = Math.min(1, Math.max(0, (dt - 80) / 50));
-      tilt = -0.32 * k * k; sink = 40 * k * k;
+      // the legs give way and the body slumps forward onto its front track edge (tracks stay on the floor)
+      kneel = k; tilt = 0.2 * k * k;
       lit = dt < 80 ? 1 : Math.max(0, 1 - (dt - 80) / 40);
     }
     g.save();
-    g.translate(shake, -(s.mode === 'dormant' || s.mode === 'boot' || s.mode === 'drop' ? s.hang : 0) + sink);
-    if (tilt) g.rotate(tilt * f);
+    g.translate(shake, -(s.mode === 'dormant' || s.mode === 'boot' || s.mode === 'drop' ? s.hang : 0));
+    if (tilt) { g.translate(f * 58, 0); g.rotate(tilt * f); g.translate(-f * 58, 0); }
     const crouch = s.mode === 'charge' && !(s.step === 'open' && s.t > 0.25);
     const hum = s.mode === 'idle' || s.mode === 'ready' ? Math.round(Math.sin(now * 3) * 1) : 0;
 
@@ -119,7 +120,7 @@ export class AtBossRenderer {
     R(C.joint, -56, -18, 112, 18); R(W(C.grey), -54, -16, 108, 14);
     for (let x = -50; x < 50; x += 10) R(C.greyDark, x + ((Math.floor(now * (s.mode === 'charge' && s.step === 'act' ? 30 : s.mode === 'move' ? 12 : 0)) % 2) * 5), -14, 4, 10);
     R(C.joint, -60, -12, 8, 8); R(C.joint, 52, -12, 8, 8);
-    const legH = crouch ? 6 : 42;
+    const legH = crouch ? 6 : Math.round(42 - 34 * kneel);
     R(W(C.greyDark), -38, -18 - legH, 22, legH); R(W(C.greyDark), 16, -18 - legH, 22, legH);
     R(W(C.whiteShade), -38, -18 - legH, 22, 4); R(W(C.whiteShade), 16, -18 - legH, 22, 4);
     // ---- hip

@@ -357,7 +357,9 @@ export class Renderer {
     // key guide
     const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector;
     const bossBar = w.director instanceof RaidDirector && !!w.director.s1.bossBar;
-    if (this.showKeyGuide && story && !bossBar) { // the STAGE 01 boss bar takes the bottom line
+    if (bossBar) {
+      // the STAGE 01 boss bar takes the bottom line: no key guide under it
+    } else if (this.showKeyGuide && story) {
       // hideout: only what is unlocked; no test / debug keys in normal play
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.5)';
       const m = w.player.move;

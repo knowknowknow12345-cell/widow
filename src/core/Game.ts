@@ -19,6 +19,22 @@ import { Sfx } from '../audio/Sfx';
 export type GameMode = 'menu' | 'play' | 'transition';
 
 /**
+ * Dev entry only (`?stage=raid4&from=<zone>&s1=...`, never saved): STAGE 01 progress for screenshots and
+ * e2e. Comma list of `beacon=<id>`, `bossDefeated`, `chiefDead`, `terminals=t1+t2`, `investigationDone`.
+ */
+function devStage01(save: RaidSave, spec: string | null): RaidSave {
+  if (!spec) return save;
+  const s1 = { ...save.stage01 };
+  for (const part of spec.split(',')) {
+    const [k, v] = part.split('=');
+    if (k === 'beacon' && v) { s1.beacon = v; s1.beacons = [...s1.beacons, v]; }
+    else if (k === 'terminals' && v) s1.terminals = v.split('+');
+    else if (k === 'bossDefeated' || k === 'chiefDead' || k === 'investigationDone') s1[k] = true;
+  }
+  return { ...save, stage01: s1 };
+}
+
+/**
  * Browser shell: wires loop, input, screen, renderer and UI around GameWorld.
  *
  * Boot: the main menu (새 게임 / 이어하기 / 개발용 테스트 맵 / 개발용 은신처). Since the opening rework
@@ -65,7 +81,7 @@ export class Game {
     const stage = q.get('stage');
     if (stage === 'test') this.startTest();
     else if (stage === 'hideout') this.startHideout(newSave());
-    else if (stage === 'raid4') this.startRaid(newRaidSave(), false, q.get('from'));
+    else if (stage === 'raid4') this.startRaid(devStage01(newRaidSave(), q.get('s1')), false, q.get('from'));
   }
 
   get menuItems(): MenuItem[] {

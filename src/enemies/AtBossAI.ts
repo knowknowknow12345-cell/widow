@@ -148,7 +148,11 @@ function pick(e: Enemy, w: GameWorld, s: AtBossState): AtMode {
     ['shots', dist > 160 ? 2 : 1],
     ['floor', 1.6],
   ];
-  if (s.phase2) opts.push(['overload', s.history.slice(-3).includes('overload') ? 0 : 1.6]);
+  if (s.phase2) {
+    // the phase-2 signature: first after the shift, then never more than 5 patterns apart
+    if (!s.used.overload || !s.history.slice(-5).includes('overload')) return 'overload';
+    opts.push(['overload', s.history.slice(-3).includes('overload') ? 0 : 1.6]);
+  }
   for (const o of opts) {
     if (o[0] === s.last) o[1] *= 0.15; // rarely the same twice
   }

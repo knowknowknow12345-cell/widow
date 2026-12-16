@@ -278,6 +278,11 @@ export class EnemyRenderer {
     if (pose === 'backAway' || pose === 'cornered') { B(suit, 4 + bx, -36 + lift, 3, 6); B(suit, 6 + bx, -40 + lift, 3, 5); B(skin, 7 + bx, -43 + lift, 3, 3); B(suitShade, -7 + bx, -34 + lift, 3, 6); B(skin, -6 + bx, -38 + lift, 3, 3); }
     else if (pose === 'grabbed') { B(suit, 4 + bx, -34 + lift, 3, 8); B(skin, 5 + bx, -27 + lift, 3, 2); B(suitShade, -7 + bx, -34 + lift, 3, 12); }
     else { B(suit, 4 + bx, -36 + lift, 3, 14); B(skin, 4 + bx, -22 + lift, 3, 3); B(suitShade, -7 + bx, -36 + lift, 3, 14); }
+    // Widow's hand on his collar (grab → snap): her red sleeve reaching in from the front side
+    if (pose === 'grabbed' || pose === 'snap') {
+      B('#8e1c3a', 7 + bx, -37 + lift, 9, 3); B('#c8325a', 7 + bx, -37 + lift, 9, 1);
+      B('#f1d9cf', 2 + bx, -38 + lift, 5, 4); B('#d8bfb4', 2 + bx, -35 + lift, 5, 1);
+    }
   }
 
   private drawDoctor(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {

@@ -434,6 +434,8 @@ export class RaidDirector implements WorldDirector {
       return InputState.EMPTY;
     }
 
+    // STAGE 01 runs every play tick, scripted walks included (its own timers, actors and triggers)
+    const free = this.phase === 'play' ? this.s1.update(input, events) : true;
     // cutscene-only input (never the player's keys)
     if (this.scriptFn) {
       const t = this.scriptFn();
@@ -447,7 +449,6 @@ export class RaidDirector implements WorldDirector {
     this.updateZone();
     this.updateGaps();
     this.updateHints();
-    const free = this.s1.update(input, events);
     return this.dialogue.blocking || !free ? InputState.EMPTY : input;
   }
 

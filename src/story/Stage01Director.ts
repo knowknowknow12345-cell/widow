@@ -510,7 +510,8 @@ export class Stage01Director {
     this.r.w.player.scriptSpeedMul = 1;
     this.r.sounds.push('serverHumStop', 'bgmStop', 'stageClear');
     this.music = 'none';
-    this.r.dialogue.setFade(1);
+    // the clear screen paints its own black: the story fade (drawn on the UI layer above) must not cover it
+    this.r.dialogue.setFade(0);
     if (!this.s.stageClear) { this.s.stageClear = true; this.r.persist(); }
   }
 
