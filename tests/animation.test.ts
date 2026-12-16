@@ -148,13 +148,13 @@ describe('animation controller', () => {
     for (const k of ['swing', 'guard', 'parry', 'wireDash', 'threadJump']) expect(CLIPS[k], k).toBeUndefined();
   });
 
-  it('upper-body overlays (charge hold, weapon switch) change arms but not legs (layered animation)', () => {
+  it('upper-body overlays (weapon switch) change arms but not legs (layered animation)', () => {
     const a = new AnimationController(), b = new AnimationController();
     for (let i = 0; i < 10; i++) {
       a.update(1 / 60, input({ move: 'run', vx: 150 }));
-      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'charge', t: 0.4 } }));
+      b.update(1 / 60, input({ move: 'run', vx: 150, upper: { clip: 'weaponSwitch', t: 0.4 } }));
     }
-    expect(b.rig.bone('UpperArmFar').angle).not.toBeCloseTo(a.rig.bone('UpperArmFar').angle, 2);
+    expect(b.rig.bone('UpperArmNear').angle).not.toBeCloseTo(a.rig.bone('UpperArmNear').angle, 2);
     expect(b.rig.bone('ThighNear').angle).toBeCloseTo(a.rig.bone('ThighNear').angle, 5);
   });
 
@@ -170,7 +170,7 @@ describe('animation controller', () => {
   });
 
   it('every attack clip is a whole-body clip with a hit pose; ground and air poses differ per weapon', () => {
-    const pairs: [string, string][] = [['slash1', 'airSlash'], ['spear', 'spearAir'], ['needle', 'needleAir'], ['bind', 'bindAir']];
+    const pairs: [string, string][] = [['slash1', 'airSlash'], ['spear', 'spearAir'], ['bind', 'bindAir']];
     for (const [g, a] of pairs) {
       for (const n of [g, a]) {
         expect(CLIPS[n].full, n).toBe(true);
@@ -195,6 +195,22 @@ describe('animation controller', () => {
       const big = c.keys.some((k) => Math.abs(k.pose.rootY ?? 0) >= 12 || Math.abs(k.pose.body ?? 0) >= 10);
       expect(big, charge).toBe(true);
       expect(charge).not.toBe(basic);
+    }
+  });
+
+  it('needle shots are upper-body only: the legs follow the movement (run while moving, idle stance standing)', () => {
+    for (const n of ['needle', 'needleAir', 'needleBurst']) {
+      expect(CLIPS[n].full, n).toBeFalsy();
+      expect(CLIPS[n].impact, n).toBeGreaterThan(0);
+    }
+    expect(CLIPS.charge).toBeUndefined(); // no charge-hold pose
+    const legs = ['ThighNear', 'ShinNear', 'ThighFar', 'ShinFar'] as const;
+    const pose = (o: Partial<AnimInput>) => { const a = new AnimationController(); for (let i = 0; i < 12; i++) a.update(1 / 60, input(o)); return a.rig; };
+    for (const move of ['idle', 'run'] as const) {
+      const vx = move === 'run' ? 170 : 0;
+      const plain = pose({ move, vx }), shot = pose({ move, vx, upper: { clip: 'needle', t: 0.3, startupT: 0.2 } });
+      for (const b of legs) expect(shot.bone(b).angle, `${move} ${b}`).toBeCloseTo(plain.bone(b).angle, 5);
+      expect(shot.bone('UpperArmFar').angle).not.toBeCloseTo(plain.bone('UpperArmFar').angle, 2);
     }
   });
 

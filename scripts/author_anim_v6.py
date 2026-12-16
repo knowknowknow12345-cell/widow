@@ -1,5 +1,6 @@
 """Authoring pass v6 — now ONLY the charged sword attack (chargeSlash: sword overhead, slammed into the floor),
-the wall climb down pose (v6 WallSlide, kept by request) and the new wall climb up crawl.
+the wall climb down pose (v6 WallSlide, kept by request), the new wall climb up crawl, no charge-hold
+clips and upper-body-only needle shots.
 
 The rest of the v6 reference-based motions (run / dash / jump / wall / ceiling / wire / other attacks) were
 rejected by the user and reverted to the earlier motions (commit b3b520d, author_anim_v5.py); their v6
@@ -96,6 +97,16 @@ UP_B = M(CRAWL, {'UpperArmFar': -128, 'ForearmFar': -40, 'UpperArmNear': -176, '
                  'ThighFar': -70, 'ShinFar': 112, 'FootFar': -10, 'ThighNear': -20, 'ShinNear': 40, 'FootNear': -10, 'rootY': 2}, HAIR_REST)
 clip('wallClimbUp', 0.5, [key(0, UP_A, face='focus'), key(0.25, UP_M, face='focus'), key(0.5, UP_B, face='focus'),
                           key(0.75, UP_M, face='focus'), key(1, UP_A, face='focus')], loop=True)
+
+
+# ================================================================ user requests
+# no charge-hold motion: holding X keeps the movement pose (charge shown by effect / HUD only)
+for n in ('charge', 'chargeStart', 'chargeComplete', 'chargeFull'):
+    C.pop(n, None)
+# needle shots are upper-body only: the legs follow the movement (run cycle while moving, idle stance
+# when standing still, jump / fall in the air) instead of taking an attack stance
+for n in ('needle', 'needleAir', 'needleBurst'):
+    C[n].pop('full', None)
 
 anim_json.save(d)
 print('clips:', len(C))
