@@ -369,7 +369,8 @@ export class CombatController {
   handAtHit(a: AttackData): { x: number; y: number } {
     const p = this.world.player;
     const c = CLIPS[a.clip];
-    const s = clipSocket(a.clip, c?.impact ?? 0.3, 'handR');
+    // needles are shot from the left (near) hand, everything else from the weapon (far) hand
+    const s = clipSocket(a.clip, c?.impact ?? 0.3, a.weapon === 'needle' ? 'handL' : 'handR');
     const feetY = p.box.y + p.box.h;
     if (SURFACE_STATES.has(p.move)) return { x: p.cx + this.dir * 12, y: p.cy - 14 };
     return { x: p.cx + s.x * this.dir, y: feetY + s.y };
@@ -408,7 +409,7 @@ export class CombatController {
     this.scriptedClip = { clip, frames, total: frames };
   }
 
-  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; twoHand?: boolean } | null {
+  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null {
     const p = this.world.player;
     if (this.scriptedClip) {
       const s = this.scriptedClip;
@@ -425,7 +426,7 @@ export class CombatController {
       // startupT lets the animation put the clip's hit pose (Clip.impact) on the active-start frame,
       // the same frame the hitbox and the slash effect appear
       // every sword attack is swung with both hands (the near hand grips below the front hand)
-      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik, twoHand: a.weapon === 'sword' };
+      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik, ikArm: a.weapon === 'needle' ? 'near' : 'far', twoHand: a.weapon === 'sword' };
     }
     // holding X has NO pose of its own (the movement pose stays); the charge shows as an effect / HUD
     if (this.switchFrames > 0) return { clip: 'weaponSwitch', t: 1 - this.switchFrames / 12 };

@@ -48,7 +48,7 @@ export interface AnimInput {
    * t = frame / total frames; startupT = startup / total frames (hit-pose sync, `Clip.impact`).
    */
   /** combat overlay; `twoHand`: the near hand grips the weapon too (sword) */
-  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; twoHand?: boolean } | null;
+  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null;
 }
 
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
@@ -304,7 +304,9 @@ export class AnimationController {
     }
     if (s.upper?.ik) {
       const t = CharacterRig.toRig(s.upper.ik, s.feetX, s.feetY, this.facing);
-      rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
+      // aim with the shooting arm (needles: the left / near arm)
+      if (s.upper.ikArm === 'near') rig.solveTwoBoneIK('UpperArmNear', 'ForearmNear', t, -1, this.upperWeight);
+      else rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
     }
     // ground attacks keep both feet on the floor: never a hop, never a lifted foot
     if (s.upper && this.lastUpperFull && this.upperWeight > 0 && s.grounded && !LEGS_BUSY.has(s.move) && !pv.clip) this.plantFeetOnFloor();

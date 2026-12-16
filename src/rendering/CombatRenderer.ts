@@ -6,9 +6,9 @@ import { PAL } from './Palette';
 export class CombatRenderer {
   constructor(private w: GameWorld) {}
 
-  private handWorld(anim: AnimationController, feetX: number, feetY: number, facing: number) {
-    const hand = anim.socketWorld('handR', feetX, feetY, facing);
-    const rot = anim.rig.bone('ForearmFar').worldRotation;
+  private handWorld(anim: AnimationController, feetX: number, feetY: number, facing: number, left = false) {
+    const hand = anim.socketWorld(left ? 'handL' : 'handR', feetX, feetY, facing);
+    const rot = anim.rig.bone(left ? 'ForearmNear' : 'ForearmFar').worldRotation;
     const ang = facing > 0 ? rot : Math.PI - rot;
     return { ...hand, ang };
   }
@@ -57,8 +57,10 @@ export class CombatRenderer {
         g.lineTo(tx + sy * 4, ty - cx * 4);
         g.closePath(); g.fill();
       } else if (a.weapon === 'needle' && c.frame < a.startup) {
-        // the needle forms at the fingertips (no gun): a short bright sliver along the arm
-        line(7, 1, PAL.threadBright, ang);
+        // the needle forms at the LEFT hand's fingertips (no gun): a short bright sliver along the arm
+        const l = this.handWorld(anim, feetX, feetY, anim.facing, true);
+        g.strokeStyle = PAL.threadBright; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(l.x + Math.cos(l.ang) * 7, l.y + Math.sin(l.ang) * 7); g.stroke();
       } else if (a.weapon === 'bind' && c.frame < a.startup) {
         // the bomb in the hand before the throw: a ball of wound thread
         this.drawThreadBall(g, h.x, h.y, 4, frame);

@@ -39,8 +39,9 @@ describe('key pose data (키 포즈 데이터화)', () => {
   });
 
   it('clipSocket gives the hand of the clip pose (projectiles spawn from the hand)', () => {
-    const rest = clipSocket('idle', 0, 'handR');
-    const reach = clipSocket('needle', CLIPS.needle.impact ?? 0.3, 'handR');
+    // needles are shot from the left (near) hand
+    const rest = clipSocket('idle', 0, 'handL');
+    const reach = clipSocket('needle', CLIPS.needle.impact ?? 0.3, 'handL');
     expect(Number.isFinite(reach.x) && Number.isFinite(reach.y)).toBe(true);
     expect(reach.x).toBeGreaterThan(rest.x + 5); // the arm is thrust forward at the hit pose
   });

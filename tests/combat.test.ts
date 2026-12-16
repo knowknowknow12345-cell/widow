@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, totalFrames } from '../src/combat/AttackData';
 import { DEFAULT_TUNING } from '../src/config/Tuning';
+import { clipSocket } from '../src/animation/PoseQuery';
+import { CLIPS } from '../src/animation/Clips';
 import { makeWorld, run, settle, step, until } from './helpers';
 import type { GameWorld } from '../src/core/GameWorld';
 
@@ -268,7 +270,11 @@ describe('weapon specifics', () => {
     let pr;
     for (let i = 0; i < 20 && !pr; i++) { run(w, 1); pr = w.combatSys.projectiles.find((p) => p.team === 'player'); }
     expect(pr).toBeDefined();
-    // the hand is in front of the body and above the hips
+    // the LEFT hand, in front of the body and above the hips
+    const c = CLIPS.needle;
+    const h = clipSocket('needle', c.impact!, 'handL');
+    // (the needle may already have flown one tick: 660 px/s / 60)
+    expect(Math.abs(pr!.x - (w.player.cx + h.x))).toBeLessThanOrEqual(Math.abs(pr!.vx) / 60 + 0.5);
     expect(pr!.x - w.player.cx).toBeGreaterThan(8);
     expect(pr!.y).toBeLessThan(w.player.box.y + w.player.box.h);
   });

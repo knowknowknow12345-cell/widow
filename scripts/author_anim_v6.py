@@ -142,5 +142,13 @@ C['spearChargeAir'] = {'duration': 1, 'loop': False, 'full': True, 'impact': sc[
 if 'order' in sc:
     C['spearChargeAir']['order'] = sc['order']
 
+# needle attacks: shot from the LEFT hand (the near arm, socket handL). Basic / air: only the left arm moves.
+# Charged / dash needle: the right (far) arm has no keys any more, so it stays with the movement pose.
+FAR_ARM = ('UpperArmFar', 'ForearmFar', 'HandFar')
+C['needle']['keys'] = [[0, {'UpperArmNear': -40, 'ForearmNear': -72}], [0.3, {'UpperArmNear': -88, 'ForearmNear': -4}],
+                       [0.5, {'UpperArmNear': -92, 'ForearmNear': -10}], [1, {'UpperArmNear': -80, 'ForearmNear': -18}]]
+for n in ('needleAir', 'needleBurst', 'dashAtkNeedle'):
+    C[n]['keys'] = [[k[0], {b: v for b, v in k[1].items() if b not in FAR_ARM}] + k[2:] for k in C[n]['keys']]
+
 anim_json.save(d)
 print('clips:', len(C))

@@ -247,7 +247,9 @@ describe('animation controller', () => {
       const vx = move === 'run' ? 170 : 0;
       const plain = pose({ move, vx }), shot = pose({ move, vx, upper: { clip: 'needle', t: 0.3, startupT: 0.2 } });
       for (const b of legs) expect(shot.bone(b).angle, `${move} ${b}`).toBeCloseTo(plain.bone(b).angle, 5);
-      expect(shot.bone('UpperArmFar').angle).not.toBeCloseTo(plain.bone('UpperArmFar').angle, 2);
+      // only the left (near) arm shoots; the right (far) arm stays with the movement pose
+      expect(shot.bone('UpperArmNear').angle).not.toBeCloseTo(plain.bone('UpperArmNear').angle, 2);
+      for (const b of ['UpperArmFar', 'ForearmFar', 'HandFar'] as const) expect(shot.bone(b).angle, `${move} ${b}`).toBeCloseTo(plain.bone(b).angle, 5);
     }
   });
 
