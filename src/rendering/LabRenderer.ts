@@ -24,12 +24,12 @@ const C = {
 
 /** Indoor back-wall areas (x0, x1 tiles; y0, y1 tiles): sky shows elsewhere (bridges, outside). */
 const INTERIOR: [number, number, number, number][] = [
-  [LAB.window.x, LAB.labDoor + 2, L_FLOOR - 14, L_FLOOR],
-  [LAB.labDoor + 2, 120, L_FLOOR - 10, L_FLOOR],
-  [120, 150, L_FLOOR - 11, L_FLOOR],
-  [150, 206, L_FLOOR - 9, L_FLOOR],
-  [288, LAB.shaftWall, L_UPPER - 13, L_FLOOR],
-  [LAB.shaftWall, 560, L_UPPER - 13, L_UPPER],
+  [LAB.window.x, LAB.labDoor + 2, L_FLOOR - LAB.ceiling.lab, L_FLOOR],
+  [LAB.labDoor + 2, 120, L_FLOOR - LAB.ceiling.corridor, L_FLOOR],
+  [120, 150, L_FLOOR - LAB.ceiling.broken, L_FLOOR],
+  [150, 206, L_FLOOR - LAB.ceiling.long, L_FLOOR],
+  [288, LAB.shaftWall, L_UPPER - LAB.ceiling.upper, L_FLOOR],
+  [LAB.shaftWall, 560, L_UPPER - LAB.ceiling.upper, L_UPPER],
 ];
 
 export class LabRenderer {
@@ -162,11 +162,12 @@ export class LabRenderer {
       g.fillStyle = '#3a4556'; g.fillRect(x0, y, x1 - x0, 1);
       for (let x = x0 + 30; x < x1; x += 90) { g.fillStyle = '#2f3846'; g.fillRect(x, y - 2, 4, 10); }
     };
-    pipe(T(LAB.labDoor + 2), T(120), FY - T(10) + 3);
-    pipe(T(150), T(206), FY - T(9) + 3);
-    pipe(T(LAB.shaftWall), T(552), UY - T(13) + 4);
-    g.fillStyle = '#222a36'; g.fillRect(T(298), UY - T(13), 6, FY - UY + T(13));
-    g.fillStyle = '#3a4556'; g.fillRect(T(298), UY - T(13), 1, FY - UY + T(13));
+    const c = LAB.ceiling, top = UY - T(c.upper);
+    pipe(T(LAB.labDoor + 2), T(120), FY - T(c.corridor) + 3);
+    pipe(T(150), T(206), FY - T(c.long) + 3);
+    pipe(T(LAB.shaftWall), T(552), top + 4);
+    g.fillStyle = '#222a36'; g.fillRect(T(298), top, 6, FY - top);
+    g.fillStyle = '#3a4556'; g.fillRect(T(298), top, 1, FY - top);
   }
 
   /** Open sky bridges: railing posts and the drop below. */
@@ -321,10 +322,10 @@ export class LabRenderer {
       case 'labDoor': {
         // sliding door under the lab's right wall: closed until the title, then open (scene 5)
         const open = d ? Math.min(1, d.doorOpen ? (d.phase === 'play' ? d.playT / 0.6 : 1) : 0) : 1;
-        const h = T(7), shift = Math.round(open * 26);
+        const h = T(LAB.labDoorH), shift = Math.round(open * 26);
         R('#0c1018', -18, -h, 36, h);
-        R(C.steel, -16, -h + 2 - shift * 4, 32, h - 2);
-        g.fillStyle = C.steelDark; g.fillRect(x - 16, y - h + 2 - shift * 4 + h - 6, 32, 2);
+        R(C.steel, -16, -h + 2 - shift * 10, 32, h - 2);
+        g.fillStyle = C.steelDark; g.fillRect(x - 16, y - h + 2 - shift * 10 + h - 6, 32, 2);
         R(C.trim, -18, -h - 3, 36, 2);
         const a = this.alarmPulse();
         R(open > 0.5 ? (a > 0 ? C.red : C.teal) : '#3a2025', 12, -h - 8, 4, 3);
@@ -332,7 +333,7 @@ export class LabRenderer {
       }
       case 'blastDoor': {
         // the sealed bulkhead (extension point: the facility goes on later)
-        const h = T(13);
+        const h = T(LAB.ceiling.upper);
         R('#10141b', -6, -h, 30, h);
         for (let yy = -h + 8; yy < -4; yy += 22) {
           for (let i = 0; i < 22; i += 6) R('#5a4a20', -4 + i, yy, 3, 4);

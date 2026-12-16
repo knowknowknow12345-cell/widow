@@ -27,7 +27,9 @@ export const L_WIDTH = 560;
  */
 export const LAB = {
   window: { x: 3, top: 13 },          // left exterior wall with the big floor-to-ceiling window (opening rows F-13..F)
-  labDoor: 50,                         // lab right wall, door opening rows F-7..F
+  labDoor: 50,                         // lab right wall with the door
+  /** Door opening height in tiles (tall enough that a jump under it never bumps). */
+  labDoorH: 16,
   debris: [{ x: 128, w: 4, h: 3 }, { x: 140, w: 3, h: 3 }],
   gap1: { x0: 212, x1: 227 },          // dash jump
   gap2: { x0: 252, x1: 274 },          // dash jump + air dash
@@ -37,6 +39,12 @@ export const LAB = {
   platforms: [{ x: 360, w: 8, h: 4 }, { x: 374, w: 8, h: 6 }, { x: 388, w: 8, h: 4 }],
   rangedLedge: { x: 432, w: 14, h: 4 },
   bulkhead: 552,
+  /**
+   * Room heights in tiles (floor to ceiling), user request: no head bumps. A jump peaks at 140 px with an
+   * 80 px collider = 13.75 tiles; from the highest platform (6 tiles) 19.75. Every ceiling stays above that
+   * with room to spare (tests/raid.test.ts "ceilings").
+   */
+  ceiling: { lab: 20, corridor: 20, broken: 21, long: 19, upper: 22 },
 } as const;
 
 export function buildLabStage(): StageData {
@@ -53,29 +61,30 @@ export function buildLabStage(): StageData {
   r(-18, 0, 2, BOTTOM);                       // far-left boundary
   r(-16, F, 16 + D.window.x + 1, BOTTOM - F); // ledge + floor under the window
   // ---- lab: exterior wall with a floor-to-ceiling window, ceiling, right wall with the door
-  r(D.window.x, F - 14, 1, 14 - D.window.top);  // wall above the window
-  r(D.window.x, F - 16, D.labDoor + 2 - D.window.x, 2); // lab ceiling slab
+  const C = D.ceiling;
+  r(D.window.x, F - C.lab, 1, C.lab - D.window.top);  // wall above the window
+  r(D.window.x, F - C.lab - 2, D.labDoor + 2 - D.window.x, 2); // lab ceiling slab
   const edge = { noThread: true }; // gap walls: no clinging (see header)
   r(D.window.x + 1, F, D.gap1.x0 - D.window.x - 1, BOTTOM - F, edge); // floor: lab → corridors → collapsed bridge
-  r(D.labDoor, F - 14, 2, 7);                 // wall above the lab door
-  // corridors (lab door → long corridor): ceiling 10 tiles up
-  r(D.labDoor + 2, F - 13, 120 - D.labDoor - 2, 3);
+  r(D.labDoor, F - C.lab, 2, C.lab - D.labDoorH); // wall above the lab door (opening rows F-labDoorH..F)
+  // corridors (lab door → long corridor)
+  r(D.labDoor + 2, F - C.corridor - 3, 120 - D.labDoor - 2, 3);
   // broken corridor: ceiling a little higher, partly caved in
-  r(120, F - 14, 30, 3);
+  r(120, F - C.broken - 3, 30, 3);
   for (const d of D.debris) r(d.x, F - d.h, d.w, d.h);
-  // long corridor: ceiling 9 tiles up
-  r(150, F - 12, 56, 3);
+  // long corridor
+  r(150, F - C.long - 3, 56, 3);
   // ---- collapsed bridge (dash jump) and sky bridge (dash jump + air dash): open gaps
   r(D.gap1.x1, F, D.gap2.x0 - D.gap1.x1, BOTTOM - F, edge);
   r(D.gap2.x1, F, D.shaftWall - D.gap2.x1, BOTTOM - F, edge);
   // open sky over the bridges: no ceiling between 206 and the shaft (night sky, building tops)
   // ---- maintenance shaft: the upper block's face is the wall to climb (14 tiles)
   r(D.shaftWall, U, W - D.shaftWall, BOTTOM - U);
-  r(290, U - 16, W - 290, 3);                 // shaft + upper level ceiling
+  r(290, U - C.upper - 3, W - 290, 3);        // shaft + upper level ceiling
   // ---- upper level
   for (const p of D.platforms) r(p.x, U - p.h, p.w, 1, { oneWay: true });
   r(D.rangedLedge.x, U - D.rangedLedge.h, D.rangedLedge.w, D.rangedLedge.h);
-  r(D.bulkhead, U - 13, W - D.bulkhead, 13); // sealed bulkhead: the facility continues later
+  r(D.bulkhead, U - C.upper, W - D.bulkhead, C.upper); // sealed bulkhead: the facility continues later
   r(W, 0, 2, BOTTOM);                         // right boundary
 
   const floorY = T(F), upY = T(U);
@@ -127,40 +136,40 @@ export function buildLabStage(): StageData {
     { kind: 'tank', x: T(40), y: floorY },
     { kind: 'server', x: T(44), y: floorY },
     { kind: 'cabinet', x: T(47), y: floorY },
-    { kind: 'alarm', x: T(26), y: T(F - 14) },
-    { kind: 'alarm', x: T(46), y: T(F - 14) },
-    { kind: 'labLight', x: T(14), y: T(F - 14) },
-    { kind: 'labLight', x: T(30), y: T(F - 14) },
-    { kind: 'labLight', x: T(42), y: T(F - 14) },
-    { kind: 'cables', x: T(18), y: T(F - 14) },
+    { kind: 'alarm', x: T(26), y: T(F - D.ceiling.lab) },
+    { kind: 'alarm', x: T(46), y: T(F - D.ceiling.lab) },
+    { kind: 'labLight', x: T(14), y: T(F - D.ceiling.lab) },
+    { kind: 'labLight', x: T(30), y: T(F - D.ceiling.lab) },
+    { kind: 'labLight', x: T(42), y: T(F - D.ceiling.lab) },
+    { kind: 'cables', x: T(18), y: T(F - D.ceiling.lab) },
     { kind: 'labDoor', x: T(D.labDoor + 1), y: floorY },
     { kind: 'warning', x: T(D.gap1.x0 - 2), y: floorY },
     { kind: 'warning', x: T(D.gap2.x0 - 2), y: floorY },
     // corridors
-    { kind: 'emergencyLight', x: T(60), y: T(F - 10) },
+    { kind: 'emergencyLight', x: T(60), y: T(F - D.ceiling.corridor + 3) },
     { kind: 'vent', x: T(70), y: floorY },
     { kind: 'warning', x: T(78), y: floorY },
     { kind: 'console', x: T(88), y: floorY },
-    { kind: 'emergencyLight', x: T(96), y: T(F - 10) },
+    { kind: 'emergencyLight', x: T(96), y: T(F - D.ceiling.corridor + 3) },
     { kind: 'cabinet', x: T(117), y: floorY },
-    { kind: 'cables', x: T(126), y: T(F - 11) },
+    { kind: 'cables', x: T(126), y: T(F - D.ceiling.broken) },
     { kind: 'debris', x: T(134), y: floorY, w: T(5) },
-    { kind: 'emergencyLight', x: T(132), y: T(F - 11) },
-    { kind: 'emergencyLight', x: T(166), y: T(F - 9) },
+    { kind: 'emergencyLight', x: T(132), y: T(F - D.ceiling.broken + 3) },
+    { kind: 'emergencyLight', x: T(166), y: T(F - D.ceiling.long + 3) },
     { kind: 'vent', x: T(176), y: floorY },
-    { kind: 'emergencyLight', x: T(190), y: T(F - 9) },
+    { kind: 'emergencyLight', x: T(190), y: T(F - D.ceiling.long + 3) },
     { kind: 'warning', x: T(204), y: floorY },
     { kind: 'warning', x: T(296), y: floorY },
     // upper level
-    { kind: 'emergencyLight', x: T(316), y: T(U - 13) },
+    { kind: 'emergencyLight', x: T(316), y: T(U - D.ceiling.upper + 3) },
     { kind: 'console', x: T(336), y: upY },
-    { kind: 'emergencyLight', x: T(366), y: T(U - 13) },
+    { kind: 'emergencyLight', x: T(366), y: T(U - D.ceiling.upper + 3) },
     { kind: 'server', x: T(400), y: upY },
-    { kind: 'emergencyLight', x: T(420), y: T(U - 13) },
+    { kind: 'emergencyLight', x: T(420), y: T(U - D.ceiling.upper + 3) },
     { kind: 'tank', x: T(470), y: upY },
     { kind: 'monitors', x: T(494), y: upY },
     { kind: 'labDesk', x: T(494), y: upY },
-    { kind: 'emergencyLight', x: T(504), y: T(U - 13) },
+    { kind: 'emergencyLight', x: T(504), y: T(U - D.ceiling.upper + 3) },
     { kind: 'cabinet', x: T(520), y: upY },
     { kind: 'blastDoor', x: T(D.bulkhead), y: upY },
   ];

@@ -381,3 +381,47 @@ describe('route (real controller, enemies frozen)', () => {
     for (const id of ['move', 'jump', 'dash', 'dashJump', 'airDash', 'wall']) expect(d.hintsDone.has(id)).toBe(true);
   });
 });
+
+describe('ceilings (user request: no head bumps)', () => {
+  /** Full jump from where the player stands; returns how high the feet rose and whether the head touched anything. */
+  function jumpRise(w: GameWorld): { rise: number; bumped: boolean } {
+    const start = w.player.feetY;
+    let top = start, bumped = false;
+    tick(w, [], ['jump']);
+    for (let i = 0; i < 80; i++) {
+      tick(w, ['jump']);
+      top = Math.min(top, w.player.feetY);
+      if (w.collision.touching(w.player.box, 'up')) bumped = true;
+      if (w.player.grounded) break;
+    }
+    return { rise: start - top, bumped };
+  }
+
+  it('a full jump never reaches a ceiling anywhere on the floors, debris, platforms or the ranged ledge', () => {
+    const spots: [number, number][] = [];
+    for (let x = LAB.window.x + 2; x < 206; x += 3) spots.push([x, FLOOR_Y]);
+    for (let x = 290; x < LAB.shaftWall - 1; x += 3) spots.push([x, FLOOR_Y]);
+    for (let x = LAB.shaftWall + 2; x < LAB.bulkhead - 1; x += 3) spots.push([x, UP_Y]);
+    for (const d of LAB.debris) spots.push([d.x + 1, FLOOR_Y - T(d.h)]);
+    for (const p of LAB.platforms) spots.push([p.x + p.w / 2, UP_Y - T(p.h)]);
+    spots.push([LAB.rangedLedge.x + 4, UP_Y - T(LAB.rangedLedge.h)]);
+    const bad: string[] = [];
+    let tested = 0;
+    for (const [tx, feet] of spots) {
+      const w = lab(tx, feet);
+      if (!w.player.grounded || Math.abs(w.player.feetY - feet) > 1) continue; // not a standing spot (wall, gap)
+      tested++;
+      const r = jumpRise(w);
+      if (r.bumped || r.rise < 134) bad.push(`${tx}:${Math.round(r.rise)}${r.bumped ? ' bump' : ''}`);
+    }
+    expect(tested).toBeGreaterThan(100);
+    expect(bad).toEqual([]);
+  });
+
+  it('every room is far taller than a jump (13.75 tiles with the collider)', () => {
+    const c = LAB.ceiling;
+    for (const h of [c.lab, c.corridor, c.broken, c.long]) expect(h).toBeGreaterThanOrEqual(19);
+    // the upper level also clears a jump from its highest platform
+    expect(c.upper - Math.max(...LAB.platforms.map((p) => p.h))).toBeGreaterThanOrEqual(15);
+  });
+});
