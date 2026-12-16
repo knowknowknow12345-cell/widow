@@ -65,7 +65,8 @@ export const DEFAULT_TUNING = {
   /** Spin slash length = its 10 effect frames at 60 fps (spec: SPIN_ATTACK_DURATION 10/60; was 0.25). */
   spinDuration: SPIN_ATTACK_DURATION,
   spinInvuln: 0.25,
-  spinRadius: 62,
+  /** Spin hit radius (wire spin and air spin): ~95% of the spin slash's 72 px radius (was 62). */
+  spinRadius: 68,
   spinRotationsPerSecond: SPIN_ROTATIONS_PER_SECOND,
   spinFxFps: SPIN_EFFECT_FPS,
   spinFxSizeMul: SPIN_EFFECT_SIZE_MULTIPLIER,

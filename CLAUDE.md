@@ -72,6 +72,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## 검격 이펙트 (검격 이펙트 구현 요구사항)
 - 사용자가 준 시트 5장이 원본이다: `assets/effects/sword/source/*.webp`(덮어쓰지 않는다). `python3 scripts/build_slash_fx.py`가 프레임 PNG(`assets/effects/sword/<kind>/01..10.png`)와 `meta.json`(캔버스 크기, 프레임 경계)과 검수 시트 `screenshots/slash-fx-sheet.png`를 만든다. 셀은 연결 요소 중심으로 나누고, 시트마다 캔버스·배율이 하나다(프레임별 정규화 없음, 시트의 가장 큰 프레임이 목표 크기).
 - 이펙트는 그림 전용이다. 피해·히트박스는 `AttackData` 그대로이고 충격파·자국에는 판정이 없다.
+- 검 히트박스는 검격 이펙트 크기에 맞춘다("베기 이펙트에 맞게 공격 범위" 요청): 앞쪽은 이펙트 앞 끝의 약 85~90%, 높이는 이펙트의 주된 높이이고, 몸 뒤로 끌리는 꼬리에는 판정이 없다. sword1·swordWalk {0,-31,52,44}, sword2 {0,-48,67,62}, sword3 {-2,-59,75,75}, swordAir {-14,-44,68,64}(64px 단위, `sz()` 전). 차지 검은 이미 맞아서 그대로다. 대시 공격은 sword1 × 1.3이라 같이 커졌다. 화면 확인은 `npm run build && node scripts/hitbox-shots.mjs [outDir]`(각 공격의 마지막 판정 프레임에서 정지, 판정·이펙트 경계 표시).
 - 기록: `Effects.sprites`(SpriteFx: 프레임 = floor(elapsed × fps), 10프레임 후 제거, `followTicks` 동안 플레이어 발 중심 + 오프셋을 따라감), `Effects.groundMarks`. 히트스톱 중에는 `fx.update`가 돌지 않아 같이 멈춘다.
 - 생성은 `CombatController.spawnSwordFx`(공격 활성 시작 프레임 = 히트박스·타격 자세 프레임). 공격 시작(`start`)과 `cancel`(피격 포함)이 `playerSword` 그룹을 지운다. 그래서 콤보 중 검격이 겹치지 않는다.
 - 차지 검 메인 검격(slash_03 × `chargeSlashFxScale` 0.85)은 초승달 아래 끝(`SLASH_03_GROUND_TIP`, 05프레임 기준 (155, 142)px)을 기준점으로 앞 `CHARGE_IMPACT_X` 바닥에 놓는다. 충격파는 그 기준점 아래에서 바닥을 찾는다.
@@ -81,7 +82,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## 와이어 회전 베기 (공중 회전 베기 모션 및 검격 요구사항)
 - 원본: `assets/effects/spin/source/spin_body.webp`(웅크린 회전 몸), `spin_slash.webp`(5×2, 10프레임 원형 검격, 가운데 점 포함). 덮어쓰지 않는다. `python3 scripts/build_spin_fx.py`가 `body.png`, `slash/01..10.png`, `meta.json`, 검수 시트 `screenshots/spin-fx-sheet.png`를 만든다. 프레임마다 가운데 점의 중심을 지우기 전에 재고, 모든 프레임을 그 점 중심의 같은 정사각 캔버스에 놓는다(캔버스 중심 = 몸 중심). 점은 검격 프레임에서 지우고 몸 이미지로만 그린다(두 번 그리지 않음).
-- 기본값은 `src/config/SpinFx.ts`(명세 이름), 실시간 값은 Tuning `spinDuration`(10/60), `spinRotationsPerSecond` 12, `spinFxFps` 60, `spinFxSizeMul` 1.5(최대 지름 = 배수 × 96), `spinHitStartFrame`/`spinHitEndFrame` 3/6. 피해 25·반경 62·무적(회전하는 동안만)은 기존 그대로다.
+- 기본값은 `src/config/SpinFx.ts`(명세 이름), 실시간 값은 Tuning `spinDuration`(10/60), `spinRotationsPerSecond` 12, `spinFxFps` 60, `spinFxSizeMul` 1.5(최대 지름 = 배수 × 96), `spinHitStartFrame`/`spinHitEndFrame` 3/6. 피해 25·무적(회전하는 동안만)은 기존 그대로다. 판정 반경 `spinRadius`는 68(검격 반경 72의 약 95%, 이전 62)이다.
 - 로직: `ThreadController.startSpin`이 `Effects.sprite`(kind `spin_slash`, 그룹 `playerSpin`, 발 중심 + 몸 절반 높이를 매 틱 따라감)를 만든다. `spinFrame`은 `phaseFrames`에서 계산하고 `spinHitActive`(3~6프레임)일 때만 원형 판정이 켜진다. 적마다 한 번(`spinHitbox.hit`는 `startSpin`에서만 초기화). 끝·`abort`(피격·상태 변경·리스폰)에서 `endSpinFx`가 검격과 판정을 지운다.
 - 렌더: `thread.phase === 'spin'`이면 관절 캐릭터·무기·표면 실을 그리지 않고 `CombatRenderer.drawSpinBody`(크기·중심 고정, 오른쪽 보기 시계 방향·왼쪽 보기 반전+반시계, nearest)를 그린다. 검격은 `drawSpriteFx`에서 몸 다음(몸 위), 파티클 전에 그린다. 회전 중에는 잔상을 만들지 않는다(와이어 이동 잔상은 남아서 사라진다).
 - 몸 원 크기는 `build_spin_fx.py`의 `BODY_SIZE_MUL`(시트 점 크기 대비 1.25, 74px)이다.

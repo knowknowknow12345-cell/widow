@@ -89,11 +89,14 @@ export interface AttackData {
 const A = (a: Omit<AttackData, 'cancelFrom'> & { cancelFrom?: number }): AttackData =>
   ({ ...a, cancelFrom: a.cancelFrom ?? a.startup + a.active + 2 });
 
+// Sword hit shapes follow their slash effects ("베기 이펙트에 맞게"): about 85-90% of the effect's
+// forward reach and its main height (body-centre units of the 64px figure, x1.5 at runtime). The
+// effect tails that trail behind her do not hit. Charged slashes already matched their effect.
 const RAW_ATTACKS: Record<string, AttackData> = {
   // ---------------------------------------------------------------- sword
   sword1: A({
     id: 'sword1', weapon: 'sword', kind: 'ground', clip: 'slash1', startup: 3, active: 4, recovery: 11, damage: 10,
-    hitboxes: [{ x: 0, y: -30, w: 40, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
+    hitboxes: [{ x: 0, y: -31, w: 52, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
     next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 34, from: -110, to: 40, width: 5 },
   }),
   // walking slash (X while ←/→ is held on the ground): the 1st hit's horizontal cut on the upper body
@@ -101,22 +104,22 @@ const RAW_ATTACKS: Record<string, AttackData> = {
   // frames as sword1.
   swordWalk: A({
     id: 'swordWalk', weapon: 'sword', kind: 'ground', clip: 'slashWalk', startup: 3, active: 4, recovery: 11, damage: 10,
-    hitboxes: [{ x: 0, y: -30, w: 40, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
+    hitboxes: [{ x: 0, y: -31, w: 52, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
     speedMul: 1, arc: { r: 34, from: -110, to: 40, width: 5 },
   }),
   sword2: A({
     id: 'sword2', weapon: 'sword', kind: 'ground', clip: 'slash2', startup: 3, active: 4, recovery: 11, damage: 12,
-    hitboxes: [{ x: 0, y: -22, w: 44, h: 34 }], knockback: { x: 110, y: -30 }, hitstun: 20, hitstop: 3, shake: 1.2,
+    hitboxes: [{ x: 0, y: -48, w: 67, h: 62 }], knockback: { x: 110, y: -30 }, hitstun: 20, hitstop: 3, shake: 1.2,
     next: 'sword3', comboWindow: 12, speedMul: 0.15, arc: { r: 36, from: 60, to: -40, width: 5 },
   }),
   sword3: A({
     id: 'sword3', weapon: 'sword', kind: 'ground', clip: 'slash3', startup: 4, active: 5, recovery: 16, damage: 18,
-    hitboxes: [{ x: -2, y: -46, w: 48, h: 60 }], knockback: { x: 180, y: -330 }, hitstun: 34, hitstop: 6, shake: 2.5,
+    hitboxes: [{ x: -2, y: -59, w: 75, h: 75 }], knockback: { x: 180, y: -330 }, hitstun: 34, hitstop: 6, shake: 2.5,
     speedMul: 0.1, cancelFrom: 14, arc: { r: 40, from: 70, to: -150, width: 7 },
   }),
   swordAir: A({
     id: 'swordAir', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 3, active: 9, recovery: 6, damage: 11,
-    hitboxes: [{ x: -14, y: -44, w: 58, h: 64 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
+    hitboxes: [{ x: -14, y: -44, w: 68, h: 64 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
     speedMul: 1, cancelFrom: 6, arc: { r: 36, from: -150, to: 100, width: 5 },
   }),
   // free-air sword attack = spin slash (same look as the wire spin): 10 frames, hit on effect frames
