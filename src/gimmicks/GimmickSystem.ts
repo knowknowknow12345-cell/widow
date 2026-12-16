@@ -14,7 +14,16 @@ export type CrusherPhase = 'idle' | 'warn' | 'down' | 'hold' | 'up';
 export interface PlatformState { spec: MovingPlatformSpec; solid: Solid; seg: number; dir: 1 | -1; wait: number; dx: number; dy: number }
 export interface DoorState { spec: AutomaticDoorSpec; solid: Solid; open: boolean; /** visual 0 = closed, 1 = open */ k: number }
 export interface CrusherState { spec: CrusherSpec; phase: CrusherPhase; k: number; head: Rect }
-export interface ZoneState { spec: CombatZoneSpec; state: 'idle' | 'locked' | 'cleared' }
+export interface ZoneState {
+  spec: CombatZoneSpec;
+  state: 'idle' | 'locked' | 'cleared';
+  /** Seconds since the lock (warning first, enemies after ZONE_WARN). */
+  t: number;
+  spawned: boolean;
+}
+
+/** Lock warning before the enemies appear (명세 20: 진입 → 경고 → 봉쇄 → 등장). */
+export const ZONE_WARN = 0.6;
 
 /** How close (px, beyond the view) a gimmick must be to make sounds. */
 const HEAR = 80;
@@ -45,6 +54,8 @@ export class GimmickSystem {
   readonly activated = new Set<string>();
   /** Last checkpoint touched. */
   current: string | null = null;
+  /** Checkpoints that cannot be touched yet (`locked` in the data; the story unlocks them). */
+  readonly lockedCheckpoints = new Set<string>();
   private prevPhase = new Map<string, string>();
 
   constructor(private w: GameWorld, specs: GimmickSpec[] = []) {
@@ -72,9 +83,9 @@ export class GimmickSystem {
       case 'electricFloor': this.floors.push(s); break;
       case 'electricEmitter': this.emitters.push(s); break;
       case 'hazardZone': this.hazards.push(s); break;
-      case 'checkpoint': this.checkpoints.push(s); break;
+      case 'checkpoint': this.checkpoints.push(s); if (s.locked) this.lockedCheckpoints.add(s.id); break;
       case 'recoveryPickup': this.pickups.push({ ...s, taken: false }); break;
-      case 'combatZone': this.zones.push({ spec: s, state: 'idle' }); break;
+      case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, spawned: false }); break;
     }
   }
 
@@ -120,6 +131,19 @@ export class GimmickSystem {
   }
 
   zone(id: string): ZoneState | undefined { return this.zones.find((z) => z.spec.id === id); }
+
+  /** Story: a checkpoint becomes touchable (e.g. after the boss). */
+  unlockCheckpoint(id: string): void { this.lockedCheckpoints.delete(id); }
+
+  /** Moves the respawn point to a checkpoint without touching it (save restore). */
+  useCheckpoint(id: string): boolean {
+    const cp = this.checkpoints.find((c) => c.id === id);
+    if (!cp) return false;
+    this.current = id;
+    this.activated.add(id);
+    this.w.checkpoint = { x: cp.x, y: cp.y };
+    return true;
+  }
 
   /** Save restore: checkpoints touched and zones cleared earlier. */
   restore(checkpoints: readonly string[], clearedZones: readonly string[]): void {
@@ -242,7 +266,7 @@ export class GimmickSystem {
         else w.combatSys.hurtPlayer(h.damage, h.rect.x + h.rect.w / 2);
       }
       for (const cp of this.checkpoints) {
-        if (this.current === cp.id || Math.abs(p.cx - cp.x) > 18 || p.feetY < cp.y - 90 || p.feetY > cp.y + 4) continue;
+        if (this.current === cp.id || this.lockedCheckpoints.has(cp.id) || Math.abs(p.cx - cp.x) > 18 || p.feetY < cp.y - 90 || p.feetY > cp.y + 4) continue;
         const first = !this.activated.has(cp.id);
         this.activated.add(cp.id);
         this.current = cp.id;
@@ -264,18 +288,23 @@ export class GimmickSystem {
     for (const z of this.zones) {
       if (z.state === 'idle') {
         if (!p.dead && overlaps(z.spec.trigger, b)) {
-          z.state = 'locked';
+          z.state = 'locked'; z.t = 0; z.spawned = false;
           for (const d of z.spec.doors) this.setDoor(d, false);
-          for (const e of w.enemyMgr.activateGroup(z.spec.group)) {
-            e.facing = p.cx > e.cx ? 1 : -1;
-            w.fx.burst(e.cx, e.cy, 14, '#ff3a46', 120, 0.35, 200, 2);
-          }
           w.events.push({ type: 'zoneLock', id: z.spec.id, label: z.spec.label ?? '' });
           w.sounds.push('zoneLock');
         }
       } else if (z.state === 'locked') {
+        z.t += FIXED_DT;
+        if (!z.spawned && z.t >= ZONE_WARN) {
+          z.spawned = true;
+          for (const e of w.enemyMgr.activateGroup(z.spec.group)) {
+            e.facing = p.cx > e.cx ? 1 : -1;
+            w.fx.burst(e.cx, e.cy, 14, '#ff3a46', 120, 0.35, 200, 2);
+          }
+          w.sounds.push('enemyIn');
+        }
         const m = w.enemyMgr.groupMembers(z.spec.group);
-        if (m.every((e) => e.down)) {
+        if (z.spawned && m.every((e) => e.down)) {
           z.state = 'cleared';
           for (const d of z.spec.doors) this.setDoor(d, true);
           w.events.push({ type: 'zoneClear', id: z.spec.id });
@@ -297,7 +326,7 @@ export class GimmickSystem {
     for (const pk of this.pickups) pk.taken = false;
     for (const z of this.zones) {
       if (z.state !== 'locked') continue;
-      z.state = 'idle';
+      z.state = 'idle'; z.t = 0; z.spawned = false;
       this.w.enemyMgr.deactivateGroup(z.spec.group);
       for (const d of z.spec.doors) { const ds = this.doors.get(d); if (ds) { ds.open = true; ds.k = 1; ds.solid.disabled = true; } }
     }

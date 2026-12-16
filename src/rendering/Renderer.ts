@@ -21,6 +21,8 @@ import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
 import { LabRenderer } from './LabRenderer';
+import { GimmickRenderer } from './GimmickRenderer';
+import { Stage01UiRenderer } from './Stage01UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
@@ -42,6 +44,8 @@ export class Renderer {
   /** 모션 검수 overlays (debug panel: 캐릭터 애니메이션 · 모션 검수) */
   readonly inspector: MotionInspector;
   private stealthR: StealthRenderer;
+  private gimmickR: GimmickRenderer;
+  private s1Ui: Stage01UiRenderer;
   private frame = 0;
   /** Bottom-line key guide (toggled from the debug panel). */
   showKeyGuide = true;
@@ -56,6 +60,7 @@ export class Renderer {
     this.stageR = world.stage.id === 'hideout' ? new HideoutRenderer(world.stage)
       : world.stage.id === 'lab' ? new LabRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
+    this.s1Ui = new Stage01UiRenderer(world);
     this.threadR = new ThreadRenderer(world);
     this.enemyR = new EnemyRenderer(world);
     this.combatR = new CombatRenderer(world);
@@ -65,6 +70,7 @@ export class Renderer {
     this.debugR = new DebugRenderer(world);
     this.inspector = new MotionInspector(world);
     this.stealthR = new StealthRenderer(world);
+    this.gimmickR = new GimmickRenderer(world);
     this.upperProvider = () => world.combat.upperAnim();
   }
 
@@ -86,6 +92,7 @@ export class Renderer {
     g.translate(-cx, -cy);
     this.stageR.drawMarkers(g);
     this.stageR.drawTerrain(g, cx, cy, cam.viewW, cam.viewH);
+    this.gimmickR.draw(g, performance.now() / 1000);
     // blink/shimmer counter in 60Hz units of real time (a per-drawn-frame count ran 2x+ fast on high-refresh screens)
     this.frame = Math.floor(performance.now() * 0.06);
     const pos = { x: view.px, y: view.py };
@@ -123,6 +130,7 @@ export class Renderer {
     this.swordR.drawMotes(g);
     this.drawParticles();
     this.combatR.drawTexts(g);
+    if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
     this.debugR.draw(g);
     if (w.flags.showSlashFx) this.combatR.drawSpriteFxDebug(g, pos.x, feetY);
     this.drawWireHint();
@@ -141,7 +149,9 @@ export class Renderer {
       u.setTransform(1, 0, 0, 1, 0, 0);
       u.clearRect(0, 0, u.canvas.width, u.canvas.height);
     }
+    if (raid) this.s1Ui.drawScreen(g, raid.s1, performance.now() / 1000); // toast, boss bar, document terminal
     if (dir || raid) this.storyR.draw(g, (dir ?? raid)!, performance.now(), this.ui);
+    if (raid) this.s1Ui.drawClear(g, raid.s1, performance.now() / 1000);
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
 
@@ -346,7 +356,8 @@ export class Renderer {
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
     const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector;
-    if (this.showKeyGuide && story) {
+    const bossBar = w.director instanceof RaidDirector && !!w.director.s1.bossBar;
+    if (this.showKeyGuide && story && !bossBar) { // the STAGE 01 boss bar takes the bottom line
       // hideout: only what is unlocked; no test / debug keys in normal play
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.5)';
       const m = w.player.move;

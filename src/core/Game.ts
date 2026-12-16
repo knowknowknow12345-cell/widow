@@ -73,7 +73,7 @@ export class Game {
     const legacy = !save && hasLegacySave(this.storage);
     return [
       { id: 'new', label: '새 게임', enabled: true },
-      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? `네 번째 습격 · ${this.zoneName(save.checkpoint)}` : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
+      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? (save.stage01.stageClear ? 'STAGE 01 승사전자 · 클리어' : `네 번째 습격 · ${this.zoneName(save.checkpoint)}`) : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
       { id: 'test', label: '개발용 테스트 맵', enabled: true, note: '모든 능력 해금 · 저장 안 함' },
       { id: 'hideout', label: '개발용 은신처', enabled: true, note: '이전 튜토리얼 · 저장 안 함' },
     ];
@@ -108,7 +108,10 @@ export class Game {
     loadTuning(tuning, this.storage);
     const world = new GameWorld(tuning, buildLabStage());
     if (from) save = { ...save, openingSeen: true, checkpoint: from };
-    this.raid = new RaidDirector(world, save, { save: (d) => { if (persist) writeRaidSave(this.storage, d); } });
+    this.raid = new RaidDirector(world, save, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      finish: (next) => this.goToStage(next), // STAGE 01 clear → next-stage placeholder
+    });
     this.createWorld(world);
   }
 

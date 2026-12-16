@@ -273,6 +273,13 @@ export class CombatRenderer {
         g.strokeStyle = PAL.threadBright;
         g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(pr.x - ux * 9, pr.y - uy * 9); g.stroke();
         g.fillStyle = '#ffffff'; g.fillRect(Math.round(pr.x), Math.round(pr.y), 1, 1);
+      } else if (pr.kind === 'energy') {
+        // energy bolt (turret / boss): white-hot head, red trail; neutral colours (AT is not defined)
+        const l = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / l, uy = pr.vy / l;
+        g.strokeStyle = 'rgba(255,58,70,0.6)'; g.lineWidth = Math.max(1, pr.radius - 2);
+        g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(pr.x - ux * pr.radius * 4, pr.y - uy * pr.radius * 4); g.stroke();
+        g.fillStyle = frame % 4 < 2 ? '#ffffff' : '#ffd0d4';
+        g.beginPath(); g.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2); g.fill();
       } else if (pr.kind === 'orb') {
         g.fillStyle = '#2a1a4a'; g.beginPath(); g.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2); g.fill();
         g.strokeStyle = frame % 6 < 3 ? '#b49bff' : '#e0d0ff'; g.beginPath(); g.arc(pr.x, pr.y, pr.radius + 1, 0, Math.PI * 2); g.stroke();

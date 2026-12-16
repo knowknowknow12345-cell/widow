@@ -26,7 +26,8 @@ export type WorldEvent =
   | { type: 'checkpoint'; id: string; label: string; first: boolean }
   | { type: 'pickup'; id: string }
   | { type: 'zoneLock'; id: string; label: string }
-  | { type: 'zoneClear'; id: string };
+  | { type: 'zoneClear'; id: string }
+  | { type: 'bossPhase'; phase: number };
 
 /**
  * Story layer hook (opening / tutorial). DOM-free. It runs at the start of each

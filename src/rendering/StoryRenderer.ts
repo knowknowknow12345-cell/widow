@@ -69,7 +69,7 @@ export class StoryRenderer {
       if (gx !== null && !d.dialogue.blocking) this.drawGoalArrow(u, gx);
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d);
-      if (d.atExtensionPoint && d.phase === 'play') this.drawObjective(u, '이후 구간은 아직 구현되지 않았습니다');
+      // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
     }
     this.drawDialogue(u, v);
     const fade = v.fade;

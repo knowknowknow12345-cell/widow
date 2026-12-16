@@ -41,6 +41,12 @@ export interface EnemyDef {
   shot?: string;
   /** Frames between attacks (default by type). */
   attackCooldown?: number;
+  /** Never hit or targeted (story actors that must not be attacked before their scene). */
+  untargetable?: boolean;
+  /** STAGE 01: fixed defence turret (TurretAI). */
+  turret?: boolean;
+  /** STAGE 01: the AT-powered defence system (AtBossAI, its own renderer and boss bar). */
+  atBoss?: boolean;
 }
 
 const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
@@ -62,10 +68,18 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   guard: { kind: 'guard', name: '경비원', w: 16, h: 50, hp: 30, guard: true, swing: 'guardSwing', attackCooldown: 70, speed: 70, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 260, sightAngle: 60, contactDamage: 5, color: '#2e3f55', ai: true },
   guardRanged: { kind: 'guardRanged', name: '경비원 (사격)', w: 16, h: 50, hp: 24, guard: true, ranged: true, shot: 'guardShoot', attackCooldown: 95, speed: 55, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 360, sightAngle: 60, contactDamage: 4, color: '#34465c', ai: true },
   guardElite: { kind: 'guardElite', name: '정예 경비원', w: 18, h: 54, hp: 70, guard: true, swing: 'guardEliteSwing', attackCooldown: 55, speed: 80, bindResist: 0.7, assassinate: 'damage', weight: 0.6, sightRange: 280, sightAngle: 60, contactDamage: 7, color: '#3a2e48', ai: true },
+  // STAGE 01 (승사전자). Turret: floor-mounted, fixed facing, aims with a visible line, then fires one
+  // energy bolt along the locked line. No contact damage (it is a fixture you can stand next to).
+  turret: { kind: 'turret', name: '자동 방어 포탑', w: 16, h: 13, hp: 36, turret: true, stationary: true, speed: 0, bindResist: 0.6, assassinate: 'kill', weight: 0, sightRange: 300, sightAngle: 70, contactDamage: 0, color: '#c8d0d8', ai: true, attackCooldown: 100 },
+  // The boss: a large industrial robot. Body collider ≈ 2.2× Widow's height (the sprite is bigger;
+  // arms and effects are drawn outside it). Sizes are final px (not scaled by bs/es).
+  atBoss: { kind: 'atBoss', name: 'AT 구동 방어 시스템', w: 96, h: 176, hp: 900, boss: true, atBoss: true, speed: 0, bindResist: 0, assassinate: 'none', weight: 0, sightRange: 4000, sightAngle: 180, contactDamage: 10, color: '#dfe6ee', ai: true },
+  // The executive (story actor of the interrogation; never fights, cannot be hit).
+  chief: { kind: 'chief', name: '최고 책임자', w: 16, h: 50, hp: 1, story: true, untargetable: true, stationary: true, speed: 0, bindResist: 1, assassinate: 'none', weight: 0.8, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#2a2f3a', ai: false },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };
 
 /** Body sizes scaled for the 96px heroine (ENEMY_SCALE); everything else unchanged. */
 export const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = Object.fromEntries(
-  Object.entries(RAW_DEFS).map(([k, d]) => [k, d.boss ? { ...d, w: bs(d.w), h: bs(d.h) } : { ...d, w: es(d.w), h: es(d.h) }]),
+  Object.entries(RAW_DEFS).map(([k, d]) => [k, d.atBoss ? d : d.boss ? { ...d, w: bs(d.w), h: bs(d.h) } : { ...d, w: es(d.w), h: es(d.h) }]),
 ) as Record<EnemyKind, EnemyDef>;

@@ -11,6 +11,8 @@ export interface Solid extends AABB {
   disabled?: boolean;
   /** Dynamic solid (moving platform / door): not in the static grid, may move or switch off. */
   dynamic?: boolean;
+  /** Renderer look (STAGE 01 themes); no effect on collision. */
+  skin?: string;
 }
 
 export const EPS = 1e-4;

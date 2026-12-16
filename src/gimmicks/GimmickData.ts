@@ -89,7 +89,11 @@ export interface AutomaticDoorSpec extends Base {
 }
 
 /** Checkpoint beacon: touching it moves the respawn point here (and the save, via the story layer). */
-export interface CheckpointSpec extends Base { kind: 'checkpoint'; x: number; y: number; label: string }
+export interface CheckpointSpec extends Base {
+  kind: 'checkpoint'; x: number; y: number; label: string;
+  /** Cannot be touched until the story unlocks it (GimmickSystem.unlockCheckpoint). */
+  locked?: boolean;
+}
 
 /** Health pickup: heals `amount` once (comes back after a death; a death refills HP anyway). */
 export interface RecoveryPickupSpec extends Base { kind: 'recoveryPickup'; x: number; y: number; amount: number }

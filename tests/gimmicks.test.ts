@@ -266,6 +266,8 @@ describe('combat zone', () => {
     expect(w.enemyMgr.reserved('g1').length).toBe(1);
     run(w, 30, ['right']);
     expect(w.gimmicks.zone('z')!.state).toBe('locked');
+    expect(w.enemies.length).toBe(0); // warning first
+    run(w, 40);
     expect(w.enemies.length).toBe(1);
     expect(w.gimmicks.door('dl')!.open).toBe(false);
     run(w, 2);
@@ -281,7 +283,9 @@ describe('combat zone', () => {
   it('a death inside the locked zone resets it (enemies back to waiting, doors open)', () => {
     const w = zoneWorld();
     run(w, 30, ['right']);
+    run(w, 40);
     expect(w.gimmicks.zone('z')!.state).toBe('locked');
+    expect(w.enemies.length).toBe(1);
     w.combatSys.killPlayer();
     until(w, () => !w.player.dead, 300);
     expect(w.gimmicks.zone('z')!.state).toBe('idle');

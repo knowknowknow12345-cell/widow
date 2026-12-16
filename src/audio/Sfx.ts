@@ -90,6 +90,7 @@ export class Sfx {
       case 'checkpoint': tone(523, 0, 0.12, 0.05, 'triangle'); tone(784, 0.08, 0.14, 0.05, 'triangle'); tone(1047, 0.16, 0.3, 0.045, 'triangle'); break;
       case 'pickup': tone(660, 0, 0.08, 0.04, 'triangle'); tone(990, 0.06, 0.18, 0.04, 'triangle'); break;
       case 'zoneLock': tone(196, 0, 0.3, 0.06, 'sawtooth'); tone(185, 0.18, 0.4, 0.06, 'sawtooth'); this.noise(0.3, 300, 0.12); break;
+      case 'enemyIn': this.noise(0.2, 2000, 0.08); tone(330, 0, 0.12, 0.03, 'square'); break;
       case 'zoneClear': tone(392, 0, 0.12, 0.04, 'triangle'); tone(587, 0.1, 0.3, 0.04, 'triangle'); break;
       case 'turretAim': tone(1320, 0, 0.3, 0.012, 'sine'); break;
       case 'turretShot': this.noise(0.08, 3600, 0.1); tone(520, 0, 0.08, 0.04, 'square'); break;
