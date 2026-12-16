@@ -660,3 +660,38 @@ describe('attack animation sync (hit pose = hitbox = slash effect)', () => {
     }
   });
 });
+
+describe('sword: walking slash vs standing combo', () => {
+  it('X while ←/→ is held: one walking slash, she keeps walking at full speed, never the combo', () => {
+    const w = makeWorld(); settle(w, 2);
+    run(w, 4, ['right']);
+    const ids: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      step(w, ['right'], i % 5 === 0 ? ['attack'] : []);
+      const id = w.combat.attack?.id;
+      if (id && ids[ids.length - 1] !== id) ids.push(id);
+      if (w.combat.attack) expect(w.player.vel.x).toBeCloseTo(w.tuning.runSpeed, 3);
+    }
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids)).toEqual(new Set(['swordWalk']));
+    expect(ATTACKS.swordWalk.damage).toBe(ATTACKS.sword1.damage);
+    expect(ATTACKS.swordWalk.next).toBeUndefined();
+  });
+
+  it('standing still: the 3-hit combo; moving at the next press gives the walking slash instead', () => {
+    const w = makeWorld(); settle(w, 2);
+    const ids: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      step(w, [], i % 4 === 0 && i < 40 ? ['attack'] : []);
+      const id = w.combat.attack?.id;
+      if (id && ids[ids.length - 1] !== id) ids.push(id);
+    }
+    expect(ids.slice(0, 3)).toEqual(['sword1', 'sword2', 'sword3']);
+    const m = makeWorld(); settle(m, 2);
+    step(m, [], ['attack']);
+    let got = '';
+    for (let i = 0; i < 30 && !got; i++) { step(m, ['right'], i % 3 === 0 ? ['attack'] : []); if (m.combat.attack && m.combat.attack.id !== 'sword1') got = m.combat.attack.id; }
+    expect(got).toBe('swordWalk');
+  });
+});
+

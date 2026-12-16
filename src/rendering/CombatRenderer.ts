@@ -34,7 +34,8 @@ export class CombatRenderer {
 
   private handWorld(anim: AnimationController, feetX: number, feetY: number, facing: number, left = false) {
     const hand = anim.socketWorld(left ? 'handL' : 'handR', feetX, feetY, facing);
-    const rot = anim.rig.bone(left ? 'ForearmNear' : 'ForearmFar').worldRotation;
+    // the sword keeps its keyed direction when the two-hand grip IK bends the front arm
+    const rot = (!left && anim.weaponRot !== null) ? anim.weaponRot : anim.rig.bone(left ? 'ForearmNear' : 'ForearmFar').worldRotation;
     const ang = facing > 0 ? rot : Math.PI - rot;
     return { ...hand, ang };
   }

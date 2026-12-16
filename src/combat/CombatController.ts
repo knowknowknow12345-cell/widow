@@ -55,6 +55,8 @@ export class CombatController {
   /** Dash attack: dash frames that were left when it started, its air / ground origin, and C held now. */
   private dashLeft = 0;
   private dashHeld = false;
+  /** ←/→ held this tick (sword: walking slash instead of the standing combo). */
+  private moveHeld = false;
   /** Ground impacts (charged sword slam: shockwave + floor mark) so far, and listeners. */
   groundImpacts = 0;
   /** Where the last charged-sword shockwave started (debug). */
@@ -114,6 +116,7 @@ export class CombatController {
 
     // ---- buffers ----
     this.dashHeld = input.held('dash');
+    this.moveHeld = input.axisX() !== 0;
     if (input.pressed('attack')) {
       this.attackBuffer = 8;
       this.charging = canCharge(this.weapon); // charge counts from the press; the bind bomb never charges
@@ -206,6 +209,8 @@ export class CombatController {
     // dash attack: X during a ground or air dash, once per dash (a dash jump is jump/fall: air attack)
     if ((p.move === 'dash' || p.move === 'airDash') && !p.dashAttackUsed) return this.dashAttack();
     if (!p.grounded || p.move === 'wire') return ATTACKS[moves.air];
+    // moving on the ground: one walking slash (legs keep walking), never the combo
+    if (moves.walk && this.moveHeld && !SURFACE_STATES.has(p.move)) return ATTACKS[moves.walk];
     if (a && a.next && a.weapon === this.weapon) {
       const end = a.startup + a.active;
       if (this.frame >= end && this.frame <= end + (a.comboWindow ?? 0)) return ATTACKS[a.next];

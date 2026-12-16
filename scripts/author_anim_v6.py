@@ -150,5 +150,46 @@ C['needle']['keys'] = [[0, {'UpperArmNear': -40, 'ForearmNear': -72}], [0.3, {'U
 for n in ('needleAir', 'needleBurst', 'dashAtkNeedle'):
     C[n]['keys'] = [[k[0], {b: v for b, v in k[1].items() if b not in FAR_ARM}] + k[2:] for k in C[n]['keys']]
 
+# ================================================================ sword combo v7 (user request)
+# 1 horizontal cut, 2 rising cut, 3 big overhead downward cut: standing 3-hit combo with the front (far)
+# leg forward. The walking slash (slashWalk) is upper body only: the legs keep the run cycle.
+# D = Spine + UpperArmFar + ForearmFar is the forearm direction (0 down, -90 forward, -180 up, +90 back);
+# the blade points along D + weapon.angle. The near arm is set by the two-hand grip IK in game.
+H1_WIND = {'Spine': -10, 'Head': 4, 'UpperArmFar': 70, 'ForearmFar': -40, 'UpperArmNear': 40, 'ForearmNear': -60}
+H1_HIT = {'Spine': 12, 'Head': -8, 'UpperArmFar': -98, 'ForearmFar': -4, 'UpperArmNear': -60, 'ForearmNear': -30}
+H1_END = {'Spine': 14, 'Head': -8, 'UpperArmFar': -96, 'ForearmFar': -10, 'UpperArmNear': -50, 'ForearmNear': -40}
+attack('slash1', [
+    key(0, M(H1_WIND, SET, HAIR_REST), weapon={'angle': 90}),
+    key(0.3, M(H1_HIT, LUNGE, HAIR_BACK_S), weapon={'angle': 0}),
+    key(1, M(H1_END, LUNGE), weapon={'angle': 0}),
+], 0.3, ['hit', 'effect'], face='effort')
+
+V2_WIND = {'Spine': 20, 'Head': -10, 'UpperArmFar': 24, 'ForearmFar': -14, 'UpperArmNear': 10, 'ForearmNear': -30}
+V2_HIT = {'Spine': -4, 'Head': -6, 'UpperArmFar': -146, 'ForearmFar': -8, 'UpperArmNear': -120, 'ForearmNear': -20}
+V2_END = {'Spine': -10, 'Head': -8, 'UpperArmFar': -168, 'ForearmFar': -10, 'UpperArmNear': -150, 'ForearmNear': -20}
+attack('slash2', [
+    key(0, M(V2_WIND, WIDE, {'rootY': 13}, HAIR_REST), weapon={'angle': 40}),
+    key(0.35, M(V2_HIT, LUNGE, {'rootY': 4}, HAIR_UP), order=FAR_FRONT, weapon={'angle': 0}),
+    key(1, M(V2_END, LUNGE, {'rootY': 3}), order=FAR_FRONT, weapon={'angle': 0}),
+], 0.35, ['hit', 'effect'], face='effort')
+
+D3_WIND = {'Spine': -16, 'Head': 6, 'UpperArmFar': -176, 'ForearmFar': -24, 'UpperArmNear': -150, 'ForearmNear': -40}
+D3_HIT = {'Spine': 30, 'Head': -16, 'UpperArmFar': -76, 'ForearmFar': -6, 'UpperArmNear': -20, 'ForearmNear': -30}
+D3_END = {'Spine': 32, 'Head': -14, 'UpperArmFar': -34, 'ForearmFar': -10, 'UpperArmNear': 0, 'ForearmNear': -40}
+attack('slash3', [
+    key(0, M(D3_WIND, SET, {'rootY': 2}, HAIR_REST), order=FAR_FRONT, weapon={'angle': 0}),
+    key(0.35, M(D3_HIT, DEEP, HAIR_BACK), weapon={'angle': 10}),
+    key(1, M(D3_END, DEEP), weapon={'angle': -20}),
+], 0.35, ['hit', 'effect'], face='effort')
+C['slash3'].pop('order', None)
+
+# walking slash: the horizontal cut on the upper body only (no `full`): the run cycle keeps the legs
+clip('slashWalk', 1, [
+    key(0, dict(H1_WIND, Spine=4), weapon={'angle': 90}),
+    key(0.3, dict(H1_HIT, Spine=16), weapon={'angle': 0}),
+    key(1, dict(H1_END, Spine=16), weapon={'angle': 0}),
+], impact=0.3, events=[{'t': 0.3, 'type': 'hit'}, {'t': 0.3, 'type': 'effect'}], face='effort')
+
+
 anim_json.save(d)
 print('clips:', len(C))

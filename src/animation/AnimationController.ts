@@ -136,6 +136,11 @@ export class AnimationController {
   upperU = 0;
   /** Weapon placement from the current key (KeyExtras.weapon); null = default grip along the forearm. */
   weapon: KeyExtras['weapon'] | null = null;
+  /**
+   * Rig-space direction of the front forearm as keyed, before the two-hand grip IK bent the arm: the
+   * blade keeps the keyed swing direction even when the grip pulls the hand in (null = no grip IK).
+   */
+  weaponRot: number | null = null;
   /** Facing the rig is drawn with this frame (flipped for upside-down clips). Use it for painting / sockets. */
   facing = 1;
 
@@ -311,6 +316,7 @@ export class AnimationController {
     // ground attacks keep both feet on the floor: never a hop, never a lifted foot
     if (s.upper && this.lastUpperFull && this.upperWeight > 0 && s.grounded && !LEGS_BUSY.has(s.move) && !pv.clip) this.plantFeetOnFloor();
     // two-handed sword: the near hand grips the hilt just below the front hand
+    this.weaponRot = null;
     if (s.upper?.twoHand && this.upperWeight > 0) this.gripWithBothHands();
 
     // hands / feet planted on the wall or ceiling (IK onto the surface plane); the key says which limbs stay free
@@ -406,6 +412,7 @@ export class AnimationController {
     const rig = this.rig, w = this.upperWeight;
     const hf = rig.bone('HandFar'), ff = rig.bone('ForearmFar');
     const un = rig.bone('UpperArmNear'), fn = rig.bone('ForearmNear'), hn = rig.bone('HandNear');
+    this.weaponRot = ff.worldRotation;
     let g = hf.pointAt(hf.length);
     const sx = un.worldX, sy = un.worldY;
     const reach = (Math.hypot(fn.localX, fn.localY) + Math.hypot(hn.localX, hn.localY) + hn.length) * 0.92;

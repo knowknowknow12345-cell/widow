@@ -212,6 +212,37 @@ describe('animation controller', () => {
     }
   });
 
+  it('sword combo: 1 horizontal, 2 rising, 3 overhead-down; front (far) foot ahead of the back foot', () => {
+    // blade direction = forearm direction (0 down, -90 forward, -180 up) + weapon angle, from the keys
+    const blade = (n: string, t: number) => {
+      const p = samplePose(CLIPS[n], t), ex = sampleExtras(CLIPS[n], t);
+      return (p.Spine ?? 0) + (p.UpperArmFar ?? 0) + (p.ForearmFar ?? 0) + (ex?.weapon?.angle ?? 0);
+    };
+    const i1 = CLIPS.slash1.impact!, i2 = CLIPS.slash2.impact!, i3 = CLIPS.slash3.impact!;
+    expect(Math.abs(blade('slash1', i1) + 90)).toBeLessThan(15); // level, forward
+    expect(Math.abs(blade('slash1', 1) + 90)).toBeLessThan(25); // follows through level
+    expect(blade('slash2', 0)).toBeGreaterThan(-60); // starts low
+    expect(blade('slash2', 1)).toBeLessThan(-150); // ends up high
+    expect(blade('slash3', 0)).toBeLessThan(-160); // starts overhead
+    expect(blade('slash3', 1)).toBeGreaterThan(-60); // ends low
+    for (const n of ['slash1', 'slash2', 'slash3']) for (const t of [CLIPS[n].impact!, 0.6, 1]) {
+      const a = new AnimationController();
+      for (let i = 0; i < 6; i++) a.update(1 / 60, input({ move: 'idle', grounded: true, upper: { clip: n, t, startupT: CLIPS[n].impact, twoHand: true } }));
+      const gap = a.rig.bone('FootFar').worldX - a.rig.bone('FootNear').worldX;
+      expect(gap, `${n}@${t}`).toBeGreaterThan(n === 'slash3' ? 40 : 28);
+    }
+  });
+
+  it('walking slash: upper body only, the legs keep the run cycle', () => {
+    expect(CLIPS.slashWalk.full).toBeFalsy();
+    expect(CLIPS.slashWalk.impact).toBeGreaterThan(0);
+    const legs = ['ThighNear', 'ShinNear', 'ThighFar', 'ShinFar', 'FootNear', 'FootFar'] as const;
+    const pose = (o: Partial<AnimInput>) => { const a = new AnimationController(); for (let i = 0; i < 12; i++) a.update(1 / 60, input(o)); return a.rig; };
+    const plain = pose({ move: 'run', vx: 280 }), cut = pose({ move: 'run', vx: 280, upper: { clip: 'slashWalk', t: 0.3, startupT: 0.3, twoHand: true } });
+    for (const b of legs) expect(cut.bone(b).angle, b).toBeCloseTo(plain.bone(b).angle, 5);
+    expect(cut.bone('UpperArmFar').angle).not.toBeCloseTo(plain.bone('UpperArmFar').angle, 1);
+  });
+
   it('sword attacks are two-handed: the near hand grips next to the front hand', () => {
     for (const n of ['slash1', 'slash2', 'slash3', 'chargeSlash', 'airSlash', 'dashAtkSword', 'chargeSlashAir']) {
       const a = new AnimationController();

@@ -37,6 +37,7 @@ export interface SwordFxUse { kind: SlashFxKind; scale?: number; flipY?: boolean
 
 export const SWORD_ATTACK_FX: Record<string, SwordFxUse> = {
   sword1: { kind: 'slash_01' },
+  swordWalk: { kind: 'slash_01' },
   sword2: { kind: 'slash_02' },
   sword3: { kind: 'slash_03' },
   // air slash (not in the spec's table): the big cut, smaller, centred on the body

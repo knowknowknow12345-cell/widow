@@ -85,6 +85,14 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: 0, y: -30, w: 40, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
     next: 'sword2', comboWindow: 12, speedMul: 0.15, arc: { r: 34, from: -110, to: 40, width: 5 },
   }),
+  // walking slash (X while ←/→ is held on the ground): the 1st hit's horizontal cut on the upper body
+  // only, the legs keep walking (speedMul 1 = normal move speed). One hit, no combo. Same damage and
+  // frames as sword1.
+  swordWalk: A({
+    id: 'swordWalk', weapon: 'sword', kind: 'ground', clip: 'slashWalk', startup: 3, active: 4, recovery: 11, damage: 10,
+    hitboxes: [{ x: 0, y: -30, w: 40, h: 44 }], knockback: { x: 90, y: -40 }, hitstun: 20, hitstop: 3, shake: 1.2,
+    speedMul: 1, arc: { r: 34, from: -110, to: 40, width: 5 },
+  }),
   sword2: A({
     id: 'sword2', weapon: 'sword', kind: 'ground', clip: 'slash2', startup: 3, active: 4, recovery: 11, damage: 12,
     hitboxes: [{ x: 0, y: -22, w: 44, h: 34 }], knockback: { x: 110, y: -30 }, hitstun: 20, hitstop: 3, shake: 1.2,
@@ -181,8 +189,9 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
 
 /** Attack ids per weapon. The bind bomb has no charge attack (holding X does not charge it). */
 /** `chargeAir`: charge attack released in the air (sword and spear only; null = no air charge). */
-export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null }> = {
-  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir' },
+/** `walk`: X while moving on the ground (sword only: one walking slash, the 3-hit combo is standing only). */
+export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null; walk?: string }> = {
+  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir', walk: 'swordWalk' },
   spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', chargeAir: 'spearChargeAir' },
   needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge', chargeAir: null },
   bind: { ground: 'bind1', air: 'bindAir', charge: null, chargeAir: null },

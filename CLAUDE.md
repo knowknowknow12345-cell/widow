@@ -55,6 +55,8 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 키는 `[t, pose, extras?]`이고 extras(`order`/`hide`/`face`/`weapon`/`free`)는 다음 키까지 단계값으로 유지된다. 클립 `events`(hit/projectile/effect/groundImpact). 투사체는 `PoseQuery.clipSocket`으로 손 위치에서 나간다.
 - 무기는 4종(실 검/창/바늘/구속 폭탄)이다. 채찍은 삭제됐고 다시 넣지 않는다. 폭탄은 차지가 없고(`canCharge`). 공중 차지는 검·창만 있다(`WEAPON_MOVES.chargeAir`: `swordChargeAir`/`spearChargeAir`, `hover`로 준비·타격 동안 높이 유지 = `player.attackHover`). 바늘·폭탄은 공중 차지 없음, 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 전용 자세는 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시).
 - 실 바늘은 모든 공격(기본·공중·차지·대시)을 왼손(가까운 팔, 소켓 `handL`)으로 쏜다: 투사체 생성(`handAtHit`), 조준 IK(`upper.ikArm: 'near'`), 손끝 바늘 그림이 모두 왼손. 바늘 클립에는 오른팔(먼 팔) 채널이 없어 오른팔은 이동 자세 그대로다. 기본·공중은 왼팔만 움직이고, 차지 바늘만 상체가 움직인다.
+- 검 3연격(`slash1` 가로베기 → `slash2` 올려베기 → `slash3` 위에서 크게 내려베기)은 제자리에서만 나온다. 세 동작 모두 앞다리(먼 쪽, Far)가 앞으로 나간 자세다(`author_anim_v6.py`의 "sword combo v7"). ←/→를 누른 채 X는 `swordWalk`(클립 `slashWalk`, 상체 전용, `full` 없음): 하체는 달리기 클립 그대로 걷고 속도는 그대로(`speedMul` 1), 1타만 있고 콤보로 이어지지 않는다(`WEAPON_MOVES.sword.walk`, `CombatController.choose`). 피해·프레임은 sword1과 같다.
+- 검 그림의 방향은 키의 앞팔 방향 + `weapon.angle`이다. 양손 잡기 IK가 앞팔을 굽혀도 칼날 방향은 키 값을 유지한다(`AnimationController.weaponRot`, `CombatRenderer.handWorld`).
 - 지상 공격(전신 오버레이 + 접지)은 `plantFeetOnFloor`로 두 발을 바닥에 붙인다(그림을 내려 뜨지 않게 하고, 다리 IK로 발목을 바닥 높이에, 발바닥 수평). 검 공격은 전부 양손(`upper.twoHand` → `gripWithBothHands`: 가까운 손이 앞손 바로 아래를 잡고, 앞팔이 너무 뻗어 닿지 않으면 손잡이를 당겨 온다).
 - 디버그 패널 "모션 검수": 파츠 경계·소켓·판정 미리보기·레퍼런스 비교·관절 편집·포즈 JSON(`PoseEditor`, LocalStorage `wft.poseEdits.v1`).
 - 방어·패링·웹스윙·아래 방향 와이어 애니메이션은 만들지 않는다.
