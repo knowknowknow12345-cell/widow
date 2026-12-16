@@ -6,7 +6,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 초상화와 대화창은 사용자가 준 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v2/source/standing_new.webp`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -108,14 +108,23 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## 오프닝·튜토리얼 (오프닝 및 튜토리얼 구현)
 - 진행 상황·완료 조건·확장 방법·명세와 다른 점은 `docs/OPENING_TUTORIAL_PROGRESS.md`가 기준이다. 바꾸면 같이 고친다.
-- 부팅: `Game`이 메인 메뉴를 띄운다. `?stage=test`는 테스트 맵(모든 능력)으로 바로 들어간다. 자동화 스크립트(e2e, *-shots)는 이 주소를 쓴다. 새 스크립트도 `?stage=test`를 붙인다.
-- 초상화 원본 `assets/portraits/widow/source/original.webp`는 덮어쓰지 않는다. 파츠·설정은 `python3 scripts/build_portrait.py`로만 만든다(휴지 0px 불일치를 출력). 호흡 값은 그 스크립트의 `motion`(부모 기준 상대 px, lag, swayX)이고, 바꾸면 `python3 scripts/check_portrait_breath.py`가 새 틈 0px인지 본다. 대화창 조각은 `scripts/build_dialogue_ui.py`.
+- (개발용으로 내려감: 새 게임은 아래 '네 번째 습격' 절) 부팅: `Game`이 메인 메뉴를 띄운다. `?stage=test`는 테스트 맵(모든 능력)으로 바로 들어간다. 자동화 스크립트(e2e, *-shots)는 이 주소를 쓴다. 새 스크립트도 `?stage=test`를 붙인다.
+- (이전 픽셀 초상화, 백업) 초상화 원본 `assets/portraits/widow/source/original.webp`는 덮어쓰지 않는다. 파츠·설정은 `python3 scripts/build_portrait.py`로만 만든다(휴지 0px 불일치를 출력). 호흡 값은 그 스크립트의 `motion`(부모 기준 상대 px, lag, swayX)이고, 바꾸면 `python3 scripts/check_portrait_breath.py`가 새 틈 0px인지 본다. 대화창 조각은 `scripts/build_dialogue_ui.py`.
 - 표정은 원본에 중립만 있다. 새 표정을 그려 넣지 않는다. 없는 `expressionId`는 neutral로 그린다.
 - `src/story`는 DOM을 쓰지 않는다(`GameWorld.director` 훅). 대화 중 게임 입력은 `InputState.EMPTY`다. 적중 판정은 `world.events`(`CombatSystem.hitEnemy`가 기록)로 한다.
 - 능력 잠금은 `world.abilities`(`src/story/Abilities.ts`). 기본값은 모두 해금이라 테스트 맵과 기존 테스트는 영향이 없다. 잠긴 기능의 코드를 지우지 말고 입구(입력 버퍼, 무기 순환, HUD, 차지 시작)에서 막는다.
 - 은신처 거리(구덩이 15·22칸, 탑 14칸, 상자 3칸)는 `tests/hideout.test.ts`가 실제 이동으로 검사한다. 이동 수치를 바꾸면 이 테스트를 다시 돌린다. 은신처 바닥은 `noThread`(구덩이 벽에 매달려 대시 단계를 건너뛰지 못하게)다.
 - 네 번째 조직의 정체·보스·이야기는 정하지 않는다. 다음 스테이지는 안내 화면뿐이다.
-- 화면 확인: `npm run build && node scripts/story-shots.mjs [outDir]`.
+- 화면 확인: `npm run build && node scripts/story-shots.mjs [outDir]`(은신처, `?stage=hideout`).
+
+## 네 번째 습격 오프닝·현장 튜토리얼 (오프닝 전면 개편)
+- 기준 문서는 `docs/RAID4_OPENING_PROGRESS.md`다. 바꾸면 같이 고친다. 새 게임은 `LabStage`(`lab`) + `RaidDirector`이고, 은신처(`StoryDirector`)는 개발용 진입(`?stage=hideout`)으로만 남아 있다. `?stage=raid4[&from=<구역>]`은 저장하지 않는 개발용 진입이다.
+- 스탠딩 일러스트: 파츠·설정은 `python3 scripts/build_portrait_v2.py`로만 만든다(휴지 0px 불일치 출력). 호흡 값(`MOTION`)을 바꾸면 `python3 scripts/check_portrait_v2.py`로 구멍 0px를 확인한다. 일러스트는 `Screen.ui`(`#ui-layer`, 장치 해상도)에 매끄럽게 그리고, 대화창·힌트·타이틀·페이드는 640×360 버퍼에 픽셀로 그려 그 위에 nearest로 덮는다(`StoryRenderer.draw`). 일러스트를 픽셀화하거나 게임 캔버스에 그리지 않는다. 표정을 임의로 그리지 않는다.
+- 컷신은 `DialogueRunner` 단계(line/close/wait/camera/fade/sound/event/until, 줄의 `cutAt`/`autoAdvance`)와 `RaidDirector`의 연출 입력(`script`/`scriptFn`, 플레이어 입력과 별개, 플레이어 키는 `InputState.EMPTY`)으로 만든다. 연출로 쓴 기술은 힌트 학습으로 치지 않는다(조작 시작 때 `RaidTracker`를 새로 만든다).
+- 오프닝 진입 경로(창 개구부 13칸, 박사 위치 24칸, 위도우 시작 -9칸)는 `tests/raid.test.ts`가 대사·사용 기술과 함께 검사한다. 이동 수치나 지형을 바꾸면 이 테스트를 돌린다. 시설 거리(`LAB`)도 같은 테스트가 실제 컨트롤러로 검사한다.
+- 저장은 `wft.save.v2`(`RaidSave`)다. `wft.save.v1`은 절대 지우거나 덮어쓰지 않는다. 해금 시점은 정하지 않았다(`RaidDirector.unlock`만 확장점).
+- 네 번째 조직의 이름·보스·연구 목적·위도우 배경은 정하지 않는다. 격벽 뒤는 확장점이다.
+- 화면 확인: `npm run build && node scripts/raid-shots.mjs [outDir] [w] [h]`. 이 스크립트와 e2e의 오프닝 검사는 실제 흐름(메뉴 → 새 게임)을 검사하려고 `?stage=test` 규칙의 예외로 메뉴에서 시작한다.
 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`

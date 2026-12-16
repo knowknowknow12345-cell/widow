@@ -57,6 +57,10 @@ export class Enemy {
   hitDir = 0;
   hitSway = 0;
   downTimer = 0;
+  /** Cutscene pose set by the story director (visual only; e.g. the doctor: 'phone', 'startled', 'turn'). */
+  scriptPose: string | null = null;
+  /** Frames since scriptPose changed (visual only). */
+  scriptPoseTime = 0;
   /** Frames until it can attack again. */
   cooldown = 0;
   attack: EnemyAttackState | null = null;

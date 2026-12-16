@@ -4,8 +4,8 @@ import NEXT_URL from '../../assets/ui/dialogue/dialogue_next.png?url';
 import UI from '../../assets/ui/dialogue/dialogue_ui.json';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { GameWorld } from '../core/GameWorld';
-import type { StoryDirector } from '../story/StoryDirector';
-import { TITLE_SECONDS } from '../story/StoryDirector';
+import { StoryDirector, TITLE_SECONDS } from '../story/StoryDirector';
+import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
 import type { DialogueView } from '../story/Dialogue';
 import { FONT, FONT_BOLD } from './Fonts';
 import { PortraitRenderer, PORTRAIT } from './PortraitRenderer';
@@ -21,9 +21,10 @@ const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 /** Dialogue layout on the 640x360 canvas (명세 7: box 2–3 % margins, ~20 % height; portrait left). */
 export const DIALOGUE_LAYOUT = {
   boxX: 12, boxW: VIEW_W - 24, boxH: 72, boxBottom: 10,
-  portraitX: 26,
-  /** How far the portrait's bottom reaches below the box top (the box covers the lower body). */
-  portraitSink: 46,
+  /** Standing illustration (640-space): left edge, hair top just under the screen top, height. */
+  portraitX: 0,
+  portraitTop: 2,
+  portraitH: 290,
   lineHeight: 16,
 };
 
@@ -37,49 +38,72 @@ export class StoryRenderer {
   /** Visual clock for breathing (never reset between lines). */
   private clock = 0;
   private last = 0;
-  /** Portrait scale (debug: 1 keeps the source pixel grid; other values are nearest-scaled). */
+  /** Portrait size multiplier (debug panel), anchored at the portrait's bottom. */
   portraitScale = 1;
+  /** 640x360 UI buffer: box, text, hints, fades, title (pixel art, nearest), composited over the portrait. */
+  private buf: HTMLCanvasElement | null = null;
+  /** Last frame drew a portrait (tests / e2e). */
+  portraitDrawn = false;
 
   constructor(private w: GameWorld) {}
 
-  draw(g: CanvasRenderingContext2D, d: StoryDirector, now: number): void {
+  /**
+   * Story UI. With a hi-res layer `hi`: the standing illustration is drawn there smooth at device
+   * resolution, then the pixel UI buffer is scaled over it (nearest), so the box covers the waist and the
+   * world canvas stays pixel art. Without one, everything goes on `g`.
+   */
+  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.clock += dt;
-    g.save();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.imageSmoothingEnabled = false;
-    if (d.showTutorialUi) this.drawTutorial(g, d);
-    if (d.objective) this.drawObjective(g, d.objective);
-    const gx = d.goalX;
-    if (gx !== null && !d.dialogue.blocking) this.drawGoalArrow(g, gx);
-    this.drawDialogue(g, d.dialogue.view);
-    const fade = d.dialogue.view.fade;
-    if (fade > 0) { g.fillStyle = `rgba(0,0,0,${fade})`; g.fillRect(0, 0, VIEW_W, VIEW_H); }
-    if (d.phase === 'title' || d.phase === 'next') this.drawTitle(g, d.phaseTime, d.phase === 'next');
-    g.restore();
+    if (!this.buf) { this.buf = document.createElement('canvas'); this.buf.width = VIEW_W; this.buf.height = VIEW_H; }
+    const u = this.buf.getContext('2d')!;
+    u.setTransform(1, 0, 0, 1, 0, 0);
+    u.clearRect(0, 0, VIEW_W, VIEW_H);
+    u.imageSmoothingEnabled = false;
+    const v = d.dialogue.view;
+    if (d instanceof StoryDirector) {
+      if (d.showTutorialUi) this.drawTutorial(u, d);
+      if (d.objective) this.drawObjective(u, d.objective);
+      const gx = d.goalX;
+      if (gx !== null && !d.dialogue.blocking) this.drawGoalArrow(u, gx);
+    } else {
+      if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d);
+      if (d.atExtensionPoint && d.phase === 'play') this.drawObjective(u, '이후 구간은 아직 구현되지 않았습니다');
+    }
+    this.drawDialogue(u, v);
+    const fade = v.fade;
+    if (fade > 0) { u.fillStyle = `rgba(0,0,0,${fade})`; u.fillRect(0, 0, VIEW_W, VIEW_H); }
+    if (d instanceof StoryDirector) {
+      if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
+    } else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
+
+    // composite: portrait (smooth, hi-res) under the pixel UI
+    const target = hi ?? g;
+    const k = target === g ? 1 : target.canvas.width / VIEW_W;
+    target.save();
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    this.portraitDrawn = false;
+    if (v.portrait > 0 && v.portraitId) {
+      const L = DIALOGUE_LAYOUT;
+      const e = ease(v.portrait), m = this.portraitScale;
+      const h = L.portraitH * m, s = (h / PORTRAIT.height) * k;
+      const bottom = L.portraitTop + L.portraitH;
+      const px = (L.portraitX - (1 - e) * 28) * k, py = (bottom - h) * k;
+      this.portrait.draw(target, px, py, s, this.clock, v.expressionId, true, e);
+      this.portraitDrawn = true;
+    }
+    target.imageSmoothingEnabled = false;
+    target.drawImage(this.buf, 0, 0, VIEW_W * k, VIEW_H * k);
+    target.restore();
   }
 
   // ------------------------------------------------------------------ dialogue
 
   drawDialogue(g: CanvasRenderingContext2D, v: DialogueView): void {
-    if (v.box <= 0 && v.portrait <= 0) return;
+    if (v.box <= 0) return;
     const L = DIALOGUE_LAYOUT;
     const boxY = VIEW_H - L.boxBottom - L.boxH;
-    // portrait: slides in from the left and fades (0.25 s)
-    if (v.portrait > 0) {
-      const k = ease(v.portrait), s = this.portraitScale;
-      const ph = Math.round(PORTRAIT.height * s);
-      const px = Math.round(L.portraitX - (1 - k) * 28);
-      const py = boxY + L.portraitSink - ph;
-      if (s === 1) this.portrait.draw(g, px, py, this.clock, v.expressionId, true, k);
-      else {
-        g.save();
-        g.translate(px, py); g.scale(s, s);
-        this.portrait.draw(g, 0, 0, this.clock, v.expressionId, true, k);
-        g.restore();
-      }
-    }
     if (v.box <= 0) return;
     // box: rises 8 px and fades (0.18 s)
     const kb = ease(v.box);
@@ -209,6 +233,57 @@ export class StoryRenderer {
     }
   }
 
+  /** Raid tutorial hint (명세 18): top centre, one at a time, fades, never blocks the view of the player. */
+  private drawHint(g: CanvasRenderingContext2D, d: RaidDirector): void {
+    const v = d.hintView!;
+    const h = v.hint;
+    g.save();
+    g.globalAlpha = v.alpha;
+    g.font = FONT;
+    const textW = Math.ceil(g.measureText(h.text).width);
+    g.font = '8px monospace';
+    const caps = h.keys.map((k) => {
+      const sep = k === '+' || k === '→' || k === '/';
+      g.font = sep ? '8px monospace' : (/^[A-Z←→]$/.test(k) ? '8px monospace' : FONT);
+      return { k, sep, w: sep ? Math.ceil(g.measureText(k).width) + 2 : Math.max(13, Math.ceil(g.measureText(k).width) + 8) };
+    });
+    const capsW = caps.reduce((a, c) => a + c.w + 3, 0);
+    g.font = FONT;
+    const subW = h.sub ? Math.ceil(g.measureText(h.sub).width) : 0;
+    const W = Math.max(textW + capsW + 34, subW + 20), H = h.sub ? 36 : 22;
+    // centred, but never over the HUD's top-left panel (HP, dash, weapons)
+    const x = Math.min(VIEW_W - W - 4, Math.max(Math.round((VIEW_W - W) / 2), 184)), y = 6;
+    g.fillStyle = 'rgba(14,10,24,0.8)'; g.fillRect(x, y, W, H);
+    g.fillStyle = v.done ? '#ffb3dc' : '#ff4fa8'; g.fillRect(x, y, 2, H);
+    g.fillStyle = 'rgba(255,79,168,0.35)'; g.fillRect(x, y + H - 1, W, 1);
+    g.textBaseline = 'top'; g.textAlign = 'left';
+    g.fillStyle = v.done ? '#ffd6ec' : '#f3e6cf';
+    g.fillText(h.text, x + 10, y + 5);
+    let kx = x + 10 + textW + 8;
+    for (const c of caps) {
+      if (c.sep) {
+        g.font = '8px monospace'; g.fillStyle = '#c9b8d8';
+        g.fillText(c.k, kx + 1, y + 7);
+      } else {
+        g.fillStyle = '#2a2236'; g.fillRect(kx, y + 4, c.w, 13);
+        g.fillStyle = '#8a7aa0'; g.fillRect(kx, y + 16, c.w, 1);
+        g.font = /^[A-Z←→]$/.test(c.k) ? '8px monospace' : FONT;
+        g.fillStyle = '#e9e3f5'; g.textAlign = 'center';
+        g.fillText(c.k, kx + c.w / 2, /^[A-Z←→]$/.test(c.k) ? y + 7 : y + 5);
+        g.textAlign = 'left';
+      }
+      kx += c.w + 3;
+    }
+    if (h.sub) { g.font = FONT; g.fillStyle = 'rgba(233,227,245,0.62)'; g.fillText(h.sub, x + 10, y + 20); }
+    if (v.done) {
+      const cx = x + W - 12, cy = y + 11;
+      g.fillStyle = '#ff4fa8';
+      for (let i = 0; i < 3; i++) g.fillRect(cx - 5 + i, cy + i - 1, 2, 2);
+      for (let i = 0; i < 6; i++) g.fillRect(cx - 2 + i, cy + 1 - i, 2, 2);
+    }
+    g.restore();
+  }
+
   private drawObjective(g: CanvasRenderingContext2D, text: string): void {
     g.font = FONT;
     const w = Math.ceil(g.measureText(text).width) + 24, x = Math.round((VIEW_W - w) / 2);
@@ -236,15 +311,15 @@ export class StoryRenderer {
   // ------------------------------------------------------------------ title
 
   /** "WIDOW / Forgotten Thread" with a pink thread drawn across (명세 13). */
-  private drawTitle(g: CanvasRenderingContext2D, t: number, hold: boolean): void {
+  private drawTitle(g: CanvasRenderingContext2D, t: number, hold: boolean, seconds: number): void {
     const k = hold ? 1 : t;
     g.fillStyle = '#000'; g.fillRect(0, 0, VIEW_W, VIEW_H);
-    const a = Math.min(1, k / 0.8) * (hold ? 1 : Math.min(1, Math.max(0, (TITLE_SECONDS - t) / 0.6)));
+    const a = Math.min(1, k / 0.8) * (hold ? 1 : Math.min(1, Math.max(0, (seconds - t) / 0.6)));
     g.save();
     g.globalAlpha = a;
     const cy = 168;
     // thread: grows from the left, gently waving, then a short stitch under the title
-    const grow = Math.min(1, k / 1.6);
+    const grow = Math.min(1, k / Math.min(1.6, seconds * 0.55));
     g.fillStyle = '#ff4fa8';
     const x0 = 120, x1 = 120 + Math.round(400 * grow);
     for (let x = x0; x < x1; x++) {

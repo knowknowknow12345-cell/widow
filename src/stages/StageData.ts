@@ -1,7 +1,9 @@
 import type { Solid } from '../physics/Collision';
 
 export type EnemyKind =
-  | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss';
+  | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
+  // 4th raid (lab facility): the doctor of the opening and the facility guards
+  | 'doctor' | 'guard' | 'guardRanged' | 'guardElite';
 
 export interface EnemySpawn {
   kind: EnemyKind;
@@ -32,7 +34,12 @@ export interface Marker { x: number; y: number; text: string }
 
 /** Decorative prop drawn by the hideout renderer (no collision). x = centre, y = floor (px). */
 export interface Prop {
-  kind: 'bed' | 'sofa' | 'desk' | 'lamp' | 'board' | 'coatRack' | 'locker' | 'crates' | 'shelf' | 'door' | 'sign' | 'window' | 'pipe' | 'mat';
+  kind: 'bed' | 'sofa' | 'desk' | 'lamp' | 'board' | 'coatRack' | 'locker' | 'crates' | 'shelf' | 'door' | 'sign' | 'window' | 'pipe' | 'mat'
+    // lab facility (LabRenderer)
+    | 'labDesk' | 'monitors' | 'tank' | 'cabinet' | 'server' | 'alarm' | 'labLight' | 'console' | 'labDoor' | 'blastDoor'
+    | 'research' | 'cables' | 'vent' | 'debris' | 'warning' | 'equipment' | 'emergencyLight' | 'stairs';
+  /** Optional width in px (stairs, debris). */
+  w?: number;
   x: number;
   y: number;
   /** Optional label (signs). */

@@ -19,10 +19,12 @@ import { StealthRenderer } from './StealthRenderer';
 import { HideoutRenderer } from './HideoutRenderer';
 import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
+import { RaidDirector } from '../story/RaidDirector';
+import { LabRenderer } from './LabRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: StageRenderer | HideoutRenderer;
+  private stageR: StageRenderer | HideoutRenderer | LabRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -46,9 +48,13 @@ export class Renderer {
   /** Supplied by the combat layer (Phase 5). */
   upperProvider: (() => AnimInput['upper']) | null = null;
 
-  constructor(private g: CanvasRenderingContext2D, private world: GameWorld) {
+  /**
+   * @param ui hi-res overlay (Screen.ui): the standing illustration and the story UI are drawn there.
+   */
+  constructor(private g: CanvasRenderingContext2D, private world: GameWorld, private ui: CanvasRenderingContext2D | null = null) {
     g.imageSmoothingEnabled = false;
-    this.stageR = world.stage.id === 'hideout' ? new HideoutRenderer(world.stage) : new StageRenderer(world.stage);
+    this.stageR = world.stage.id === 'hideout' ? new HideoutRenderer(world.stage)
+      : world.stage.id === 'lab' ? new LabRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
     this.threadR = new ThreadRenderer(world);
     this.enemyR = new EnemyRenderer(world);
@@ -91,7 +97,10 @@ export class Renderer {
     this.drawAfterImages();
     // wire spin: the jointed rig (and its weapon) is replaced by the spinning body image
     const spinTicks = w.thread.phase === 'spin' ? w.thread.phaseFrames : w.combat.spinAttackFrames;
-    if (spinTicks !== null) {
+    const hidden = w.director instanceof RaidDirector && w.director.hidePlayer;
+    if (hidden) {
+      // opening: Widow is outside, not on stage yet
+    } else if (spinTicks !== null) {
       const t = (spinTicks + (w.time.hitstopFrames > 0 ? 0 : alpha)) / 60;
       this.combatR.drawSpinBody(g, pos.x, pos.y, p.facing, t);
     } else {
@@ -120,11 +129,19 @@ export class Renderer {
     if (w.flags.showBones) this.drawBones(pos.x, feetY);
     this.inspector.draw(g, this.anim, pos.x, feetY);
     g.restore();
-    if (this.stageR instanceof HideoutRenderer) this.stageR.drawOverlay(g, cx);
+    if (!(this.stageR instanceof StageRenderer)) this.stageR.drawOverlay(g, cx);
     const dir = w.director instanceof StoryDirector ? w.director : null;
+    const raid = w.director instanceof RaidDirector ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
-    if (!dir || (!dir.dialogue.blocking && dir.dialogue.view.fade <= 0 && dir.phase !== 'walkOut')) this.drawHud();
-    if (dir) this.storyR.draw(g, dir, performance.now());
+    const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : false;
+    if (!hudOff) this.drawHud();
+    if (this.ui) {
+      const u = this.ui;
+      u.setTransform(1, 0, 0, 1, 0, 0);
+      u.clearRect(0, 0, u.canvas.width, u.canvas.height);
+    }
+    if (dir || raid) this.storyR.draw(g, (dir ?? raid)!, performance.now(), this.ui);
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
 
@@ -328,7 +345,7 @@ export class Renderer {
       .filter(Boolean).join(' ');
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
-    const story = w.director instanceof StoryDirector;
+    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector;
     if (this.showKeyGuide && story) {
       // hideout: only what is unlocked; no test / debug keys in normal play
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.5)';

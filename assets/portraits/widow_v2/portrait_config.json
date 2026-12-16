@@ -1,0 +1,186 @@
+{
+ "id": "widow2",
+ "source": "source/standing_new.webp",
+ "width": 720,
+ "height": 931,
+ "note": "hi-res illustration px (source scale). Drawn smoothed on the UI layer; offsets in source px.",
+ "restMismatchPx": 0,
+ "order": [
+  "lower_body",
+  "ponytail_tip",
+  "ponytail_middle",
+  "ponytail_root",
+  "torso",
+  "coat_lower",
+  "arm_left",
+  "arm_right",
+  "chest",
+  "neck",
+  "hair_side",
+  "face",
+  "hair_front"
+ ],
+ "parents": {
+  "lower_body": null,
+  "coat_lower": null,
+  "torso": null,
+  "chest": "torso",
+  "arm_left": "torso",
+  "arm_right": "torso",
+  "neck": "torso",
+  "head": "neck",
+  "face": "head",
+  "hair_front": "head",
+  "hair_side": "head",
+  "ponytail_root": "head",
+  "ponytail_middle": "ponytail_root",
+  "ponytail_tip": "ponytail_middle"
+ },
+ "parts": {
+  "lower_body": {
+   "x": 0,
+   "y": 0,
+   "w": 673,
+   "h": 931,
+   "file": "parts/widow2_lower_body.webp"
+  },
+  "ponytail_tip": {
+   "x": 0,
+   "y": 529,
+   "w": 194,
+   "h": 402,
+   "file": "parts/widow2_ponytail_tip.webp"
+  },
+  "ponytail_middle": {
+   "x": 0,
+   "y": 137,
+   "w": 319,
+   "h": 476,
+   "file": "parts/widow2_ponytail_middle.webp"
+  },
+  "ponytail_root": {
+   "x": 16,
+   "y": 0,
+   "w": 388,
+   "h": 273,
+   "file": "parts/widow2_ponytail_root.webp"
+  },
+  "torso": {
+   "x": 117,
+   "y": 395,
+   "w": 556,
+   "h": 536,
+   "file": "parts/widow2_torso.webp"
+  },
+  "coat_lower": {
+   "x": 112,
+   "y": 842,
+   "w": 561,
+   "h": 89,
+   "file": "parts/widow2_coat_lower.webp"
+  },
+  "arm_left": {
+   "x": 122,
+   "y": 434,
+   "w": 242,
+   "h": 497,
+   "file": "parts/widow2_arm_left.webp"
+  },
+  "arm_right": {
+   "x": 582,
+   "y": 682,
+   "w": 91,
+   "h": 249,
+   "file": "parts/widow2_arm_right.webp"
+  },
+  "chest": {
+   "x": 407,
+   "y": 489,
+   "w": 262,
+   "h": 303,
+   "file": "parts/widow2_chest.webp"
+  },
+  "neck": {
+   "x": 288,
+   "y": 315,
+   "w": 219,
+   "h": 182,
+   "file": "parts/widow2_neck.webp"
+  },
+  "hair_side": {
+   "x": 460,
+   "y": 217,
+   "w": 123,
+   "h": 370,
+   "file": "parts/widow2_hair_side.webp"
+  },
+  "hair_front": {
+   "x": 194,
+   "y": 39,
+   "w": 379,
+   "h": 277,
+   "file": "parts/widow2_hair_front.webp"
+  },
+  "face": {
+   "x": 268,
+   "y": 137,
+   "w": 306,
+   "h": 294,
+   "file": "expressions/widow2_face_neutral.webp"
+  }
+ },
+ "expressions": {
+  "neutral": "expressions/widow2_face_neutral.webp"
+ },
+ "defaultExpression": "neutral",
+ "breath": {
+  "inhale": 1.4,
+  "hold": 0.2,
+  "exhale": 1.6,
+  "rest": 0.4,
+  "variation": 0.06
+ },
+ "motion": {
+  "lower_body": {},
+  "coat_lower": {
+   "y": 0.6
+  },
+  "torso": {
+   "y": 2.5
+  },
+  "chest": {
+   "y": 1.1
+  },
+  "arm_left": {
+   "y": -0.9
+  },
+  "arm_right": {
+   "y": -0.9
+  },
+  "neck": {
+   "y": -0.3
+  },
+  "head": {
+   "y": -0.4
+  },
+  "face": {},
+  "hair_front": {},
+  "hair_side": {
+   "y": -0.2,
+   "lag": 0.1,
+   "swayX": 0.3
+  },
+  "ponytail_root": {},
+  "ponytail_middle": {
+   "y": -0.3,
+   "lag": 0.12,
+   "swayX": -0.3
+  },
+  "ponytail_tip": {
+   "y": -0.3,
+   "lag": 0.13,
+   "swayX": -0.4
+  }
+ },
+ "boxLineY": 884
+}

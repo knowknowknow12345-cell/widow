@@ -539,48 +539,58 @@ try {
   await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
   const mode0 = await p2.evaluate(() => window.__game.mode);
   check('boot shows the main menu (continue disabled without a save)', mode0 === 'menu' && await p2.evaluate(() => !window.__game.menuItems[1].enabled), mode0);
+  // a hideout-era save must survive a new game untouched (명세 25)
+  await p2.evaluate(() => localStorage.setItem('wft.save.v1', '{"version":1,"stage":"hideout","tutorialStep":3}'));
   await p2.keyboard.press('Enter');
   await p2.waitForTimeout(200);
-  const op_s0 = await p2.evaluate(() => ({ stage: window.__game.world.stage.id, phase: window.__game.story.phase, fade: window.__game.story.dialogue.view.fade }));
-  check('Enter on 새 게임 starts the hideout opening from black', op_s0.stage === 'hideout' && op_s0.phase === 'opening' && op_s0.fade > 0.9, JSON.stringify(op_s0));
-  await p2.waitForFunction(() => window.__game.story.dialogue.phase === 'typing', null, { timeout: 8000 });
-  const op_y0 = await p2.evaluate(() => window.__game.world.player.box.y);
+  const op_s0 = await p2.evaluate(() => ({ stage: window.__game.world.stage.id, phase: window.__game.raid.phase, fade: window.__game.raid.dialogue.view.fade, hidden: window.__game.raid.hidePlayer }));
+  check('Enter on 새 게임 starts the lab raid opening from black (Widow not on stage)', op_s0.stage === 'lab' && op_s0.phase === 'opening' && op_s0.fade > 0.9 && op_s0.hidden, JSON.stringify(op_s0));
+  await p2.waitForFunction(() => window.__game.raid.dialogue.phase === 'typing', null, { timeout: 8000 });
   await p2.keyboard.press('KeyZ'); await p2.waitForTimeout(50);
-  const op_t1 = await p2.evaluate(() => { const v = window.__game.story.dialogue.view; return { shown: v.shown, len: v.text.length, ph: window.__game.story.dialogue.phase }; });
-  check('Z during typing shows the whole line', op_t1.shown === op_t1.len && op_t1.ph === 'waiting', JSON.stringify(op_t1));
-  // advance every opening line with Z; the player must never jump
-  let op_maxRise = 0;
-  for (let i = 0; i < 200; i++) {
-    const s = await p2.evaluate(() => ({ ph: window.__game.story.phase, d: window.__game.story.dialogue.phase, y: window.__game.world.player.box.y }));
-    op_maxRise = Math.max(op_maxRise, op_y0 - s.y);
+  const op_t1 = await p2.evaluate(() => { const v = window.__game.raid.dialogue.view; return { shown: v.shown, len: v.text.length, ph: window.__game.raid.dialogue.phase, name: v.speakerName }; });
+  check('Z during typing shows the whole line (박사)', op_t1.shown === op_t1.len && op_t1.ph === 'waiting' && op_t1.name === '박사', JSON.stringify(op_t1));
+  // play the whole opening with Z / Enter and mashed attack keys: the cutscene is never broken
+  let op_portrait = false, op_lines = 0, op_last = '';
+  for (let i = 0; i < 1500; i++) {
+    const s = await p2.evaluate(() => { const d = window.__game.raid, v = d.dialogue.view; return { ph: d.phase, w: v.waiting, t: v.text, p: window.__game.renderer?.storyR?.portraitDrawn ?? false }; });
+    if (s.t && s.t !== op_last) { op_last = s.t; op_lines++; }
+    if (s.p) op_portrait = true;
     if (s.ph !== 'opening') break;
-    if (s.d === 'waiting') await p2.keyboard.press('KeyZ');
-    await p2.waitForTimeout(40);
+    if (s.w) await p2.keyboard.press(i % 2 ? 'KeyZ' : 'Enter');
+    else if (i % 7 === 0) await p2.keyboard.press('KeyX');
+    await p2.waitForTimeout(30);
   }
-  for (let i = 0; i < 8; i++) { const y = await p2.evaluate(() => window.__game.world.player.box.y); op_maxRise = Math.max(op_maxRise, op_y0 - y); await p2.waitForTimeout(30); }
-  const op_s1 = await p2.evaluate(() => ({ ph: window.__game.story.phase, step: window.__game.story.stepIndex, lines: window.__game.story.dialogue.linesShown }));
-  check('opening: 7 lines, then tutorial step 1; Z presses never made her jump', op_s1.ph === 'step' && op_s1.step === 0 && op_s1.lines === 7 && op_maxRise < 1, JSON.stringify({ ...op_s1, op_maxRise }));
+  await p2.waitForFunction(() => window.__game.raid.phase === 'play' && window.__game.raid.dialogue.view.fade <= 0, null, { timeout: 12000 });
+  const op_s1 = await p2.evaluate(() => { const d = window.__game.raid, w = window.__game.world; return { down: d.doctor.down, win: d.windowBroken, phone: d.phone.state, alarm: d.alarm, grounded: w.player.grounded, atk: w.combat.state, save: JSON.parse(localStorage.getItem('wft.save.v2')), uiW: document.getElementById('ui-layer').width }; });
+  check('opening: 12 lines, doctor down, window + phone broken, alarm, control back; standing illustration drawn on the hi-res layer',
+    op_lines === 12 && op_s1.down && op_s1.win && op_s1.phone === 'broken' && op_s1.alarm && op_s1.grounded && op_s1.atk === 'none' && op_portrait && op_s1.uiW > 640 && op_s1.save.openingSeen,
+    JSON.stringify({ op_lines, op_portrait, ...op_s1, save: op_s1.save?.openingSeen }));
+  await p2.screenshot({ path: 'screenshots/e2e-raid-play.png' });
   // locked abilities in real input
   await p2.keyboard.down('ArrowUp'); await p2.keyboard.press('KeyV'); await p2.keyboard.up('ArrowUp');
   await p2.keyboard.down('KeyX'); await p2.waitForTimeout(900);
   const op_lk = await p2.evaluate(() => ({ fired: window.__game.world.thread.fired, cd: window.__game.world.thread.cooldown, charging: window.__game.world.combat.charging }));
   await p2.keyboard.up('KeyX');
   check('locked: V fires nothing (no cooldown), holding X never charges', op_lk.fired === 0 && op_lk.cd === 0 && !op_lk.charging, JSON.stringify(op_lk));
-  // step 1 with real arrows
-  await p2.keyboard.down('ArrowRight'); await p2.waitForTimeout(500); await p2.keyboard.up('ArrowRight');
-  await p2.keyboard.down('ArrowLeft'); await p2.waitForTimeout(500); await p2.keyboard.up('ArrowLeft');
-  await p2.waitForTimeout(1200);
-  const op_s2 = await p2.evaluate(() => ({ step: window.__game.story.stepIndex, save: JSON.parse(localStorage.getItem('wft.save.v1')) }));
-  check('step 1 (move ←→) completes and is saved', op_s2.step === 1 && op_s2.save.tutorialStep === 1 && op_s2.save.openingSeen, JSON.stringify({ step: op_s2.step, saved: op_s2.save.tutorialStep }));
+  // hint 01 with real arrows: walk out of the lab
+  const op_h0 = await p2.evaluate(() => window.__game.raid.hintView?.hint.id);
+  await p2.keyboard.down('ArrowRight');
+  await p2.waitForFunction(() => window.__game.world.zone.id === 'corridor', null, { timeout: 8000 });
+  await p2.keyboard.up('ArrowRight');
+  await p2.waitForTimeout(1500);
+  const op_s2 = await p2.evaluate(() => ({ hint: window.__game.raid.hintView?.hint.id, save: JSON.parse(localStorage.getItem('wft.save.v2')), legacy: localStorage.getItem('wft.save.v1') }));
+  check('hint 01 (move) done at the lab door → hint 02 (attack); checkpoint saved; old save untouched',
+    op_h0 === 'move' && op_s2.hint === 'attack' && op_s2.save.checkpoint === 'corridor' && op_s2.save.hintsDone.includes('move') && op_s2.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}',
+    JSON.stringify({ op_h0, hint: op_s2.hint, cp: op_s2.save.checkpoint }));
   await p2.screenshot({ path: 'screenshots/e2e-tutorial.png' });
-  // continue from the save after a reload
+  // continue from the save after a reload: no opening, wrecked lab, checkpoint
   await p2.reload();
   await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
   const op_cont = await p2.evaluate(() => window.__game.menuItems[1]);
   await p2.keyboard.press('ArrowDown'); await p2.keyboard.press('Enter');
   await p2.waitForTimeout(1500);
-  const op_s3 = await p2.evaluate(() => ({ ph: window.__game.story.phase, step: window.__game.story.stepIndex }));
-  check('이어하기 resumes at the saved step without the opening', op_cont.enabled && op_s3.step === 1 && op_s3.ph === 'step', JSON.stringify({ op_cont, ...op_s3 }));
+  const op_s3 = await p2.evaluate(() => { const d = window.__game.raid; return { ph: d.phase, zone: window.__game.world.zone.id, down: d.doctor.down, win: d.windowBroken }; });
+  check('이어하기 resumes at the checkpoint without the opening; the lab stays wrecked', op_cont.enabled && op_s3.ph === 'play' && op_s3.zone === 'corridor' && op_s3.down && op_s3.win, JSON.stringify({ op_cont, ...op_s3 }));
   await p2.close();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

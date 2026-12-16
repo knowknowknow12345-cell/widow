@@ -1,4 +1,5 @@
 import { StoryDirector } from '../story/StoryDirector';
+import { RaidDirector } from '../story/RaidDirector';
 import { RIG_DATA } from '../animation/CharacterRig';
 import MANIFEST from '../../assets/characters/protagonist/parts/manifest.json';
 import type { InputManager } from '../core/InputManager';
@@ -125,13 +126,25 @@ export class DebugPanel {
           { kind: 'button', label: '다음 단계로 건너뛰기', run: () => story.devSkipTo(story.stepIndex + 1) },
           { kind: 'button', label: '이전 단계로', run: () => story.devSkipTo(story.stepIndex - 1) },
           { kind: 'button', label: '튜토리얼 끝으로 (엔딩)', run: () => story.devSkipTo(15) },
-          { kind: 'num', label: '초상화 배율 (1 = 원본 픽셀 격자)', get: () => this.renderer?.storyR.portraitScale ?? 1, set: (v) => { if (this.renderer) this.renderer.storyR.portraitScale = v; }, min: 1, max: 1.5, step: 0.05, def: 1 },
+          { kind: 'num', label: '초상화 배율', get: () => this.renderer?.storyR.portraitScale ?? 1, set: (v) => { if (this.renderer) this.renderer.storyR.portraitScale = v; }, min: 0.7, max: 1.3, step: 0.05, def: 1 },
+        ],
+      });
+    }
+    const raid = w.director instanceof RaidDirector ? w.director : null;
+    if (raid) {
+      // developer-only: never saved (명세 20: unlock timing is not decided)
+      groups.push({
+        title: '네 번째 습격 (개발용)',
+        items: [
+          { kind: 'button', label: '오프닝 건너뛰기', run: () => raid.devSkipOpening() },
+          { kind: 'button', label: '모든 능력 해금 (이번 실행만, 저장 안 함)', run: () => { raid.devUnlockAll(); this.flash('모두 해금 (저장 안 함)'); } },
+          { kind: 'num', label: '스탠딩 일러스트 배율', get: () => this.renderer?.storyR.portraitScale ?? 1, set: (v) => { if (this.renderer) this.renderer.storyR.portraitScale = v; }, min: 0.7, max: 1.3, step: 0.05, def: 1 },
         ],
       });
     }
     groups.push({
       title: '구역 이동',
-      items: w.stage.zones.map((z): Item => ({ kind: 'button', label: z.name, run: () => w.teleport(z.id) })),
+      items: w.stage.zones.map((z): Item => ({ kind: 'button', label: z.name, run: () => (raid ? raid.devTeleport(z.id) : w.teleport(z.id)) })),
     });
     let cur: { title: string; items: Item[] } | null = null;
     for (const meta of TUNING_META) {

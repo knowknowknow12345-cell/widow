@@ -12,6 +12,10 @@ export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; rec
   eliteSwing: { windup: 18, active: 6, recovery: 14, damage: 15, box: { x: es(2), y: es(-32), w: es(38), h: es(44) } },
   eliteDash: { windup: 30, active: 18, recovery: 34, damage: 18, box: { x: es(-4), y: es(-28), w: es(34), h: es(50) } },
   shoot: { windup: 30, active: 1, recovery: 34, damage: 8 },
+  // 4th raid guards: long, readable wind-ups and low damage (오프닝 전면 개편 21)
+  guardSwing: { windup: 34, active: 6, recovery: 30, damage: 6, box: { x: es(2), y: es(-26), w: es(30), h: es(34) } },
+  guardEliteSwing: { windup: 26, active: 6, recovery: 22, damage: 9, box: { x: es(2), y: es(-30), w: es(34), h: es(40) } },
+  guardShoot: { windup: 46, active: 1, recovery: 40, damage: 5 },
   dive: { windup: 26, active: 32, recovery: 30, damage: 10, box: { x: es(-10), y: es(-9), w: es(20), h: es(18) } },
 };
 
@@ -148,7 +152,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
   const def = ENEMY_ATTACKS[a.id];
   a.frame++;
   const activeStart = a.windup, activeEnd = a.windup + a.active;
-  if (a.id === 'shoot' && a.frame === activeStart) {
+  if ((a.id === 'shoot' || a.id === 'guardShoot') && a.frame === activeStart) {
     const p = w.player;
     const sx = e.cx + e.facing * 14, sy = e.box.y + 17;
     const dx = p.cx - sx, dy = p.cy - 8 - sy, l = Math.hypot(dx, dy) || 1;
@@ -174,7 +178,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
   }
   if (a.frame >= activeEnd + a.recovery) {
     e.attack = null;
-    e.cooldown = e.def.elite ? 35 : e.def.kind === 'ranged' ? 70 : e.def.flying ? 60 : 50;
+    e.cooldown = e.def.attackCooldown ?? (e.def.elite ? 35 : e.def.kind === 'ranged' ? 70 : e.def.flying ? 60 : 50);
   }
 }
 
@@ -201,7 +205,7 @@ export function updateEnemyAI(e: Enemy, w: GameWorld): void {
         else if (walkTo(e, target, speed * 0.55, w)) e.patrolDir = e.patrolDir > 0 ? -1 : 1;
       } else {
         e.vel.x = approach(e.vel.x, 0, 900 * FIXED_DT);
-        if (e.aiTimer % 300 === 0 && e.def.kind !== 'ranged') e.facing = e.facing > 0 ? -1 : 1;
+        if (e.aiTimer % 300 === 0 && e.def.kind !== 'ranged' && !e.def.guard) e.facing = e.facing > 0 ? -1 : 1;
       }
       break;
     }
@@ -219,18 +223,18 @@ export function updateEnemyAI(e: Enemy, w: GameWorld): void {
     case 'combat': {
       e.facing = dx > 0 ? 1 : -1;
       const dy = Math.abs(p.cy - e.cy);
-      if (e.def.kind === 'ranged') {
+      if (e.def.kind === 'ranged' || e.def.ranged) {
         if (dist < 110) walkTo(e, e.cx - Math.sign(dx) * 40, speed, w);
         else if (dist > 230) walkTo(e, p.cx, speed, w);
         else e.vel.x = approach(e.vel.x, 0, 900 * FIXED_DT);
-        if (e.cooldown <= 0 && e.canSeePlayer && dist < 300) startAttack(e, 'shoot', e.facing);
+        if (e.cooldown <= 0 && e.canSeePlayer && dist < 300) startAttack(e, e.def.shot ?? 'shoot', e.facing);
       } else {
         const reach = e.def.elite ? 40 : 30;
         if (dist > reach) walkTo(e, p.cx, speed * (e.def.elite ? 1.1 : 1), w);
         else e.vel.x = approach(e.vel.x, 0, 1500 * FIXED_DT);
         if (e.cooldown <= 0 && dy < 50) {
           if (e.def.elite && dist > 70 && dist < 200 && e.canSeePlayer) startAttack(e, 'eliteDash', e.facing);
-          else if (dist <= reach + 6) startAttack(e, e.def.elite ? 'eliteSwing' : 'meleeSwing', e.facing);
+          else if (dist <= reach + 6) startAttack(e, e.def.swing ?? (e.def.elite ? 'eliteSwing' : 'meleeSwing'), e.facing);
         }
       }
       break;

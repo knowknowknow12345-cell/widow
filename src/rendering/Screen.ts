@@ -7,7 +7,20 @@ import { VIEW_H, VIEW_W } from '../camera/Camera';
  */
 export class Screen {
   scale = 1;
+  /**
+   * Hi-res UI layer over the game canvas (오프닝 전면 개편 3.5): same CSS box, backing store in
+   * device pixels, so the cel-shaded standing illustration is drawn smooth at full resolution while
+   * the 640x360 world keeps its nearest-neighbour pixels.
+   */
+  readonly ui: HTMLCanvasElement | null = null;
   constructor(public canvas: HTMLCanvasElement, private container: HTMLElement) {
+    if (typeof document !== 'undefined' && canvas.parentElement) {
+      const ui = document.createElement('canvas');
+      ui.id = 'ui-layer';
+      ui.setAttribute('aria-hidden', 'true');
+      canvas.parentElement.appendChild(ui);
+      this.ui = ui;
+    }
     canvas.width = VIEW_W;
     canvas.height = VIEW_H;
     const ro = new ResizeObserver(() => this.resize());
@@ -24,6 +37,14 @@ export class Screen {
     this.scale = scale;
     this.canvas.style.width = `${Math.round(VIEW_W * scale * 1000) / 1000}px`;
     this.canvas.style.height = `${Math.round(VIEW_H * scale * 1000) / 1000}px`;
+    if (this.ui) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(VIEW_W * scale * dpr)), h = Math.max(1, Math.round(VIEW_H * scale * dpr));
+      if (this.ui.width !== w) this.ui.width = w;
+      if (this.ui.height !== h) this.ui.height = h;
+      this.ui.style.width = this.canvas.style.width;
+      this.ui.style.height = this.canvas.style.height;
+    }
   }
 
   /** Client (CSS px) -> internal canvas px, correct for any CSS size / letterbox. */

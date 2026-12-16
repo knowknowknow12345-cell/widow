@@ -10,7 +10,10 @@ import { getBrowserStorage } from '../config/Storage';
 import { DebugPanel } from '../ui/DebugPanel';
 import { buildHideoutStage } from '../stages/HideoutStage';
 import { StoryDirector } from '../story/StoryDirector';
-import { clearSave, loadSave, newSave, writeSave, type SaveData } from '../story/SaveData';
+import { newSave, type SaveData } from '../story/SaveData';
+import { buildLabStage } from '../stages/LabStage';
+import { RaidDirector } from '../story/RaidDirector';
+import { hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
 import { Sfx } from '../audio/Sfx';
 
 export type GameMode = 'menu' | 'play' | 'transition';
@@ -18,9 +21,12 @@ export type GameMode = 'menu' | 'play' | 'transition';
 /**
  * Browser shell: wires loop, input, screen, renderer and UI around GameWorld.
  *
- * Boot: the main menu (새 게임 / 이어하기 / 개발용 테스트 맵). `?stage=test` boots
- * straight into the development test map with every ability (automated
- * scripts use it); `?stage=hideout` starts a new game without the menu.
+ * Boot: the main menu (새 게임 / 이어하기 / 개발용 테스트 맵 / 개발용 은신처). Since the opening rework
+ * a new game starts at the 4th organisation's raid (lab opening → field tutorial), saved under
+ * `wft.save.v2`. `?stage=test` boots straight into the development test map with every ability
+ * (automated scripts use it); `?stage=raid4` starts the raid without the menu and without saving
+ * (`&from=<zone>` skips the opening; dev / e2e); `?stage=hideout` opens the old hideout tutorial
+ * (development only, never saves).
  */
 export class Game {
   world!: GameWorld;
@@ -32,6 +38,7 @@ export class Game {
   private renderer: Renderer | null = null;
   debug: DebugPanel | null = null;
   story: StoryDirector | null = null;
+  raid: RaidDirector | null = null;
   mode: GameMode = 'menu';
   private menuR = new MenuRenderer();
   menuIndex = 0;
@@ -58,21 +65,28 @@ export class Game {
     const stage = q.get('stage');
     if (stage === 'test') this.startTest();
     else if (stage === 'hideout') this.startHideout(newSave());
+    else if (stage === 'raid4') this.startRaid(newRaidSave(), false, q.get('from'));
   }
 
   get menuItems(): MenuItem[] {
-    const save = loadSave(this.storage);
+    const save = loadRaidSave(this.storage);
+    const legacy = !save && hasLegacySave(this.storage);
     return [
       { id: 'new', label: '새 게임', enabled: true },
-      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? (save.stage === 'raid4' ? '네 번째 습격 앞' : `튜토리얼 ${String(Math.min(15, save.tutorialStep + 1)).padStart(2, '0')} / 15`) : '저장 없음' },
+      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? `네 번째 습격 · ${this.zoneName(save.checkpoint)}` : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
       { id: 'test', label: '개발용 테스트 맵', enabled: true, note: '모든 능력 해금 · 저장 안 함' },
+      { id: 'hideout', label: '개발용 은신처', enabled: true, note: '이전 튜토리얼 · 저장 안 함' },
     ];
+  }
+
+  private zoneName(id: string): string {
+    return buildLabStage().zones.find((z) => z.id === id)?.name ?? '상층 연구실';
   }
 
   /** Creates the world, renderer and debug panel (once per page). */
   private createWorld(world: GameWorld): void {
     this.world = world;
-    this.renderer = new Renderer(this.ctx, world);
+    this.renderer = new Renderer(this.ctx, world, this.screen.ui?.getContext('2d') ?? null);
     this.debug = new DebugPanel(document.getElementById('app')!, world, this.input, this.loop, this.storage, this.canvas, this.renderer);
     this.mode = 'play';
   }
@@ -84,13 +98,27 @@ export class Game {
     this.createWorld(new GameWorld(tuning));
   }
 
-  /** The hideout: opening + tutorial (or continue from the save). */
+  /**
+   * The real game: the 4th organisation's raid (lab opening → field tutorial), or continue from the
+   * v2 save. `persist` false = dev / e2e entry that never writes the save. `from` = skip the opening
+   * and start at that zone (dev).
+   */
+  startRaid(save: RaidSave, persist = true, from: string | null = null): void {
+    const tuning = createTuning();
+    loadTuning(tuning, this.storage);
+    const world = new GameWorld(tuning, buildLabStage());
+    if (from) save = { ...save, openingSeen: true, checkpoint: from };
+    this.raid = new RaidDirector(world, save, { save: (d) => { if (persist) writeRaidSave(this.storage, d); } });
+    this.createWorld(world);
+  }
+
+  /** The old hideout opening + tutorial: development only since the opening rework, never saved. */
   startHideout(save: SaveData): void {
     const tuning = createTuning();
     loadTuning(tuning, this.storage);
     const world = new GameWorld(tuning, buildHideoutStage());
     this.story = new StoryDirector(world, save, {
-      save: (d) => writeSave(this.storage, d),
+      save: () => { /* dev only: the hideout no longer writes the real save */ },
       finish: (next) => this.goToStage(next),
     });
     this.createWorld(world);
@@ -100,18 +128,18 @@ export class Game {
   goToStage(id: string): void {
     this.transitionStage = id;
     this.mode = 'transition';
-    this.sfx.play('ambienceStop');
+    this.sfx.stopAll();
   }
 
   private menuChoose(id: string): void {
     this.sfx.play('confirm');
-    if (id === 'new') { clearSave(this.storage); const s = newSave(); writeSave(this.storage, s); this.startHideout(s); }
+    // a new game replaces only the v2 save; the hideout-era save (wft.save.v1) is never touched
+    if (id === 'new') { const s = newRaidSave(); writeRaidSave(this.storage, s); this.startRaid(s); }
     else if (id === 'continue') {
-      const s = loadSave(this.storage);
-      if (!s) return;
-      if (s.stage === 'raid4') this.goToStage('raid4');
-      else this.startHideout(s);
+      const s = loadRaidSave(this.storage);
+      if (s) this.startRaid(s);
     } else if (id === 'test') this.startTest();
+    else if (id === 'hideout') this.startHideout(newSave());
   }
 
   isFocused(): boolean {
@@ -143,6 +171,7 @@ export class Game {
     }
     w.update(input);
     if (this.story) while (this.story.sounds.length) this.sfx.play(this.story.sounds.shift()!);
+    if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
   }
 
   private menuTick(input: InputState): void {
@@ -161,12 +190,21 @@ export class Game {
   }
 
   private render(alpha: number): void {
+    if (this.mode !== 'play') this.clearUi();
     if (this.mode === 'menu') { this.menuR.draw(this.ctx, this.menuItems, this.menuIndex); return; }
     if (this.mode === 'transition') { this.menuR.drawTransition(this.ctx, this.transitionStage); return; }
     this.loop.timeScale = this.world.timeScale;
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
     this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha);
     this.debug?.update(performance.now());
+  }
+
+  /** The hi-res overlay holds nothing outside play (menu / transition draw on the pixel canvas). */
+  private clearUi(): void {
+    const u = this.screen.ui;
+    if (!u) return;
+    const g = u.getContext('2d');
+    g?.clearRect(0, 0, u.width, u.height);
   }
 
   start(): void {

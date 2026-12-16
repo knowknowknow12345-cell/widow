@@ -1,4 +1,5 @@
-// Opening / tutorial / ending screenshots in real Chromium (dist build):
+// OLD hideout opening / tutorial / ending (development only since the opening rework; the real game
+// starts at the 4th raid: scripts/raid-shots.mjs). Screenshots in real Chromium (dist build):
 //   npm run build && node scripts/story-shots.mjs [outDir]
 // Plays the real flow with keyboard input (menu → new game → opening lines) and
 // uses the debug API only to jump between tutorial areas.
@@ -18,12 +19,12 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(`http://127.0.0.1:${PORT}/`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=hideout`);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.waitForFunction(() => window.__game && window.__game.loop.running);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const canvas = page.locator('canvas');
+const canvas = page.locator('#stage-wrap'); // game canvas + hi-res UI layer
 const shot = async (name) => { await canvas.screenshot({ path: `${OUT}/${name}.png` }); console.log('shot', name); };
 const key = async (k) => { await page.keyboard.press(k); await sleep(60); };
 const st = () => page.evaluate(() => {
@@ -34,7 +35,6 @@ const waitFor = async (fn, ms = 15000) => { const t0 = Date.now(); while (Date.n
 
 await sleep(300);
 await shot('01-menu');
-await key('Enter'); // 새 게임
 await sleep(400);
 await shot('02-opening-black');
 await waitFor((s) => s.dlg === 'enter' || s.dlg === 'typing');

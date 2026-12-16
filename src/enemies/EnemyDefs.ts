@@ -30,6 +30,17 @@ export interface EnemyDef {
   ai: boolean;
   /** Hideout training dummy (worn humanoid figure on a stand, 명세 11). */
   training?: boolean;
+  /** 4th raid: facility guard look (EnemyRenderer) and its own attack table entries. */
+  guard?: boolean;
+  /** Opening cutscene only: the doctor (never fights; the director poses him). */
+  story?: boolean;
+  /** Shooter AI (keeps its distance, fires `shot`). */
+  ranged?: boolean;
+  /** Attack ids (ENEMY_ATTACKS) overriding the defaults (meleeSwing / shoot). */
+  swing?: string;
+  shot?: string;
+  /** Frames between attacks (default by type). */
+  attackCooldown?: number;
 }
 
 const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
@@ -45,6 +56,12 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   ranged: { kind: 'ranged', name: '원거리형', w: 16, h: 50, hp: 45, speed: 60, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 300, sightAngle: 55, contactDamage: 0, color: '#6a5a7a', ai: true },
   flyer: { kind: 'flyer', name: '공중형', w: 20, h: 18, hp: 35, flying: true, speed: 110, bindResist: 1, assassinate: 'kill', weight: 1.3, sightRange: 260, sightAngle: 180, contactDamage: 10, color: '#7a4a6a', ai: true },
   elite: { kind: 'elite', name: '엘리트', w: 22, h: 60, hp: 220, elite: true, speed: 70, bindResist: 0.45, assassinate: 'damage', weight: 0.4, sightRange: 230, sightAngle: 55, contactDamage: 0, color: '#8a3a3a', ai: true },
+  // 4th raid (오프닝 전면 개편 9, 21). The doctor: one hit, no AI, no contact damage (cutscene only).
+  doctor: { kind: 'doctor', name: '박사', w: 16, h: 50, hp: 1, story: true, stationary: true, speed: 0, bindResist: 1, assassinate: 'none', weight: 0.8, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#e8e4dc', ai: false },
+  // early guards: low HP, slow telegraphed swings (34-frame wind-up), low damage
+  guard: { kind: 'guard', name: '경비원', w: 16, h: 50, hp: 30, guard: true, swing: 'guardSwing', attackCooldown: 70, speed: 70, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 260, sightAngle: 60, contactDamage: 0, color: '#2e3f55', ai: true },
+  guardRanged: { kind: 'guardRanged', name: '경비원 (사격)', w: 16, h: 50, hp: 24, guard: true, ranged: true, shot: 'guardShoot', attackCooldown: 95, speed: 55, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 360, sightAngle: 60, contactDamage: 0, color: '#34465c', ai: true },
+  guardElite: { kind: 'guardElite', name: '정예 경비원', w: 18, h: 54, hp: 70, guard: true, swing: 'guardEliteSwing', attackCooldown: 55, speed: 80, bindResist: 0.7, assassinate: 'damage', weight: 0.6, sightRange: 280, sightAngle: 60, contactDamage: 0, color: '#3a2e48', ai: true },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };
 
