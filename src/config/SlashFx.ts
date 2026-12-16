@@ -32,8 +32,17 @@ export const SLASH_FX: Record<SlashFxKind, SlashFxDef> = {
   slash_dash: { anchor: [0.45, 0.6], offset: [40, -50], scale: 1 },
 };
 
+/** Charged sword: impact point ahead of the player's centre (px, mirrored) and the ground search depth. */
+export const CHARGE_IMPACT_X = 60;
+
 /** Which sheet each sword attack uses, and extra per-attack scale / vertical flip. */
-export interface SwordFxUse { kind: SlashFxKind; scale?: number; flipY?: boolean; offset?: [number, number] }
+export interface SwordFxUse { kind: SlashFxKind; scale?: number; flipY?: boolean; offset?: [number, number]; anchor?: [number, number] }
+
+/**
+ * Lower end of the slash_03 crescent (where the blade meets the floor), as a fraction of its 229x144
+ * canvas, read from frame 05 (the frame the shockwave starts on): about (155, 142) px.
+ */
+export const SLASH_03_GROUND_TIP: [number, number] = [155 / 229, 142 / 144];
 
 export const SWORD_ATTACK_FX: Record<string, SwordFxUse> = {
   sword1: { kind: 'slash_01' },
@@ -42,16 +51,15 @@ export const SWORD_ATTACK_FX: Record<string, SwordFxUse> = {
   sword3: { kind: 'slash_03' },
   // air slash (not in the spec's table): the big cut, smaller, centred on the body
   swordAir: { kind: 'slash_03', scale: 0.8, offset: [24, -46] },
-  // the charged slashes reuse slash_03 at Tuning.chargeSlashFxScale (ground one adds the shockwave)
-  swordCharge: { kind: 'slash_03', offset: [56, -64] },
-  swordChargeAir: { kind: 'slash_03', offset: [56, -60] },
+  // the charged slashes reuse slash_03 at Tuning.chargeSlashFxScale, anchored by the crescent's lower end
+  // at the shockwave point (CHARGE_IMPACT_X ahead, on the floor): the shockwave rises from the slash's end
+  swordCharge: { kind: 'slash_03', anchor: SLASH_03_GROUND_TIP, offset: [CHARGE_IMPACT_X, 0] },
+  swordChargeAir: { kind: 'slash_03', anchor: SLASH_03_GROUND_TIP, offset: [CHARGE_IMPACT_X, 0] },
   swordDashAttack: { kind: 'slash_dash' },
 };
 
 /** Charged sword: main slash frame (1-based) on which the ground shockwave starts. */
 export const CHARGE_IMPACT_FRAME = 5;
-/** Charged sword: impact point ahead of the player's centre (px, mirrored) and the ground search depth. */
-export const CHARGE_IMPACT_X = 60;
 export const CHARGE_IMPACT_SEARCH = 24;
 /** Ground mark (pink cut left on the floor) width in px. */
 export const GROUND_MARK_W = 64;

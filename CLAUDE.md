@@ -66,6 +66,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이펙트는 그림 전용이다. 피해·히트박스는 `AttackData` 그대로이고 충격파·자국에는 판정이 없다.
 - 기록: `Effects.sprites`(SpriteFx: 프레임 = floor(elapsed × fps), 10프레임 후 제거, `followTicks` 동안 플레이어 발 중심 + 오프셋을 따라감), `Effects.groundMarks`. 히트스톱 중에는 `fx.update`가 돌지 않아 같이 멈춘다.
 - 생성은 `CombatController.spawnSwordFx`(공격 활성 시작 프레임 = 히트박스·타격 자세 프레임). 공격 시작(`start`)과 `cancel`(피격 포함)이 `playerSword` 그룹을 지운다. 그래서 콤보 중 검격이 겹치지 않는다.
+- 차지 검 메인 검격(slash_03 × `chargeSlashFxScale` 0.85)은 초승달 아래 끝(`SLASH_03_GROUND_TIP`, 05프레임 기준 (155, 142)px)을 기준점으로 앞 `CHARGE_IMPACT_X` 바닥에 놓는다. 충격파는 그 기준점 아래에서 바닥을 찾는다.
 - 차지 검: 메인 검격의 `onFrame`(5번째 프레임, 한 번만, 프레임을 건너뛰어도 실행)이 `groundImpact`를 부른다. 앞쪽 바닥을 찾고(벽·구덩이면 플레이어 쪽으로 물러나며 찾음, 없으면 생성 안 함) 충격파(월드 고정, 자기 타이머)와 자국을 만든다.
 - 배치·크기 데이터는 `src/config/SlashFx.ts`, 디버그 조정값은 `Tuning`의 `slashFx*`/`chargeSlashFxScale`/`groundMarkLife`. 디버그 패널: '검격 이펙트 기준점·프레임 표시', '1틱 진행'. 화면 확인은 `npm run build && node scripts/slash-shots.mjs [outDir] [debug]`.
 - 관련 테스트: `tests/slashfx.test.ts`, e2e 검격 항목.

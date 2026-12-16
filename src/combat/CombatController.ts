@@ -7,7 +7,7 @@ import { clipSocket } from '../animation/PoseQuery';
 import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
-import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, CHARGE_IMPACT_X, GROUND_MARK_W, SLASH_FX, SLASH_FX_FRAMES, SWORD_ATTACK_FX } from '../config/SlashFx';
+import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, GROUND_MARK_W, SLASH_FX, SLASH_FX_FRAMES, SWORD_ATTACK_FX } from '../config/SlashFx';
 
 export type CombatState = 'none' | 'attack' | 'assassinate';
 
@@ -402,22 +402,24 @@ export class CombatController {
       followTicks: Math.ceil(a.active / Math.max(0.01, t.attackSpeed)),
       facing: dir,
       scale: def.scale * (use.scale ?? 1) * (a.kind === 'charge' ? t.chargeSlashFxScale : 1) * t.slashFxScale,
-      flipY, fps: t.slashFxFps, frames: SLASH_FX_FRAMES, group: 'playerSword', attackId: id,
-      onFrame: a.groundImpact ? { frame: CHARGE_IMPACT_FRAME - 1, fired: false, run: () => this.groundImpact(dir, id) } : undefined,
+      flipY, fps: t.slashFxFps, frames: SLASH_FX_FRAMES, group: 'playerSword', attackId: id, anchor: use.anchor,
+      onFrame: a.groundImpact ? { frame: CHARGE_IMPACT_FRAME - 1, fired: false, run: (fx) => this.groundImpact(dir, id, fx.x) } : undefined,
     });
   }
 
   /**
-   * Charged sword: shockwave + floor mark where the blade meets the ground ahead. Only on real
+   * Charged sword: shockwave + floor mark where the blade meets the ground ahead (under the slash's lower end). Only on real
    * ground (searched just below the feet; stepping back toward the player if the spot is a pit or
    * a wall), never floating. Both stay at their world position. Visual only: no extra damage.
    */
-  private groundImpact(dir: number, attackId: number): void {
+  private groundImpact(dir: number, attackId: number, startX: number): void {
     const w = this.world, p = w.player, t = w.tuning;
     const feet = p.box.y + p.box.h;
     let gx = 0, gy: number | null = null;
-    for (let back = 0; back <= CHARGE_IMPACT_X && gy === null; back += 8) {
-      gx = p.cx + dir * (CHARGE_IMPACT_X - back);
+    // start under the slash's lower end (its anchor), step back toward her if that is no floor
+    const reach = Math.max(0, (startX - p.cx) * dir);
+    for (let back = 0; back <= reach && gy === null; back += 8) {
+      gx = p.cx + dir * (reach - back);
       if (w.collision.solidAt(gx, feet - 4)) continue; // a wall face, not floor
       for (let y = feet - 3; y <= feet + CHARGE_IMPACT_SEARCH; y++) {
         const s = w.collision.solidAt(gx, y);

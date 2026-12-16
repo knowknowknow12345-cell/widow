@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ATTACKS } from '../src/combat/AttackData';
-import { SLASH_FX_KINDS, SWORD_ATTACK_FX, CHARGE_IMPACT_FRAME } from '../src/config/SlashFx';
+import { SLASH_FX_KINDS, SWORD_ATTACK_FX, CHARGE_IMPACT_FRAME, SLASH_03_GROUND_TIP } from '../src/config/SlashFx';
 import { makeWorld, run, settle, step } from './helpers';
 import type { GameWorld } from '../src/core/GameWorld';
 import type { SpriteFx } from '../src/core/Effects';
@@ -158,7 +158,9 @@ describe('charged sword: slash_03 + ground shockwave', () => {
     const main = swordFx(w)[0];
     expect(main.kind).toBe('slash_03');
     expect(main.scale).toBeCloseTo(w.tuning.chargeSlashFxScale, 5);
-    expect(main.scale).toBeGreaterThanOrEqual(1.2);
+    // anchored by the crescent's lower end, which is where the shockwave will rise
+    expect(main.anchor).toEqual(SLASH_03_GROUND_TIP);
+    expect(main.y).toBeCloseTo(w.player.box.y + w.player.box.h, 3);
     const rows: [number, number | null][] = [];
     for (let t = 0; t < 16; t++) {
       const m = w.fx.sprites.find((s) => s === main);
@@ -186,6 +188,11 @@ describe('charged sword: slash_03 + ground shockwave', () => {
     expect(imp.y).toBeCloseTo(floor, 3);
     expect(imp.x).toBeGreaterThan(w.player.cx);
     expect(w.fx.groundMarks.length).toBe(1);
+    // the shockwave rises from the slash's lower end
+    const main = swordFx(w)[0];
+    expect(main).toBeDefined();
+    expect(Math.abs(imp.x - main.x)).toBeLessThan(1);
+    expect(imp.y).toBeCloseTo(main.y, 3);
     const x0 = imp.x;
     run(w, 30, ['left']); // she moves away: the shockwave does not follow
     expect(imp.x).toBe(x0);

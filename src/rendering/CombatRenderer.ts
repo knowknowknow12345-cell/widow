@@ -125,8 +125,9 @@ export class CombatRenderer {
     const m = SHEET_META[kind], def = SLASH_FX[kind];
     const a = this.spriteAnchor(s, feetX, feetY);
     const w = m.w * s.scale, h = m.h * s.scale;
-    const left = s.facing > 0 ? a.x - def.anchor[0] * w : a.x - (1 - def.anchor[0]) * w;
-    const top = s.flipY ? a.y - (1 - def.anchor[1]) * h : a.y - def.anchor[1] * h;
+    const an = s.anchor ?? def.anchor;
+    const left = s.facing > 0 ? a.x - an[0] * w : a.x - (1 - an[0]) * w;
+    const top = s.flipY ? a.y - (1 - an[1]) * h : a.y - an[1] * h;
     return { x: left, y: top, w, h, ax: a.x, ay: a.y };
   }
 
@@ -145,7 +146,8 @@ export class CombatRenderer {
       g.save();
       g.translate(Math.round(a.x), Math.round(a.y));
       g.scale(s.facing * s.scale, (s.flipY ? -1 : 1) * s.scale);
-      g.drawImage(im, -def.anchor[0] * m.w, -def.anchor[1] * m.h);
+      const an = s.anchor ?? def.anchor;
+      g.drawImage(im, -an[0] * m.w, -an[1] * m.h);
       g.restore();
     }
     g.imageSmoothingEnabled = prev;

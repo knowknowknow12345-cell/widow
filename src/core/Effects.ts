@@ -36,6 +36,8 @@ export interface SpriteFx {
   facing: number;
   scale: number;
   flipY: boolean;
+  /** Canvas point (fraction) placed on the anchor; default: the kind's SLASH_FX anchor. */
+  anchor?: [number, number];
   /** Seconds played; frame index = floor(elapsed * fps). */
   elapsed: number;
   fps: number;

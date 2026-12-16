@@ -103,8 +103,8 @@ export const DEFAULT_TUNING = {
   slashFxScale: 1,
   slashFxOffsetX: 0,
   slashFxOffsetY: 0,
-  /** Charged sword slash = slash_03 x this. */
-  chargeSlashFxScale: 1.2,
+  /** Charged sword slash = slash_03 x this (its lower end sits on the shockwave point). */
+  chargeSlashFxScale: 0.85,
   /** Pink mark left on the floor by the charged sword (s). */
   groundMarkLife: 0.5,
   // --- Camera ---
@@ -205,7 +205,7 @@ export const TUNING_META: TuningMeta[] = [
   m('slashFxScale', '검격 크기 배율', 'Effects', 0.5, 2, 0.05),
   m('slashFxOffsetX', '검격 X 오프셋', 'Effects', -60, 60, 1),
   m('slashFxOffsetY', '검격 Y 오프셋', 'Effects', -60, 60, 1),
-  m('chargeSlashFxScale', '차지 검격 크기(3타 대비)', 'Effects', 1, 1.6, 0.05),
+  m('chargeSlashFxScale', '차지 검격 크기(3타 대비)', 'Effects', 0.5, 1.6, 0.05),
   m('groundMarkLife', '지면 검격 자국 지속(s)', 'Effects', 0.2, 1.5, 0.05),
   m('cameraLookAhead', 'Look Ahead', 'Camera', 0, 200, 2),
   m('cameraSmoothing', '카메라 추적 속도', 'Camera', 1, 30, 0.5),
