@@ -61,6 +61,12 @@ export interface AttackData {
   omni?: boolean;
   /** Multi-hit: the hit record is cleared this many times during the active window. */
   rehit?: number;
+  /**
+   * Spin attack (sword air attack in free air): drawn like the wire spin (body ball + spin slash),
+   * circular hit of Tuning.spinRadius around the body centre; startup / active / recovery come
+   * from the spin settings (CombatController.spinAirAttack).
+   */
+  spin?: boolean;
   /** Hits every target in the hitbox (spear pierce); otherwise also true: listed for clarity. */
   pierce?: boolean;
   /**
@@ -107,6 +113,14 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     id: 'swordAir', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 3, active: 9, recovery: 6, damage: 11,
     hitboxes: [{ x: -14, y: -44, w: 58, h: 64 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
     speedMul: 1, cancelFrom: 6, arc: { r: 36, from: -150, to: 100, width: 5 },
+  }),
+  // free-air sword attack = spin slash (same look as the wire spin): 10 frames, hit on effect frames
+  // 3-6 (startup 2, active 4, recovery 4 at the default spin settings); damage / knockback of swordAir.
+  // On a wall / ceiling the sword air attack stays swordAir (no free spin there).
+  swordSpin: A({
+    id: 'swordSpin', weapon: 'sword', kind: 'air', clip: 'airSlash', startup: 2, active: 4, recovery: 4, damage: 11,
+    hitboxes: [{ x: -62, y: -62, w: 124, h: 124 }], knockback: { x: 90, y: -160 }, hitstun: 24, hitstop: 3, shake: 1.2,
+    speedMul: 1, cancelFrom: 6, omni: true, spin: true,
   }),
   swordCharge: A({
     id: 'swordCharge', weapon: 'sword', kind: 'charge', clip: 'chargeSlash', startup: 8, active: 7, recovery: 18, damage: 40,
@@ -190,8 +204,9 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
 /** Attack ids per weapon. The bind bomb has no charge attack (holding X does not charge it). */
 /** `chargeAir`: charge attack released in the air (sword and spear only; null = no air charge). */
 /** `walk`: X while moving on the ground (sword only: one walking slash, the 3-hit combo is standing only). */
-export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null; walk?: string }> = {
-  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir', walk: 'swordWalk' },
+/** `airSpin`: the attack used in free air (not on a wall / ceiling) instead of `air`. */
+export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null; walk?: string; airSpin?: string }> = {
+  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir', walk: 'swordWalk', airSpin: 'swordSpin' },
   spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', chargeAir: 'spearChargeAir' },
   needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge', chargeAir: null },
   bind: { ground: 'bind1', air: 'bindAir', charge: null, chargeAir: null },

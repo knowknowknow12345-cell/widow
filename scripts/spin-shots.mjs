@@ -77,6 +77,41 @@ for (const f of [1, 4]) {
   await shot('spin_after');
   log.push(['after', JSON.stringify(st)]);
 }
+// sword air attack = the same spin (jump, X in the air), frozen on spin frames
+async function airSpinAt(frame) {
+  await page.evaluate(() => {
+    const w = window.__game.world;
+    w.time.paused = false; w.timeScale = 1;
+    w.teleport('E');
+    w.player.placeAt(442 * 16 - 60, 70 * 16); w.player.vel.set(0, 0);
+    w.thread.reset(); w.fx.clear(); w.resetEnemies(); w.flags.aiStop = true;
+  });
+  await sleep(300);
+  await page.keyboard.down('z'); await sleep(90);
+  await page.evaluate(() => { window.__game.world.timeScale = 0.06; });
+  await page.keyboard.press('x');
+  let got = null;
+  for (let i = 0; i < 2000 && !got; i++) {
+    got = await page.evaluate((f) => {
+      const w = window.__game.world, c = w.combat;
+      const k = c.spinAttackFrames;
+      if (k !== null && k >= f) {
+        w.timeScale = 0;
+        const s = w.fx.sprites.find((x) => x.kind === 'spin_slash');
+        return { attack: c.attack.id, frame: k, fx: s ? w.fx.spriteFrame(s) : null, grounded: w.player.grounded };
+      }
+      return null;
+    }, frame);
+    if (!got) await sleep(4);
+  }
+  await page.keyboard.up('z');
+  return got;
+}
+for (const f of [0, 2, 4, 7]) {
+  const r = await airSpinAt(f);
+  await shot(`air_f${String(f + 1).padStart(2, '0')}`);
+  log.push(['air', f + 1, JSON.stringify(r)]);
+}
 for (const l of log) console.log(...l);
 await browser.close();
 server.kill();

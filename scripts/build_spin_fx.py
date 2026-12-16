@@ -28,6 +28,8 @@ OUT = os.path.join(ROOT, 'assets/effects/spin')
 H = 96
 SLASH_DIAMETER = round(1.5 * H)  # SPIN_EFFECT_SIZE_MULTIPLIER 1.5 x standing height
 MIN_SPECK = 8
+# body ball size vs the sheet's centre dot (user request: "주인공 원의 크기를 조금 더 키워도"): 1.25x -> 72 px
+BODY_SIZE_MUL = 1.25
 
 
 def disc_centre(rgba, guess, radius):
@@ -162,7 +164,7 @@ def main():
     bc = disc_centre(body, blue_mid(body, (bxs.min(), bys.min(), bxs.max() + 1, bys.max() + 1)), 140)
     bprof = radial(body[..., 3].astype(float), bc[0], bc[1], 200)
     body_r = int(np.argmax(bprof < 0.75))  # same definition as the sheet dot's solid body
-    bscale = (dot_r_sheet * scale) / body_r
+    bscale = (dot_r_sheet * scale) / body_r * BODY_SIZE_MUL
     br = int(max(abs(bxs - bc[0]).max(), abs(bys - bc[1]).max())) + 2
     bx0, by0 = int(round(bc[0])) - br, int(round(bc[1])) - br
     bcrop = np.zeros((2 * br, 2 * br, 4), np.uint8)
@@ -176,7 +178,7 @@ def main():
     Image.fromarray(bsmall, 'RGBA').save(os.path.join(OUT, 'body.png'))
     meta = {
         'fps': 60, 'frames': 10, 'slashSize': side, 'bodySize': bside,
-        'slashDiameter': SLASH_DIAMETER, 'scale': round(scale, 5), 'bodyScale': round(bscale, 5),
+        'slashDiameter': SLASH_DIAMETER, 'scale': round(scale, 5), 'bodyScale': round(bscale, 5), 'bodySizeMul': BODY_SIZE_MUL,
         'dotCentresSource': [[round(x, 1), round(y, 1)] for x, y in centres],
         'eraseRadiusSource': [ERASE_IN, ERASE_OUT],
         'frameBounds': [[int(v) for v in (lambda m: (np.where(m)[1].min(), np.where(m)[0].min(), np.where(m)[1].max() + 1, np.where(m)[0].max() + 1))(s[..., 3] > 0)] if (s[..., 3] > 0).any() else None for s in small],

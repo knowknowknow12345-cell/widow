@@ -197,3 +197,76 @@ describe('spin slash: end and cancel', () => {
     expect(w.fx.spriteFrame(spinFx(w)[0])).toBe(sf);
   });
 });
+
+describe('sword air attack = spin slash (same look as the wire spin)', () => {
+  /** Jump, then X in the air a few ticks later (hitstop off so every tick advances). */
+  function airSpin(enemyX?: number) {
+    const w = makeWorld([], enemyX !== undefined ? [{ kind: 'dummy', x: enemyX, y: 400 }] : []);
+    w.flags.aiStop = true;
+    w.tuning.hitstopScale = 0;
+    run(w, 2);
+    run(w, 1, ['jump'], ['jump']);
+    run(w, 2, ['jump']);
+    expect(w.player.grounded).toBe(false);
+    step(w, ['jump'], ['attack']);
+    expect(w.combat.attack?.id).toBe('swordSpin');
+    return w;
+  }
+
+  it('sword X in free air starts the spin: 10 frames, slash 1..10 in order, all gone at the end', () => {
+    const w = airSpin();
+    const a = w.combat.attack!;
+    expect([a.startup, a.active, a.recovery]).toEqual([2, 4, 4]);
+    expect(a.damage).toBe(11); // swordAir's damage, unchanged
+    const seen: number[] = [];
+    for (let i = 0; i < 12 && w.combat.spinAttackFrames !== null; i++) {
+      const fx = spinFx(w);
+      expect(fx.length).toBe(1);
+      seen.push(w.fx.spriteFrame(fx[0]));
+      expect(w.player.box.y + w.player.box.h + fx[0].oy).toBeCloseTo(w.player.cy);
+      run(w, 1, ['jump']);
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(w.combat.spinAttackFrames).toBeNull();
+    expect(spinFx(w).length).toBe(0);
+    expect(w.combat.state).toBe('none');
+  });
+
+  it('circular hit around the body on effect frames 3..6 only, once, both sides', () => {
+    for (const ex of [240, 160]) { // in front and behind
+      const w = airSpin(ex);
+      const e = w.enemies[0];
+      const hp = e.hp;
+      const at: number[] = [];
+      let last = hp;
+      while (w.combat.spinAttackFrames !== null) {
+        run(w, 1, ['jump']);
+        const f = w.combat.spinAttackFrames;
+        if (e.hp !== last) { at.push(f ?? -1); last = e.hp; }
+      }
+      expect(at.length).toBe(1);
+      expect(at[0]).toBe(2); // combat frame 2 = effect frame 3
+      expect(hp - e.hp).toBeCloseTo(11 * w.tuning.damageMultiplier, 5);
+    }
+  });
+
+  it('other weapons keep their own air attack', () => {
+    const w = makeWorld();
+    w.combat.switchWeapon(1); // spear
+    run(w, 2);
+    run(w, 1, ['jump'], ['jump']);
+    run(w, 2, ['jump']);
+    step(w, ['jump'], ['attack']);
+    expect(w.combat.attack?.spin).toBeFalsy();
+    expect(spinFx(w).length).toBe(0);
+  });
+
+  it('cancelled by a hit: nothing of the spin stays', () => {
+    const w = airSpin();
+    run(w, 3, ['jump']);
+    w.combatSys.hurtPlayer(5, w.player.cx + 10);
+    run(w, 1);
+    expect(w.combat.spinAttackFrames).toBeNull();
+    expect(spinFx(w).length).toBe(0);
+  });
+});

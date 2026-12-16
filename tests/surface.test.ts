@@ -135,6 +135,7 @@ describe('wall cling (replaces the wall slide)', () => {
     expect(w.combat.dir).toBe(-1);
     expect(w.player.move).toBe('wallCling');
     expect(w.combat.upperAnim()?.clip).toBe('wallSlash');
+    expect(w.combat.attack?.spin).toBeFalsy(); // no body-ball spin on a wall
     go(w, 40);
     const v = onWall();
     go(v, 1, [], ['wire']); // no arrow: away from the wall
@@ -204,6 +205,7 @@ describe('ceiling cling', () => {
     go(w, 1, [], ['attack']);
     expect(w.combat.state).toBe('attack');
     expect(w.combat.upperAnim()?.clip).toBe('ceilingSlash');
+    expect(w.combat.attack?.spin).toBeFalsy();
     expect(w.player.move).toBe('ceilingCling');
     go(w, 40);
     go(w, 1, ['right'], ['wire']);

@@ -58,9 +58,10 @@ describe('slash sprite resources', () => {
     for (const k of SLASH_FX_KINDS) expect(area(s[k].frameBounds[0])).toBeLessThan(area(s[k].frameBounds[4]) * 0.5);
   });
 
-  it('every sword attack has a slash sheet; no other weapon uses one', () => {
+  it('every sword attack has a slash sheet (the spin uses the spin slash); no other weapon uses one', () => {
     for (const a of Object.values(ATTACKS)) {
-      if (a.weapon === 'sword') expect(SWORD_ATTACK_FX[a.id], a.id).toBeDefined();
+      if (a.spin) expect(SWORD_ATTACK_FX[a.id], a.id).toBeUndefined();
+      else if (a.weapon === 'sword') expect(SWORD_ATTACK_FX[a.id], a.id).toBeDefined();
       else expect(SWORD_ATTACK_FX[a.id], a.id).toBeUndefined();
     }
   });

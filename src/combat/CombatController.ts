@@ -6,6 +6,7 @@ import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, canCharge, totalFrames
 import { clipSocket } from '../animation/PoseQuery';
 import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
+import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND } from '../config/SpinFx';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, GROUND_MARK_W, SLASH_FX, SLASH_FX_FRAMES, SWORD_ATTACK_FX } from '../config/SlashFx';
 
@@ -208,7 +209,11 @@ export class CombatController {
     const a = this.state === 'attack' ? this.attack : null;
     // dash attack: X during a ground or air dash, once per dash (a dash jump is jump/fall: air attack)
     if ((p.move === 'dash' || p.move === 'airDash') && !p.dashAttackUsed) return this.dashAttack();
-    if (!p.grounded || p.move === 'wire') return ATTACKS[moves.air];
+    if (!p.grounded || p.move === 'wire') {
+      // free air (also on the wire): the sword spins like the wire spin; walls / ceilings keep the plain air slash
+      if (moves.airSpin && !SURFACE_STATES.has(p.move) && p.move !== 'corner') return this.spinAirAttack(ATTACKS[moves.airSpin]);
+      return ATTACKS[moves.air];
+    }
     // moving on the ground: one walking slash (legs keep walking), never the combo
     if (moves.walk && this.moveHeld && !SURFACE_STATES.has(p.move)) return ATTACKS[moves.walk];
     if (a && a.next && a.weapon === this.weapon) {
@@ -229,6 +234,19 @@ export class CombatController {
     const active = Math.max(1, Math.round(t.spearChargeDuration * 60));
     // real movement (moveX, walls stop it): distance / duration while the thrust is active
     return { ...a, active, lunge: t.spearChargeDistance / Math.max(1e-3, active / 60), cancelFrom: a.startup + active + 4 };
+  }
+
+  /** Spin air attack timed by the spin settings: 10 effect frames, hit on spinHitStartFrame..spinHitEndFrame. */
+  spinAirAttack(a: AttackData): AttackData {
+    const t = this.world.tuning;
+    const s = Math.max(1, Math.round(t.spinHitStartFrame)), e = Math.max(s, Math.round(t.spinHitEndFrame));
+    const total = Math.max(e, Math.round(t.spinDuration * 60));
+    return { ...a, startup: s - 1, active: e - s + 1, recovery: total - e, cancelFrom: e };
+  }
+
+  /** Frames since a spin air attack started (renderer: body ball rotation), or null. */
+  get spinAttackFrames(): number | null {
+    return this.state === 'attack' && this.attack?.spin ? this.frame : null;
   }
 
   /** The dash attack of the equipped weapon; the rush runs at the speed of the dash it came from. */
@@ -267,9 +285,20 @@ export class CombatController {
     else this.dir = p.facing;
     p.facing = this.dir;
     if (a.kind === 'charge') w.fx.ring(p.cx, p.cy, 30, 0.25);
+    if (a.spin) {
+      // the wire spin's slash (frame 1 now, one frame per tick), on the body centre, following it
+      const t = w.tuning;
+      w.fx.sprite({
+        kind: SPIN_FX_KIND, x: p.cx, y: p.cy, ox: 0, oy: -p.box.h / 2, followTicks: 1 << 30,
+        facing: this.dir, scale: 1, flipY: false, fps: t.spinFxFps, frames: SPIN_EFFECT_FRAME_COUNT,
+        group: 'playerSword', attackId: this.attacksStarted,
+      });
+    }
   }
 
   private endAttack(): void {
+    // the spin's slash and body ball end together (nothing of the spin stays)
+    if (this.attack?.spin) this.world.fx.sprites = this.world.fx.sprites.filter((s) => s.kind !== SPIN_FX_KIND || s.group !== 'playerSword');
     this.world.player.forceVelX = null;
     this.state = 'none';
     this.attack = null;
@@ -336,6 +365,7 @@ export class CombatController {
       this.hitbox.rects = this.hitRects();
       if (a.stopOnHit && this.rushStopped) this.hitbox.rects = []; // no pierce: one enemy only
       let hits = this.hitbox.collect(w.hurtboxes());
+      if (a.spin) hits = hits.filter((h) => this.inSpinCircle(h.id));
       if (a.stopOnHit && hits.length > 1) {
         // the nearest enemy in front takes the hit; the ones behind it are not reached
         const dist = (id: number) => { const e = w.enemies.find((en) => en.id === id); return e ? Math.abs(e.cx - p.cx) : Infinity; };
@@ -448,10 +478,26 @@ export class CombatController {
     if (!p.grounded) p.vel.y = a.hover ? 0 : Math.min(p.vel.y, 30);
   }
 
+  /** Spin attack: circle (Tuning.spinRadius) around the body centre vs the enemy box; outside = not hit yet. */
+  private inSpinCircle(id: number): boolean {
+    const w = this.world, p = w.player, r = w.tuning.spinRadius * w.tuning.attackRangeScale;
+    const e = w.enemies.find((en) => en.id === id);
+    if (!e) return false;
+    const qx = Math.max(e.box.x, Math.min(p.cx, e.box.x + e.box.w));
+    const qy = Math.max(e.box.y, Math.min(p.cy, e.box.y + e.box.h));
+    if (Math.hypot(qx - p.cx, qy - p.cy) <= r) return true;
+    this.hitbox.hit.delete(id);
+    return false;
+  }
+
   /** World-space hitbox rectangles of the current attack. */
   hitRects(): AABB[] {
     const a = this.attack, p = this.world.player;
     if (!a) return [];
+    if (a.spin) {
+      const r = this.world.tuning.spinRadius * this.world.tuning.attackRangeScale;
+      return [{ x: p.cx - r, y: p.cy - r, w: r * 2, h: r * 2 }];
+    }
     // debug multiplier (1 = AttackData values); scales the box about the player centre
     const k = this.world.tuning.attackRangeScale;
     return a.hitboxes.map((b) => {
