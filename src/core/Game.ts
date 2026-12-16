@@ -172,6 +172,8 @@ export class Game {
     w.update(input);
     if (this.story) while (this.story.sounds.length) this.sfx.play(this.story.sounds.shift()!);
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
+    for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
+    w.sounds.length = 0;
   }
 
   private menuTick(input: InputState): void {

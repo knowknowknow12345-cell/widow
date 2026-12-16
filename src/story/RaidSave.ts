@@ -17,6 +17,52 @@ export interface RaidSave {
   checkpoint: string;
   /** Tutorial hints already done (or passed). */
   hintsDone: string[];
+  /** STAGE 01 (승사전자) progress. Saves from before STAGE 01 load with the defaults (no wipe). */
+  stage01: Stage01Progress;
+}
+
+/** STAGE 01 progress (명세 22). Every flag only ever goes forward, so no event can play twice. */
+export interface Stage01Progress {
+  /** The guard-area tutorial was passed (the player entered the office). */
+  tutorialDone: boolean;
+  /** Zone the player was last in (display / dev). */
+  zone: string;
+  /** Last checkpoint beacon touched (null: the lab-zone checkpoint in `checkpoint` is used). */
+  beacon: string | null;
+  /** Every beacon touched so far. */
+  beacons: string[];
+  /** Combat zones cleared (their enemies never return). */
+  clearedZones: string[];
+  bossDefeated: boolean;
+  chiefDead: boolean;
+  /** Data-room terminals read. */
+  terminals: string[];
+  investigationDone: boolean;
+  stageClear: boolean;
+}
+
+export function newStage01(): Stage01Progress {
+  return { tutorialDone: false, zone: '', beacon: null, beacons: [], clearedZones: [], bossDefeated: false, chiefDead: false, terminals: [], investigationDone: false, stageClear: false };
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+
+/** Reads STAGE 01 progress leniently: missing / wrong fields fall back to the defaults. */
+export function parseStage01(v: unknown): Stage01Progress {
+  const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const n = newStage01();
+  return {
+    tutorialDone: d.tutorialDone === true,
+    zone: typeof d.zone === 'string' ? d.zone : n.zone,
+    beacon: typeof d.beacon === 'string' ? d.beacon : null,
+    beacons: strings(d.beacons),
+    clearedZones: strings(d.clearedZones),
+    bossDefeated: d.bossDefeated === true,
+    chiefDead: d.chiefDead === true,
+    terminals: strings(d.terminals),
+    investigationDone: d.investigationDone === true,
+    stageClear: d.stageClear === true,
+  };
 }
 
 export const RAID_SAVE_KEY = 'wft.save.v2';
@@ -24,7 +70,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [] };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01() };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -39,7 +85,8 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       abilities: parseUnlocks(d.abilities),
       openingSeen: d.openingSeen === true,
       checkpoint: typeof d.checkpoint === 'string' ? d.checkpoint : 'lab',
-      hintsDone: Array.isArray(d.hintsDone) ? d.hintsDone.filter((x): x is string => typeof x === 'string') : [],
+      hintsDone: strings(d.hintsDone),
+      stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
     };
   } catch {
     return null; // corrupt: treated as none (and left in place)

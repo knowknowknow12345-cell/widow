@@ -1,4 +1,5 @@
 import type { Solid } from '../physics/Collision';
+import type { GimmickSpec } from '../gimmicks/GimmickData';
 
 export type EnemyKind =
   | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
@@ -12,6 +13,8 @@ export interface EnemySpawn {
   y: number;
   patrol?: [number, number];
   facing?: 1 | -1;
+  /** Combat-zone group (STAGE 01): waits out of the world until its zone locks. */
+  group?: string;
 }
 
 export interface Zone {
@@ -21,6 +24,8 @@ export interface Zone {
   x1: number;
   /** respawn point (feet) */
   spawn: { x: number; y: number };
+  /** Entering does not move the respawn point (STAGE 01: checkpoint beacons do). */
+  noCheckpoint?: boolean;
 }
 
 export interface Interactable {
@@ -64,4 +69,6 @@ export interface StageData {
   bossArena: { x0: number; x1: number; floorY: number };
   props?: Prop[];
   points?: StoryPoint[];
+  /** Environment gimmicks (GimmickSystem). */
+  gimmicks?: GimmickSpec[];
 }

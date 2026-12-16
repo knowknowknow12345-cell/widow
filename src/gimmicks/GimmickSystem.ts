@@ -1,0 +1,305 @@
+import type { GameWorld } from '../core/GameWorld';
+import { FIXED_DT } from '../core/GameTime';
+import { overlaps, type AABB, type Solid } from '../physics/Collision';
+import {
+  cyclePhase, emitterBeam,
+  type AutomaticDoorSpec, type CheckpointSpec, type CombatZoneSpec, type ConveyorSpec, type CrusherSpec,
+  type ElectricEmitterSpec, type ElectricFloorSpec, type GimmickSpec, type HazardZoneSpec, type MovingPlatformSpec,
+  type Rect, type RecoveryPickupSpec,
+} from './GimmickData';
+
+/** Crusher phase (명세 12 B). */
+export type CrusherPhase = 'idle' | 'warn' | 'down' | 'hold' | 'up';
+
+export interface PlatformState { spec: MovingPlatformSpec; solid: Solid; seg: number; dir: 1 | -1; wait: number; dx: number; dy: number }
+export interface DoorState { spec: AutomaticDoorSpec; solid: Solid; open: boolean; /** visual 0 = closed, 1 = open */ k: number }
+export interface CrusherState { spec: CrusherSpec; phase: CrusherPhase; k: number; head: Rect }
+export interface ZoneState { spec: CombatZoneSpec; state: 'idle' | 'locked' | 'cleared' }
+
+/** How close (px, beyond the view) a gimmick must be to make sounds. */
+const HEAR = 80;
+
+/**
+ * Runs the stage's environment gimmicks (STAGE 01 명세 12–16, 20–22). DOM-free. Two passes per tick:
+ * `preUpdate` before anyone moves (platforms move and carry their riders, belts carry, doors switch),
+ * `postUpdate` after movement (hazard damage, crusher push-out, checkpoints, pickups, combat zones).
+ *
+ * Fairness (명세 17): every damaging gimmick telegraphs (warn phase / lamp) for at least 0.5 s, the
+ * damage rect is the drawn rect, the regular hurt invulnerability stops chains, and crushers push the
+ * player out so she can never be pinned. Gimmick clocks restart from their initial phase on respawn.
+ */
+export class GimmickSystem {
+  /** Seconds since the last (re)start: every cycle is a function of this, so a respawn is predictable. */
+  time = 0;
+  readonly conveyors: ConveyorSpec[] = [];
+  readonly platforms: PlatformState[] = [];
+  readonly doors = new Map<string, DoorState>();
+  readonly crushers: CrusherState[] = [];
+  readonly floors: ElectricFloorSpec[] = [];
+  readonly emitters: ElectricEmitterSpec[] = [];
+  readonly hazards: HazardZoneSpec[] = [];
+  readonly checkpoints: CheckpointSpec[] = [];
+  readonly pickups: (RecoveryPickupSpec & { taken: boolean })[] = [];
+  readonly zones: ZoneState[] = [];
+  /** Checkpoints touched so far (kept across deaths; restored from the save). */
+  readonly activated = new Set<string>();
+  /** Last checkpoint touched. */
+  current: string | null = null;
+  private prevPhase = new Map<string, string>();
+
+  constructor(private w: GameWorld, specs: GimmickSpec[] = []) {
+    for (const s of specs) this.add(s);
+  }
+
+  private add(s: GimmickSpec): void {
+    const c = this.w.collision;
+    switch (s.kind) {
+      case 'conveyor': this.conveyors.push(s); break;
+      case 'movingPlatform': {
+        const p0 = s.path[0];
+        const solid: Solid = { id: 900000 + this.platforms.length, x: p0.x - s.w / 2, y: p0.y, w: s.w, h: 6, oneWay: true };
+        c.addDynamic(solid);
+        this.platforms.push({ spec: s, solid, seg: 0, dir: 1, wait: s.wait, dx: 0, dy: 0 });
+        break;
+      }
+      case 'automaticDoor': {
+        const solid: Solid = { id: 910000 + this.doors.size, ...s.rect, noThread: true, disabled: s.initial === 'open' };
+        c.addDynamic(solid);
+        this.doors.set(s.id, { spec: s, solid, open: s.initial === 'open', k: s.initial === 'open' ? 1 : 0 });
+        break;
+      }
+      case 'crusher': this.crushers.push({ spec: s, phase: 'idle', k: 0, head: { x: s.x, y: s.top - s.h, w: s.w, h: s.h } }); break;
+      case 'electricFloor': this.floors.push(s); break;
+      case 'electricEmitter': this.emitters.push(s); break;
+      case 'hazardZone': this.hazards.push(s); break;
+      case 'checkpoint': this.checkpoints.push(s); break;
+      case 'recoveryPickup': this.pickups.push({ ...s, taken: false }); break;
+      case 'combatZone': this.zones.push({ spec: s, state: 'idle' }); break;
+    }
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  private near(x: number, y: number): boolean {
+    const cam = this.w.camera;
+    return x > cam.x - HEAR && x < cam.x + cam.viewW + HEAR && y > cam.y - HEAR && y < cam.y + cam.viewH + HEAR;
+  }
+
+  private sound(id: string, x: number, y: number): void { if (this.near(x, y)) this.w.sounds.push(id); }
+
+  /** Feet resting on the top edge of rect (x overlap and feet within 2 px of its top). */
+  private standsOn(b: AABB, x: number, y: number, w: number): boolean {
+    return b.x + b.w > x + 2 && b.x < x + w - 2 && Math.abs(b.y + b.h - y) <= 2;
+  }
+
+  /** Crusher head bottom for phase / progress. */
+  static crusherBottom(s: CrusherSpec, phase: CrusherPhase, k: number): number {
+    const ease = (u: number) => u * u; // falls faster at the end
+    if (phase === 'down') return s.top + (s.bottom - s.top) * ease(k);
+    if (phase === 'hold') return s.bottom;
+    if (phase === 'up') return s.bottom + (s.top - s.bottom) * k;
+    return s.top;
+  }
+
+  static crusherState(s: CrusherSpec, t: number): { phase: CrusherPhase; k: number } {
+    const seq: [CrusherPhase, number][] = [['idle', s.idle], ['warn', s.warn], ['down', s.down], ['hold', s.hold], ['up', s.up]];
+    const total = seq.reduce((a, [, d]) => a + d, 0);
+    let u = (t + (s.offset ?? 0)) % total;
+    for (const [ph, d] of seq) { if (u < d) return { phase: ph, k: u / d }; u -= d; }
+    return { phase: 'idle', k: 0 };
+  }
+
+  door(id: string): DoorState | undefined { return this.doors.get(id); }
+
+  setDoor(id: string, open: boolean): void {
+    const d = this.doors.get(id);
+    if (!d || d.open === open) return;
+    d.open = open;
+    if (open) d.solid.disabled = true; // closing waits in preUpdate until nobody stands in the doorway
+    this.sound(open ? 'doorOpen' : 'doorClose', d.solid.x, d.solid.y + d.solid.h);
+  }
+
+  zone(id: string): ZoneState | undefined { return this.zones.find((z) => z.spec.id === id); }
+
+  /** Save restore: checkpoints touched and zones cleared earlier. */
+  restore(checkpoints: readonly string[], clearedZones: readonly string[]): void {
+    for (const id of checkpoints) this.activated.add(id);
+    for (const id of clearedZones) {
+      const z = this.zone(id);
+      if (!z) continue;
+      z.state = 'cleared';
+      this.w.enemyMgr.dropGroup(z.spec.group);
+      for (const d of z.spec.doors) { const ds = this.doors.get(d); if (ds) { ds.open = true; ds.k = 1; ds.solid.disabled = true; } }
+    }
+  }
+
+  // ------------------------------------------------------------------ tick
+
+  preUpdate(): void {
+    const w = this.w, p = w.player, dt = FIXED_DT;
+    this.time += dt;
+    const riders = [p.box, ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => e.box)];
+    // moving platforms: move, then carry whoever stood on them (one-way: never pushes, never crushes)
+    for (const pl of this.platforms) {
+      const s = pl.spec, sol = pl.solid;
+      const onIt = riders.filter((b) => this.standsOn(b, sol.x, sol.y, sol.w));
+      const playerOn = onIt.includes(p.box) && p.vel.y >= 0 && !p.dead;
+      const x0 = sol.x, y0 = sol.y;
+      if (pl.wait > 0) pl.wait -= dt;
+      else {
+        const next = pl.seg + pl.dir;
+        const a = s.path[pl.seg], b = s.path[next];
+        const tx = b.x - s.w / 2, ty = b.y;
+        const dx = tx - sol.x, dy = ty - sol.y, d = Math.hypot(dx, dy), step = s.speed * dt;
+        if (d <= step) {
+          sol.x = tx; sol.y = ty; pl.seg = next;
+          if (pl.seg === 0 || pl.seg === s.path.length - 1) { pl.dir = pl.seg === 0 ? 1 : -1; pl.wait = s.wait; }
+        } else { sol.x += (dx / d) * step; sol.y += (dy / d) * step; }
+        void a;
+      }
+      pl.dx = sol.x - x0; pl.dy = sol.y - y0;
+      for (const b of onIt) {
+        if (b === p.box && !playerOn) continue;
+        if (pl.dx) w.collision.moveX(b, pl.dx);
+        if (pl.dy) w.collision.moveY(b, pl.dy);
+      }
+      if ((pl.dx || pl.dy) && pl.wait <= 0 && Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.sound('platform', sol.x + sol.w / 2, sol.y);
+    }
+    // belts: a grounded rider is carried; the jump leaves the belt (no carry in the air, no speed kept)
+    for (const cv of this.conveyors) {
+      if (p.grounded && !p.dead && this.standsOn(p.box, cv.x, cv.y, cv.w)) {
+        w.collision.moveX(p.box, cv.speed * dt);
+        if (Math.floor(this.time * 3) !== Math.floor((this.time - dt) * 3)) this.sound('conveyor', p.cx, p.feetY);
+      }
+      for (const e of w.enemies) if (e.grounded && !e.def.stationary && this.standsOn(e.box, cv.x, cv.y, cv.w)) w.collision.moveX(e.box, cv.speed * dt);
+    }
+    // doors: closing waits until nobody is in the doorway
+    for (const d of this.doors.values()) {
+      if (d.spec.sensor && !d.open && Math.abs(p.cx - (d.solid.x + d.solid.w / 2)) < d.spec.sensor && Math.abs(p.feetY - (d.solid.y + d.solid.h)) < 120) this.setDoor(d.spec.id, true);
+      if (!d.open && d.solid.disabled) {
+        const blocked = overlaps(d.solid, p.box) || w.enemies.some((e) => overlaps(d.solid, e.box));
+        if (!blocked) d.solid.disabled = false;
+      }
+      d.k = Math.max(0, Math.min(1, d.k + (d.open ? 1 : -1) * dt * 3));
+    }
+    // crushers
+    for (const c of this.crushers) {
+      const st = GimmickSystem.crusherState(c.spec, this.time);
+      const prev = this.prevPhase.get(c.spec.id);
+      if (prev !== st.phase) {
+        const cx = c.spec.x + c.spec.w / 2;
+        if (st.phase === 'warn') this.sound('crusherWarn', cx, c.spec.bottom);
+        if (st.phase === 'hold') { this.sound('crusherHit', cx, c.spec.bottom); if (this.near(cx, c.spec.bottom)) w.camera.shake(2 * w.tuning.shakeScale, 8); }
+        this.prevPhase.set(c.spec.id, st.phase);
+      }
+      c.phase = st.phase; c.k = st.k;
+      const bottom = GimmickSystem.crusherBottom(c.spec, st.phase, st.k);
+      c.head = { x: c.spec.x, y: bottom - c.spec.h, w: c.spec.w, h: c.spec.h };
+    }
+    // electric warn / discharge sounds
+    for (const f of [...this.floors, ...this.emitters]) {
+      const ph = cyclePhase(f.cycle, this.time).phase;
+      const prev = this.prevPhase.get(f.id);
+      if (prev !== ph) {
+        const x = f.x, y = f.y;
+        if (ph === 'warn') this.sound('electricWarn', x, y);
+        if (ph === 'on') this.sound('electric', x, y);
+        this.prevPhase.set(f.id, ph);
+      }
+    }
+  }
+
+  postUpdate(): void {
+    const w = this.w, p = w.player, b = p.box;
+    if (!p.dead) {
+      // crushers: falling / resting head hurts and pushes out sideways (never pinned)
+      for (const c of this.crushers) {
+        if ((c.phase !== 'down' && c.phase !== 'hold') || !overlaps(c.head, b)) continue;
+        const cx = c.head.x + c.head.w / 2, dir = p.cx < cx ? -1 : 1;
+        w.combatSys.hurtPlayer(c.spec.damage, p.cx - dir * 10, { knockbackX: 260, knockbackY: -180 });
+        const out = dir < 0 ? c.head.x - (b.x + b.w) : c.head.x + c.head.w - b.x;
+        w.collision.moveX(b, Math.sign(out) * Math.min(Math.abs(out) + 1, 12));
+      }
+      // electric floors: standing on the strip while it is live
+      for (const f of this.floors) {
+        if (cyclePhase(f.cycle, this.time).phase !== 'on') continue;
+        if (!p.grounded || !this.standsOn(b, f.x, f.y, f.w)) continue;
+        const dir = p.cx < f.x + f.w / 2 ? -1 : 1; // toward the nearer edge
+        w.combatSys.hurtPlayer(f.damage, p.cx - dir * 10, { knockbackX: 140, knockbackY: -300 });
+      }
+      // emitters: the beam
+      for (const e of this.emitters) {
+        if (cyclePhase(e.cycle, this.time).phase !== 'on') continue;
+        const beam = emitterBeam(e);
+        if (!overlaps(beam, b)) continue;
+        const vertical = e.dir === 'down' || e.dir === 'up';
+        const dir = vertical ? (p.cx < beam.x + beam.w / 2 ? -1 : 1) : (e.dir === 'right' ? 1 : -1);
+        w.combatSys.hurtPlayer(e.damage, p.cx - dir * 10, { knockbackX: 200, knockbackY: -200 });
+      }
+      for (const h of this.hazards) {
+        if (!overlaps(h.rect, b)) continue;
+        if (h.lethal) { if (w.combatSys.killPlayer()) w.sounds.push('fallDeath'); }
+        else w.combatSys.hurtPlayer(h.damage, h.rect.x + h.rect.w / 2);
+      }
+      for (const cp of this.checkpoints) {
+        if (this.current === cp.id || Math.abs(p.cx - cp.x) > 18 || p.feetY < cp.y - 90 || p.feetY > cp.y + 4) continue;
+        const first = !this.activated.has(cp.id);
+        this.activated.add(cp.id);
+        this.current = cp.id;
+        w.checkpoint = { x: cp.x, y: cp.y };
+        w.events.push({ type: 'checkpoint', id: cp.id, label: cp.label, first });
+        if (first) { w.sounds.push('checkpoint'); w.fx.ring(cp.x, cp.y - 30, 40, 0.4, '#4fd6d0'); }
+      }
+      for (const pk of this.pickups) {
+        if (pk.taken || Math.abs(p.cx - pk.x) > 16 || pk.y < b.y - 4 || pk.y - 16 > b.y + b.h) continue;
+        pk.taken = true;
+        p.hp = Math.min(w.tuning.maxHp, p.hp + pk.amount);
+        w.events.push({ type: 'pickup', id: pk.id });
+        w.sounds.push('pickup');
+        w.fx.text(pk.x, pk.y - 24, `+${pk.amount}`, '#9fe8e2');
+        w.fx.burst(pk.x, pk.y - 8, 12, '#4fd6d0', 120, 0.4, 200, 2);
+      }
+    }
+    // combat zones
+    for (const z of this.zones) {
+      if (z.state === 'idle') {
+        if (!p.dead && overlaps(z.spec.trigger, b)) {
+          z.state = 'locked';
+          for (const d of z.spec.doors) this.setDoor(d, false);
+          for (const e of w.enemyMgr.activateGroup(z.spec.group)) {
+            e.facing = p.cx > e.cx ? 1 : -1;
+            w.fx.burst(e.cx, e.cy, 14, '#ff3a46', 120, 0.35, 200, 2);
+          }
+          w.events.push({ type: 'zoneLock', id: z.spec.id, label: z.spec.label ?? '' });
+          w.sounds.push('zoneLock');
+        }
+      } else if (z.state === 'locked') {
+        const m = w.enemyMgr.groupMembers(z.spec.group);
+        if (m.every((e) => e.down)) {
+          z.state = 'cleared';
+          for (const d of z.spec.doors) this.setDoor(d, true);
+          w.events.push({ type: 'zoneClear', id: z.spec.id });
+          w.sounds.push('zoneClear');
+        }
+      }
+    }
+  }
+
+  /** Respawn: every cycle restarts, platforms go home, pickups return, a locked zone resets (명세 21). */
+  onRespawn(): void {
+    this.time = 0;
+    this.prevPhase.clear();
+    for (const pl of this.platforms) {
+      const p0 = pl.spec.path[0];
+      pl.solid.x = p0.x - pl.spec.w / 2; pl.solid.y = p0.y; pl.seg = 0; pl.dir = 1; pl.wait = pl.spec.wait; pl.dx = pl.dy = 0;
+    }
+    for (const c of this.crushers) { c.phase = 'idle'; c.k = 0; c.head = { x: c.spec.x, y: c.spec.top - c.spec.h, w: c.spec.w, h: c.spec.h }; }
+    for (const pk of this.pickups) pk.taken = false;
+    for (const z of this.zones) {
+      if (z.state !== 'locked') continue;
+      z.state = 'idle';
+      this.w.enemyMgr.deactivateGroup(z.spec.group);
+      for (const d of z.spec.doors) { const ds = this.doors.get(d); if (ds) { ds.open = true; ds.k = 1; ds.solid.disabled = true; } }
+    }
+  }
+}
