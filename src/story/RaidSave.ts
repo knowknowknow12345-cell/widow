@@ -19,6 +19,31 @@ export interface RaidSave {
   hintsDone: string[];
   /** STAGE 01 (승사전자) progress. Saves from before STAGE 01 load with the defaults (no wipe). */
   stage01: Stage01Progress;
+  /**
+   * INTERLUDE 01 (형사·정보상 막간) progress. Starts only after STAGE 01 clear. Saves from before the
+   * interlude load as 'none' (no wipe). Only ever goes forward.
+   */
+  interlude01: Interlude01State;
+}
+
+/**
+ * INTERLUDE 01 states (막간 명세 저장): not entered → detective scene (office / hallway) → informant scene
+ * (bar) → complete → STAGE 02 ready (the next-stage placeholder; STAGE 02 itself is not built).
+ */
+export type Interlude01State = 'none' | 'detective' | 'informant' | 'complete' | 'stage02Ready';
+export const INTERLUDE01_ORDER: readonly Interlude01State[] = ['none', 'detective', 'informant', 'complete', 'stage02Ready'];
+
+/** Unknown / missing values read as 'none'. */
+export function parseInterlude01(v: unknown): Interlude01State {
+  return typeof v === 'string' && (INTERLUDE01_ORDER as readonly string[]).includes(v) ? (v as Interlude01State) : 'none';
+}
+
+/** The interlude was played through (the next start is the STAGE 02 placeholder). */
+export const interlude01Done = (s: Interlude01State): boolean => s === 'complete' || s === 'stage02Ready';
+
+/** Moves the state forward only (a later state never goes back). */
+export function advanceInterlude01(from: Interlude01State, to: Interlude01State): Interlude01State {
+  return INTERLUDE01_ORDER.indexOf(to) > INTERLUDE01_ORDER.indexOf(from) ? to : from;
 }
 
 /** STAGE 01 progress (명세 22). Every flag only ever goes forward, so no event can play twice. */
@@ -70,7 +95,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01() };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none' };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -87,6 +112,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       checkpoint: typeof d.checkpoint === 'string' ? d.checkpoint : 'lab',
       hintsDone: strings(d.hintsDone),
       stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
+      interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
     };
   } catch {
     return null; // corrupt: treated as none (and left in place)

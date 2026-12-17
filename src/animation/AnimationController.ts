@@ -51,6 +51,8 @@ export interface AnimInput {
   upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null;
   /** Cutscene slow walk (`player.scriptSlowWalk`): the slow walk clip instead of the run. */
   walk?: boolean;
+  /** Scripted face (cutscenes, e.g. the interlude bar): replaces the default face; hurt / dead still win. */
+  face?: string;
 }
 
 /** Ground speed (px/s) the `walkSlow` clip is authored for at rate 1 (feet do not slide). */
@@ -349,7 +351,7 @@ export class AnimationController {
     // walls / ceilings (any posture), so upside down the ponytail falls to the floor.
     const surface = s.move === 'wallCling' || s.move === 'wallClimb' || s.move === 'ceilingCling' || s.move === 'ceilingMove' || s.move === 'corner'
       || INVERTED_CLIPS.has(clip);
-    this.face.update(dt, FaceController.choose(s.move, this.clipFace, this.face.data.default));
+    this.face.update(dt, FaceController.choose(s.move, this.clipFace, s.face ?? this.face.data.default));
     this.face.apply(rig);
     if (this.display.secondaryPhysics) {
       this.physics.update(rig, dt, { feetX: s.feetX, feetY: s.feetY, facing: this.facing, hang: surface, grounded: s.grounded ?? false });

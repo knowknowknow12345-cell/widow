@@ -12,6 +12,8 @@ const BGM_STYLES: Record<string, BgmStyle> = {
   production: { bass: [55, 55, 55, 65.4, 55, 55, 49, 49], step: 0.15, cutoff: 600, gain: 0.9, hats: true, kick: 4 },
   power: { bass: [46.2, 46.2, 55, 46.2, 51.9, 46.2, 61.7, 55], step: 0.16, cutoff: 700, gain: 0.85, hats: true, kick: 8, lead: [370, 0.01, 440, 0.01, 415, 0.01, 330, 0.01] },
   boss: { bass: [41.2, 41.2, 49, 41.2, 55, 41.2, 49, 36.7], step: 0.13, cutoff: 780, gain: 1.1, hats: true, kick: 4, lead: [330, 311, 330, 392, 330, 311, 294, 262] },
+  /** INTERLUDE 01 underground bar: a slow, quiet walking bass (no hats, no lead; not ominous). */
+  bar: { bass: [55, 65.4, 73.4, 82.4, 73.4, 65.4, 61.7, 49], step: 0.36, cutoff: 340, gain: 0.55, hats: false, kick: 64 },
   data: { bass: [36.7, 0.01, 0.01, 0.01, 41.2, 0.01, 0.01, 0.01], step: 0.3, cutoff: 260, gain: 0.7, hats: false, kick: 64 },
 };
 
@@ -128,6 +130,15 @@ export class Sfx {
       case 'bgmPower': this.startBgm('power'); break;
       case 'bgmBoss': this.startBgm('boss'); break;
       case 'bgmData': this.startBgm('data'); break;
+      // ---- INTERLUDE 01 (office / hallway / bar); all generated, nothing taken from other games
+      case 'paper': this.noise(0.14, 3400, 0.05); this.noise(0.1, 2200, 0.04, 0.09); break;
+      case 'envelope': this.noise(0.18, 2600, 0.06); tone(260, 0.12, 0.05, 0.02, 'triangle'); break;
+      case 'glassSet': tone(2093, 0, 0.18, 0.025, 'sine'); tone(3136, 0, 0.1, 0.012, 'sine'); this.noise(0.04, 1800, 0.05); break;
+      case 'chairStand': this.noise(0.3, 240, 0.1); tone(98, 0.02, 0.22, 0.03, 'sawtooth'); break;
+      case 'cash': this.noise(0.08, 4200, 0.04); this.noise(0.08, 3800, 0.035, 0.07); break;
+      case 'sigh': this.noise(0.7, 900, 0.035); break;
+      case 'barAmbience': this.startAmbience(); break;
+      case 'bgmBar': this.startBgm('bar'); break;
       default: break;
     }
   }
