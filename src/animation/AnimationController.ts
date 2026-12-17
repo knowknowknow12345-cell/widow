@@ -49,7 +49,12 @@ export interface AnimInput {
    */
   /** combat overlay; `twoHand`: the near hand grips the weapon too (sword) */
   upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null;
+  /** Cutscene walk (`player.scriptSpeedMul` < 1): the slow walk clip instead of the run. */
+  walk?: boolean;
 }
+
+/** Ground speed (px/s) the `walkSlow` clip is authored for at rate 1 (feet do not slide). */
+export const WALK_CLIP_SPEED = 78;
 
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
 const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
@@ -154,6 +159,7 @@ export class AnimationController {
         return { clip: s.landFrames > 0 ? 'land' : 'idle', rate: 1 };
       case 'run':
         if (s.turnFrames > 0) return { clip: 'turn', rate: 1 };
+        if (s.walk && s.landFrames <= 4) return { clip: 'walkSlow', rate: Math.min(2.2, Math.max(0.4, Math.abs(s.vx) / WALK_CLIP_SPEED)) };
         return { clip: s.landFrames > 4 ? 'land' : 'run', rate: Math.max(0.5, Math.abs(s.vx) / Math.max(1, s.runSpeed)) };
       case 'skid': return { clip: 'skid', rate: 1 };
       case 'jump':

@@ -118,6 +118,11 @@ export class Player {
    */
   scriptSpeedMul = 1;
   /**
+   * Cutscene upper-body pose (e.g. STAGE 01 collar grab): an overlay clip with an optional hand IK
+   * target in world space. Drawn like a combat overlay; no gameplay effect. Null in play.
+   */
+  scriptUpper: { clip: string; t: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far' } | null = null;
+  /**
    * Set by the combat layer while an attack has not reached its cancel frame:
    * jump / dash / wire inputs stay buffered until then.
    */
@@ -189,6 +194,7 @@ export class Player {
     this.lockFrames = 0;
     this.speedMul = 1;
     this.scriptSpeedMul = 1;
+    this.scriptUpper = null;
     this.actionLock = false;
   }
 

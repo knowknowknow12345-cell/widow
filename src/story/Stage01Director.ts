@@ -73,6 +73,8 @@ export class Stage01Director {
   private alarmTarget = 0;
   private defeatT = -1;
   private chiefTarget: number | null = null;
+  /** Widow's hand on the executive's collar (her own arm, `player.scriptUpper`): clip and ticks in it. */
+  private grab: { clip: 'grabCollar' | 'grabSnap'; ticks: number } | null = null;
   private readonly terminalsRead = new Set<string>();
   private lastZone = '';
 
@@ -149,6 +151,7 @@ export class Stage01Director {
     const chiefE = this.chiefEnemy;
     if (chiefE) chiefE.scriptPoseTime++;
     this.updateChiefMove();
+    this.updateGrab();
 
     for (const e of events) {
       if (e.type === 'checkpoint') this.onCheckpoint(e.id);
@@ -351,6 +354,21 @@ export class Stage01Director {
     this.r.w.collision.moveX(c.box, Math.sign(dx) * Math.min(Math.abs(dx), 55 * FIXED_DT));
   }
 
+  /**
+   * The collar grab is drawn with Widow's own arm: an upper-body overlay clip whose near hand is placed
+   * by IK on the executive's collar (it follows him while he is lifted and when the head drops).
+   */
+  private updateGrab(): void {
+    const p = this.r.w.player, c = this.chiefEnemy;
+    if (!this.grab || !c || p.dead) { if (p.scriptUpper?.clip.startsWith('grab')) p.scriptUpper = null; return; }
+    const g = this.grab, dur = g.clip === 'grabSnap' ? 0.45 : 0.4;
+    g.ticks++;
+    const t = Math.min(1, g.ticks / (dur * 60));
+    // collar: just under the chin on the side facing her (chief art units × ENEMY_SCALE, lifted 2 units)
+    const twist = g.clip === 'grabSnap' ? Math.sin(Math.min(1, t / 0.3) * Math.PI) * 3 : 0;
+    p.scriptUpper = { clip: g.clip, t, ik: { x: c.cx + c.facing * 9, y: c.feetY - 66 - twist }, ikArm: 'near' };
+  }
+
   private startInterrogation(): void {
     const w = this.r.w, c = this.chiefEnemy, p = w.player;
     if (!c) { this.s.chiefDead = true; this.r.persist(); return; }
@@ -367,7 +385,7 @@ export class Stage01Director {
       // Widow walks in slowly, never running (명세 39)
       { type: 'event', run: () => this.walkTo(() => c.cx - 30, 0.28) },
       { type: 'until', cond: () => !this.r.scriptFn && this.chiefTarget === null, timeout: 9 },
-      { type: 'event', run: () => { p.facing = 1; c.facing = -1; this.r.sounds.push('grab'); } },
+      { type: 'event', run: () => { p.facing = 1; c.facing = -1; this.r.sounds.push('grab'); this.grab = { clip: 'grabCollar', ticks: 0 }; } },
       pose('grabbed'),
       { type: 'event', run: () => { this.r.dialogue.camera = mid(); } },
       { type: 'wait', seconds: 0.5 },
@@ -377,10 +395,12 @@ export class Stage01Director {
       { type: 'close' },
       // the neck (명세 40): short motion, the head drops, a sound, limp, falls — no gore
       pose('snap'),
-      { type: 'event', run: () => { this.r.sounds.push('neckSnap'); w.camera.shake(1.5, 6); } },
+      { type: 'event', run: () => { this.r.sounds.push('neckSnap'); w.camera.shake(1.5, 6); this.grab = { clip: 'grabSnap', ticks: 0 }; } },
       { type: 'wait', seconds: 0.45 },
       pose('limp'),
       { type: 'wait', seconds: 0.55 },
+      // she lets go: the limp body drops
+      { type: 'event', run: () => { this.grab = null; } },
       pose('fall'),
       { type: 'wait', seconds: 0.45 },
       { type: 'event', run: () => { this.r.sounds.push('bodyFall'); c.hp = 0; c.incapacitate(); c.downTimer = 100000; c.scriptPose = 'dead'; c.scriptPoseTime = 0; } },
@@ -391,7 +411,7 @@ export class Stage01Director {
       { type: 'event', run: () => this.walkTo(() => this.r.point('dataIn').x, 0.55) },
       { type: 'until', cond: () => !this.r.scriptFn, timeout: 8 },
     ];
-    this.r.dialogue.play(steps, () => { this.locked = false; p.scriptSpeedMul = 1; });
+    this.r.dialogue.play(steps, () => { this.locked = false; p.scriptSpeedMul = 1; this.grab = null; p.scriptUpper = null; });
   }
 
   /** Cutscene walk (scripted input, slower than the run). */
@@ -508,6 +528,8 @@ export class Stage01Director {
     this.clear = { t: 0, canLeave: false };
     this.r.scriptFn = null;
     this.r.w.player.scriptSpeedMul = 1;
+    this.grab = null;
+    this.r.w.player.scriptUpper = null;
     this.r.sounds.push('serverHumStop', 'bgmStop', 'stageClear');
     this.music = 'none';
     // the clear screen paints its own black: the story fade (drawn on the UI layer above) must not cover it

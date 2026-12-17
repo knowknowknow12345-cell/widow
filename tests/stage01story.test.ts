@@ -159,6 +159,34 @@ describe('STAGE 01 story: chief, data room, ending', () => {
     expect(chief(again).down).toBe(true);
   });
 
+  it('interrogation: slow walk to the chief, the grab is Widow\'s own near arm on his collar (IK), released before the fall', () => {
+    const r = resume('hangar', afterBoss);
+    walkTo(r, T(S1.executive.x0 + 4));
+    expect(r.d.s1.interrogated).toBe(true);
+    let slowWalk = 0, grabbed = 0, snapped = 0, maxReachErr = 0, heldWhileFallen = 0;
+    const p = r.w.player;
+    until(r, () => {
+      const c = chief(r), u = p.scriptUpper;
+      if (p.scriptSpeedMul < 1 && Math.abs(p.vel.x) > 1) slowWalk++;
+      if (c.scriptPose === 'grabbed' || c.scriptPose === 'snap') {
+        expect(u, c.scriptPose).not.toBeNull();
+        expect(u!.ikArm).toBe('near');
+        // the hand target sits on the chief's collar: in front of his body, at about his neck
+        maxReachErr = Math.max(maxReachErr, Math.abs(u!.ik!.x - (c.cx + c.facing * 9)), Math.abs(u!.ik!.y - (c.feetY - 66)));
+        if (u!.clip === 'grabCollar') grabbed++;
+        if (u!.clip === 'grabSnap') snapped++;
+      }
+      if ((c.scriptPose === 'fall' || c.scriptPose === 'dead') && u) heldWhileFallen++;
+      return !r.d.cutscene;
+    }, 60 * 40);
+    expect(slowWalk).toBeGreaterThan(30);
+    expect(grabbed).toBeGreaterThan(30);
+    expect(snapped).toBeGreaterThan(5);
+    expect(maxReachErr).toBeLessThanOrEqual(3);
+    expect(heldWhileFallen).toBe(0);
+    expect(p.scriptUpper).toBeNull();
+  });
+
   it('terminals (any order) → ending lines → STAGE CLEAR → next-stage placeholder; saved once each', () => {
     const r = resume('dataroom', { ...afterBoss, chiefDead: true, beacon: 'postBoss' });
     for (let i = 0; i < 60; i++) step(r, [], [], i);

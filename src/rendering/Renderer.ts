@@ -71,7 +71,7 @@ export class Renderer {
     this.inspector = new MotionInspector(world);
     this.stealthR = new StealthRenderer(world);
     this.gimmickR = new GimmickRenderer(world);
-    this.upperProvider = () => world.combat.upperAnim();
+    this.upperProvider = () => world.player.scriptUpper ?? world.combat.upperAnim();
   }
 
   render(alpha: number): void {
@@ -241,6 +241,7 @@ export class Renderer {
       wireFrom: p.wireFrom,
       wireDir: w.thread.dir,
       upper: this.upperProvider ? this.upperProvider() : null,
+      walk: p.scriptSpeedMul < 1,
     });
   }
 
