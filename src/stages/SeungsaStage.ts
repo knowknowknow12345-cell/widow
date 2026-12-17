@@ -18,6 +18,12 @@ import type { EnemySpawn, Prop, StoryPoint, Zone } from './StageData';
  * research pit, marked, with a moving platform and a dash-jump-able width); every other drop lands on
  * floor that leads on.
  */
+/** STAGE 01 피드백 1: every normal enemy in 승사전자 hits ×2 (per-spawn `damageMul`; the AT boss and the
+ * chief are left out). The tutorial lab uses the same enemy kinds at ×1. */
+export const S1_ENEMY_DAMAGE_MUL = 2;
+/** STAGE 01 피드백 1: every damaging trap (crusher, electric floor, emitter) deals 40 per activation. */
+export const S1_HAZARD_DAMAGE = 40;
+
 export const S1 = {
   /** Upper floor row (office, AT research, hangar, executive, data room use 24/26). */
   officeFloor: 26,
@@ -148,7 +154,7 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
   g.push({ id: 'beltB', kind: 'conveyor', x: T(pr.beltB.x), y: fy(LF - pr.beltB.h), w: T(pr.beltB.w), speed: 95 });
   const press = (cid: string, x: number, offset: number) => g.push({
     id: cid, kind: 'crusher', x: T(x), w: T(3), top: fy(LF - 7), bottom: fy(LF), h: T(4),
-    idle: 1.2, warn: 0.75, down: 0.18, hold: 0.5, up: 0.7, offset, damage: 15,
+    idle: 1.2, warn: 0.75, down: 0.18, hold: 0.5, up: 0.7, offset, damage: S1_HAZARD_DAMAGE,
   });
   press('crusher1', pr.crushers[0], 0);
   press('crusher2', pr.crushers[1], 1.65);
@@ -166,18 +172,18 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
 
   // power facility
   g.push({ id: 'power', kind: 'checkpoint', x: T(958), y: fy(LF), label: '전력 설비 구역' });
-  g.push({ id: 'strip1', kind: 'electricFloor', x: T(pw.strips[0][0]), y: fy(LF), w: T(pw.strips[0][1] - pw.strips[0][0]), cycle: { off: 1.6, warn: 0.8, on: 1.2 }, damage: 12 });
-  g.push({ id: 'strip2', kind: 'electricFloor', x: T(pw.strips[1][0]), y: fy(LF), w: T(pw.strips[1][1] - pw.strips[1][0]), cycle: { off: 1.6, warn: 0.8, on: 1.2, offset: 1.8 }, damage: 12 });
+  g.push({ id: 'strip1', kind: 'electricFloor', x: T(pw.strips[0][0]), y: fy(LF), w: T(pw.strips[0][1] - pw.strips[0][0]), cycle: { off: 1.6, warn: 0.8, on: 1.2 }, damage: S1_HAZARD_DAMAGE });
+  g.push({ id: 'strip2', kind: 'electricFloor', x: T(pw.strips[1][0]), y: fy(LF), w: T(pw.strips[1][1] - pw.strips[1][0]), cycle: { off: 1.6, warn: 0.8, on: 1.2, offset: 1.8 }, damage: S1_HAZARD_DAMAGE });
   const emitDown = (eid: string, x: number, fromRow: number, toRow: number, offset: number, cyc = { off: 1.4, warn: 0.8, on: 0.9 }) =>
-    g.push({ id: eid, kind: 'electricEmitter', x: T(x), y: fy(fromRow), dir: 'down', length: T(toRow - fromRow), width: 22, cycle: { ...cyc, offset }, damage: 12 });
+    g.push({ id: eid, kind: 'electricEmitter', x: T(x), y: fy(fromRow), dir: 'down', length: T(toRow - fromRow), width: 22, cycle: { ...cyc, offset }, damage: S1_HAZARD_DAMAGE });
   emitDown('emit1', pw.emitters[0], pw.ceiling, LF, 0);
   emitDown('emit2', pw.emitters[1], pw.ceiling, LF, 1.55);
   // wall-climb shaft: a beam across the climb, from the right wall to the left edge of the shaft
-  g.push({ id: 'shaftBeam', kind: 'electricEmitter', x: T(pw.shaft[1]), y: fy(pw.beamRow), dir: 'left', length: T(pw.shaft[1] - pw.shaft[0]), width: 16, cycle: { off: 1.8, warn: 0.8, on: 0.8 }, damage: 12 });
+  g.push({ id: 'shaftBeam', kind: 'electricEmitter', x: T(pw.shaft[1]), y: fy(pw.beamRow), dir: 'left', length: T(pw.shaft[1] - pw.shaft[0]), width: 16, cycle: { off: 1.8, warn: 0.8, on: 0.8 }, damage: S1_HAZARD_DAMAGE });
   g.push({ id: 'hpPower', kind: 'recoveryPickup', x: T(1024), y: fy(pw.top), amount: 25 });
 
   // AT research
-  g.push({ id: 'strip3', kind: 'electricFloor', x: T(1074), y: fy(RF), w: T(8), cycle: { off: 1.4, warn: 0.8, on: 1.0 }, damage: 12 });
+  g.push({ id: 'strip3', kind: 'electricFloor', x: T(1074), y: fy(RF), w: T(8), cycle: { off: 1.4, warn: 0.8, on: 1.0 }, damage: S1_HAZARD_DAMAGE });
   emitDown('emit3', 1092, 4, RF, 0.7, { off: 1.4, warn: 0.8, on: 0.8 });
   g.push({ id: 'researchShuttle', kind: 'movingPlatform', w: T(4), path: [{ x: T(rs.pit[0] + 3), y: fy(RF) }, { x: T(rs.pit[1] - 3), y: fy(RF) }], speed: 55, wait: 0.7 });
   g.push({ id: 'researchPit', kind: 'hazardZone', rect: { x: T(rs.pit[0]), y: T(46), w: T(rs.pit[1] - rs.pit[0]), h: T(14) }, damage: 0, lethal: true });
@@ -190,7 +196,7 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
   door('dataDoor', ex.door, RF, 'closed');
 
   // ------------------------------------------------------------------ enemies
-  const enemies: EnemySpawn[] = [
+  const placed: EnemySpawn[] = [
     // office: a small locked fight (no office workers: guards only)
     { kind: 'guard', x: T(630), y: fy(OF), facing: -1, group: 'office' },
     { kind: 'guard', x: T(638), y: fy(OF), facing: -1, group: 'office' },
@@ -215,6 +221,7 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
     { kind: 'atBoss', x: T(1200), y: fy(RF), facing: -1 },
     { kind: 'chief', x: T(1240), y: fy(RF), facing: -1 },
   ];
+  const enemies = placed.map((e) => (e.kind === 'atBoss' || e.kind === 'chief' ? e : { ...e, damageMul: S1_ENEMY_DAMAGE_MUL }));
 
   // ------------------------------------------------------------------ props (no collision)
   const P = (kind: SeungsaPropKind, x: number, row: number, extra: Partial<Prop> = {}): Prop => ({ kind, x: T(x), y: fy(row), ...extra });

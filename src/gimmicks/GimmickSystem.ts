@@ -1,11 +1,14 @@
 import type { GameWorld } from '../core/GameWorld';
+import type { Enemy } from '../enemies/Enemy';
+import type { EnemySpawn } from '../stages/StageData';
+import { ENEMY_DEFS } from '../enemies/EnemyDefs';
 import { FIXED_DT } from '../core/GameTime';
 import { overlaps, type AABB, type Solid } from '../physics/Collision';
 import {
   cyclePhase, emitterBeam,
   type AutomaticDoorSpec, type CheckpointSpec, type CombatZoneSpec, type ConveyorSpec, type CrusherSpec,
   type ElectricEmitterSpec, type ElectricFloorSpec, type GimmickSpec, type HazardZoneSpec, type MovingPlatformSpec,
-  type Rect, type RecoveryPickupSpec,
+  type Rect, type RecoveryPickupSpec, ZONE_DROP,
 } from './GimmickData';
 
 /** Crusher phase (명세 12 B). */
@@ -14,16 +17,52 @@ export type CrusherPhase = 'idle' | 'warn' | 'down' | 'hold' | 'up';
 export interface PlatformState { spec: MovingPlatformSpec; solid: Solid; seg: number; dir: 1 | -1; wait: number; dx: number; dy: number }
 export interface DoorState { spec: AutomaticDoorSpec; solid: Solid; open: boolean; /** visual 0 = closed, 1 = open */ k: number }
 export interface CrusherState { spec: CrusherSpec; phase: CrusherPhase; k: number; head: Rect }
+/** Ceiling hatch above one combat-zone enemy's landing spot (drawn only, no collision). */
+export interface HatchState {
+  /** Centre x (= the landing x). */
+  x: number;
+  /** Bottom of the housing (the opening). */
+  y: number;
+  /** Ceiling the housing hangs from (top of the duct). */
+  ceilY: number;
+  w: number;
+  open: boolean;
+  /** Visual 0 = shut, 1 = open. */
+  k: number;
+}
+
+/**
+ * One enemy's ceiling-hatch entrance: `wait` (stagger) → `warn` (marker; the hatch opens) → `fall`
+ * (released, gravity) → `ready` (landed, marker gone, hatch closing) → `done` (fighting).
+ */
+export interface DropState {
+  spawn: EnemySpawn;
+  enemy: Enemy | null;
+  phase: 'wait' | 'warn' | 'fall' | 'ready' | 'done';
+  t: number;
+  delay: number;
+  hatch: HatchState;
+  /** Landing marker (= the enemy's spawn point on the floor). */
+  landX: number;
+  landY: number;
+  markerW: number;
+}
+
 export interface ZoneState {
   spec: CombatZoneSpec;
   state: 'idle' | 'locked' | 'cleared';
-  /** Seconds since the lock (warning first, enemies after ZONE_WARN). */
+  /** Seconds since the lock. */
   t: number;
-  spawned: boolean;
+  /** Current wave (-1 before the first drops). */
+  wave: number;
+  /** Entrances of the current wave. */
+  drops: DropState[];
+  /** One hatch per enemy of the zone (every wave), built from the stage data. */
+  hatches: HatchState[];
 }
 
-/** Lock warning before the enemies appear (명세 20: 진입 → 경고 → 봉쇄 → 등장). */
-export const ZONE_WARN = 0.6;
+/** Lock → first landing marker (명세 20: 진입 → 경고 → 봉쇄 → 등장; the doors close first). */
+export const ZONE_WARN = ZONE_DROP.first;
 
 /** How close (px, beyond the view) a gimmick must be to make sounds. */
 const HEAR = 80;
@@ -57,6 +96,8 @@ export class GimmickSystem {
   /** Checkpoints that cannot be touched yet (`locked` in the data; the story unlocks them). */
   readonly lockedCheckpoints = new Set<string>();
   private prevPhase = new Map<string, string>();
+  /** Trap id → activation (cycle index) that already hurt the player: one hit per activation. */
+  private trapHit = new Map<string, number>();
 
   constructor(private w: GameWorld, specs: GimmickSpec[] = []) {
     for (const s of specs) this.add(s);
@@ -85,11 +126,24 @@ export class GimmickSystem {
       case 'hazardZone': this.hazards.push(s); break;
       case 'checkpoint': this.checkpoints.push(s); if (s.locked) this.lockedCheckpoints.add(s.id); break;
       case 'recoveryPickup': this.pickups.push({ ...s, taken: false }); break;
-      case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, spawned: false }); break;
+      case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, wave: -1, drops: [], hatches: this.zoneSpawns(s).map((sp) => this.makeHatch(sp)) }); break;
     }
   }
 
   // ------------------------------------------------------------------ helpers
+
+  private zoneSpawns(s: CombatZoneSpec): EnemySpawn[] { return this.w.stage.enemies.filter((e) => e.group === s.group); }
+
+  private enemyW(sp: EnemySpawn): number { return Math.round((ENEMY_DEFS[sp.kind]?.w ?? 16) * this.w.tuning.enemySizeScale); }
+
+  /** Hatch above a spawn: hangs from the real ceiling, its opening `ZONE_DROP.height` above the floor. */
+  private makeHatch(sp: EnemySpawn): HatchState {
+    const c = this.w.collision;
+    let ceilY = sp.y - 640;
+    for (let y = sp.y - 8; y > sp.y - 640; y -= 4) if (c.solidAt(sp.x, y)) { ceilY = y + 4; break; }
+    const y = Math.max(ceilY + 14, sp.y - ZONE_DROP.height);
+    return { x: sp.x, y, ceilY, w: this.enemyW(sp) + 18, open: false, k: 0 };
+  }
 
   private near(x: number, y: number): boolean {
     const cam = this.w.camera;
@@ -233,6 +287,19 @@ export class GimmickSystem {
     }
   }
 
+  /**
+   * A trap hurts once per activation (STAGE 01 피드백 1: 40 per hit, never per frame, no chain kill on
+   * one trap): a second hit needs the trap's next cycle. The hurt invulnerability still applies.
+   */
+  private trapHurt(id: string, activation: number, damage: number, srcX: number, kb: { knockbackX: number; knockbackY: number }): void {
+    if (this.trapHit.get(id) === activation) return;
+    if (this.w.combatSys.hurtPlayer(damage, srcX, kb) === 'hit') this.trapHit.set(id, activation);
+  }
+
+  private static cycleIndex(c: { off: number; warn: number; on: number; offset?: number }, t: number): number {
+    return Math.floor((t + (c.offset ?? 0)) / (c.off + c.warn + c.on));
+  }
+
   postUpdate(): void {
     const w = this.w, p = w.player, b = p.box;
     if (!p.dead) {
@@ -240,7 +307,8 @@ export class GimmickSystem {
       for (const c of this.crushers) {
         if ((c.phase !== 'down' && c.phase !== 'hold') || !overlaps(c.head, b)) continue;
         const cx = c.head.x + c.head.w / 2, dir = p.cx < cx ? -1 : 1;
-        w.combatSys.hurtPlayer(c.spec.damage, p.cx - dir * 10, { knockbackX: 260, knockbackY: -180 });
+        const cs = c.spec, total = cs.idle + cs.warn + cs.down + cs.hold + cs.up;
+        this.trapHurt(cs.id, Math.floor((this.time + (cs.offset ?? 0)) / total), cs.damage, p.cx - dir * 10, { knockbackX: 260, knockbackY: -180 });
         const out = dir < 0 ? c.head.x - (b.x + b.w) : c.head.x + c.head.w - b.x;
         w.collision.moveX(b, Math.sign(out) * Math.min(Math.abs(out) + 1, 12));
       }
@@ -249,7 +317,7 @@ export class GimmickSystem {
         if (cyclePhase(f.cycle, this.time).phase !== 'on') continue;
         if (!p.grounded || !this.standsOn(b, f.x, f.y, f.w)) continue;
         const dir = p.cx < f.x + f.w / 2 ? -1 : 1; // toward the nearer edge
-        w.combatSys.hurtPlayer(f.damage, p.cx - dir * 10, { knockbackX: 140, knockbackY: -300 });
+        this.trapHurt(f.id, GimmickSystem.cycleIndex(f.cycle, this.time), f.damage, p.cx - dir * 10, { knockbackX: 140, knockbackY: -300 });
       }
       // emitters: the beam
       for (const e of this.emitters) {
@@ -258,7 +326,7 @@ export class GimmickSystem {
         if (!overlaps(beam, b)) continue;
         const vertical = e.dir === 'down' || e.dir === 'up';
         const dir = vertical ? (p.cx < beam.x + beam.w / 2 ? -1 : 1) : (e.dir === 'right' ? 1 : -1);
-        w.combatSys.hurtPlayer(e.damage, p.cx - dir * 10, { knockbackX: 200, knockbackY: -200 });
+        this.trapHurt(e.id, GimmickSystem.cycleIndex(e.cycle, this.time), e.damage, p.cx - dir * 10, { knockbackX: 200, knockbackY: -200 });
       }
       for (const h of this.hazards) {
         if (!overlaps(h.rect, b)) continue;
@@ -286,25 +354,20 @@ export class GimmickSystem {
     }
     // combat zones
     for (const z of this.zones) {
+      for (const h of z.hatches) h.k = Math.max(0, Math.min(1, h.k + (h.open ? 1 : -1) * FIXED_DT * ZONE_DROP.hatchSpeed));
       if (z.state === 'idle') {
         if (!p.dead && overlaps(z.spec.trigger, b)) {
-          z.state = 'locked'; z.t = 0; z.spawned = false;
+          z.state = 'locked'; z.t = 0; z.wave = -1; z.drops = [];
           for (const d of z.spec.doors) this.setDoor(d, false);
           w.events.push({ type: 'zoneLock', id: z.spec.id, label: z.spec.label ?? '' });
           w.sounds.push('zoneLock');
+          this.startWave(z, ZONE_DROP.first);
         }
       } else if (z.state === 'locked') {
         z.t += FIXED_DT;
-        if (!z.spawned && z.t >= ZONE_WARN) {
-          z.spawned = true;
-          for (const e of w.enemyMgr.activateGroup(z.spec.group)) {
-            e.facing = p.cx > e.cx ? 1 : -1;
-            w.fx.burst(e.cx, e.cy, 14, '#ff3a46', 120, 0.35, 200, 2);
-          }
-          w.sounds.push('enemyIn');
-        }
-        const m = w.enemyMgr.groupMembers(z.spec.group);
-        if (z.spawned && m.every((e) => e.down)) {
+        for (const d of z.drops) this.updateDrop(d);
+        const waveDone = z.drops.every((d) => d.phase === 'done' && (!d.enemy || d.enemy.down));
+        if (waveDone && !this.startWave(z, 0)) {
           z.state = 'cleared';
           for (const d of z.spec.doors) this.setDoor(d, true);
           w.events.push({ type: 'zoneClear', id: z.spec.id });
@@ -314,10 +377,87 @@ export class GimmickSystem {
     }
   }
 
+  /** Queues the next wave's entrances (`lead` s before the first marker). False when no wave is left. */
+  private startWave(z: ZoneState, lead: number): boolean {
+    const spawns = this.zoneSpawns(z.spec);
+    const next = spawns.map((s) => s.wave ?? 0).filter((v) => v > z.wave).sort((a, b) => a - b)[0];
+    if (next === undefined) return false;
+    z.wave = next;
+    const reserved = this.w.enemyMgr.reserved(z.spec.group);
+    z.drops = spawns.filter((s) => (s.wave ?? 0) === next).map((s, i) => ({
+      spawn: s,
+      enemy: reserved.find((e) => e.spawn === s) ?? null,
+      phase: 'wait' as const,
+      t: 0,
+      delay: lead + i * ZONE_DROP.stagger,
+      hatch: z.hatches[spawns.indexOf(s)],
+      landX: s.x,
+      landY: s.y,
+      markerW: this.enemyW(s) + 14,
+    }));
+    // an enemy that is not waiting (dropped by a save) has nothing to drop
+    for (const d of z.drops) if (!d.enemy) d.phase = 'done';
+    return true;
+  }
+
+  private updateDrop(d: DropState): void {
+    const w = this.w, e = d.enemy;
+    if (!e || d.phase === 'done') return;
+    d.t += FIXED_DT;
+    switch (d.phase) {
+      case 'wait':
+        if (d.t >= d.delay) { d.phase = 'warn'; d.t = 0; this.sound('dropWarn', d.landX, d.landY); }
+        break;
+      case 'warn':
+        if (!d.hatch.open && d.t >= ZONE_DROP.openAt) { d.hatch.open = true; this.sound('hatchOpen', d.hatch.x, d.hatch.y); }
+        if (d.t >= ZONE_DROP.releaseAt && w.enemyMgr.activateOne(e)) {
+          // out of the hatch mouth, straight down onto the marker; never inside a wall or platform
+          e.box.y = d.hatch.y - Math.min(12, e.box.h / 4);
+          while (w.collision.overlapsSolid(e.box) && e.box.y < d.landY - e.box.h) e.box.y += 2;
+          if (w.collision.overlapsSolid(e.box)) e.box.y = d.landY - e.box.h; // fall back to standing on the marker
+          e.prevX = e.box.x; e.prevY = e.box.y;
+          e.dropping = true;
+          e.facing = w.player.cx > e.cx ? 1 : -1;
+          d.phase = 'fall'; d.t = 0;
+        }
+        break;
+      case 'fall':
+        if (e.down) { this.closeDrop(d); d.phase = 'done'; break; }
+        if (e.grounded || d.t >= ZONE_DROP.maxFall) {
+          w.fx.burst(e.cx, e.box.y + e.box.h, 10, '#9a9fa8', 90, 0.35, 260, 2);
+          this.sound('enemyLand', e.cx, e.box.y + e.box.h);
+          if (this.near(e.cx, e.box.y)) w.camera.shake(1.2 * w.tuning.shakeScale, 6);
+          this.closeDrop(d);
+          d.phase = 'ready'; d.t = 0;
+        }
+        break;
+      case 'ready':
+        if (e.down || d.t >= ZONE_DROP.ready) {
+          e.dropping = false;
+          e.landGrace = true;
+          if (!e.down) e.facing = w.player.cx > e.cx ? 1 : -1;
+          d.phase = 'done';
+        }
+        break;
+    }
+  }
+
+  private closeDrop(d: DropState): void {
+    if (d.hatch.open) { d.hatch.open = false; this.sound('hatchClose', d.hatch.x, d.hatch.y); }
+  }
+
+  /** Landing markers to draw (warn + fall). */
+  markers(): DropState[] {
+    const out: DropState[] = [];
+    for (const z of this.zones) if (z.state === 'locked') for (const d of z.drops) if (d.phase === 'warn' || d.phase === 'fall') out.push(d);
+    return out;
+  }
+
   /** Respawn: every cycle restarts, platforms go home, pickups return, a locked zone resets (명세 21). */
   onRespawn(): void {
     this.time = 0;
     this.prevPhase.clear();
+    this.trapHit.clear();
     for (const pl of this.platforms) {
       const p0 = pl.spec.path[0];
       pl.solid.x = p0.x - pl.spec.w / 2; pl.solid.y = p0.y; pl.seg = 0; pl.dir = 1; pl.wait = pl.spec.wait; pl.dx = pl.dy = 0;
@@ -326,7 +466,8 @@ export class GimmickSystem {
     for (const pk of this.pickups) pk.taken = false;
     for (const z of this.zones) {
       if (z.state !== 'locked') continue;
-      z.state = 'idle'; z.t = 0; z.spawned = false;
+      z.state = 'idle'; z.t = 0; z.wave = -1; z.drops = [];
+      for (const h of z.hatches) { h.open = false; h.k = 0; }
       this.w.enemyMgr.deactivateGroup(z.spec.group);
       for (const d of z.spec.doors) { const ds = this.doors.get(d); if (ds) { ds.open = true; ds.k = 1; ds.solid.disabled = true; } }
     }

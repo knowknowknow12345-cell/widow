@@ -68,6 +68,11 @@ export class Enemy {
   patrolDir: 1 | -1 = 1;
   /** No contact damage right now (a boss hanging in its rig, a cutscene). */
   noContact = false;
+  /** Dropping in through a ceiling hatch (combat zone): no AI, no attacks, no contact until it is ready. */
+  dropping = false;
+  /** Just landed from a ceiling hatch on top of the player: no contact damage until they first separate
+   * (STAGE 01 피드백 1: no unannounced hit right after the landing). */
+  landGrace = false;
   /** Boss phase / misc state for AI. */
   phase = 0;
   /** Boss: recovering after an attack (takes hitstun). */
@@ -90,6 +95,9 @@ export class Enemy {
     this.hurtbox = { id: this.id, team: 'enemy', rect: this.box, active: true };
     this.reset();
   }
+
+  /** Damage this enemy deals for a base value (its spawn's `damageMul`, applied once, at the source). */
+  damage(base: number): number { return Math.round(base * (this.spawn.damageMul ?? 1)); }
 
   get cx(): number { return this.box.x + this.box.w / 2; }
   get cy(): number { return this.box.y + this.box.h / 2; }
@@ -133,6 +141,8 @@ export class Enemy {
     this.floating = false;
     this.hurtbox.active = !this.def.untargetable;
     this.noContact = false;
+    this.dropping = false;
+    this.landGrace = false;
   }
 
   /** Puts the enemy out of the fight. */
