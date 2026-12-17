@@ -16,7 +16,16 @@ export type CrusherPhase = 'idle' | 'warn' | 'down' | 'hold' | 'up';
 
 export interface PlatformState { spec: MovingPlatformSpec; solid: Solid; seg: number; dir: 1 | -1; wait: number; dx: number; dy: number }
 export interface DoorState { spec: AutomaticDoorSpec; solid: Solid; open: boolean; /** visual 0 = closed, 1 = open */ k: number }
-export interface CrusherState { spec: CrusherSpec; phase: CrusherPhase; k: number; head: Rect }
+export interface CrusherState {
+  spec: CrusherSpec; phase: CrusherPhase; k: number; head: Rect;
+  /** Collision: column + head (dynamic solid). */
+  solid: Solid;
+  /** Someone was crushed this stroke: the solid is off until the next idle (never pins a body). */
+  crushed: boolean;
+}
+
+/** Horizontal overlap (px) below which a body under a falling head is pushed aside, not crushed. */
+export const CRUSH_MIN_OVERLAP = 6;
 /** Ceiling hatch above one combat-zone enemy's landing spot (drawn only, no collision). */
 export interface HatchState {
   /** Centre x (= the landing x). */
@@ -57,7 +66,7 @@ export interface ZoneState {
   wave: number;
   /** Entrances of the current wave. */
   drops: DropState[];
-  /** One hatch per enemy of the zone (every wave), built from the stage data. */
+  /** One hatch per landing x of the zone (every wave), built from the stage data. */
   hatches: HatchState[];
 }
 
@@ -120,13 +129,20 @@ export class GimmickSystem {
         this.doors.set(s.id, { spec: s, solid, open: s.initial === 'open', k: s.initial === 'open' ? 1 : 0 });
         break;
       }
-      case 'crusher': this.crushers.push({ spec: s, phase: 'idle', k: 0, head: { x: s.x, y: s.top - s.h, w: s.w, h: s.h } }); break;
+      case 'crusher': {
+        const head = { x: s.x, y: s.top - s.h, w: s.w, h: s.h };
+        const top = Math.min(s.columnTop ?? head.y, head.y);
+        const solid: Solid = { id: 920000 + this.crushers.length, x: s.x, y: top, w: s.w, h: s.top - top, noThread: true };
+        c.addDynamic(solid);
+        this.crushers.push({ spec: s, phase: 'idle', k: 0, head, solid, crushed: false });
+        break;
+      }
       case 'electricFloor': this.floors.push(s); break;
       case 'electricEmitter': this.emitters.push(s); break;
       case 'hazardZone': this.hazards.push(s); break;
       case 'checkpoint': this.checkpoints.push(s); if (s.locked) this.lockedCheckpoints.add(s.id); break;
       case 'recoveryPickup': this.pickups.push({ ...s, taken: false }); break;
-      case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, wave: -1, drops: [], hatches: this.zoneSpawns(s).map((sp) => this.makeHatch(sp)) }); break;
+      case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, wave: -1, drops: [], hatches: this.makeHatches(s) }); break;
     }
   }
 
@@ -135,6 +151,13 @@ export class GimmickSystem {
   private zoneSpawns(s: CombatZoneSpec): EnemySpawn[] { return this.w.stage.enemies.filter((e) => e.group === s.group); }
 
   private enemyW(sp: EnemySpawn): number { return Math.round((ENEMY_DEFS[sp.kind]?.w ?? 16) * this.w.tuning.enemySizeScale); }
+
+  /** One hatch per landing x (later waves reuse the hatches of earlier ones). */
+  private makeHatches(s: CombatZoneSpec): HatchState[] {
+    const out: HatchState[] = [];
+    for (const sp of this.zoneSpawns(s)) if (!out.some((h) => h.x === sp.x)) out.push(this.makeHatch(sp));
+    return out;
+  }
 
   /** Hatch above a spawn: hangs from the real ceiling, its opening `ZONE_DROP.height` above the floor. */
   private makeHatch(sp: EnemySpawn): HatchState {
@@ -273,6 +296,10 @@ export class GimmickSystem {
       c.phase = st.phase; c.k = st.k;
       const bottom = GimmickSystem.crusherBottom(c.spec, st.phase, st.k);
       c.head = { x: c.spec.x, y: bottom - c.spec.h, w: c.spec.w, h: c.spec.h };
+      if (st.phase === 'idle') { c.crushed = false; c.solid.disabled = false; }
+      const top = Math.min(c.spec.columnTop ?? c.head.y, c.head.y);
+      c.solid.y = top; c.solid.h = bottom - top;
+      if (!c.solid.disabled) this.crush(c);
     }
     // electric warn / discharge sounds
     for (const f of [...this.floors, ...this.emitters]) {
@@ -300,18 +327,40 @@ export class GimmickSystem {
     return Math.floor((t + (c.offset ?? 0)) / (c.off + c.warn + c.on));
   }
 
+  /**
+   * The moved press overlaps someone: under the falling head (overlap ≥ CRUSH_MIN_OVERLAP) = crushed
+   * (instant death); a sliver at the edge, or any overlap while it is not falling, = pushed out sideways.
+   */
+  private crush(c: CrusherState): void {
+    const w = this.w, sol = c.solid, cx = sol.x + sol.w / 2;
+    const bodies: { box: AABB; crush: () => boolean; alive: boolean }[] = [
+      { box: w.player.box, alive: !w.player.dead, crush: () => w.combatSys.killPlayer() && w.player.dead },
+      ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => ({ box: e.box, alive: !e.down, crush: () => { e.hp = 0; e.incapacitate(); return true; } })),
+    ];
+    for (const bd of bodies) {
+      const b = bd.box;
+      if (!bd.alive || !overlaps(sol, b)) continue;
+      const ox = Math.min(b.x + b.w, sol.x + sol.w) - Math.max(b.x, sol.x);
+      if (c.phase === 'down' && ox >= CRUSH_MIN_OVERLAP) {
+        if (bd.crush()) {
+          c.crushed = true; sol.disabled = true;
+          this.sound('crusherHit', cx, c.spec.bottom);
+          w.fx.burst(b.x + b.w / 2, b.y + b.h, 16, '#ff4fa8', 160, 0.5, 300, 2);
+          return;
+        }
+      }
+      // push aside (also: god mode / infinite HP, where nobody dies)
+      const dir = b.x + b.w / 2 < cx ? -1 : 1;
+      sol.disabled = true;
+      w.collision.moveX(b, dir < 0 ? sol.x - (b.x + b.w) - 0.01 : sol.x + sol.w - b.x + 0.01);
+      sol.disabled = c.crushed;
+      if (overlaps(sol, b)) { c.crushed = true; sol.disabled = true; } // walled in: let the stroke pass
+    }
+  }
+
   postUpdate(): void {
     const w = this.w, p = w.player, b = p.box;
     if (!p.dead) {
-      // crushers: falling / resting head hurts and pushes out sideways (never pinned)
-      for (const c of this.crushers) {
-        if ((c.phase !== 'down' && c.phase !== 'hold') || !overlaps(c.head, b)) continue;
-        const cx = c.head.x + c.head.w / 2, dir = p.cx < cx ? -1 : 1;
-        const cs = c.spec, total = cs.idle + cs.warn + cs.down + cs.hold + cs.up;
-        this.trapHurt(cs.id, Math.floor((this.time + (cs.offset ?? 0)) / total), cs.damage, p.cx - dir * 10, { knockbackX: 260, knockbackY: -180 });
-        const out = dir < 0 ? c.head.x - (b.x + b.w) : c.head.x + c.head.w - b.x;
-        w.collision.moveX(b, Math.sign(out) * Math.min(Math.abs(out) + 1, 12));
-      }
       // electric floors: standing on the strip while it is live
       for (const f of this.floors) {
         if (cyclePhase(f.cycle, this.time).phase !== 'on') continue;
@@ -390,7 +439,7 @@ export class GimmickSystem {
       phase: 'wait' as const,
       t: 0,
       delay: lead + i * ZONE_DROP.stagger,
-      hatch: z.hatches[spawns.indexOf(s)],
+      hatch: z.hatches.find((h) => h.x === s.x)!,
       landX: s.x,
       landY: s.y,
       markerW: this.enemyW(s) + 14,
@@ -462,7 +511,12 @@ export class GimmickSystem {
       const p0 = pl.spec.path[0];
       pl.solid.x = p0.x - pl.spec.w / 2; pl.solid.y = p0.y; pl.seg = 0; pl.dir = 1; pl.wait = pl.spec.wait; pl.dx = pl.dy = 0;
     }
-    for (const c of this.crushers) { c.phase = 'idle'; c.k = 0; c.head = { x: c.spec.x, y: c.spec.top - c.spec.h, w: c.spec.w, h: c.spec.h }; }
+    for (const c of this.crushers) {
+      c.phase = 'idle'; c.k = 0; c.head = { x: c.spec.x, y: c.spec.top - c.spec.h, w: c.spec.w, h: c.spec.h };
+      c.crushed = false; c.solid.disabled = false;
+      const top = Math.min(c.spec.columnTop ?? c.head.y, c.head.y);
+      c.solid.y = top; c.solid.h = c.spec.top - top;
+    }
     for (const pk of this.pickups) pk.taken = false;
     for (const z of this.zones) {
       if (z.state !== 'locked') continue;

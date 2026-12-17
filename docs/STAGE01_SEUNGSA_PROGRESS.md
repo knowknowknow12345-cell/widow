@@ -73,6 +73,13 @@
 - 환경 함정 피해 40(`S1_HAZARD_DAMAGE`): 프레스 15→40, 전기 바닥·방출기 12→40(strip1~3, emit1~4, shaftBeam). 함정마다 작동 1회당 한 번만 맞는다(`GimmickSystem.trapHurt`), 피격 무적·넉백·밀어내기·경고 시간·판정은 그대로. 최대 체력 100 그대로: 100 → 60 → 20 → 세 번째에 사망. 낙사 규칙 그대로. 보스 전기 바닥(12)은 그대로.
 - 테스트: `tests/stage01feedback.test.ts`(27). 화면 확인: `npm run build && node scripts/stage01-hatch-shots.mjs [outDir]`.
 
+### 2차 플레이 피드백 반영 ✅ (자동 테스트, 브라우저 화면 확인)
+- 부품 창고 구덩이 바닥: 항상 켜진 전기 바닥(`pitStrip`, `S1_ALWAYS_ON`), 피해 40.
+- 프레스: 기둥 + 머리가 프레스 빔(16칸 위)까지 이어진 동적 고체(`CrusherSpec.columnTop`) → 넘어갈 수 없고 닿아도 피해 없음, 내려오는 머리에 깔리면 즉사(`GimmickSystem.crush`, 가장자리 `CRUSH_MIN_OVERLAP` 6px 미만은 밀어냄). 주기 2.05초.
+- 봉쇄 구역 2차 웨이브(4명, 처음 3명 처치 뒤) + 천장 경비원 투입 통로(그림 전용).
+- 피해: 일반 적 접촉 20(`S1_CONTACT_DAMAGE`), 일반 적 탄 30(`S1_SHOT_DAMAGE`), AT 보스 접촉 40(`AT_CONTACT_DAMAGE`), AT 보스 패턴 50(`AT_PATTERN_DAMAGE`). 근접 베기는 ×2 그대로, 튜토리얼 그대로.
+- 테스트: `tests/stage01feedback.test.ts` "2차 플레이 피드백". 화면: `node scripts/stage01-hatch-shots.mjs`, `node scripts/stage01-shots.mjs <dir> 06-production-crushers,09b-warehouse-pit-floor`.
+
 ## 명세와 다른 점·판단
 - 체크포인트는 접촉식 비컨(`GimmickSystem`)이고, 구역 진입식이 아니다(STAGE 01 구역은 `noCheckpoint`).
 - 보스 재도전 시 등장 대사는 생략한다(명세에 없음, 반복 피로 방지).
@@ -88,7 +95,7 @@
 - 사격 경비원처럼 화면 오른쪽 밖에 착지 지점이 있으면 그 경고 표시는 다가가기 전까지 보이지 않는다(배치는 기존 그대로).
 
 ## 테스트 결과
-- `npx tsc --noEmit` 통과, Vitest 27파일 420개 통과, e2e 58/58 통과, `npm run build` 통과(1차 플레이 피드백 반영 후).
+- `npx tsc --noEmit` 통과, Vitest 27파일 434개 통과, e2e 58/58 통과, `npm run build` 통과(2차 플레이 피드백 반영 후).
 
 ## 다음 작업 시작 위치
 - STAGE 01 완료. 다음 스테이지는 명세가 오기 전까지 만들지 않는다(자리표시만).

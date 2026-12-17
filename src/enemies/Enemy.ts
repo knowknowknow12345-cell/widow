@@ -98,6 +98,10 @@ export class Enemy {
 
   /** Damage this enemy deals for a base value (its spawn's `damageMul`, applied once, at the source). */
   damage(base: number): number { return Math.round(base * (this.spawn.damageMul ?? 1)); }
+  /** Contact damage (spawn override, else the def's value through `damage`). 0 stays 0. */
+  contactDamage(): number { return this.def.contactDamage > 0 ? this.spawn.contactDamage ?? this.damage(this.def.contactDamage) : 0; }
+  /** Bullet damage (spawn override, else `damage(base)`). */
+  shotDamage(base: number): number { return this.spawn.shotDamage ?? this.damage(base); }
 
   get cx(): number { return this.box.x + this.box.w / 2; }
   get cy(): number { return this.box.y + this.box.h / 2; }

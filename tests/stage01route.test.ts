@@ -81,6 +81,11 @@ describe('STAGE 01 headroom (user request: no head bumps)', () => {
     let tested = 0;
     for (const k of tops) {
       const [tx, y] = k.split(',').map(Number);
+      // 2차 피드백: presses are solid machines (standing under one is the danger, not headroom) and the
+      // warehouse pit floor is always live (a hit there is the point): neither is a ceiling check
+      const px = T(tx) + 8;
+      if (stage.gimmicks!.some((g) => g.kind === 'crusher' && px > g.x - 12 && px < g.x + g.w + 12)) continue;
+      if (y === T(S1.lowFloor) && tx >= S1.warehouse.pit[0] && tx < S1.warehouse.pit[1]) continue;
       const w = new GameWorld(undefined, stage);
       w.abilities = newGameUnlocks();
       w.flags.aiStop = true;

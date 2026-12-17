@@ -35,6 +35,7 @@ const spots = [
   ['07-production-combined', 788, 40, 1300],
   ['08-warehouse-lift', 836, 40, 900],
   ['09-warehouse-pit', 872, 26, 900],
+  ['09b-warehouse-pit-floor', 874, 40, 300],
   ['10-warehouse-tower', 912, 20, 600],
   ['11-power-strips', 966, 40, 1800],
   ['12-power-emitters', 998, 40, 1700],

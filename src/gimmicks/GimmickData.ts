@@ -38,9 +38,10 @@ export interface MovingPlatformSpec extends Base {
 
 /**
  * Industrial press. Cycle (명세 12 B): idle (up) → warn (lamp blinks) → down (falls) → hold (short
- * stop on the floor) → up (rises) → idle. Not a collision solid: touching the head while it falls or
- * holds hurts and knocks the player away from its centre, and she is pushed out sideways every tick
- * while she overlaps it, so she can never be stuck inside (명세 12, 17). Never instant death.
+ * stop on the floor) → up (rises) → idle. A moving collision solid (2차 플레이 피드백): the head and
+ * its column (from `columnTop`, the press beam, down to the head) block like a wall, so it cannot be
+ * jumped over and touching it never hurts. Only being caught under the falling head kills (crushed);
+ * a body caught only at the very edge is pushed out sideways instead.
  */
 export interface CrusherSpec extends Base {
   kind: 'crusher';
@@ -53,7 +54,8 @@ export interface CrusherSpec extends Base {
   h: number;
   idle: number; warn: number; down: number; hold: number; up: number;
   offset?: number;
-  damage: number;
+  /** Top of the solid column (the beam the press hangs from). Default: the head top (head only). */
+  columnTop?: number;
 }
 
 /** Floor strip that is electrified on its cycle: standing on it while `on` hurts (jump / air dash over it). */

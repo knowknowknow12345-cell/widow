@@ -25,6 +25,10 @@ export interface EnemySpawn {
    * the same enemy kind hit harder without touching the tutorial (STAGE 01 피드백 1: ×2).
    */
   damageMul?: number;
+  /** Fixed contact damage for this spawn (replaces `contactDamage × damageMul`; STAGE 01 2차 피드백). */
+  contactDamage?: number;
+  /** Fixed damage of this spawn's bullets (replaces `shot damage × damageMul`; STAGE 01 2차 피드백). */
+  shotDamage?: number;
 }
 
 export interface Zone {

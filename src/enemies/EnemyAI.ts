@@ -158,7 +158,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
     const p = w.player;
     const sx = e.cx + e.facing * 14, sy = e.box.y + 17;
     const dx = p.cx - sx, dy = p.cy - 8 - sy, l = Math.hypot(dx, dy) || 1;
-    w.combatSys.spawnEnemyProjectile(e, 'bullet', sx, sy, (dx / l) * 290, (dy / l) * 290, e.damage(def.damage));
+    w.combatSys.spawnEnemyProjectile(e, 'bullet', sx, sy, (dx / l) * 290, (dy / l) * 290, e.shotDamage(def.damage));
   }
   if (a.id === 'eliteDash' && a.frame >= activeStart && a.frame < activeEnd) e.vel.x = a.dir * 380;
   if (a.id === 'dive') {
