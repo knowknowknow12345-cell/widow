@@ -139,7 +139,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## STAGE 01 — 승사전자 (STAGE 01: 승사전자 전체 구현)
 - 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다. 바꾸면 같이 고친다.
-- 네 번째 조직은 승사전자(陞巳電子, SEUNGSA ELECTRONICS)로 정해졌다(사용자 명세). 비밀 연구는 전기세를 줄이기 위한 AT 에너지 발전이고, 위도우가 찾는 것과 무관하다. 다음을 지어내지 않는다: 아포크라파의 설명·정체(보스 뒤 처음 언급, 승사전자와 무관, 표기 그대로), 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), 다음 스테이지의 조직·정보. AT 에너지의 색이나 물리 성질도 정하지 않는다.
+- 네 번째 조직은 승사전자(陞巳電子, SEUNGSA ELECTRONICS)로 정해졌다(사용자 명세). 비밀 연구는 전기세를 줄이기 위한 AT 에너지 발전이고, 위도우가 찾는 것과 무관하다. 다음을 지어내지 않는다: 아포크라파의 설명·정체(보스 뒤 처음 언급, 승사전자와 무관, 표기 그대로), 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), 다음 스테이지의 조직·정보. INTERLUDE 01 명세로 정해진 비공개 설정은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있고, 그 밖은 여전히 미정이다. AT 에너지의 색이나 물리 성질도 정하지 않는다.
 - 맵은 `src/stages/SeungsaStage.ts`(`S1` 상수)이고 `LabStage`가 이어 붙인다. 이동 수치는 바꾸지 않고 지형을 맞춘다. `tests/stage01route.test.ts`가 실제 컨트롤러 봇으로 사무 구역 → 격납고 문을 통과하고, 서 있을 수 있는 모든 곳에서 점프해 천장을 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
 - 기믹은 데이터(`StageData.gimmicks`, `src/gimmicks/GimmickData.ts`) + `GimmickSystem`(`GameWorld.gimmicks`, 이동 전 `preUpdate` / 이동 후 `postUpdate`)이다. 경고 그림 = 판정, 화면 밖 피격·끼임 없음. 프레스는 2차 플레이 피드백(사용자 요청)으로 기둥(`columnTop`, 프레스 빔)까지 이어진 동적 고체다: 닿으면 막힐 뿐 피해 없음, 내려오는 머리에 깔리면 즉사(`GimmickSystem.crush`, 가장자리는 밀어냄, 깔린 뒤 그 행정 동안 고체 꺼짐). 부품 창고 구덩이 바닥은 항상 켜진 전기 바닥이다. 봉쇄 구역은 2웨이브(3명 → 4명)이고 천장 투입 통로는 그림 전용이다. 생산 라인 프레스 구간의 천장은 프레스 빔 높이(행 22)까지 내려와 있고 빔·천장은 `noThread`다(3차 피드백: 빔 위로 올라가 넘어가는 길 차단). 새 종류는 쓸 때 추가한다(미래 종류를 미리 배치하지 않는다). 이동 발판·문은 동적 고체(`CollisionWorld.addDynamic`, `disabled`)이고 `moveX/moveY`로 태운다.
 - 이야기는 `src/story/Stage01Director.ts`(RaidDirector 소유, 플레이 중 매 틱, 연출 걷기 중에도)다. 고정 문장은 `Stage01Text.ts`에만 있고 고치지 않는다. 진행 플래그(`RaidSave.stage01`)는 앞으로만 간다(보스, 최고 책임자, 단말, 클리어). 연출은 끝나면 반드시 조작을 돌려준다.
@@ -148,6 +148,15 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 전투 구역 적은 천장 해치로 내려온다(1차 플레이 피드백): 경고 표시(착지 지점) → 해치 열림 → 중력 낙하(`Enemy.dropping`: AI·공격·접촉 없음) → 착지·해치 닫힘 → `ZONE_DROP.ready` 뒤 전투. 웨이브는 `EnemySpawn.wave`, 수치는 `ZONE_DROP`(`GimmickData.ts`). 구역은 모든 웨이브의 적이 쓰러져야 열린다. 해치는 그림 전용(충돌 없음)이다. 화면 확인: `node scripts/stage01-hatch-shots.mjs [outDir]`.
 - 보스는 `AtBossAI`/`AtBossRenderer`, 판정은 그림과 별개(`atBossHitRects`). 잠긴 능력(차지, 와이어, 폭탄, 천장 매달리기)은 STAGE 01에서 해금하지 않는다(코드는 그대로 둔다).
 - 개발용 진입: `?stage=raid4&from=<구역>&s1=beacon=<id>,bossDefeated,chiefDead,terminals=t1+t2,investigationDone`(저장 안 함). 화면 확인: `npm run build && node scripts/stage01-shots.mjs [outDir]`(구역), `node scripts/stage01-story-shots.mjs [outDir] [boss,chief,data]`(보스·심문·조사·엔딩·클리어). 테스트: `tests/gimmicks.test.ts`, `tests/stage01route.test.ts`, `tests/stage01story.test.ts`, `tests/stage01save.test.ts`.
+
+## INTERLUDE 01 — 형사·정보상 막간 (INTERLUDE 01 구현)
+- 기준 문서는 `docs/INTERLUDE01_PROGRESS.md`다. 바꾸면 같이 고친다.
+- STAGE 01 클리어 화면 → `Game.startInterlude`(막간 미완료일 때만) → 'interlude' 모드(월드 없음) → 끝나면 STAGE 02 안내 화면. STAGE 02의 맵·회사명·보스·적·해금은 만들지 않는다.
+- 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 화자 표기는 '상관', '정보상' 그대로(이름을 지어내지 않는다). 밀수 회사 이름은 미정이다.
+- 진행은 `Interlude01Director`(DOM 없음). 모든 동작은 `DialogueRunner` 단계(event/wait/until)라 연타로 중복 실행되지 않는다. 위치·시간은 `INTERLUDE01_LAYOUT`. 저장은 `RaidSave.interlude01`(none → detective → informant → complete → stage02Ready, 앞으로만).
+- 그림은 `src/rendering/interlude/`(막간 전용). 한소율·상관·정보상과 배경 3종은 임시 그림이고 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
+- **비공개 설정**(정보상의 실제 소속, 아포크라파의 목적, 위도우의 과거, 한소율의 과거·가족, 밀수 회사의 실제 사업 등)은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다. `tests/interlude01.test.ts`가 비공개 단어를 검사한다.
+- 화면 확인: `npm run build && node scripts/interlude01-shots.mjs [outDir]`(실제 키 입력으로 끝까지 재생, 대사마다 캡처). 개발용 진입 `?stage=interlude01[&scene=bar]`(저장 안 함).
 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`

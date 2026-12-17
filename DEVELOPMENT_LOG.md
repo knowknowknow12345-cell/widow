@@ -4,6 +4,22 @@
 
 ---
 
+# INTERLUDE 01 — 형사·정보상 막간 (브랜치 `interlude01-story`)
+
+- ✅ STAGE 01 클리어 화면 → 막간(1회) → STAGE 02 안내 화면. 사무실(한소율·상관) → 경찰서 복도(독백) → 지하 바(위도우·정보상). 명세 대사 44줄을 원문 그대로 `src/story/Interlude01Text.ts`에 두고, 장면 진행은 `Interlude01Director`(DOM 없음, `DialogueRunner` 단계로 동작·소품·자막·소리 동기화). 클리어하지 않은 세이브에서는 시작하지 않는다.
+- ✅ 화면: `src/rendering/interlude/`(막간 전용). 배경 3종과 한소율·상관·정보상은 코드로 그린 **임시** 그림(교체 지점 `paintActor`/`LOOKS`/`handTargets`). 위도우는 새 그림 없이 기존 리그(앉기는 테이블로 가림, 봉투 집기는 `grabCollar` + 가까운 팔 IK, 퇴장은 느린 걷기)와 기존 스탠딩 일러스트·호흡. 대화창·페이드·초상화는 `StoryRenderer` 그대로 재사용. 'WIDOW' 라벨 클로즈업, 장소·시간 자막.
+- ✅ 저장: `RaidSave.interlude01` = none → detective → informant → complete → stage02Ready(앞으로만, 누락·잘못된 값은 none). 이어하기는 상태에 따라 막간(바 장면부터 포함) 또는 STAGE 02 안내 화면. 개발용 `?stage=interlude01[&scene=bar]`(저장 안 함). `wft.save.v1` 그대로.
+- ✅ 소리(생성음): 종이, 봉투, 잔 내려놓기, 의자, 지폐, 한숨, 사무실·바 환경음, 바 BGM(조용한 워킹 베이스, 불길하지 않음). '아포크라파.' 뒤 BGM이 멈췄다가 정보상의 설명 뒤 다시 나온다.
+- ✅ 입력: 기존 Z/Enter, 연타해도 중복 실행 없음(매 틱 Z 테스트), ESC 일시정지·재개. 기존 게임에 컷신 스킵이 없어 스킵은 없다.
+- ✅ 공용 코드 변경은 최소: `Game.ts`(모드·진입), `StoryRenderer` 생성자 world 선택값, `AnimInput.face`(연출용 기본 표정), `RaidSave` 필드, `Sfx` 항목 추가. STAGE 01 그래픽·스프라이트·전투 렌더링·보스·게임 수치는 바꾸지 않았다.
+- ✅ 비공개 설정은 `docs/dev/STORY_SETTINGS_DEV.md`(개발자 전용, 확정/미정/공개 구분)에만 기록. `tests/interlude01.test.ts`가 `src/story`·`src/rendering/interlude`에 비공개 설정 단어가 없는지 검사한다.
+- ✅ 테스트 457 → 466(막간 9개), tsc, build, e2e 59 → 63/63. 실제 STAGE 01 클리어 → 막간 진입(`stage01-story-shots.mjs data`), 실제 Chromium에서 Enter로 44줄 끝까지 재생 → STAGE 02 안내 화면, 페이지 오류 0(`interlude01-shots.mjs`).
+- 참고: 전체 테스트를 Chromium 캡처와 동시에 돌린 1회에 1건이 실패했고(어느 테스트인지 기록 못 함, 부하로 인한 시간 초과로 추정), 단독으로 3회 다시 돌려 모두 466/466 통과했다.
+- 미검증: 사람이 직접 플레이하며 소리를 들어 보지 않았다. 임시 인물 그림의 품질은 정식 디자인 전까지의 자리 표시다.
+- 진행 문서: `docs/INTERLUDE01_PROGRESS.md`.
+
+---
+
 # 데이터 보관실 걸음·엔딩 퇴장 정리 (브랜치 `stage01-walk-scenes` → `master`)
 
 - ✅ 데이터 보관실로 가는 걸음은 평소 이동 모션(run 클립, 속도 0.55에 맞춰 재생)이다(사용자 요청). 연출 걷기마다 클립을 고른다: `walkTo(x, speedMul, slow)` → `player.scriptSlowWalk`(리스폰·연출 끝에 false) → 렌더러 `AnimInput.walk`. 느린 걷기는 최고 책임자에게 걸어가는 걸음뿐이다.
