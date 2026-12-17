@@ -1,0 +1,29 @@
+{
+  "src": "defence.png",
+  "cols": 5,
+  "w": 160,
+  "h": 160,
+  "anchor": [
+    80,
+    80
+  ],
+  "parts": {
+    "track0": 0,
+    "track1": 1,
+    "track2": 2,
+    "lift": 3,
+    "body0": 4,
+    "body1": 5,
+    "optic": 6,
+    "glow": 7,
+    "sensor": 8,
+    "link": 9,
+    "ram": 10,
+    "shoulder0": 11,
+    "hammer0": 12,
+    "shoulder1": 13,
+    "hammer1": 14,
+    "shard": 15,
+    "smoke": 16
+  }
+}

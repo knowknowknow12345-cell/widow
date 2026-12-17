@@ -11,3 +11,7 @@
 - scripts/build_stage01_people.py 및 stage_pixels.py로 박사 34, 연구원 33, 경호원 근접 57·사격 58·정예 57, 책임자 39셀을 생성한다. 셀은 반복 홀드 포함. assets/characters/stage01/people.json은 경로, 크기, 프레임, 틱, 반복, 반전 기준을 담는다.
 - StageArt에서 1회 디코드하고 FacilityPeople에서 공격·낙하·연출 시계를 읽는다. 연구원은 AT 구역 첫 유리창 안에서 대기→놀람→걷기→달리기→피신. 전투·사망 상태가 없는 배경 연출이다.
 - Chromium 실기에서 박사 통화, 경호원 진입, 심문을 점검했다. 옷깃 끝과 이동 박자를 추가 조정했다. 다음은 C AtBossRenderer. 최종 회귀와 실기 재비교는 E에서 한다.
+
+## C · AT 방어 시스템 (기준 5ab714d)
+- scripts/build_stage01_mech.py → defence.png 및 defence.json. 160×160 셀마다 (80,80)이 연결점. AtBossRenderer가 방향 반전, 상태 시간, 2단 유압 팔과 궤도, 84px 돌진 차체, 손상 장갑 및 파편을 조립한다. 빛은 센서와 가동 표시다.
+- 개발 서버와 node scripts/stage01-pattern-shots.mjs 로 실제 AI 다섯 패턴의 wind/act/open, 기동·전환·파괴를 캡처했다. 캡처를 위해 무적과 보스 체력 단축 사용. 사격구와 과부하 방전 추가 후 재검수 예정. 다음은 D 배경·기믹.
