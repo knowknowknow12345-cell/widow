@@ -1,10 +1,11 @@
+import atlas from '../../assets/characters/stage01/defence.json';
+import { sheet } from './StageArt';
 import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
 import { AT, atBossHitRects, atBossState, atCore } from '../enemies/AtBossAI';
 
 /**
- * AT 구동 방어 시스템 (STAGE 01 명세 26): a large industrial robot drawn in code as pixel art (a
- * placeholder that can be swapped for a sprite sheet later; the hitbox is the enemy box, never this
+ * AT 구동 방어 시스템 (STAGE 01 명세 26): a large industrial robot on an articulated pixel rig (the hitbox is the enemy box, never this
  * drawing). White / navy / grey armour, a central core, two mechanical arms, a tracked drive, red
  * sensors, cables and the company mark. Every telegraph is drawn on its real hit area.
  *
@@ -12,56 +13,91 @@ import { AT, atBossHitRects, atBossState, atCore } from '../enemies/AtBossAI';
  * per pattern, slam, charge (crouched), shots, floor discharge, hit flash, overload, phase-2 damage,
  * shutdown and destruction (from Enemy.downTimer).
  */
-const C = {
-  white: '#dfe6ee', whiteShade: '#aab6c4', grey: '#6a7484', greyDark: '#3a4250', navy: '#1b2a4a', navyLight: '#2e4472',
-  joint: '#252b36', red: '#ff3a46', redDark: '#5a1820', core: '#f2f8ff', amber: '#ffd060',
-};
-
 export class AtBossRenderer {
+  private direction = 0;
+  private turned = -1;
   constructor(private w: GameWorld) {}
 
-  private hash(a: number, b: number): number { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); }
+  private hash(a: number, b: number): number {
+    const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+    return s - Math.floor(s);
+  }
 
   /** World-space telegraphs (drawn before the body so the body stays readable). */
   drawTelegraphs(g: CanvasRenderingContext2D, e: Enemy, now: number): void {
     if (e.down) return;
-    const s = atBossState(e), p = this.w.player;
+    const s = atBossState(e);
     const blink = Math.floor(now * 10) % 2 === 0;
     if (s.mode === 'slam' && s.step === 'wind') {
       // the exact slam rect, warning red
-      const f = e.facing, reach = AT.slam.reach;
+      const f = e.facing,
+        reach = AT.slam.reach;
       const x = f > 0 ? e.cx + 30 : e.cx - 30 - reach;
-      g.fillStyle = `rgba(255,40,60,${blink ? 0.28 : 0.14})`; g.fillRect(x, s.floorY - AT.slam.h, reach, AT.slam.h);
-      g.fillStyle = C.red; g.fillRect(x, s.floorY - 2, reach, 2);
+      g.fillStyle = `rgba(255,40,60,${blink ? 0.28 : 0.14})`;
+      g.fillRect(x, s.floorY - AT.slam.h, reach, AT.slam.h);
+      g.fillStyle = '#ff3a46';
+      g.fillRect(x, s.floorY - 2, reach, 2);
+      g.fillRect(x, s.floorY - AT.slam.h, reach, 1);
+      for (const edge of [x, x + reach - 2]) g.fillRect(edge, s.floorY - AT.slam.h, 2, AT.slam.h);
     }
     if (s.mode === 'charge' && s.step === 'wind') {
       const stopX = s.dir > 0 ? s.x1 - AT.charge.margin : s.x0 + AT.charge.margin;
-      const x0 = s.dir > 0 ? e.box.x : stopX, x1 = s.dir > 0 ? stopX : e.box.x + e.box.w;
-      g.fillStyle = `rgba(255,40,60,${blink ? 0.22 : 0.1})`; g.fillRect(x0, s.floorY - AT.crouchH, x1 - x0, AT.crouchH);
-      for (let x = x0; x < x1; x += 24) { g.fillStyle = C.red; g.fillRect(Math.round(x + (s.dir > 0 ? 0 : 12)), s.floorY - 3, 8, 2); }
+      const x0 = s.dir > 0 ? e.box.x : stopX,
+        x1 = s.dir > 0 ? stopX : e.box.x + e.box.w;
+      g.fillStyle = `rgba(255,40,60,${blink ? 0.22 : 0.1})`;
+      g.fillRect(x0, s.floorY - AT.crouchH, x1 - x0, AT.crouchH);
+      g.fillStyle = blink ? '#ffac6f' : '#ff5848';
+      for (let x = x0 + 12; x < x1 - 12; x += 34) {
+        for (let j = -5; j <= 5; j++) g.fillRect(Math.round(x - s.dir * Math.abs(j)), s.floorY - 19 + j, 3, 1);
+      }
     }
     if (s.mode === 'shots' && s.step !== 'open') {
       const c = atCore(e);
       g.strokeStyle = s.step === 'wind' ? `rgba(255,58,70,${blink ? 0.9 : 0.5})` : 'rgba(255,58,70,0.35)';
-      g.lineWidth = 1; g.setLineDash(s.step === 'wind' ? [6, 3] : [2, 4]);
-      const dx = s.aim.x - c.x, dy = s.aim.y - c.y, l = Math.hypot(dx, dy) || 1;
-      g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x + (dx / l) * 700, c.y + (dy / l) * 700); g.stroke(); g.setLineDash([]);
+      g.lineWidth = 1;
+      g.setLineDash(s.step === 'wind' ? [6, 3] : [2, 4]);
+      const dx = s.aim.x - c.x,
+        dy = s.aim.y - c.y,
+        l = Math.hypot(dx, dy) || 1;
+      g.beginPath();
+      g.moveTo(c.x, c.y);
+      g.lineTo(c.x + (dx / l) * 700, c.y + (dy / l) * 700);
+      g.stroke();
+      g.setLineDash([]);
     }
     if (s.mode === 'floor' && s.zoneState !== 'none') {
       for (const z of s.zones) {
-        if (s.zoneState === 'warn') {
-          g.fillStyle = blink ? 'rgba(255,200,60,0.85)' : 'rgba(255,200,60,0.3)'; g.fillRect(z.x, s.floorY - 3, z.w, 3);
-          g.fillStyle = 'rgba(255,200,60,0.08)'; g.fillRect(z.x, s.floorY - 50, z.w, 47);
+        // The HP strip crosses the bottom rows of the arena. Repeat both limits above it.
+        const warning = s.zoneState === 'warn';
+        g.fillStyle = warning ? (blink ? '#fff2a0' : '#ffac3c') : '#90ecff';
+        for (const edge of [z.x, z.x + z.w - 2]) g.fillRect(Math.round(edge), s.floorY - 27, 2, 27);
+        for (let x = z.x + 10; x < z.x + z.w - 8; x += 19) {
+          if (warning) {
+            for (let j = -4; j <= 4; j++) g.fillRect(Math.round(x + j), s.floorY - 15 - Math.abs(j), 1, 3);
+          } else {
+            const h = Math.round(5 * Math.sin(x + now * 32));
+            g.fillRect(Math.round(x) - 5, s.floorY - 11 + h, 11, 2);
+            g.fillRect(Math.round(x), s.floorY - 17 + h, 1, 10);
+          }
+        }
+        if (warning) {
+          g.fillStyle = blink ? 'rgba(255,200,60,0.85)' : 'rgba(255,200,60,0.3)';
+          g.fillRect(z.x, s.floorY - 3, z.w, 3);
+          g.fillStyle = 'rgba(255,200,60,0.08)';
+          g.fillRect(z.x, s.floorY - 18, z.w, 15);
         } else {
-          g.fillStyle = 'rgba(200,240,255,0.9)'; g.fillRect(z.x, s.floorY - 3, z.w, 3);
-          g.fillStyle = 'rgba(160,220,255,0.16)'; g.fillRect(z.x, s.floorY - 60, z.w, 57);
-          g.strokeStyle = 'rgba(230,250,255,0.9)'; g.lineWidth = 1;
+          g.fillStyle = 'rgba(200,240,255,0.9)';
+          g.fillRect(z.x, s.floorY - 3, z.w, 3);
+          g.fillStyle = 'rgba(160,220,255,0.16)';
+          g.fillRect(z.x, s.floorY - 18, z.w, 15);
+          g.strokeStyle = 'rgba(230,250,255,0.9)';
+          g.lineWidth = 1;
           const seed = Math.floor(now * 24);
           for (let k = 0; k < 7; k++) {
             g.beginPath();
-            const x0 = z.x + this.hash(k, seed) * z.w;
+            const x0 = z.x + 6 + this.hash(k, seed) * (z.w - 12);
             g.moveTo(x0, s.floorY - 2);
-            for (let i = 1; i <= 4; i++) g.lineTo(x0 + (this.hash(k + i, seed) - 0.5) * 12, s.floorY - 2 - i * 9);
+            for (let i = 1; i <= 4; i++) g.lineTo(x0 + (this.hash(k + i, seed) - 0.5) * 12, s.floorY - 2 - i * 6);
             g.stroke();
           }
         }
@@ -70,155 +106,253 @@ export class AtBossRenderer {
     if (s.mode === 'overload') {
       const c = atCore(e);
       if (s.step === 'wind') {
-        g.strokeStyle = blink ? 'rgba(255,58,70,0.95)' : 'rgba(255,58,70,0.4)'; g.lineWidth = 2;
-        g.beginPath(); g.arc(c.x, c.y, AT.overload.radius, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = 'rgba(255,40,60,0.06)'; g.beginPath(); g.arc(c.x, c.y, AT.overload.radius, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = blink ? 'rgba(255,58,70,0.95)' : 'rgba(255,58,70,0.4)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(c.x, c.y, AT.overload.radius, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = 'rgba(255,40,60,0.06)';
+        g.beginPath();
+        g.arc(c.x, c.y, AT.overload.radius, 0, Math.PI * 2);
+        g.fill();
       } else if (s.step === 'act') {
         const r = AT.overload.radius * s.burst;
-        g.strokeStyle = 'rgba(255,255,255,0.95)'; g.lineWidth = 4;
-        g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = 'rgba(255,220,230,0.18)'; g.beginPath(); g.arc(c.x, c.y, r, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.95)';
+        g.lineWidth = 4;
+        g.beginPath();
+        g.arc(c.x, c.y, r, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = 'rgba(255,220,230,0.18)';
+        g.beginPath();
+        g.arc(c.x, c.y, r, 0, Math.PI * 2);
+        g.fill();
       }
     }
     // slam impact: a shock line along the exact hit rect
     if (s.mode === 'slam' && (s.step === 'act' || (s.step === 'open' && s.t < 0.25))) {
-      const f = e.facing, reach = AT.slam.reach, x = f > 0 ? e.cx + 30 : e.cx - 30 - reach;
+      const f = e.facing,
+        reach = AT.slam.reach,
+        x = f > 0 ? e.cx + 30 : e.cx - 30 - reach;
       const k = s.step === 'act' ? 1 : 1 - s.t / 0.25;
       g.fillStyle = `rgba(255,255,255,${0.7 * k})`;
-      for (let i = 0; i < reach; i += 4) g.fillRect(Math.round(x + i), Math.round(s.floorY - 4 - Math.abs(Math.sin(i * 0.2 + now * 30)) * 10 * k), 3, 3);
-      g.fillStyle = `rgba(200,210,220,${0.25 * k})`; g.fillRect(x, s.floorY - AT.slam.h, reach, AT.slam.h);
+      for (let i = 0; i < reach; i += 4)
+        g.fillRect(
+          Math.round(x + i),
+          Math.round(s.floorY - 4 - Math.abs(Math.sin(i * 0.2 + now * 30)) * 10 * k),
+          3,
+          3,
+        );
+      g.fillStyle = `rgba(200,210,220,${0.25 * k})`;
+      g.fillRect(x, s.floorY - AT.slam.h, reach, AT.slam.h);
     }
-    void p;
   }
 
-  /** The robot, drawn around its feet (translated by EnemyRenderer). */
-  draw(g: CanvasRenderingContext2D, e: Enemy, now: number): void {
-    const s = atBossState(e);
-    const f = e.facing;
-    const flash = e.flash > 0;
-    const R = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(Math.round(f > 0 ? x : -x - w), Math.round(y), Math.round(w), Math.round(h)); };
-    const W = (c: string) => (flash ? '#ffffff' : c);
-    // lights: 0 dormant, boot ramps, 1 running; destruction fades them out
-    let lit = s.mode === 'dormant' ? 0 : s.mode === 'boot' ? s.boot : 1;
-    let tilt = 0, shake = 0, kneel = 0;
-    const dt = e.down ? e.downTimer : 0;
-    if (e.down) {
-      // destruction: shake + overload (0–80), collapse (80–130), wreck (lights off)
-      shake = dt < 80 ? Math.round(Math.sin(dt * 1.7) * 2) : 0;
-      const k = Math.min(1, Math.max(0, (dt - 80) / 50));
-      // the legs give way and the body slumps forward onto its front track edge (tracks stay on the floor)
-      kneel = k; tilt = 0.2 * k * k;
-      lit = dt < 80 ? 1 : Math.max(0, 1 - (dt - 80) / 40);
+  /** World coordinates already interpolated at the soles. All part offsets in local right-facing pixels. */
+  draw(g: CanvasRenderingContext2D, e: Enemy): void {
+    const s = atBossState(e),
+      now = this.w.time.elapsed,
+      dt = e.downTimer;
+    const { mode, step, t } = s;
+    const broken = s.phase2 || e.down;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const collapse = e.down ? clamp((dt - 80) / 50) : 0;
+    const low = e.box.h <= AT.crouchH;
+    const live = mode === 'dormant' ? 0 : mode === 'boot' ? s.boot : 1;
+    const lit = e.down ? clamp(1 - (dt - 72) / 35) : live;
+    const wind = step === 'wind',
+      open = step === 'open';
+    const atlasImage = sheet(atlas.src);
+    const part = (name: keyof typeof atlas.parts, x: number, y: number, angle = 0, scale = 1, sy = scale) => {
+      const i = atlas.parts[name],
+        { w, h, cols, anchor } = atlas;
+      g.save();
+      g.translate(Math.round(x), Math.round(y));
+      if (angle) g.rotate(angle);
+      if (scale !== 1 || sy !== 1) g.scale(scale, sy);
+      g.drawImage(atlasImage, (i % cols) * w, Math.floor(i / cols) * h, w, h, -anchor[0], -anchor[1], w, h);
+      g.restore();
+    };
+    if (e.facing !== this.direction) {
+      if (this.direction) this.turned = now;
+      this.direction = e.facing;
     }
     g.save();
-    g.translate(shake, -(s.mode === 'dormant' || s.mode === 'boot' || s.mode === 'drop' ? s.hang : 0));
-    if (tilt) { g.translate(f * 58, 0); g.rotate(tilt * f); g.translate(-f * 58, 0); }
-    const crouch = s.mode === 'charge' && !(s.step === 'open' && s.t > 0.25);
-    const hum = s.mode === 'idle' || s.mode === 'ready' ? Math.round(Math.sin(now * 3) * 1) : 0;
-
-    // ---- drive (tracks) and legs
-    R(C.joint, -56, -18, 112, 18); R(W(C.grey), -54, -16, 108, 14);
-    for (let x = -50; x < 50; x += 10) R(C.greyDark, x + ((Math.floor(now * (s.mode === 'charge' && s.step === 'act' ? 30 : s.mode === 'move' ? 12 : 0)) % 2) * 5), -14, 4, 10);
-    R(C.joint, -60, -12, 8, 8); R(C.joint, 52, -12, 8, 8);
-    const legH = crouch ? 6 : Math.round(42 - 34 * kneel);
-    R(W(C.greyDark), -38, -18 - legH, 22, legH); R(W(C.greyDark), 16, -18 - legH, 22, legH);
-    R(W(C.whiteShade), -38, -18 - legH, 22, 4); R(W(C.whiteShade), 16, -18 - legH, 22, 4);
-    // ---- hip
-    const hipY = -18 - legH - 16;
-    R(C.joint, -46, hipY, 92, 16); R(W(C.navy), -44, hipY + 2, 88, 12);
-    // ---- torso armour (rises with the legs)
-    const torsoH = crouch ? 52 : 92, ty = hipY - torsoH + hum;
-    R(C.joint, -56, ty, 112, torsoH); R(W(C.white), -54, ty + 2, 108, torsoH - 4);
-    R(W(C.whiteShade), -54, ty + torsoH - 12, 108, 8);
-    R(W(C.navy), -54, ty + 2, 108, 10); R(W(C.navyLight), -54, ty + 11, 108, 2);
-    // shoulder plates
-    R(W(C.grey), -66, ty - 4, 22, 26); R(W(C.grey), 44, ty - 4, 22, 26); R(W(C.white), -66, ty - 4, 22, 3); R(W(C.white), 44, ty - 4, 22, 3);
-    // company mark on the side panel (navy on white)
-    R(C.navy, -48, ty + 22, 14, 12); R(C.white, -46, ty + 24, 3, 2); R(C.white, -43, ty + 26, 3, 2); R(C.white, -40, ty + 28, 3, 2);
-    // vents
-    for (let k = 0; k < 4; k++) R(C.greyDark, 26, ty + 22 + k * 6, 22, 2);
-    // ---- core (centre of the chest): colour stays neutral (명세: AT 색 정의 금지)
-    const cy = ty + Math.min(46, torsoH * 0.45), cx = 6;
-    R(C.joint, cx - 16, cy - 16, 32, 32);
-    let coreA = 0.25 + 0.75 * lit;
-    if (s.phase2 && !e.down) coreA *= 0.6 + 0.4 * (Math.floor(now * 9) % 2);
-    if (s.mode === 'overload' && s.step === 'wind') coreA = Math.floor(now * 16) % 2 ? 1 : 0.3;
-    if (s.mode === 'floor' && s.step === 'wind') coreA = 0.6 + 0.4 * Math.sin(now * 20);
-    if (e.down && dt >= 80) coreA = Math.max(0, 1 - (dt - 80) / 30) * 0.8;
-    g.globalAlpha = 1; R('#10141b', cx - 12, cy - 12, 24, 24);
-    g.globalAlpha = coreA; R(C.core, cx - 10, cy - 10, 20, 20); R('#ffffff', cx - 5, cy - 5, 10, 10);
-    if (lit > 0.5 && !(e.down && dt >= 80)) { g.globalAlpha = 0.18 * coreA; R(C.core, cx - 22, cy - 22, 44, 44); }
-    g.globalAlpha = 1;
-    // ring bolts
-    for (let k = 0; k < 4; k++) R(C.greyDark, cx - 16 + (k % 2) * 28, cy - 16 + Math.floor(k / 2) * 28, 4, 4);
-    // ---- head / sensor visor
-    const hy = ty - 24;
-    R(C.joint, -26, hy, 52, 26); R(W(C.white), -24, hy + 2, 48, 22); R(W(C.navy), -20, hy + 8, 40, 9);
-    const sensorOn = lit > 0.3 && (s.mode !== 'charge' || s.step !== 'wind' || Math.floor(now * 12) % 2 === 0);
-    const sensor = e.down && dt >= 80 ? C.redDark : sensorOn ? C.red : C.redDark;
-    R(sensor, 2, hy + 10, 8, 4); R(sensor, 14, hy + 10, 4, 4);
-    if (sensorOn && lit > 0.5) { g.globalAlpha = 0.25; R(C.red, 0, hy + 8, 22, 8); g.globalAlpha = 1; }
-    R(C.greyDark, -10, hy - 8, 3, 8); R(C.red, -10, hy - 10, 3, 2); // antenna
-    // ---- cables from the back
-    g.fillStyle = '#10141b';
-    for (let k = 0; k < 3; k++) for (let i = 0; i < 24; i++) R('#10141b', -58 - i, ty + 10 + k * 12 + Math.round(Math.sin(i * 0.3 + k) * 3), 1, 2);
-    // ---- arms
-    this.drawArm(g, e, s, f, ty, 'back', now, W);
-    this.drawArm(g, e, s, f, ty, 'front', now, W);
-    // ---- phase 2 damage: cracks, a missing plate, sparks
-    if (s.phase2 || e.down) {
-      R('#2a2f38', -30, ty + 30, 3, 14); R('#2a2f38', -28, ty + 42, 8, 2); R('#2a2f38', 30, ty + 50, 10, 2); R('#2a2f38', 36, ty + 44, 2, 8);
-      R(C.joint, 44, ty - 4, 10, 12);
-      const n = e.down && dt < 80 ? 8 : 3;
-      for (let k = 0; k < n; k++) {
-        if (this.hash(k, Math.floor(now * 14)) < 0.5) continue;
-        const sx = -50 + this.hash(k * 3, Math.floor(now * 14)) * 100, sy = ty + this.hash(Math.floor(now * 14), k) * torsoH;
-        R(k % 2 ? '#fff6c0' : C.amber, sx, sy, 2, 2);
+    g.scale(e.facing, 1);
+    if (!e.down && (mode === 'dormant' || mode === 'boot' || mode === 'drop')) g.translate(0, -Math.round(s.hang));
+    if (e.flash > 0 && e.flash % 3) g.filter = 'brightness(165%)';
+    const spin = mode === 'move' || (mode === 'charge' && !open);
+    const belt = spin && !e.down ? Math.floor(now * (low ? 35 : 14)) % 3 : 0;
+    part(belt === 0 ? 'track0' : belt === 1 ? 'track1' : 'track2', 0, 0);
+    const shock = mode === 'phaseShift' || (e.down && dt < 80) ? Math.round(Math.sin(now * 78) * 2) : 0;
+    const stun = mode === 'overload' && open ? Math.min(1, (AT.overload.stun - t) * 3) : 0;
+    const cy = low ? -50 : -114 + Math.round(52 * collapse + 16 * stun);
+    const y = cy - 17;
+    if (!low && !collapse) part('lift', 0, cy + 40, 0, 1, 1 - 0.38 * stun);
+    if (mode === 'charge' && step === 'act' && !e.down) {
+      for (let i = 0; i < 7; i++) {
+        g.fillStyle = i % 2 ? '#f59743' : '#ffdd8a';
+        g.fillRect(-54 - Math.floor((now * 460 + i * 17) % 66), -3 - i * i, 9 + i * 3, 2);
+      }
+    }
+    g.translate(shock, 0);
+    const impact = mode === 'slam' && step === 'act';
+    const arm = (front: boolean) => {
+      const side = front ? 1 : -1,
+        x = 43 * side;
+      // The two hydraulic sections share an elbow. Aim the pile driver at the impact point.
+      let ex = 61 * side,
+        ey = y + 45,
+        hx = 62 * side,
+        hy = -47 + Math.sin(now * 3 + side) * 2,
+        angle = -0.14 * side;
+      const mix = (k: number, a: number, b: number, c: number, d: number, rot: number) => {
+        ex += (a - ex) * k;
+        ey += (b - ey) * k;
+        hx += (c - hx) * k;
+        hy += (d - hy) * k;
+        angle += (rot - angle) * k;
+      };
+      if (mode === 'slam' && front) {
+        const raise = clamp(t / (AT.slam.wind[s.phase2 ? 1 : 0] * 0.62));
+        if (wind || impact) mix(wind ? raise : 1, 90, -155, 93, -211, -2.95);
+        if (!wind) {
+          const k = impact ? clamp(t / 0.05) : clamp((AT.slam.open[s.phase2 ? 1 : 0] - t) * 3.5);
+          mix(k, 83, -94, 30 + AT.slam.reach * 0.6, -29, -0.08);
+        }
+      }
+      if (mode === 'shots') {
+        const aim = Math.atan2(s.aim.y - atCore(e).y, Math.abs(s.aim.x - atCore(e).x));
+        const kick = !wind && s.shots > 0 ? clamp(1 - t / 0.16) * 11 : 0;
+        const reach = 104 - kick;
+        if (front)
+          mix(
+            open ? clamp(1 - t * 3) : clamp(t * 5 + (wind ? 0 : 1)),
+            76,
+            cy + 21,
+            38 + reach * 0.67 * Math.cos(aim),
+            Math.min(-43, cy + reach * 0.67 * Math.sin(aim)),
+            aim - Math.PI / 2,
+          );
+      }
+      if (mode === 'floor') mix(open ? clamp(1 - t * 3) : clamp(t * 2), 91 * side, -105, 87 * side, -29, 0);
+      if (mode === 'overload' || mode === 'phaseShift') {
+        mix(open ? 0 : clamp(t * 2 + (wind ? 0 : 1)), 88 * side, -135, 106 * side, -186, -2.72 * side);
+      }
+      if (mode === 'move') mix(0.65, 57 * side, -90, 68 * side, -64 + side * Math.sin(now * 8) * 14, -side * 0.43);
+      if (e.down)
+        mix(
+          1,
+          65 * side,
+          -67 + collapse * 28,
+          side * (76 + collapse * 16),
+          -32 + collapse * 10,
+          -side * (0.6 + collapse * 0.55),
+        );
+      const link = (id: 'link' | 'ram', x0: number, y0: number, x1: number, y1: number, size: number) => {
+        const dx = x1 - x0,
+          dy = y1 - y0;
+        part(id, x0, y0, Math.atan2(-dx, dy), 1, Math.hypot(dx, dy) / size);
+      };
+      link('link', x, y, ex, ey, 49);
+      link('ram', ex, ey, hx, hy, 64);
+      part(broken && front ? 'hammer1' : 'hammer0', hx, hy, angle);
+      if (front && mode === 'shots' && !open && !e.down) {
+        g.save();
+        g.translate(Math.round(hx), Math.round(hy));
+        g.rotate(angle);
+        g.fillStyle = '#141629';
+        g.fillRect(-7, 18, 14, 18);
+        g.fillStyle = '#8894b5';
+        g.fillRect(-6, 21, 3, 12);
+        g.fillStyle = '#ef5233';
+        g.fillRect(-5, 31, 10, 3);
+        if (!wind && s.shots > 0 && t < 0.1) part('glow', 0, 36, 0, 0.83);
+        g.restore();
+      }
+      if (!e.down && ((front && mode === 'slam' && wind) || (mode === 'floor' && !open))) {
+        g.globalAlpha = 0.6 + 0.38 * Math.sin(now * 24);
+        part('glow', hx, hy, angle, 0.62);
+        g.globalAlpha = 1;
+      }
+    };
+    if (!low) arm(false);
+    part(broken ? 'body1' : 'body0', 0, cy, 0, low ? 0.82 : 1, low ? 0.55 : 1);
+    const headY = low
+      ? -70
+      : cy - 46 + Math.round(11 * (1 - live) + 14 * collapse + 9 * stun + Math.sin(now * 3) * live * (1 - collapse));
+    const headX = Math.round(10 * collapse - 12 * clamp(1 - (now - this.turned) * 6));
+    part('optic', headX, headY, 0.34 * collapse, low ? 0.72 : 1);
+    if (lit > 0.1) {
+      g.globalAlpha = lit * (low && wind && Math.floor(now * 12) % 2 ? 0.2 : 1);
+      part('sensor', headX + 3, headY - 1, 0, low ? 0.72 : 1);
+      if (broken) part('sensor', headX + 6, headY + 6, 0, 0.53);
+      let pulse = broken ? 0.5 + 0.5 * this.hash(1, Math.floor(now * 14)) : 0.9 + 0.1 * Math.sin(now * 6);
+      if ((mode === 'overload' && wind) || e.down) pulse = Math.floor(now * 18) % 2 ? 0.2 : 1;
+      if (mode === 'floor' && !open) pulse = 0.66 + 0.34 * Math.sin(now * 20);
+      g.globalAlpha = lit * pulse * (1 - 0.82 * stun);
+      part('glow', 6, cy, 0, low ? 0.67 : mode === 'shots' && step !== 'wind' && t < 0.12 ? 1.55 : 1);
+      g.globalAlpha = 1;
+    }
+    if (!low) arm(true);
+    for (const side of [-1, 1]) {
+      part(
+        broken && side < 0 ? 'shoulder1' : 'shoulder0',
+        side * (low ? 35 : 43),
+        y + (low ? 14 : 0),
+        -0.08 * side,
+        low ? 0.5 : 1,
+      );
+    }
+    if (broken) {
+      const seed = Math.floor(now * 15);
+      if (dt < 120) {
+        for (let i = 0; i < 4; i++) {
+          const k = (now * 1.4 + i * 0.25) % 1;
+          g.globalAlpha = 0.48 * (1 - k);
+          part('smoke', -42 - k * 20, cy - 20 - k * 64, 0, 0.32 + k * 0.78);
+        }
+        g.globalAlpha = 1;
+        if (mode === 'overload' && !open && !e.down) {
+          for (const side of [-1, 1]) {
+            let x = 6,
+              y = cy;
+            g.fillStyle = '#ffea95';
+            for (let i = 1; i <= 22; i++) {
+              const nx = Math.round(6 + side * 4.5 * i),
+                ny = Math.round(cy - i * 3 + this.hash(seed, i * side) * 12 - 6);
+              g.fillRect(Math.min(x, nx), y, Math.abs(x - nx) + 1, 1);
+              g.fillRect(nx, Math.min(y, ny), 1, Math.abs(y - ny) + 1);
+              x = nx;
+              y = ny;
+            }
+          }
+        }
+        for (let i = 0; i < 7; i++) {
+          const r = this.hash(i, seed);
+          if (r < 0.38) continue;
+          g.fillStyle = i % 2 ? '#ffb55a' : '#fffad0';
+          g.fillRect(-28 - Math.round(r * 21), cy + Math.round(this.hash(seed, i) * 39) - 20, 3, 2);
+        }
+      }
+      if (e.down) {
+        for (let i = 0; i < 12; i++) {
+          const k = clamp((dt - 19 - i * 4) / 58),
+            side = i % 2 ? 1 : -1;
+          if (k === 0) continue;
+          const x = side * (20 + k * (46 + this.hash(i, 9) * 88)),
+            y = -8 - 105 * (1 - k) - Math.sin(k * Math.PI) * (45 + 50 * this.hash(i, 3));
+          part('shard', x, y, k * (i + 3), 0.5 + this.hash(i, 1) * 0.65);
+          if (k < 0.24) {
+            g.globalAlpha = 1 - k / 0.24;
+            part('glow', x, y, 0, 1 + k * 7);
+            g.globalAlpha = 1;
+          }
+        }
       }
     }
     g.restore();
   }
 
-  private drawArm(g: CanvasRenderingContext2D, e: Enemy, s: ReturnType<typeof atBossState>, f: number, ty: number, which: 'front' | 'back', now: number, W: (c: string) => string): void {
-    // arm angle (radians, 0 = hanging down, positive = forward/up) per pattern step
-    let a = which === 'front' ? 0.15 : -0.1;
-    const t = s.t;
-    if (s.mode === 'slam' && which === 'front') {
-      if (s.step === 'wind') a = 0.15 + Math.min(1, t / 0.35) * 2.6;           // raised overhead
-      else if (s.step === 'act') a = 2.75 - Math.min(1, t / AT.slam.act) * 1.65; // slamming down ahead
-      else a = 1.1;                                                              // resting on the floor (opening)
-    }
-    if (s.mode === 'charge') a = which === 'front' ? 1.2 : 0.9;                   // arms forward, ram
-    if (s.mode === 'shots' && which === 'front') a = 1.35;                       // arm cannon raised
-    if (s.mode === 'floor' && s.step !== 'open') a = which === 'front' ? -0.3 : 0.3; // arms spread, discharging into the floor
-    if (s.mode === 'overload') a = s.step === 'open' ? (which === 'front' ? 0.4 : -0.2) : 2.2;
-    if (s.mode === 'dormant' || s.mode === 'boot') a = which === 'front' ? 0.05 : -0.05;
-    if (e.down) a = which === 'front' ? 0.4 + Math.min(1, e.downTimer / 120) * 0.2 : -0.2;
-    const shoulderX = which === 'front' ? 54 : -50, shoulderY = ty + 8;
-    g.save();
-    g.translate(f * shoulderX, shoulderY);
-    g.rotate(-a * f);
-    const R = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(Math.round(f > 0 ? x : -x - w), Math.round(y), Math.round(w), Math.round(h)); };
-    const dim = which === 'back' ? 0.7 : 1;
-    g.globalAlpha = dim;
-    R('#252b36', -10, -6, 20, 16);                   // shoulder joint
-    R(W('#6a7484'), -8, 8, 16, 44);                  // upper arm
-    R(W('#dfe6ee'), -8, 8, 4, 44);
-    R('#252b36', -9, 50, 18, 10);                    // elbow
-    // telescopic forearm: extends for the slam so the claw reaches the floor it hits
-    const ext = s.mode === 'slam' && which === 'front' && s.step !== 'wind' ? 64 : 0;
-    if (ext) { R('#3a4250', -7, 100, 14, ext); }
-    g.translate(0, ext);
-    R(W('#dfe6ee'), -11, 58, 22, 46); R(W('#1b2a4a'), -11, 70, 22, 6); // forearm
-    // claw / cannon
-    if (s.mode === 'shots' && which === 'front') { R('#252b36', -6, 104, 12, 16); R(s.step === 'act' && Math.floor(now * 12) % 2 ? '#ffffff' : '#ff3a46', -3, 116, 6, 4); }
-    else { R('#252b36', -14, 104, 10, 18); R('#252b36', 4, 104, 10, 18); R('#3a4250', -14, 118, 4, 6); R('#3a4250', 10, 118, 4, 6); }
-    if (s.mode === 'slam' && s.step === 'wind' && which === 'front' && Math.floor(now * 10) % 2) R('#ff3a46', -14, 104, 28, 3);
-    g.globalAlpha = 1;
-    g.restore();
-  }
-
-  /** Debug: hit rects. */
   debugRects(): { x: number; y: number; w: number; h: number }[] {
     const e = this.w.enemies.find((x) => x.def.atBoss);
     return e ? atBossHitRects(e) : [];

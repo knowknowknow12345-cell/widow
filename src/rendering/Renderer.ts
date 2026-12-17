@@ -90,7 +90,7 @@ export class Renderer {
     g.save();
     if (cam.zoom !== 1) g.scale(cam.zoom, cam.zoom);
     g.translate(-cx, -cy);
-    this.stageR.drawMarkers(g);
+    this.stageR.drawMarkers(g, cx, cam.viewW);
     this.stageR.drawTerrain(g, cx, cy, cam.viewW, cam.viewH);
     this.gimmickR.draw(g, performance.now() / 1000);
     // blink/shimmer counter in 60Hz units of real time (a per-drawn-frame count ran 2x+ fast on high-refresh screens)

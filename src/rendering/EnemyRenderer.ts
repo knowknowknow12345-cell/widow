@@ -1,3 +1,4 @@
+import { FacilityPeople } from './FacilityPeople';
 import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
 import { PAL } from './Palette';
@@ -5,7 +6,7 @@ import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 import { AtBossRenderer } from './AtBossRenderer';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 
-/** Placeholder pixel figures for enemies (code-drawn, replaceable by sprites). */
+/** Shared interpolation, stage-specific actor rigs and original training figures. */
 export class EnemyRenderer {
   /** Figure scale: the placeholder figures were drawn for the 64px era and scale with the colliders. */
   private k = 1;
@@ -17,7 +18,8 @@ export class EnemyRenderer {
 
   readonly atR: AtBossRenderer;
 
-  constructor(private w: GameWorld) { this.atR = new AtBossRenderer(w); }
+  private people: FacilityPeople;
+  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
@@ -31,10 +33,26 @@ export class EnemyRenderer {
       this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
       const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
+      if ((e.def.guard || e.def.atBoss || e.def.turret) && e.hitSway > 15) {
+        const k = 24-e.hitSway;
+        for (let j=0; j<7; j++) {
+          const a = j*2.4, r = (k+1)*(j%3+1);
+          g.fillStyle=j%2 ? '#ffe5a4' : '#ff9237';
+          g.fillRect(Math.round(-e.hitDir*e.box.w*.46+Math.cos(a)*r),
+            Math.round(-e.box.h/2+Math.sin(a)*r), k<4 ? 4 : 2, 2);
+        }
+      }
       this.k = (e.def.boss ? BOSS_SCALE : ENEMY_SCALE) * e.sizeScale;
-      if (e.def.atBoss) { this.atR.draw(g, e, now); g.restore(); continue; }
-      if (e.def.kind === 'chief') { this.drawChief(g, e, frame); g.restore(); continue; }
-      if (e.def.story) { this.drawDoctor(g, e, frame); g.restore(); continue; }
+      if (e.def.atBoss) { this.atR.draw(g, e); g.restore(); continue; }
+      if (e.def.story || e.def.guard) {
+        this.people.draw(g, e);
+        g.restore();
+        if (e.def.guard && !e.down) {
+          this.drawStatus(g, e, frame);
+          if (e.bound) this.drawBind(g, e, frame);
+        }
+        continue;
+      }
       if (e.def.turret) { this.drawTurret(g, e, frame); g.restore(); if (!e.down) this.drawStatus(g, e, frame); continue; }
       if (e.down) {
         g.globalAlpha = Math.max(0.35, 1 - e.downTimer / 240);
@@ -44,7 +62,6 @@ export class EnemyRenderer {
       else if (e.def.boss) this.drawBoss(g, e, frame);
       else if (e.def.training) this.drawTrainingDummy(g, e);
       else if (e.def.stationary) this.drawDummy(g, e);
-      else if (e.def.guard) this.drawGuard(g, e, frame);
       else this.drawHumanoid(g, e, frame);
       g.restore();
       if (!e.down) {
@@ -187,11 +204,6 @@ export class EnemyRenderer {
   }
 
   /**
-   * The opening's doctor (오프닝 전면 개편 9): a 4-head pixel figure in a white lab coat, posed by the
-   * RaidDirector (`scriptPose`): phone / listen / laugh / startled / turn / down. No face details beyond
-   * glasses; never fights.
-   */
-  /**
    * Fixed defence turret (STAGE 01): navy / white housing on a floor mount, a barrel that follows the
    * aim. Destroyed: a smoking, dark shell (no collapse rotation).
    */
@@ -233,172 +245,6 @@ export class EnemyRenderer {
     g.setLineDash(locked ? [] : [4, 3]);
     g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x + (dx / l) * TURRET.range * 1.3, m.y + (dy / l) * TURRET.range * 1.3); g.stroke();
     g.setLineDash([]);
-  }
-
-  /**
-   * The executive (STAGE 01 명세 36): an adult man in a dark suit, white shirt, dark tie. Minimal figure
-   * (no name, age or title). Poses from the director: idle, backAway, cornered, grabbed, snap, limp,
-   * fall, dead (lying; no blood, no gore).
-   */
-  private drawChief(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
-    const pose = e.scriptPose ?? 'idle', t = e.scriptPoseTime;
-    const f = e.facing;
-    const B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, x * f + (f < 0 ? -w : 0), y, w, h);
-    const suit = '#2a2f3a', suitShade = '#1d212a', shirt = '#e6ecf2', tie = '#5a1e28', skin = '#dcbfa2', hair = '#2a2420', shoe = '#121418';
-    if (pose === 'dead') {
-      g.scale(-f, 1);
-      B(suit, -22, -5, 16, 4); B(shoe, -26, -5, 4, 4); B(suit, -8, -7, 18, 6); B(shirt, 4, -7, 3, 4); B(tie, 5, -6, 1, 3);
-      B(skin, 10, -6, 8, 6); B(hair, 14, -7, 4, 6); B(suit, -2, -1, 12, 1);
-      return;
-    }
-    if (pose === 'fall') {
-      const k = Math.min(1, t / 16);
-      g.rotate(f * (Math.PI / 2) * k * k * 0.95);
-    }
-    const tremble = pose === 'backAway' || pose === 'cornered' || pose === 'grabbed' ? (Math.floor(frame / 3) % 2) * 0.5 : 0;
-    const lean = pose === 'cornered' ? -1.5 : pose === 'grabbed' ? 1.5 : 0;
-    const lift = pose === 'grabbed' || pose === 'snap' ? -2 : 0;
-    const limp = pose === 'limp' || pose === 'fall';
-    // legs
-    B(suitShade, -4, -14 + lift, 3, 14 - (lift ? 0 : 0)); B(suitShade, 1, -14 + lift, 3, 14);
-    B(shoe, -5, -2 + lift, 4, 2); B(shoe, 1, -2 + lift, 4, 2);
-    // jacket, shirt, tie
-    const bx = tremble + lean;
-    B(suit, -6 + bx, -36 + lift, 12, 23); B(suitShade, -6 + bx, -15 + lift, 12, 2);
-    B(shirt, -2 + bx, -36 + lift, 4, 7); B(tie, -1 + bx, -35 + lift, 2, 8);
-    // head: drops sideways after the snap (no gore), hangs when limp
-    const snapped = pose === 'snap' || limp;
-    const hx = bx + (snapped ? 3 : lean * 0.5), hy = -48 + lift + (snapped ? 3 : 0);
-    B(skin, -5 + hx, hy, 10, 11); B(hair, -5 + hx, hy - 1, 10, 3); B(hair, -6 + hx, hy, 2, 5);
-    if (!snapped) {
-      B('#1a1d24', 1 + hx, hy + 4, 2, 1); B('#1a1d24', 4 + hx, hy + 4, 1, 1);
-      if (pose === 'backAway' || pose === 'cornered' || pose === 'grabbed') B('#3a1e1e', 2 + hx, hy + 8, 2, 2); // mouth open (fear)
-    } else B('#1a1d24', 1 + hx, hy + 5, 3, 1); // eyes shut
-    // arms: raised in front (fear) while backing away / cornered, slack when limp
-    if (pose === 'backAway' || pose === 'cornered') { B(suit, 4 + bx, -36 + lift, 3, 6); B(suit, 6 + bx, -40 + lift, 3, 5); B(skin, 7 + bx, -43 + lift, 3, 3); B(suitShade, -7 + bx, -34 + lift, 3, 6); B(skin, -6 + bx, -38 + lift, 3, 3); }
-    else if (pose === 'grabbed') { B(suit, 4 + bx, -34 + lift, 3, 8); B(skin, 5 + bx, -27 + lift, 3, 2); B(suitShade, -7 + bx, -34 + lift, 3, 12); }
-    else { B(suit, 4 + bx, -36 + lift, 3, 14); B(skin, 4 + bx, -22 + lift, 3, 3); B(suitShade, -7 + bx, -36 + lift, 3, 14); }
-    // Widow's hand on his collar is her own arm (Stage01Director → player.scriptUpper, hand IK on the collar)
-  }
-
-  private drawDoctor(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
-    const pose = e.scriptPose ?? 'idle';
-    const t = e.scriptPoseTime;
-    const B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, x, y, w, h);
-    const coat = '#e6e3dc', coatShade = '#bdb9b0', skin = '#e2c4a6', hair = '#5d5048', pants = '#3a3f4a';
-    if (pose === 'down' || e.down) {
-      const k = Math.min(1, t / 14);
-      if (k < 1) {
-        // falling: tips over backwards (away from the cut)
-        g.rotate(-Math.PI / 2 * -e.facing * k * k);
-        this.drawDoctorStanding(g, e, 'startled', 0, frame);
-        return;
-      }
-      // lying on his back on the floor, coat spread (no gore)
-      const f = -e.facing; // head away from the side he was cut from
-      g.scale(f, 1);
-      B(pants, -24, -5, 14, 4); B('#1a1d24', -28, -5, 4, 4);
-      B(coat, -12, -8, 20, 7); B(coatShade, -12, -2, 20, 1); B(coat, -16, -3, 6, 3);
-      B('#5a8a8c', -4, -8, 3, 6); // tie
-      B(skin, 8, -8, 9, 7); B(hair, 13, -9, 5, 8);
-      B('#9ab8c8', 9, -7, 3, 1);
-      B(coat, -2, -1, 12, 2); B(skin, 9, 0, 3, 1); // arm out
-      return;
-    }
-    this.drawDoctorStanding(g, e, pose, t, frame);
-  }
-
-  private drawDoctorStanding(g: CanvasRenderingContext2D, e: Enemy, pose: string, t: number, frame: number): void {
-    const f = e.facing;
-    const B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, x * f + (f < 0 ? -w : 0), y, w, h);
-    const coat = '#e6e3dc', coatShade = '#bdb9b0', skin = '#e2c4a6', hair = '#5d5048', pants = '#3a3f4a';
-    const laugh = pose === 'laugh' && t < 70;
-    const startled = pose === 'startled' || pose === 'turn';
-    const hop = startled && t < 8 ? -Math.round(Math.sin((t / 8) * Math.PI) * 2) : 0;
-    const shakeX = laugh ? (Math.floor(frame / 3) % 2) * 0.5 : 0;
-    const nod = pose === 'listen' ? Math.round(Math.sin(frame * 0.12)) * 0.5 : 0;
-    const y0 = hop;
-    // legs + shoes
-    B(pants, -4, -14 + y0, 3, 14); B(pants, 1, -14 + y0, 3, 14);
-    B('#1a1d24', -5, -2 + y0, 4, 2); B('#1a1d24', 1, -2 + y0, 4, 2);
-    // lab coat (long, to the knee), shirt and teal tie
-    B(coat, -6 + shakeX, -37 + y0, 12, 25); B(coatShade, -6 + shakeX, -14 + y0, 12, 2);
-    B(coatShade, -1 + shakeX, -30 + y0, 1, 16);
-    B('#cfd8de', -2 + shakeX, -37 + y0, 4, 6); B('#2f6f72', -1 + shakeX, -35 + y0, 2, 6);
-    B(coatShade, 3 + shakeX, -26 + y0, 2, 3); // pocket
-    // head (4-head figure: about a quarter of the height), hair, glasses
-    const hx = (laugh ? -1 : 0) + shakeX, hy = -49 + y0 + nod + (laugh ? -1 : 0);
-    B(skin, -5 + hx, hy, 10, 11);
-    B(hair, -5 + hx, hy - 1, 10, 3); B(hair, -6 + hx, hy, 2, 6);
-    B('#9ab8c8', 0 + hx, hy + 4, 4, 1); B('#405060', 0 + hx, hy + 4, 1, 2);
-    if (startled) B('#1a1d24', 2 + hx, hy + 8, 2, 2); // open mouth
-    else if (laugh) B('#6a3a3a', 1 + hx, hy + 8, 3, 1);
-    // arms: the near arm holds the phone to the ear in the call poses
-    const phone = pose === 'phone' || pose === 'listen' || pose === 'laugh';
-    if (phone) {
-      B(coat, 4 + shakeX, -36 + y0, 3, 7); B(coat, 5 + hx, hy + 6, 3, 6); B(skin, 4 + hx, hy + 4, 3, 3);
-      B('#12161d', 4 + hx, hy + 1, 2, 7); B('#4fb8b0', 4 + hx, hy + 2, 1, 2); // phone
-    } else if (startled) {
-      B(coat, 4, -36 + y0, 3, 6); B(coat, 6, -38 + y0, 3, 4); B(skin, 7, -40 + y0, 3, 3);
-      if (pose === 'startled') { B('#12161d', 7, -44 + y0, 2, 5); } // phone still in hand
-    } else {
-      B(coat, 4, -36 + y0, 3, 14); B(skin, 4, -22 + y0, 3, 3);
-    }
-    // far arm
-    if (laugh) { B(coatShade, -6 + shakeX, -30 + y0, 3, 4); B(skin, -4 + shakeX, -27 + y0, 3, 2); }
-    else B(coatShade, -7, -36 + y0, 3, 14);
-  }
-
-  /**
-   * Facility guards (명세 21): dark navy uniform, helmet with a teal visor. Baton (melee), rifle (ranged);
-   * the elite wears plating with a red stripe. Wind-ups are slow and clearly shown: the weapon rises,
-   * the visor turns red and a red mark blinks over the head.
-   */
-  private drawGuard(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {
-    const f = e.facing;
-    const elite = e.def.kind === 'guardElite', ranged = e.def.kind === 'guardRanged';
-    const walk = Math.abs(e.vel.x) > 5 && e.grounded ? Math.round(Math.sin(frame * 0.3) * 2) : 0;
-    const a = e.attack;
-    const wind = !!a && a.frame < a.windup;
-    const windK = wind ? a!.frame / Math.max(1, a!.windup) : 0;
-    const active = !!a && !wind && a.frame < a.windup + 6;
-    const B = (c: string, x: number, y: number, w: number, h: number) => this.body(g, e, c, f > 0 ? x : -x - w, y, w, h);
-    const uni = e.def.color, dark = '#161b24';
-    if (elite) this.k *= 1.08;
-    // legs + boots
-    B('#1c2230', -4 + walk, -14, 3, 14); B('#20283a', 1 - walk, -14, 3, 14);
-    B(dark, -5 + walk, -2, 4, 2); B(dark, 1 - walk, -2, 4, 2);
-    // torso: uniform, vest, belt
-    B(uni, -6, -36, 12, 22); B('#252f40', -6, -34, 12, 12); B(dark, -6, -16, 12, 2);
-    B('#8a96a6', -1, -16, 2, 2);
-    if (elite) { B('#4a5466', -7, -37, 14, 5); B('#c03040', -7, -33, 14, 1); B('#4a5466', -7, -24, 3, 6); }
-    // head: helmet + visor (red during a wind-up / when alerted)
-    B('#c8b8a8', -4, -46, 8, 9);
-    B('#2a3242', -5, -49, 10, 6); B('#3a4456', -5, -49, 10, 1);
-    const alert = e.alert === 'combat' || e.alert === 'alert';
-    B(wind || active ? '#ff3a46' : alert ? '#ff8a6a' : '#4fd6d0', 0, -45, 5, 2);
-    // weapon
-    if (ranged) {
-      // rifle held forward; aims straight while winding up
-      B(dark, 2, -31, 14, 3); B('#3a4456', 6, -29, 4, 4); B('#c8b8a8', 3, -30, 3, 3);
-      if (wind) { B(Math.floor(frame / 4) % 2 ? '#ff3a46' : '#ffd0d0', 16, -31, 2, 2); }
-    } else {
-      // baton: raised slowly through the wind-up, swung down on the active frames
-      g.save();
-      g.translate(Math.round(f * 5 * this.k), Math.round(-30 * this.k));
-      g.scale(this.k, this.k);
-      const ang = wind ? -0.4 - 2.0 * windK : active ? 0.9 : 0.35;
-      g.rotate(f * ang);
-      g.fillStyle = e.flash > 0 ? '#fff' : wind && windK > 0.7 ? '#ff9a9a' : '#5a6474';
-      g.fillRect(f > 0 ? 0 : -2, elite ? -20 : -16, 2, elite ? 20 : 16);
-      g.fillStyle = '#c8b8a8'; g.fillRect(f > 0 ? -1 : -2, -2, 3, 3);
-      g.restore();
-    }
-    if (wind) {
-      // telegraph: blinking red mark over the head, faster near the hit
-      const on = Math.floor(frame / (windK > 0.6 ? 3 : 6)) % 2 === 0;
-      if (on) { g.fillStyle = '#ff3a46'; this.rect(g, -1, -60, 3, 6); this.rect(g, -1, -52, 3, 2); }
-    }
   }
 
   private drawFlyer(g: CanvasRenderingContext2D, e: Enemy, frame: number): void {

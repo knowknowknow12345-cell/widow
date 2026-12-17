@@ -1,0 +1,1198 @@
+{
+  "doctor": {
+    "src": "doctor.png",
+    "cols": 8,
+    "w": 144,
+    "h": 120,
+    "anchor": [
+      72,
+      118
+    ],
+    "mirror": "feet",
+    "clips": {
+      "idle": {
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "ticks": [
+          18,
+          16,
+          24,
+          4,
+          18,
+          16
+        ],
+        "loop": true
+      },
+      "phone": {
+        "frames": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "ticks": [
+          12,
+          11,
+          16,
+          9
+        ],
+        "loop": true
+      },
+      "listen": {
+        "frames": [
+          10,
+          11,
+          12,
+          13
+        ],
+        "ticks": [
+          24,
+          16,
+          24,
+          4
+        ],
+        "loop": true
+      },
+      "laugh": {
+        "frames": [
+          14,
+          15,
+          16,
+          17
+        ],
+        "ticks": [
+          5,
+          5,
+          5,
+          5
+        ],
+        "loop": true
+      },
+      "startled": {
+        "frames": [
+          18,
+          19,
+          20
+        ],
+        "ticks": [
+          4,
+          7,
+          8
+        ],
+        "loop": false
+      },
+      "turn": {
+        "frames": [
+          21,
+          22,
+          23
+        ],
+        "ticks": [
+          3,
+          4,
+          8
+        ],
+        "loop": false
+      },
+      "hit": {
+        "frames": [
+          24,
+          25,
+          26
+        ],
+        "ticks": [
+          3,
+          3,
+          4
+        ],
+        "loop": false
+      },
+      "fall": {
+        "frames": [
+          27,
+          28,
+          29,
+          30,
+          31,
+          32
+        ],
+        "ticks": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "loop": false
+      },
+      "dead": {
+        "frames": [
+          33
+        ],
+        "ticks": [
+          1
+        ],
+        "loop": false
+      }
+    }
+  },
+  "researcher": {
+    "src": "researcher.png",
+    "cols": 8,
+    "w": 144,
+    "h": 120,
+    "anchor": [
+      72,
+      118
+    ],
+    "mirror": "feet",
+    "clips": {
+      "idle": {
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "ticks": [
+          18,
+          16,
+          24,
+          4,
+          18,
+          16
+        ],
+        "loop": true
+      },
+      "walk": {
+        "frames": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "ticks": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "loop": true
+      },
+      "run": {
+        "frames": [
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ],
+        "ticks": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "loop": true
+      },
+      "startled": {
+        "frames": [
+          22,
+          23,
+          24
+        ],
+        "ticks": [
+          5,
+          7,
+          7
+        ],
+        "loop": false
+      },
+      "escape": {
+        "frames": [
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32
+        ],
+        "ticks": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "loop": true
+      }
+    }
+  },
+  "guard": {
+    "src": "guard.png",
+    "cols": 8,
+    "w": 144,
+    "h": 120,
+    "anchor": [
+      72,
+      118
+    ],
+    "mirror": "feet",
+    "clips": {
+      "idle": {
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "ticks": [
+          18,
+          16,
+          24,
+          4,
+          18,
+          16
+        ],
+        "loop": true
+      },
+      "walk": {
+        "frames": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "ticks": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "loop": true
+      },
+      "run": {
+        "frames": [
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ],
+        "ticks": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "loop": true
+      },
+      "turn": {
+        "frames": [
+          22,
+          23,
+          24
+        ],
+        "ticks": [
+          3,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "drop": {
+        "frames": [
+          25,
+          26,
+          27
+        ],
+        "ticks": [
+          8,
+          6,
+          6
+        ],
+        "loop": false
+      },
+      "land": {
+        "frames": [
+          28,
+          29,
+          30,
+          31
+        ],
+        "ticks": [
+          2,
+          3,
+          4,
+          3
+        ],
+        "loop": false
+      },
+      "knock": {
+        "frames": [
+          32,
+          33,
+          34
+        ],
+        "ticks": [
+          3,
+          5,
+          6
+        ],
+        "loop": false
+      },
+      "wind": {
+        "frames": [
+          35,
+          36,
+          37,
+          38,
+          39
+        ],
+        "ticks": [
+          7,
+          6,
+          7,
+          6,
+          8
+        ],
+        "loop": false
+      },
+      "strike": {
+        "frames": [
+          40,
+          41,
+          42
+        ],
+        "ticks": [
+          2,
+          2,
+          2
+        ],
+        "loop": false
+      },
+      "recover": {
+        "frames": [
+          43,
+          44,
+          45,
+          46
+        ],
+        "ticks": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "loop": false
+      },
+      "hit": {
+        "frames": [
+          47,
+          48,
+          49
+        ],
+        "ticks": [
+          3,
+          3,
+          4
+        ],
+        "loop": false
+      },
+      "fall": {
+        "frames": [
+          50,
+          51,
+          52,
+          53,
+          54,
+          55
+        ],
+        "ticks": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "loop": false
+      },
+      "dead": {
+        "frames": [
+          56
+        ],
+        "ticks": [
+          1
+        ],
+        "loop": false
+      }
+    }
+  },
+  "guardRanged": {
+    "src": "guardRanged.png",
+    "cols": 8,
+    "w": 144,
+    "h": 120,
+    "anchor": [
+      72,
+      118
+    ],
+    "mirror": "feet",
+    "clips": {
+      "idle": {
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "ticks": [
+          18,
+          16,
+          24,
+          4,
+          18,
+          16
+        ],
+        "loop": true
+      },
+      "walk": {
+        "frames": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "ticks": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "loop": true
+      },
+      "run": {
+        "frames": [
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ],
+        "ticks": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "loop": true
+      },
+      "turn": {
+        "frames": [
+          22,
+          23,
+          24
+        ],
+        "ticks": [
+          3,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "drop": {
+        "frames": [
+          25,
+          26,
+          27
+        ],
+        "ticks": [
+          8,
+          6,
+          6
+        ],
+        "loop": false
+      },
+      "land": {
+        "frames": [
+          28,
+          29,
+          30,
+          31
+        ],
+        "ticks": [
+          2,
+          3,
+          4,
+          3
+        ],
+        "loop": false
+      },
+      "knock": {
+        "frames": [
+          32,
+          33,
+          34
+        ],
+        "ticks": [
+          3,
+          5,
+          6
+        ],
+        "loop": false
+      },
+      "aim": {
+        "frames": [
+          35,
+          36,
+          37,
+          38,
+          39
+        ],
+        "ticks": [
+          6,
+          8,
+          9,
+          9,
+          14
+        ],
+        "loop": false
+      },
+      "fire": {
+        "frames": [
+          40,
+          41,
+          42,
+          43
+        ],
+        "ticks": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "aim@-60": {
+        "frames": [
+          44,
+          45,
+          46,
+          47,
+          48
+        ],
+        "ticks": [
+          6,
+          8,
+          9,
+          9,
+          14
+        ],
+        "loop": false
+      },
+      "fire@-60": {
+        "frames": [
+          49,
+          50,
+          51,
+          52
+        ],
+        "ticks": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "aim@-30": {
+        "frames": [
+          53,
+          54,
+          55,
+          56,
+          57
+        ],
+        "ticks": [
+          6,
+          8,
+          9,
+          9,
+          14
+        ],
+        "loop": false
+      },
+      "fire@-30": {
+        "frames": [
+          58,
+          59,
+          60,
+          61
+        ],
+        "ticks": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "aim@30": {
+        "frames": [
+          62,
+          63,
+          64,
+          65,
+          66
+        ],
+        "ticks": [
+          6,
+          8,
+          9,
+          9,
+          14
+        ],
+        "loop": false
+      },
+      "fire@30": {
+        "frames": [
+          67,
+          68,
+          69,
+          70
+        ],
+        "ticks": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "aim@60": {
+        "frames": [
+          71,
+          72,
+          73,
+          74,
+          75
+        ],
+        "ticks": [
+          6,
+          8,
+          9,
+          9,
+          14
+        ],
+        "loop": false
+      },
+      "fire@60": {
+        "frames": [
+          76,
+          77,
+          78,
+          79
+        ],
+        "ticks": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "recover": {
+        "frames": [
+          80,
+          81,
+          82,
+          83
+        ],
+        "ticks": [
+          7,
+          7,
+          8,
+          10
+        ],
+        "loop": false
+      },
+      "hit": {
+        "frames": [
+          84,
+          85,
+          86
+        ],
+        "ticks": [
+          3,
+          3,
+          4
+        ],
+        "loop": false
+      },
+      "fall": {
+        "frames": [
+          87,
+          88,
+          89,
+          90,
+          91,
+          92
+        ],
+        "ticks": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "loop": false
+      },
+      "dead": {
+        "frames": [
+          93
+        ],
+        "ticks": [
+          1
+        ],
+        "loop": false
+      }
+    }
+  },
+  "guardElite": {
+    "src": "guardElite.png",
+    "cols": 8,
+    "w": 144,
+    "h": 120,
+    "anchor": [
+      72,
+      118
+    ],
+    "mirror": "feet",
+    "clips": {
+      "idle": {
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "ticks": [
+          18,
+          16,
+          24,
+          4,
+          18,
+          16
+        ],
+        "loop": true
+      },
+      "walk": {
+        "frames": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "ticks": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "loop": true
+      },
+      "run": {
+        "frames": [
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21
+        ],
+        "ticks": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "loop": true
+      },
+      "turn": {
+        "frames": [
+          22,
+          23,
+          24
+        ],
+        "ticks": [
+          3,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "drop": {
+        "frames": [
+          25,
+          26,
+          27
+        ],
+        "ticks": [
+          8,
+          6,
+          6
+        ],
+        "loop": false
+      },
+      "land": {
+        "frames": [
+          28,
+          29,
+          30,
+          31
+        ],
+        "ticks": [
+          2,
+          3,
+          4,
+          3
+        ],
+        "loop": false
+      },
+      "knock": {
+        "frames": [
+          32,
+          33,
+          34
+        ],
+        "ticks": [
+          3,
+          5,
+          6
+        ],
+        "loop": false
+      },
+      "wind": {
+        "frames": [
+          35,
+          36,
+          37,
+          38,
+          39
+        ],
+        "ticks": [
+          5,
+          5,
+          5,
+          5,
+          6
+        ],
+        "loop": false
+      },
+      "strike": {
+        "frames": [
+          40,
+          41,
+          42
+        ],
+        "ticks": [
+          2,
+          2,
+          2
+        ],
+        "loop": false
+      },
+      "recover": {
+        "frames": [
+          43,
+          44,
+          45,
+          46
+        ],
+        "ticks": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "loop": false
+      },
+      "hit": {
+        "frames": [
+          47,
+          48,
+          49
+        ],
+        "ticks": [
+          3,
+          3,
+          4
+        ],
+        "loop": false
+      },
+      "fall": {
+        "frames": [
+          50,
+          51,
+          52,
+          53,
+          54,
+          55
+        ],
+        "ticks": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "loop": false
+      },
+      "dead": {
+        "frames": [
+          56
+        ],
+        "ticks": [
+          1
+        ],
+        "loop": false
+      }
+    }
+  },
+  "chief": {
+    "src": "chief.png",
+    "cols": 8,
+    "w": 144,
+    "h": 120,
+    "anchor": [
+      72,
+      118
+    ],
+    "mirror": "feet",
+    "clips": {
+      "idle": {
+        "frames": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "ticks": [
+          18,
+          16,
+          24,
+          4,
+          18,
+          16
+        ],
+        "loop": true
+      },
+      "backAway": {
+        "frames": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "ticks": [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "loop": true
+      },
+      "cornered": {
+        "frames": [
+          14,
+          15,
+          16
+        ],
+        "ticks": [
+          7,
+          9,
+          8
+        ],
+        "loop": true
+      },
+      "grabbed": {
+        "frames": [
+          17,
+          18,
+          19,
+          20
+        ],
+        "ticks": [
+          6,
+          8,
+          7,
+          6
+        ],
+        "loop": true
+      },
+      "snap": {
+        "frames": [
+          21,
+          22,
+          23,
+          24
+        ],
+        "ticks": [
+          3,
+          3,
+          4,
+          17
+        ],
+        "loop": false
+      },
+      "limp": {
+        "frames": [
+          25
+        ],
+        "ticks": [
+          33
+        ],
+        "loop": false
+      },
+      "hit": {
+        "frames": [
+          26,
+          27,
+          28
+        ],
+        "ticks": [
+          3,
+          3,
+          4
+        ],
+        "loop": false
+      },
+      "fall": {
+        "frames": [
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37
+        ],
+        "ticks": [
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "loop": false
+      },
+      "dead": {
+        "frames": [
+          38
+        ],
+        "ticks": [
+          1
+        ],
+        "loop": false
+      }
+    }
+  }
+}

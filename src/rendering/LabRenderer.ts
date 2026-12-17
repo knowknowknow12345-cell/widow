@@ -118,12 +118,19 @@ export class LabRenderer {
 
   // ------------------------------------------------------------------ world space: walls, props
 
-  drawMarkers(g: CanvasRenderingContext2D): void {
-    for (const [x0, x1, y0, y1] of INTERIOR) this.drawWall(g, T(x0), T(x1), T(y0), T(y1));
-    this.s1.drawBack(g, this.w.camera.x, this.w.camera.viewW);
-    this.drawBackWindow(g);
+  drawMarkers(g: CanvasRenderingContext2D, left: number, width: number): void {
+    const right = left + width;
+    for (const [x0, x1, y0, y1] of INTERIOR) {
+      if (T(x1) > left && T(x0) < right) this.drawWall(g, T(x0), T(x1), T(y0), T(y1));
+    }
+    this.s1.drawBack(g, left, width);
+    if (left < T(18) + 4 && right > T(6) - 4) this.drawBackWindow(g);
     this.drawPipes(g);
-    for (const p of this.stage.props ?? []) this.drawProp(g, p);
+    for (const p of this.stage.props ?? []) {
+      const pad = Math.max(160, p.w ?? 0);
+      if (p.x + pad < left || p.x - pad > right) continue;
+      this.drawProp(g, p);
+    }
     this.drawWindowGlass(g);
     this.drawBridges(g);
     this.drawState(g);
@@ -132,9 +139,21 @@ export class LabRenderer {
   private drawWall(g: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number): void {
     const F = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     F(C.wall, x0, y0, x1 - x0, y1 - y0);
+    const shade = g.createLinearGradient(0, y0, 0, y1);
+    shade.addColorStop(0, '#0c121e');
+    shade.addColorStop(0.65, '#202d40');
+    shade.addColorStop(1, '#111926');
     for (let x = x0 - (x0 % 64); x < x1; x += 64) {
       if (x < x0) continue;
-      F(C.wallPanel, x + 2, y0 + 2, 60, y1 - y0 - 30);
+      const width = Math.min(60, x1 - x - 2);
+      g.fillStyle = shade;
+      g.fillRect(x + 2, y0 + 2, width, y1 - y0 - 30);
+      F('#263245', x + 2, y1 - 180, 1, 134);
+      if (width === 60 && x % 192 === 0) {
+        F('#101925', x + 7, y1 - 165, 48, 24);
+        F('#2b3747', x + 7, y1 - 141, 48, 1);
+        for (let i = 0; i < 5; i++) F('#202e3e', x + 10, y1 - 162 + i * 4, 42, 2);
+      }
       F(C.wallLine, x, y0, 1, y1 - y0);
     }
     // teal trim band and skirting
@@ -148,13 +167,38 @@ export class LabRenderer {
   /** The lab's big back window onto the night city. */
   private drawBackWindow(g: CanvasRenderingContext2D): void {
     const x = T(6), y = FY - T(12), w = T(12), h = T(7);
-    g.fillStyle = '#060a12'; g.fillRect(x, y, w, h);
-    for (let i = 0; i < 30; i++) {
-      const bx = x + Math.floor(this.hash(i, 4) * (w - 8)), bh = 20 + Math.floor(this.hash(4, i) * 60);
-      g.fillStyle = '#0d1522'; g.fillRect(bx, y + h - bh, 8, bh);
-      if (this.hash(i, 8) > 0.5) { g.fillStyle = C.cityLit; g.fillRect(bx + 3, y + h - bh + 5, 2, 2); }
+    const dusk = g.createLinearGradient(0, y, 0, y + h);
+    dusk.addColorStop(0, '#0a1428');
+    dusk.addColorStop(0.72, '#396078');
+    dusk.addColorStop(1, '#162e40');
+    g.fillStyle = dusk;
+    g.fillRect(x, y, w, h);
+    // Fixed skyline, with the nearest rooftops silhouetted against the haze.
+    for (let layer = 0; layer < 2; layer++) {
+      const step = layer ? 16 : 8;
+      for (let i = 0; i < w / step; i++) {
+        const bx = x + i * step;
+        const bh = (layer ? 14 : 36) + Math.floor(this.hash(i, 4 + layer) * 46);
+        const roof = y + h - bh;
+        g.fillStyle = layer ? '#0c1829' : '#20384e';
+        g.fillRect(bx, roof, step, bh);
+        g.fillRect(bx + 2, roof - 3, step - 4, 3);
+        if (i % 5 === 2) {
+          g.fillRect(bx + 4, roof - 13, 1, 10);
+          g.fillStyle = '#cf7982';
+          g.fillRect(bx + 4, roof - 14, 1, 1);
+        }
+        for (let row = 5; row < bh; row += 5) {
+          const lights = this.hash(bx, row);
+          if (lights < 0.48) continue;
+          g.fillStyle = lights > 0.94 ? '#c6a886' : layer ? '#538a99' : '#426179';
+          g.fillRect(bx + 2, roof + row, lights > 0.8 ? step - 4 : 2, 1);
+        }
+      }
     }
     g.fillStyle = C.glass; g.fillRect(x, y, w, h);
+    g.fillStyle = '#101824'; g.fillRect(x - 4, y + h, w + 8, 8);
+    g.fillStyle = '#557583'; g.fillRect(x - 4, y + h - 1, w + 8, 1);
     g.fillStyle = C.steel;
     g.fillRect(x - 3, y - 3, w + 6, 3); g.fillRect(x - 3, y + h, w + 6, 4);
     g.fillRect(x - 3, y, 3, h); g.fillRect(x + w, y, 3, h);
@@ -202,6 +246,13 @@ export class LabRenderer {
     const lv = this.light(Math.floor(p.x / 16));
     switch (p.kind) {
       case 'labDesk': {
+        R('#0c111f',-42,-35,84,5);
+        R('#354659',-34,-30,24,26);
+        for (let i=0;i<3;i++) {
+          R('#1c2637',-33,-28+i*8,22,7);
+          R('#697883',-25,-27+i*8,6,1);
+        }
+        R('#456277',-8,-33,19,2);
         R(C.steelDark, -40, -34, 80, 4); R(C.steelLight, -40, -34, 80, 1);
         R(C.steelDark, -38, -30, 3, 30); R(C.steelDark, 35, -30, 3, 30); R('#1d2430', 14, -30, 21, 18);
         R('#2a3442', 16, -27, 17, 1); R('#2a3442', 16, -21, 17, 1);
@@ -235,7 +286,15 @@ export class LabRenderer {
         R(C.steelDark, -15, -10, 30, 10); R(C.steel, -14, -9, 28, 1);
         R('#0b2a2e', -12, -76, 24, 66);
         const lev = -70;
-        R('#14525a', -12, lev, 24, 60);
+        const fluid = g.createLinearGradient(0, y + lev, 0, y - 10);
+        fluid.addColorStop(0, '#318e93');
+        fluid.addColorStop(0.55, '#134455');
+        fluid.addColorStop(1, '#21747b');
+        g.fillStyle = fluid;
+        g.fillRect(x - 12, y + lev, 24, 60);
+        R(C.tealSoft, -11, lev, 22, 1);
+        R(C.steel, -16, -80, 32, 2);
+        R(C.teal, -8, -6, 16, 1);
         g.globalAlpha = 0.55; R('#2a1e2a', -5, lev + 18, 10, 26); R('#2a1e2a', -3, lev + 12, 6, 7); g.globalAlpha = 1;
         for (let i = 0; i < 5; i++) {
           const by = ((this.t * (14 + i * 5) + i * 13) % 56);
@@ -243,7 +302,13 @@ export class LabRenderer {
         }
         R('rgba(220,250,255,0.18)', -10, -74, 2, 62);
         R(C.glassEdge, -12, -76, 1, 66); R(C.glassEdge, 11, -76, 1, 66);
-        g.globalAlpha = 0.12 * lv; R(C.teal, -18, -80, 36, 76); g.globalAlpha = 1;
+        const glow = g.createRadialGradient(x, y - 43, 6, x, y - 43, 52);
+        glow.addColorStop(0, 'rgba(65,240,225,0.22)');
+        glow.addColorStop(1, 'rgba(65,240,225,0)');
+        g.globalAlpha = lv;
+        g.fillStyle = glow;
+        g.fillRect(x - 52, y - 95, 104, 95);
+        g.globalAlpha = 1;
         break;
       }
       case 'cabinet':
