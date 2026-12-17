@@ -91,6 +91,7 @@ if (only.has('chief')) {
   await sleep(250); await shot('c05-snap');
   await sleep(600); await shot('c06-limp');
   await sleep(900); await shot('c07-fallen');
+  for (let i = 0; i < 3; i++) { await sleep(350); await shot(`c07b-walk-to-dataroom-${i}`); }
   await play((s) => !s.cut);
   await sleep(400); await shot('c08-dataroom');
 }
@@ -125,8 +126,8 @@ if (only.has('data')) {
   await sleep(600); await shot('d06-final-review');
   let n = 0;
   await play((s) => n >= 2 && !s.waiting && s.box === 0, 40000, async () => { await shot(`d07-ending-line${++n}`); });
-  await sleep(1500); await shot('d08-walk-out');
-  await sleep(2500); await shot('d09-walk-out-2');
+  await sleep(1500); await shot('d08-ending-stays');
+  await sleep(2500); await shot('d09-ending-fade');
   await play((s) => s.clear, 40000);
   await sleep(2600); await shot('d10-stage-clear');
   await page.keyboard.press('Enter');

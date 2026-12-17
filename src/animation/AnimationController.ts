@@ -49,7 +49,7 @@ export interface AnimInput {
    */
   /** combat overlay; `twoHand`: the near hand grips the weapon too (sword) */
   upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null;
-  /** Cutscene walk (`player.scriptSpeedMul` < 1): the slow walk clip instead of the run. */
+  /** Cutscene slow walk (`player.scriptSlowWalk`): the slow walk clip instead of the run. */
   walk?: boolean;
 }
 

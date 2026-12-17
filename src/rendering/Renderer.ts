@@ -241,7 +241,7 @@ export class Renderer {
       wireFrom: p.wireFrom,
       wireDir: w.thread.dir,
       upper: this.upperProvider ? this.upperProvider() : null,
-      walk: p.scriptSpeedMul < 1,
+      walk: p.scriptSlowWalk,
     });
   }
 

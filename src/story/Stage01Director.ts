@@ -383,7 +383,7 @@ export class Stage01Director {
       { type: 'event', run: () => { this.r.dialogue.camera = mid(); } },
       { type: 'wait', seconds: 0.5 },
       // Widow walks in slowly, never running (명세 39)
-      { type: 'event', run: () => this.walkTo(() => c.cx - 30, 0.28) },
+      { type: 'event', run: () => this.walkTo(() => c.cx - 30, 0.28, true) },
       { type: 'until', cond: () => !this.r.scriptFn && this.chiefTarget === null, timeout: 9 },
       { type: 'event', run: () => { p.facing = 1; c.facing = -1; this.r.sounds.push('grab'); this.grab = { clip: 'grabCollar', ticks: 0 }; } },
       pose('grabbed'),
@@ -407,21 +407,22 @@ export class Stage01Director {
       { type: 'wait', seconds: 0.8 },
       { type: 'event', run: () => { this.s.chiefDead = true; this.r.persist(); w.gimmicks.setDoor('dataDoor', true); } },
       { type: 'camera', target: null, seconds: 0.5 },
-      // no guilt, no line: she walks on to the data room
-      { type: 'event', run: () => this.walkTo(() => this.r.point('dataIn').x, 0.55) },
+      // no guilt, no line: she walks on to the data room (the normal movement motion, user request)
+      { type: 'event', run: () => this.walkTo(() => this.r.point('dataIn').x, 0.55, false) },
       { type: 'until', cond: () => !this.r.scriptFn, timeout: 8 },
     ];
-    this.r.dialogue.play(steps, () => { this.locked = false; p.scriptSpeedMul = 1; this.grab = null; p.scriptUpper = null; });
+    this.r.dialogue.play(steps, () => { this.locked = false; p.scriptSpeedMul = 1; p.scriptSlowWalk = false; this.grab = null; p.scriptUpper = null; });
   }
 
-  /** Cutscene walk (scripted input, slower than the run). */
-  private walkTo(x: () => number, speedMul: number): void {
+  /** Cutscene walk (scripted input, slower than the run). `slow`: drawn with the slow walk clip. */
+  private walkTo(x: () => number, speedMul: number, slow: boolean): void {
     const p = this.r.w.player;
     p.scriptSpeedMul = speedMul;
+    p.scriptSlowWalk = slow;
     let n = 0;
     this.r.scriptFn = () => {
       const dx = x() - p.cx;
-      if (++n > 900 || Math.abs(dx) < 4) { p.scriptSpeedMul = 1; return null; }
+      if (++n > 900 || Math.abs(dx) < 4) { p.scriptSpeedMul = 1; p.scriptSlowWalk = false; return null; }
       return { held: [dx > 0 ? 'right' : 'left'], pressed: [] };
     };
   }
@@ -492,14 +493,11 @@ export class Stage01Director {
 
   private startEnding(): void {
     if (this.endingStarted) return;
-    const w = this.r.w, p = w.player;
-    this.endingStarted = true;
+        this.endingStarted = true;
     this.locked = true;
     this.prompt = null;
     // the last screen: efficiency / cost / profit, then she lets go of the keyboard
     this.doc = { terminal: null, step: 'review', t: 0, searched: 0, closable: false };
-    const exit = this.r.point('exit');
-    const hold = { x: T(S1.executive.x0 + 16), y: this.r.point('execIn').y - 120 };
     const steps: SequenceStep[] = [
       { type: 'until', cond: () => !this.doc, timeout: 4 },
       { type: 'event', run: () => { this.r.sounds.push('serverHumStop'); this.music = 'none'; } },
@@ -510,12 +508,8 @@ export class Stage01Director {
       { type: 'line', line: widow(ENDING_LINES[1]) },
       { type: 'close' },
       { type: 'event', run: () => { this.lights = 'emergency'; this.r.sounds.push('serverHum'); this.music = 'hum'; } },
-      { type: 'wait', seconds: 0.5 },
-      // she walks out; the camera follows, then holds while she leaves the frame
-      { type: 'event', run: () => this.walkTo(() => exit.x - T(8), 0.6) },
-      { type: 'until', cond: () => p.cx < hold.x - 40, timeout: 12 },
-      { type: 'camera', target: hold, seconds: 0.2 },
-      { type: 'until', cond: () => !this.r.scriptFn, timeout: 10 },
+      // no walk back out (user request): she stays at the terminals and the screen fades
+      { type: 'wait', seconds: 1.5 },
       { type: 'fade', to: 1, seconds: 1.2 },
       { type: 'event', run: () => this.showClear() },
     ];
@@ -528,6 +522,7 @@ export class Stage01Director {
     this.clear = { t: 0, canLeave: false };
     this.r.scriptFn = null;
     this.r.w.player.scriptSpeedMul = 1;
+    this.r.w.player.scriptSlowWalk = false;
     this.grab = null;
     this.r.w.player.scriptUpper = null;
     this.r.sounds.push('serverHumStop', 'bgmStop', 'stageClear');

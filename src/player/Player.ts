@@ -117,6 +117,8 @@ export class Player {
    * while the player's own keys are blocked; 1 in play. Not a movement setting (Tuning is unchanged).
    */
   scriptSpeedMul = 1;
+  /** Cutscene walk drawn with the slow walk clip (walkSlow) instead of the normal movement clip. False in play. */
+  scriptSlowWalk = false;
   /**
    * Cutscene upper-body pose (e.g. STAGE 01 collar grab): an overlay clip with an optional hand IK
    * target in world space. Drawn like a combat overlay; no gameplay effect. Null in play.
@@ -194,6 +196,7 @@ export class Player {
     this.lockFrames = 0;
     this.speedMul = 1;
     this.scriptSpeedMul = 1;
+    this.scriptSlowWalk = false;
     this.scriptUpper = null;
     this.actionLock = false;
   }
