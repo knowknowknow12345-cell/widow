@@ -63,7 +63,7 @@ docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼
 - 피해량, 차지 시간, 이동 속도, 점프 높이, 와이어 사거리는 요청 없이 바꾸지 않는다.
   - STAGE 01 1차 플레이 피드백(사용자 요청): 승사전자 일반 적 피해 ×2(스폰별 `damageMul`, 튜토리얼·AT 보스 제외), 환경 함정 40(작동 1회당 한 번), 최대 체력 100 그대로. 전투 구역 적은 천장 해치로 등장한다(`ZONE_DROP`, `EnemySpawn.wave`). 자세한 내용은 CLAUDE.md "피해량"·"STAGE 01" 절.
   - STAGE 01 2차 플레이 피드백(사용자 요청): 일반 적 접촉 20·탄 30, AT 보스 접촉 40·패턴 50, 프레스는 고체(넘을 수 없음, 닿아도 피해 없음, 깔리면 즉사, 주기 2.05초), 창고 구덩이 바닥 상시 전기(40), 봉쇄 구역 2차 웨이브 4명 + 천장 투입 통로. 3차: 프레스 구간 천장을 빔 높이까지 내려 위로 넘어가는 길 차단.
-  - STAGE 01 심문(사용자 요청): 연출 걷기(`player.scriptSpeedMul` < 1)는 느린 걷기 클립 `walkSlow`, 멱살은 위도우의 가까운 팔 IK(`player.scriptUpper`, `grabCollar`/`grabSnap`). 클립 값의 출처는 `scripts/author_anim_v7.py`.
+  - STAGE 01 심문(사용자 요청): 최고 책임자에게 가는 걸음만 느린 걷기 클립 `walkSlow`(`player.scriptSlowWalk`), 데이터 보관실로 가는 걸음은 평소 이동 모션, 엔딩에 걸어 나가는 장면 없음, 멱살은 위도우의 가까운 팔 IK(`player.scriptUpper`, `grabCollar`/`grabSnap`). 클립 값의 출처는 `scripts/author_anim_v7.py`.
   - 메인 메뉴 "보스 처치 후부터"(사용자 요청): 보스 직후 저장(`postBossSave`)을 `wft.save.v2`에 쓰고 시작, 이전 v2는 `wft.save.v2.backup`. `wft.save.v1`은 건드리지 않는다. 튜토리얼 적 피해는 그대로(사용자 확인).
   - 크기 때문에 일괄 1.5배 하지 않는다.
   - 캐릭터 크기 때문에 카메라를 자동으로 축소하지 않는다.

@@ -195,11 +195,14 @@ describe('STAGE 01 story: chief, data room, ending', () => {
     const r = resume('hangar', afterBoss);
     walkTo(r, T(S1.executive.x0 + 4));
     expect(r.d.s1.interrogated).toBe(true);
-    let slowWalk = 0, grabbed = 0, snapped = 0, maxReachErr = 0, heldWhileFallen = 0;
+    let slowWalk = 0, normalWalk = 0, grabbed = 0, snapped = 0, maxReachErr = 0, heldWhileFallen = 0;
     const p = r.w.player;
     until(r, () => {
       const c = chief(r), u = p.scriptUpper;
-      if (p.scriptSpeedMul < 1 && Math.abs(p.vel.x) > 1) slowWalk++;
+      if (p.scriptSpeedMul < 1 && Math.abs(p.vel.x) > 1) {
+        // to the chief: the slow walk clip; after the kill, to the data room: the normal movement clip
+        if (c.scriptPose === 'dead') { expect(p.scriptSlowWalk).toBe(false); normalWalk++; } else { expect(p.scriptSlowWalk).toBe(true); slowWalk++; }
+      }
       if (c.scriptPose === 'grabbed' || c.scriptPose === 'snap') {
         expect(u, c.scriptPose).not.toBeNull();
         expect(u!.ikArm).toBe('near');
@@ -212,6 +215,8 @@ describe('STAGE 01 story: chief, data room, ending', () => {
       return !r.d.cutscene;
     }, 60 * 40);
     expect(slowWalk).toBeGreaterThan(30);
+    expect(normalWalk).toBeGreaterThan(30);
+    expect(p.scriptSlowWalk).toBe(false);
     expect(grabbed).toBeGreaterThan(30);
     expect(snapped).toBeGreaterThan(5);
     expect(maxReachErr).toBeLessThanOrEqual(3);
@@ -240,7 +245,9 @@ describe('STAGE 01 story: chief, data room, ending', () => {
       expect(r.w.player.vel.y, 'the close press does not leak into a jump').toBe(0);
     }
     expect(r.d.s1.endingStarted).toBe(true);
-    expect(until(r, () => !!r.d.s1.clear, 60 * 40)).toBeGreaterThanOrEqual(0);
+    // no walk back out (user request): she stays where she is until the clear screen
+    const endX = r.w.player.cx;
+    expect(until(r, () => { expect(Math.abs(r.w.player.cx - endX)).toBeLessThan(1); return !!r.d.s1.clear; }, 60 * 40)).toBeGreaterThanOrEqual(0);
     expect(r.lines.slice(-2)).toEqual([...ENDING_LINES]);
     const save = loadRaidSave(r.storage)!.stage01;
     expect(save.terminals.sort()).toEqual(TERMINALS.map((t) => t.id).sort());
