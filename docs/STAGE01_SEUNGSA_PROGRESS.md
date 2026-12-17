@@ -80,6 +80,9 @@
 - 피해: 일반 적 접촉 20(`S1_CONTACT_DAMAGE`), 일반 적 탄 30(`S1_SHOT_DAMAGE`), AT 보스 접촉 40(`AT_CONTACT_DAMAGE`), AT 보스 패턴 50(`AT_PATTERN_DAMAGE`). 근접 베기는 ×2 그대로, 튜토리얼 그대로.
 - 테스트: `tests/stage01feedback.test.ts` "2차 플레이 피드백". 화면: `node scripts/stage01-hatch-shots.mjs`, `node scripts/stage01-shots.mjs <dir> 06-production-crushers,09b-warehouse-pit-floor`.
 
+### 3차 플레이 피드백 반영 ✅
+- 압착 기계 위 천장을 프레스 빔 높이까지 내렸다(빔 위로 올라가 넘어가는 길 차단, 빔·천장 매달리기 불가). 바닥~천장 16칸 그대로.
+
 ## 명세와 다른 점·판단
 - 체크포인트는 접촉식 비컨(`GimmickSystem`)이고, 구역 진입식이 아니다(STAGE 01 구역은 `noCheckpoint`).
 - 보스 재도전 시 등장 대사는 생략한다(명세에 없음, 반복 피로 방지).

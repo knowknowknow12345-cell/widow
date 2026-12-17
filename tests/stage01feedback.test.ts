@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InputState } from '../src/core/Actions';
+import { InputState, type Action } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
 import { ENEMY_ATTACKS } from '../src/enemies/EnemyAI';
 import { ENEMY_DEFS } from '../src/enemies/EnemyDefs';
@@ -519,4 +519,35 @@ describe('2차 플레이 피드백', () => {
     run(w, 2);
     expect(z.state).toBe('cleared');
   });
+});
+
+describe('3차 플레이 피드백: no way over the presses', () => {
+  const stage = buildLabStage();
+  const T16 = (t: number) => t * 16;
+  const [L, R] = [S1.production.beam[0][0], S1.production.beam[S1.production.beam.length - 1][1]];
+
+  it('solid from the ceiling down to the press frames over the whole press stretch (no gap to stand in)', () => {
+    for (let x = T16(L) + 1; x < T16(R); x += 4) for (let y = T16(4) + 1; y < T16(24); y += 4) {
+      expect(stage.solids.some((s) => !s.oneWay && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h), `${x / 16},${y / 16}`).toBe(true);
+    }
+  });
+
+  it('the old exploit (jump from the raised belt machine onto the frame, climb, run right) no longer gets above the presses', () => {
+    const tries: [number, number, Action[]][] = [];
+    for (let start = 733; start <= 748; start += 1) for (let jumpAt = 0; jumpAt < 30; jumpAt += 3) for (const climb of [['up'], ['up', 'right'], ['right']] as Action[][]) tries.push([start, jumpAt, climb]);
+    const over: string[] = [];
+    for (const [start, jumpAt, climb] of tries) {
+      const w = new GameWorld(undefined, stage);
+      w.abilities = newGameUnlocks(); w.flags.aiStop = true; w.flags.infiniteHp = true;
+      w.respawnAt(T16(start), T16(36));
+      for (let i = 0; i < 5; i++) w.update(InputState.EMPTY);
+      for (let i = 0; i < 200; i++) {
+        const held: Action[] = i < jumpAt ? [] : i < jumpAt + 40 ? ['right', 'jump'] : climb;
+        const pressed: Action[] = i === jumpAt || (i > jumpAt + 60 && i % 20 === 0) ? ['jump'] : [];
+        w.update(InputState.of({ held: [...held, ...pressed], pressed }));
+        if (w.player.feetY < T16(24) + 1 && w.player.cx > T16(L)) { over.push(`${start}/${jumpAt}/${climb}`); break; }
+      }
+    }
+    expect(over).toEqual([]);
+  }, 60000);
 });

@@ -97,7 +97,13 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
   // ---- production line (floor 40): the office block's face is the drop
   r(o.x1, LF, wh.containers[0] - o.x1, B - LF, { skin: 'factoryFloor' });
   r(pr.beltB.x, LF - pr.beltB.h, pr.beltB.w, pr.beltB.h, { skin: 'machine' }); // raised belt machine
-  for (const [a, b] of pr.beam) r(a, 22, b - a, 2, { skin: 'beam' });         // press frames (16 tiles over the floor)
+  for (const [a, b] of pr.beam) r(a, 22, b - a, 2, { noThread: true, skin: 'beam' }); // press frames (16 tiles over the floor)
+  // 3차 피드백: the ceiling over the presses comes down to the press frames (row 22), from the first frame
+  // to the last, gap included, so nobody can climb onto a frame and walk over the presses. Still 16 tiles
+  // over the floor (no head bumps); no wall cling on it.
+  const pressL = pr.beam[0][0], pressR = pr.beam[pr.beam.length - 1][1];
+  r(pressL, 4, pressR - pressL, 18, { noThread: true, skin: 'ceiling' });
+  for (let i = 1; i < pr.beam.length; i++) r(pr.beam[i - 1][1], 22, pr.beam[i][0] - pr.beam[i - 1][1], 2, { noThread: true, skin: 'beam' });
 
   // ---- parts warehouse
   r(wh.containers[0], OF, wh.containers[1] - wh.containers[0], B - OF, { skin: 'containers' });
