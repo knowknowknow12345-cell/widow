@@ -1,3 +1,4 @@
+import { LabStaff } from './FacilityPeople';
 import type { GameWorld } from '../core/GameWorld';
 import type { Solid } from '../physics/Collision';
 import type { Prop } from '../stages/StageData';
@@ -33,6 +34,7 @@ const BACK: [number, number, number, number, string][] = [
 ];
 
 export class SeungsaRenderer {
+  private staff = new LabStaff();
   t = 0;
   /** Story-driven light state (director): 'normal' | 'emergency' (red) | 'dim' (post-boss, data room). */
   lights: 'normal' | 'emergency' | 'dim' = 'emergency';
@@ -153,6 +155,7 @@ export class SeungsaRenderer {
         break;
       }
     }
+    if (look === 'research') this.staff.draw(g, this.w, T(1078), y1);
     // emergency wash (not over the dim post-boss rooms)
     const a = this.pulse();
     if (a > 0 && look !== 'executive' && look !== 'dataroom') { g.fillStyle = `rgba(255,40,60,${0.04 + 0.06 * a})`; g.fillRect(x0, y0, W, H); }

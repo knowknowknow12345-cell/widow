@@ -6,3 +6,8 @@
 - 경비원 alert, vel, facing, dropping 및 ready, attack, flash, hitstun, downTimer. 근접 34/6/30, 정예 26/6/22, 사격 46/1/40틱. 실제 판정은 EnemyAI, 발사 기준은 앞 14px, 머리에서 아래로 17px.
 - AT는 AtBossAI와 Stage01Director의 기동·공격·잔해 상태 사용. 지형·함정·봉쇄는 GimmickSystem을 읽는다.
 - 초기 빌드 및 기존 스크립트로 Chromium 구역 캡처(screenshots/old). 시작점은 scripts/build_stage01_people.py. 남은 작업은 B 인물, C 로봇, D 시설, E 실기·회귀 검사와 배포. 마지막 커밋은 git log -1로 확인.
+
+## B · 인물 (기준 965ad96)
+- scripts/build_stage01_people.py 및 stage_pixels.py로 박사 34, 연구원 33, 경호원 근접 57·사격 58·정예 57, 책임자 39셀을 생성한다. 셀은 반복 홀드 포함. assets/characters/stage01/people.json은 경로, 크기, 프레임, 틱, 반복, 반전 기준을 담는다.
+- StageArt에서 1회 디코드하고 FacilityPeople에서 공격·낙하·연출 시계를 읽는다. 연구원은 AT 구역 첫 유리창 안에서 대기→놀람→걷기→달리기→피신. 전투·사망 상태가 없는 배경 연출이다.
+- Chromium 실기에서 박사 통화, 경호원 진입, 심문을 점검했다. 옷깃 끝과 이동 박자를 추가 조정했다. 다음은 C AtBossRenderer. 최종 회귀와 실기 재비교는 E에서 한다.
