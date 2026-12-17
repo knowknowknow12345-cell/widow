@@ -7,6 +7,7 @@ import { buildLabStage, L_TILE } from '../src/stages/LabStage';
 import { S1 } from '../src/stages/SeungsaStage';
 import { RaidDirector } from '../src/story/RaidDirector';
 import { loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../src/story/RaidSave';
+import { postBossSave } from '../src/story/PresetSaves';
 import { BROADCAST_LINES, ENDING_LINES, INTERROGATION, TERMINALS, WIDOW_BOSS_LINE } from '../src/story/Stage01Text';
 
 const T = (t: number) => t * L_TILE;
@@ -134,6 +135,37 @@ describe('STAGE 01 story: boss', () => {
     expect(again.w.player.cx).toBeGreaterThan(T(1200)); // postBoss beacon
     walkTo(again, T(1214), 60 * 5);
     expect(again.d.s1.boss).toBe('done'); // no second fight
+  });
+});
+
+describe('STAGE 01 preset save: right after the boss (사용자 요청)', () => {
+  it('starts at the hangar checkpoint with the boss beaten, no opening, no hints; the interrogation and data room follow', () => {
+    const preset = postBossSave();
+    const storage = new MemoryStorage();
+    writeRaidSave(storage, preset);
+    expect(loadRaidSave(storage)).toEqual(preset); // survives the real loader unchanged
+    expect(preset.abilities).toEqual(newRaidSave().abilities); // STAGE 01 unlocks nothing
+    expect(preset.stage01.beacons).toEqual(['office', 'production', 'warehouse', 'power', 'preBoss', 'postBoss']);
+    expect(preset.stage01.clearedZones.sort()).toEqual(['officeRoom', 'warehouseArena']);
+    expect(preset.stage01.chiefDead).toBe(false);
+
+    const w = new GameWorld(undefined, buildLabStage());
+    const d = new RaidDirector(w, loadRaidSave(storage)!, { save: (x) => writeRaidSave(storage, x), finish: () => {} });
+    const r: Run = { w, d, storage, lines: [], finished: [] };
+    for (let i = 0; i < 60; i++) step(r, [], [], i);
+    expect(d.cutscene).toBe(false);
+    expect(w.zone.id).toBe('hangar');
+    expect(w.player.cx).toBeGreaterThan(T(1200)); // the postBoss beacon
+    expect(d.s1.boss).toBe('done');
+    expect(boss(r).down).toBe(true);
+    expect(w.gimmicks.door('hangarR')!.open).toBe(true);
+    expect(d.hintView).toBeNull();
+    expect(chief(r).down).toBe(false);
+    walkTo(r, T(S1.executive.x0 + 4));
+    expect(d.s1.interrogated).toBe(true);
+    expect(until(r, () => !d.cutscene, 60 * 40)).toBeGreaterThanOrEqual(0);
+    expect(w.zone.id).toBe('dataroom');
+    expect(loadRaidSave(storage)!.stage01.chiefDead).toBe(true);
   });
 });
 

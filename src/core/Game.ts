@@ -13,7 +13,8 @@ import { StoryDirector } from '../story/StoryDirector';
 import { newSave, type SaveData } from '../story/SaveData';
 import { buildLabStage } from '../stages/LabStage';
 import { RaidDirector } from '../story/RaidDirector';
-import { hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
+import { hasLegacySave, loadRaidSave, newRaidSave, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../story/RaidSave';
+import { postBossSave, RAID_SAVE_BACKUP_KEY } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 
 export type GameMode = 'menu' | 'play' | 'transition';
@@ -90,6 +91,7 @@ export class Game {
     return [
       { id: 'new', label: '새 게임', enabled: true },
       { id: 'continue', label: '이어하기', enabled: !!save, note: save ? (save.stage01.stageClear ? 'STAGE 01 승사전자 · 클리어' : `네 번째 습격 · ${this.zoneName(save.checkpoint)}`) : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
+      { id: 'postBoss', label: '보스 처치 후부터', enabled: true, note: 'STAGE 01 격납고 · 이 저장으로 바뀜 (이전 저장은 백업)' },
       { id: 'test', label: '개발용 테스트 맵', enabled: true, note: '모든 능력 해금 · 저장 안 함' },
       { id: 'hideout', label: '개발용 은신처', enabled: true, note: '이전 튜토리얼 · 저장 안 함' },
     ];
@@ -154,7 +156,14 @@ export class Game {
     this.sfx.play('confirm');
     // a new game replaces only the v2 save; the hideout-era save (wft.save.v1) is never touched
     if (id === 'new') { const s = newRaidSave(); writeRaidSave(this.storage, s); this.startRaid(s); }
-    else if (id === 'continue') {
+    else if (id === 'postBoss') {
+      // a ready-made save right after the AT boss (사용자 요청); the save it replaces is kept as a backup
+      const old = this.storage.getItem(RAID_SAVE_KEY);
+      if (old) this.storage.setItem(RAID_SAVE_BACKUP_KEY, old);
+      const s = postBossSave();
+      writeRaidSave(this.storage, s);
+      this.startRaid(s);
+    } else if (id === 'continue') {
       const s = loadRaidSave(this.storage);
       if (s) this.startRaid(s);
     } else if (id === 'test') this.startTest();
