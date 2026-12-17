@@ -131,7 +131,12 @@ if (only.has('data')) {
   await play((s) => s.clear, 40000);
   await sleep(2600); await shot('d10-stage-clear');
   await page.keyboard.press('Enter');
-  await sleep(600); await shot('d11-next-placeholder');
+  // STAGE 01 clear → INTERLUDE 01 (dev entry: in memory only)
+  await sleep(600);
+  const il = await page.evaluate(() => ({ mode: window.__game.mode, cap: window.__game.interlude && window.__game.interlude.caption.lines.join('/') }));
+  console.log('after clear', JSON.stringify(il));
+  if (il.mode !== 'interlude') errors.push('STAGE 01 clear did not start INTERLUDE 01: ' + JSON.stringify(il));
+  await sleep(1400); await shot('d11-interlude-caption');
 }
 
 console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors');

@@ -45,7 +45,8 @@ export class StoryRenderer {
   /** Last frame drew a portrait (tests / e2e). */
   portraitDrawn = false;
 
-  constructor(private w: GameWorld) {}
+  /** `w` is only needed for the hideout's goal arrow; the interlude has no world. */
+  constructor(private w: GameWorld | null = null) {}
 
   /**
    * Story UI. With a hi-res layer `hi`: the standing illustration is drawn there smooth at device
@@ -295,6 +296,7 @@ export class StoryRenderer {
 
   /** Pink arrow at the screen edge toward an off-screen goal. */
   private drawGoalArrow(g: CanvasRenderingContext2D, gx: number): void {
+    if (!this.w) return;
     const cam = this.w.camera;
     const sx = (gx - cam.x) * cam.zoom;
     if (sx > 24 && sx < VIEW_W - 24) return;

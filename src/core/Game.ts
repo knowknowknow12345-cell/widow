@@ -1,7 +1,7 @@
 import { GameLoop } from './GameLoop';
 import { GameWorld } from './GameWorld';
 import { InputManager } from './InputManager';
-import { DEFAULT_BINDINGS, cloneBindings, type InputState } from './Actions';
+import { DEFAULT_BINDINGS, cloneBindings, InputState } from './Actions';
 import { Renderer } from '../rendering/Renderer';
 import { Screen } from '../rendering/Screen';
 import { MenuRenderer, type MenuItem } from '../rendering/MenuRenderer';
@@ -16,8 +16,11 @@ import { RaidDirector } from '../story/RaidDirector';
 import { hasLegacySave, loadRaidSave, newRaidSave, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../story/RaidSave';
 import { postBossSave, RAID_SAVE_BACKUP_KEY } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
+import { Interlude01Director } from '../story/Interlude01Director';
+import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
+import { interlude01Done } from '../story/RaidSave';
 
-export type GameMode = 'menu' | 'play' | 'transition';
+export type GameMode = 'menu' | 'play' | 'transition' | 'interlude';
 
 /**
  * Dev entry only (`?stage=raid4&from=<zone>&s1=...`, never saved): STAGE 01 progress for screenshots and
@@ -56,6 +59,9 @@ export class Game {
   debug: DebugPanel | null = null;
   story: StoryDirector | null = null;
   raid: RaidDirector | null = null;
+  /** INTERLUDE 01 (after STAGE 01 clear); runs in its own mode, no world. */
+  interlude: Interlude01Director | null = null;
+  private interludeR: InterludeRenderer | null = null;
   mode: GameMode = 'menu';
   private menuR = new MenuRenderer();
   menuIndex = 0;
@@ -83,6 +89,12 @@ export class Game {
     if (stage === 'test') this.startTest();
     else if (stage === 'hideout') this.startHideout(newSave());
     else if (stage === 'raid4') this.startRaid(devStage01(newRaidSave(), q.get('s1')), false, q.get('from'));
+    else if (stage === 'interlude01') {
+      // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
+      const s = newRaidSave();
+      s.openingSeen = true; s.stage01.stageClear = true;
+      this.startInterlude(s, false, q.get('scene') === 'bar' ? 'bar' : null);
+    }
   }
 
   get menuItems(): MenuItem[] {
@@ -90,11 +102,17 @@ export class Game {
     const legacy = !save && hasLegacySave(this.storage);
     return [
       { id: 'new', label: '새 게임', enabled: true },
-      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? (save.stage01.stageClear ? 'STAGE 01 승사전자 · 클리어' : `네 번째 습격 · ${this.zoneName(save.checkpoint)}`) : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
+      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? this.continueNote(save) : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
       { id: 'postBoss', label: '보스 처치 후부터', enabled: true, note: 'STAGE 01 격납고 · 이 저장으로 바뀜 (이전 저장은 백업)' },
       { id: 'test', label: '개발용 테스트 맵', enabled: true, note: '모든 능력 해금 · 저장 안 함' },
       { id: 'hideout', label: '개발용 은신처', enabled: true, note: '이전 튜토리얼 · 저장 안 함' },
     ];
+  }
+
+  private continueNote(save: RaidSave): string {
+    if (!save.stage01.stageClear) return `네 번째 습격 · ${this.zoneName(save.checkpoint)}`;
+    if (interlude01Done(save.interlude01)) return 'INTERLUDE 01 완료 · STAGE 02 준비 중';
+    return 'STAGE 01 클리어 · INTERLUDE 01';
   }
 
   private zoneName(id: string): string {
@@ -128,9 +146,28 @@ export class Game {
     if (from) save = { ...save, openingSeen: true, checkpoint: from };
     this.raid = new RaidDirector(world, save, {
       save: (d) => { if (persist) writeRaidSave(this.storage, d); },
-      finish: (next) => this.goToStage(next), // STAGE 01 clear → next-stage placeholder
+      // STAGE 01 clear → INTERLUDE 01 (once) → next-stage placeholder
+      finish: (next) => {
+        const r = this.raid;
+        if (next === 'stage02' && r && r.save.stage01.stageClear && !interlude01Done(r.save.interlude01)) this.startInterlude(r.save, persist);
+        else this.goToStage(next);
+      },
     });
     this.createWorld(world);
+  }
+
+  /**
+   * INTERLUDE 01 (막간): only after STAGE 01 clear. Its own mode (no world, no gameplay input): the dialogue
+   * keys advance, ESC pauses. Ends on the STAGE 02 placeholder. `persist` false = dev entry, never saved.
+   */
+  startInterlude(save: RaidSave, persist = true, from: 'office' | 'bar' | null = null): void {
+    this.sfx.stopAll();
+    this.interlude = new Interlude01Director(save, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      finish: () => this.goToStage('stage02'),
+    }, from);
+    this.interludeR ??= new InterludeRenderer();
+    this.mode = 'interlude';
   }
 
   /** The old hideout opening + tutorial: development only since the opening rework, never saved. */
@@ -165,7 +202,9 @@ export class Game {
       this.startRaid(s);
     } else if (id === 'continue') {
       const s = loadRaidSave(this.storage);
-      if (s) this.startRaid(s);
+      // a cleared STAGE 01 continues with the interlude (or, once it was seen, the STAGE 02 placeholder)
+      if (s && s.stage01.stageClear) { if (interlude01Done(s.interlude01)) this.goToStage('stage02'); else this.startInterlude(s); }
+      else if (s) this.startRaid(s);
     } else if (id === 'test') this.startTest();
     else if (id === 'hideout') this.startHideout(newSave());
   }
@@ -185,6 +224,7 @@ export class Game {
       if (input.pressed('jump') || input.pressed('confirm')) location.href = location.pathname; // back to the menu
       return;
     }
+    if (this.mode === 'interlude') { this.interludeTick(input); return; }
     const w = this.world;
     if (input.pressed('debugPanel')) this.debug?.toggle();
     if (input.pressed('pause')) w.time.paused = !w.time.paused;
@@ -202,6 +242,15 @@ export class Game {
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
     for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
     w.sounds.length = 0;
+  }
+
+  private interludeTick(input: InputState): void {
+    const d = this.interlude;
+    if (!d) return;
+    if (input.pressed('pause')) d.paused = !d.paused;
+    if (this.autoPaused) return;
+    d.update(d.paused ? InputState.EMPTY : input);
+    while (d.sounds.length) this.sfx.play(d.sounds.shift()!);
   }
 
   private menuTick(input: InputState): void {
@@ -223,6 +272,7 @@ export class Game {
     if (this.mode !== 'play') this.clearUi();
     if (this.mode === 'menu') { this.menuR.draw(this.ctx, this.menuItems, this.menuIndex); return; }
     if (this.mode === 'transition') { this.menuR.drawTransition(this.ctx, this.transitionStage); return; }
+    if (this.mode === 'interlude') { this.interludeR!.draw(this.ctx, this.interlude!, this.screen.ui?.getContext('2d') ?? null); return; }
     this.loop.timeScale = this.world.timeScale;
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
     this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha);

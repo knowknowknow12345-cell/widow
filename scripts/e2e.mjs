@@ -605,6 +605,51 @@ try {
       && pb.backup === pb_before && pb.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}',
     JSON.stringify({ pb_idx, ph: pb.ph, zone: pb.zone, boss: pb.boss, backedUp: pb.backup === pb_before }));
   await p2.screenshot({ path: 'screenshots/e2e-postboss.png' });
+  // INTERLUDE 01 (막간): a cleared STAGE 01 continues with the interlude; once seen, the STAGE 02 placeholder
+  const cleared = (state) => p2.evaluate((st) => {
+    const s = JSON.parse(localStorage.getItem('wft.save.v2'));
+    s.stage01.stageClear = true; s.stage01.chiefDead = true; s.stage01.investigationDone = true;
+    if (st === null) delete s.interlude01; else s.interlude01 = st;
+    localStorage.setItem('wft.save.v2', JSON.stringify(s));
+  }, state);
+  const continueFromMenu = async () => {
+    await p2.reload();
+    await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+    await p2.locator('canvas').first().focus();
+    await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60);
+    await p2.keyboard.press('Enter');
+  };
+  await cleared(null); // a save from before the interlude existed
+  await continueFromMenu();
+  await p2.waitForTimeout(1200);
+  const il = await p2.evaluate(() => { const g = window.__game, d = g.interlude; return { mode: g.mode, scene: d && d.scene, caption: d && d.caption.lines.join('/'), save: JSON.parse(localStorage.getItem('wft.save.v2')).interlude01, legacy: localStorage.getItem('wft.save.v1') }; });
+  check('INTERLUDE 01: continuing a cleared STAGE 01 (old save) starts the interlude; state saved; v1 untouched',
+    il.mode === 'interlude' && il.caption === '특수 사건 형사팀/다음 날 오전' && il.save === 'detective' && il.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}', JSON.stringify(il));
+  await p2.keyboard.press('Escape');
+  await p2.waitForTimeout(100);
+  const ilP = await p2.evaluate(() => window.__game.interlude.time);
+  await p2.waitForTimeout(500);
+  const ilP2 = await p2.evaluate(() => ({ t: window.__game.interlude.time, paused: window.__game.interlude.paused }));
+  await p2.keyboard.press('Escape');
+  await p2.waitForTimeout(400);
+  const ilR = await p2.evaluate(() => ({ t: window.__game.interlude.time, paused: window.__game.interlude.paused }));
+  check('INTERLUDE 01: ESC pauses and resumes', ilP2.paused && ilP2.t === ilP && !ilR.paused && ilR.t > ilP, JSON.stringify({ ilP, ilP2, ilR }));
+  await p2.screenshot({ path: 'screenshots/e2e-interlude.png' });
+  await cleared('informant');
+  await continueFromMenu();
+  await p2.waitForTimeout(800);
+  const ilB = await p2.evaluate(() => ({ mode: window.__game.mode, cap: window.__game.interlude.caption.lines.join('/') }));
+  check('INTERLUDE 01: a save from the bar scene resumes at the bar', ilB.mode === 'interlude' && ilB.cap === '같은 날 저녁', JSON.stringify(ilB));
+  await cleared('stage02Ready');
+  const ilNote = await p2.evaluate(() => { location.reload(); return null; });
+  await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+  const note = await p2.evaluate(() => window.__game.menuItems[1].note);
+  await p2.locator('canvas').first().focus();
+  await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60);
+  await p2.keyboard.press('Enter');
+  await p2.waitForTimeout(500);
+  const ilD = await p2.evaluate(() => ({ mode: window.__game.mode, stage: window.__game.transitionStage }));
+  check('INTERLUDE 01: once seen, continue goes to the STAGE 02 placeholder (no black screen)', ilNote === null && ilD.mode === 'transition' && ilD.stage === 'stage02' && /INTERLUDE 01 완료/.test(note), JSON.stringify({ ...ilD, note }));
   await p2.close();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
