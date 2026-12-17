@@ -54,7 +54,23 @@ for (const [name, id, tx, row] of zones) {
     await new Promise((r) => setTimeout(r, 15));
   }
   await new Promise((r) => setTimeout(r, 1500));
-  await wrap.screenshot({ path: `${OUT}/${name}-9-all.png` });
+  await wrap.screenshot({ path: `${OUT}/${name}-7-all.png` });
+  // second wave (2차 피드백): down the first three, capture the next drops from the insertion passage
+  await page.evaluate((id) => {
+    const w = window.__game.world, z = w.gimmicks.zone(id);
+    for (const e of w.enemyMgr.groupMembers(z.spec.group)) { e.hp = 0; e.incapacitate(); }
+  }, id);
+  const t1 = Date.now();
+  while (Date.now() - t1 < 8000) {
+    const st = await page.evaluate((id) => {
+      const z = window.__game.world.gimmicks.zone(id);
+      return z.wave === 1 && z.drops.some((d) => d.phase === 'fall') ? 'fall' : '';
+    }, id);
+    if (st) { await wrap.screenshot({ path: `${OUT}/${name}-8-wave2-fall.png` }); break; }
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  await new Promise((r) => setTimeout(r, 3500));
+  await wrap.screenshot({ path: `${OUT}/${name}-9-wave2.png` });
   await page.evaluate(() => { window.__game.world.timeScale = 1; });
 }
 console.log(errors.length ? `errors:\n${errors.join('\n')}` : 'no console errors');

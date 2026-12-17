@@ -57,17 +57,23 @@ export interface AtBossState {
   used: Record<string, number>;
 }
 
+/** Every AT boss pattern hit (slam, charge, shots, floor, overload): 50 (STAGE 01 2차 플레이 피드백;
+ * was 16 / 14 / 8 / 12 / 18). Body contact is the spawn's `contactDamage` (40). */
+export const AT_PATTERN_DAMAGE = 50;
+/** AT boss body contact (STAGE 01 2차 플레이 피드백; was 10). */
+export const AT_CONTACT_DAMAGE = 40;
+
 export const AT = {
   hp: 900,
   standH: 176,
   crouchH: 84,
   /** Pattern timings [phase 1, phase 2] in seconds. */
   gap: [1.25, 0.85],
-  slam: { wind: [0.85, 0.7], act: 0.14, open: [1.15, 0.95], reach: 190, h: 70, damage: 16 },
-  charge: { wind: [0.95, 0.8], speed: 520, open: [1.25, 1.0], margin: 60, damage: 14 },
-  shots: { aim: [0.75, 0.6], count: [3, 4], every: [0.42, 0.34], speed: 270, damage: 8, open: [0.85, 0.7] },
-  floor: { glow: [0.9, 0.75], warn: [1.0, 0.85], on: 0.9, segs: 6, count: [2, 3], damage: 12, open: [0.6, 0.5] },
-  overload: { wind: 1.35, radius: 175, burst: 0.28, stun: 2.6, damage: 18 },
+  slam: { wind: [0.85, 0.7], act: 0.14, open: [1.15, 0.95], reach: 190, h: 70, damage: AT_PATTERN_DAMAGE },
+  charge: { wind: [0.95, 0.8], speed: 520, open: [1.25, 1.0], margin: 60, damage: AT_PATTERN_DAMAGE },
+  shots: { aim: [0.75, 0.6], count: [3, 4], every: [0.42, 0.34], speed: 270, damage: AT_PATTERN_DAMAGE, open: [0.85, 0.7] },
+  floor: { glow: [0.9, 0.75], warn: [1.0, 0.85], on: 0.9, segs: 6, count: [2, 3], damage: AT_PATTERN_DAMAGE, open: [0.6, 0.5] },
+  overload: { wind: 1.35, radius: 175, burst: 0.28, stun: 2.6, damage: AT_PATTERN_DAMAGE },
   shift: 1.3,
   hang: 96,
 } as const;

@@ -104,6 +104,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 실 바늘 피해는 발당 4다: 기본·공중, 차지 묶음 5발 각각, `NEEDLE_HIT`. 대시 바늘은 4 × 1.5 = 6이다.
 - 다른 피해량은 사용자 요청 없이 바꾸지 않는다. `tests/scale.test.ts`가 값을 검사한다.
 - STAGE 01(승사전자) 1차 플레이 피드백(사용자 요청): 승사전자의 일반 적은 모든 공격·탄·접촉 피해가 ×2다. 적 정의는 그대로 두고 스폰마다 `damageMul`(`S1_ENEMY_DAMAGE_MUL`)을 붙여 `Enemy.damage()`가 발생 지점에서 한 번만 곱한다(탄은 발사 때 고정). 그래서 연구 시설 튜토리얼의 같은 적은 그대로이고, AT 보스·최고 책임자는 제외다. 환경 함정(프레스·전기 바닥·방출기)은 40(`S1_HAZARD_DAMAGE`)이고 함정마다 작동 1회당 한 번만 맞는다(`GimmickSystem.trapHurt`). 최대 체력 100은 그대로(함정 3번에 사망). `tests/stage01feedback.test.ts`가 검사한다.
+- STAGE 01 2차 플레이 피드백(사용자 요청): 일반 적 접촉 20·탄 30(스폰별 `contactDamage`/`shotDamage`, `Enemy.contactDamage()`/`shotDamage()`), 근접 베기는 ×2 그대로. AT 보스 몸 접촉 40(`AT_CONTACT_DAMAGE`), 모든 패턴 50(`AT_PATTERN_DAMAGE`). 프레스는 피해가 없고 깔리면 즉사(아래 STAGE 01 절). 튜토리얼 적은 그대로.
 - 접촉 피해(사용자 요청): 적에게 닿기만 해도 `EnemyDef.contactDamage`만큼 피해를 입는다(`EnemyManager`, 적이 행동 가능할 때만: 쓰러짐·경직·구속·비틀거림 중에는 없음). 값은 경비원 5, 사격 경비원 4, 정예 경비원 7, 근접·순찰 8, 원거리 6, 공중형 10, 엘리트 10, 보스 12이다. 박사·허수아비·표적은 0이다. 피격 무적 동안에는 다시 맞지 않는다. `tests/enemies.test.ts` "contact damage"가 검사한다.
 - 틈 즉사(사용자 요청): 연구 시설의 두 틈은 한 번 건넌 뒤(체크포인트가 너머 구역)에는 떨어지면 즉사(`CombatSystem.killPlayer`)한다. 건너기 전에는 안전 복귀 그대로다. 죽은 몸이 `killY` 아래로 떨어져도 죽음 타이머가 끝날 때까지 기다렸다가 다시 시작한다.
 
@@ -140,7 +141,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다. 바꾸면 같이 고친다.
 - 네 번째 조직은 승사전자(陞巳電子, SEUNGSA ELECTRONICS)로 정해졌다(사용자 명세). 비밀 연구는 전기세를 줄이기 위한 AT 에너지 발전이고, 위도우가 찾는 것과 무관하다. 다음을 지어내지 않는다: 아포크라파의 설명·정체(보스 뒤 처음 언급, 승사전자와 무관, 표기 그대로), 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), 다음 스테이지의 조직·정보. AT 에너지의 색이나 물리 성질도 정하지 않는다.
 - 맵은 `src/stages/SeungsaStage.ts`(`S1` 상수)이고 `LabStage`가 이어 붙인다. 이동 수치는 바꾸지 않고 지형을 맞춘다. `tests/stage01route.test.ts`가 실제 컨트롤러 봇으로 사무 구역 → 격납고 문을 통과하고, 서 있을 수 있는 모든 곳에서 점프해 천장을 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
-- 기믹은 데이터(`StageData.gimmicks`, `src/gimmicks/GimmickData.ts`) + `GimmickSystem`(`GameWorld.gimmicks`, 이동 전 `preUpdate` / 이동 후 `postUpdate`)이다. 경고 그림 = 판정, 화면 밖 피격·끼임·즉사 프레스 없음. 새 종류는 쓸 때 추가한다(미래 종류를 미리 배치하지 않는다). 이동 발판·문은 동적 고체(`CollisionWorld.addDynamic`, `disabled`)이고 `moveX/moveY`로 태운다.
+- 기믹은 데이터(`StageData.gimmicks`, `src/gimmicks/GimmickData.ts`) + `GimmickSystem`(`GameWorld.gimmicks`, 이동 전 `preUpdate` / 이동 후 `postUpdate`)이다. 경고 그림 = 판정, 화면 밖 피격·끼임 없음. 프레스는 2차 플레이 피드백(사용자 요청)으로 기둥(`columnTop`, 프레스 빔)까지 이어진 동적 고체다: 닿으면 막힐 뿐 피해 없음, 내려오는 머리에 깔리면 즉사(`GimmickSystem.crush`, 가장자리는 밀어냄, 깔린 뒤 그 행정 동안 고체 꺼짐). 부품 창고 구덩이 바닥은 항상 켜진 전기 바닥이다. 봉쇄 구역은 2웨이브(3명 → 4명)이고 천장 투입 통로는 그림 전용이다. 새 종류는 쓸 때 추가한다(미래 종류를 미리 배치하지 않는다). 이동 발판·문은 동적 고체(`CollisionWorld.addDynamic`, `disabled`)이고 `moveX/moveY`로 태운다.
 - 이야기는 `src/story/Stage01Director.ts`(RaidDirector 소유, 플레이 중 매 틱, 연출 걷기 중에도)다. 고정 문장은 `Stage01Text.ts`에만 있고 고치지 않는다. 진행 플래그(`RaidSave.stage01`)는 앞으로만 간다(보스, 최고 책임자, 단말, 클리어). 연출은 끝나면 반드시 조작을 돌려준다.
 - Enter(`confirm`)는 데이터 보관실 단말 조사에만 임시로 게임 조작에 쓴다(명세가 허용한 임시 키). 다른 곳에서 게임 조작에 쓰지 않는다. 조사 중 이동은 막히고, 닫는 입력은 점프로 새지 않는다.
 - 연출 걷기는 `player.scriptSpeedMul`(연출 전용, 리스폰 때 1)로 느리게 한다. 이동 수치(`Tuning`)는 바꾸지 않는다.

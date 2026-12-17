@@ -29,7 +29,7 @@ describe('gimmick data helpers', () => {
       .toEqual({ x: 95, y: 50, w: 10, h: 80 });
   });
   it('crusher cycle: idle → warn → down → hold → up, telegraph at least 0.5 s', () => {
-    const s = { id: 'c', kind: 'crusher' as const, x: 0, w: 40, top: 200, bottom: 400, h: 60, idle: 1, warn: 0.6, down: 0.2, hold: 0.4, up: 0.8, damage: 15 };
+    const s = { id: 'c', kind: 'crusher' as const, x: 0, w: 40, top: 200, bottom: 400, h: 60, idle: 1, warn: 0.6, down: 0.2, hold: 0.4, up: 0.8 };
     expect(GimmickSystem.crusherState(s, 0.5).phase).toBe('idle');
     expect(GimmickSystem.crusherState(s, 1.3).phase).toBe('warn');
     expect(GimmickSystem.crusherState(s, 1.7).phase).toBe('down');
@@ -131,16 +131,14 @@ describe('moving platform', () => {
 });
 
 describe('crusher', () => {
-  const press = (x: number): GimmickSpec => ({ id: 'c', kind: 'crusher', x, w: 48, top: 260, bottom: 400, h: 80, idle: 0.6, warn: 0.6, down: 0.15, hold: 0.4, up: 0.6, damage: 15 });
+  const press = (x: number): GimmickSpec => ({ id: 'c', kind: 'crusher', x, w: 48, top: 260, bottom: 400, h: 80, idle: 0.6, warn: 0.6, down: 0.15, hold: 0.4, up: 0.6 });
 
-  it('hurts but never kills, and pushes the player out so she is never stuck', () => {
+  it('2차 피드백: caught under the falling head = instant death (no HP loss before that)', () => {
     const w = gWorld([press(180)]);
-    const hp = w.player.hp;
-    for (let i = 0; i < 160; i++) run(w, 1);
-    expect(w.player.hp).toBe(hp - 15);
-    expect(w.player.dead).toBe(false);
-    const c = w.gimmicks.crushers[0];
-    expect(c.head.x + c.head.w <= w.player.box.x || c.head.x >= w.player.box.x + w.player.box.w).toBe(true);
+    let hpBefore = w.player.hp;
+    for (let i = 0; i < 160 && !w.player.dead; i++) { hpBefore = w.player.hp; run(w, 1); }
+    expect(hpBefore).toBe(100);
+    expect(w.player.dead).toBe(true);
   });
 
   it('no damage while idle / warning (telegraph only)', () => {
@@ -320,7 +318,7 @@ describe('combat zone', () => {
 
 describe('gimmick sounds and robustness', () => {
   it('raises sounds into world.sounds near the camera', () => {
-    const w = gWorld([{ id: 'c', kind: 'crusher', x: 300, w: 48, top: 260, bottom: 400, h: 80, idle: 0.3, warn: 0.6, down: 0.15, hold: 0.4, up: 0.6, damage: 15 }]);
+    const w = gWorld([{ id: 'c', kind: 'crusher', x: 300, w: 48, top: 260, bottom: 400, h: 80, idle: 0.3, warn: 0.6, down: 0.15, hold: 0.4, up: 0.6 }]);
     const heard = new Set<string>();
     for (let i = 0; i < 160; i++) { run(w, 1); for (const s of w.sounds) heard.add(s); w.sounds.length = 0; }
     expect(heard.has('crusherWarn')).toBe(true);
@@ -330,7 +328,7 @@ describe('gimmick sounds and robustness', () => {
   it('random input among all gimmicks: no NaN, no stuck in terrain', () => {
     const w = gWorld([
       { id: 'b', kind: 'conveyor', x: 0, y: 400, w: 300, speed: -100 },
-      { id: 'c', kind: 'crusher', x: 340, w: 48, top: 260, bottom: 400, h: 80, idle: 0.6, warn: 0.6, down: 0.15, hold: 0.4, up: 0.6, damage: 15 },
+      { id: 'c', kind: 'crusher', x: 340, w: 48, top: 260, bottom: 400, h: 80, idle: 0.6, warn: 0.6, down: 0.15, hold: 0.4, up: 0.6 },
       { id: 'f', kind: 'electricFloor', x: 420, y: 400, w: 100, cycle: { off: 1, warn: 0.6, on: 0.6 }, damage: 10 },
       { id: 'p', kind: 'movingPlatform', w: 96, path: [{ x: 600, y: 330 }, { x: 600, y: 200 }], speed: 80, wait: 0.4 },
     ]);

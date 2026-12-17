@@ -1,3 +1,4 @@
+import { AT_CONTACT_DAMAGE } from '../enemies/AtBossAI';
 import type { Solid } from '../physics/Collision';
 import type { GimmickSpec } from '../gimmicks/GimmickData';
 import type { EnemySpawn, Prop, StoryPoint, Zone } from './StageData';
@@ -21,8 +22,13 @@ import type { EnemySpawn, Prop, StoryPoint, Zone } from './StageData';
 /** STAGE 01 피드백 1: every normal enemy in 승사전자 hits ×2 (per-spawn `damageMul`; the AT boss and the
  * chief are left out). The tutorial lab uses the same enemy kinds at ×1. */
 export const S1_ENEMY_DAMAGE_MUL = 2;
+/** STAGE 01 2차 피드백: touching a normal enemy = 20, a normal enemy's bullet = 30. */
+export const S1_CONTACT_DAMAGE = 20;
+export const S1_SHOT_DAMAGE = 30;
 /** STAGE 01 피드백 1: every damaging trap (crusher, electric floor, emitter) deals 40 per activation. */
 export const S1_HAZARD_DAMAGE = 40;
+/** An electric cycle that never switches off (warehouse pit). One hit per `on` second at most. */
+export const S1_ALWAYS_ON = { off: 0, warn: 0, on: 1.2 } as const;
 
 export const S1 = {
   /** Upper floor row (office, AT research, hangar, executive, data room use 24/26). */
@@ -154,17 +160,21 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
   g.push({ id: 'beltB', kind: 'conveyor', x: T(pr.beltB.x), y: fy(LF - pr.beltB.h), w: T(pr.beltB.w), speed: 95 });
   const press = (cid: string, x: number, offset: number) => g.push({
     id: cid, kind: 'crusher', x: T(x), w: T(3), top: fy(LF - 7), bottom: fy(LF), h: T(4),
-    idle: 1.2, warn: 0.75, down: 0.18, hold: 0.5, up: 0.7, offset, damage: S1_HAZARD_DAMAGE,
+    // 2차 피드백: faster stroke (3.33 s → 2.05 s), a solid column up to the press beam (row 24: no
+    // jumping over), touching it is harmless, being caught under the falling head is instant death
+    idle: 0.6, warn: 0.6, down: 0.15, hold: 0.35, up: 0.35, offset, columnTop: fy(24),
   });
   press('crusher1', pr.crushers[0], 0);
-  press('crusher2', pr.crushers[1], 1.65);
+  press('crusher2', pr.crushers[1], 1.0);
   g.push({ id: 'beltC', kind: 'conveyor', x: T(pr.beltC[0]), y: fy(LF), w: T(pr.beltC[1] - pr.beltC[0]), speed: 75 });
-  press('crusher3', pr.crusherC, 0.8);
+  press('crusher3', pr.crusherC, 0.5);
   g.push({ id: 'hpProduction', kind: 'recoveryPickup', x: T(828), y: fy(LF), amount: 25 });
 
   // warehouse
   g.push({ id: 'warehouse', kind: 'checkpoint', x: T(832), y: fy(LF), label: '부품 창고' });
   g.push({ id: 'lift', kind: 'movingPlatform', w: T(4), path: [{ x: T(wh.lift + 2), y: fy(LF - 1) }, { x: T(wh.lift + 2), y: fy(OF) }], speed: 70, wait: 0.9 });
+  // 2차 피드백: the pit under the shuttle is live all the time (no off / warn phase)
+  g.push({ id: 'pitStrip', kind: 'electricFloor', x: T(wh.pit[0]), y: fy(LF), w: T(wh.pit[1] - wh.pit[0]), cycle: S1_ALWAYS_ON, damage: S1_HAZARD_DAMAGE });
   g.push({ id: 'shuttle', kind: 'movingPlatform', w: T(4), path: [{ x: T(wh.pit[0] + 4), y: fy(OF) }, { x: T(wh.pit[1] - 4), y: fy(OF) }], speed: 50, wait: 0.7 });
   door('warehouseR', wh.door, LF, 'closed');
   g.push({ id: 'warehouseArena', kind: 'combatZone', trigger: { x: T(wh.arena[0] + 1), y: T(LF - 9), w: T(wh.arena[1] - wh.arena[0] - 4), h: T(9) }, doors: ['warehouseR'], group: 'warehouse', label: '보안 구역 봉쇄' });
@@ -201,6 +211,11 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
     { kind: 'guard', x: T(630), y: fy(OF), facing: -1, group: 'office' },
     { kind: 'guard', x: T(638), y: fy(OF), facing: -1, group: 'office' },
     { kind: 'guardRanged', x: T(644), y: fy(OF), facing: -1, group: 'office' },
+    // 2차 피드백: once the first three are down, more drop from the ceiling insertion passage
+    { kind: 'guard', x: T(624), y: fy(OF), facing: -1, group: 'office', wave: 1 },
+    { kind: 'guardElite', x: T(630), y: fy(OF), facing: -1, group: 'office', wave: 1 },
+    { kind: 'guard', x: T(638), y: fy(OF), facing: -1, group: 'office', wave: 1 },
+    { kind: 'guardRanged', x: T(644), y: fy(OF), facing: -1, group: 'office', wave: 1 },
     // production: a small free fight at the end of the line
     { kind: 'guard', x: T(816), y: fy(LF), facing: -1 },
     { kind: 'guardElite', x: T(826), y: fy(LF), facing: -1 },
@@ -208,6 +223,10 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
     { kind: 'guard', x: T(928), y: fy(LF), facing: -1, group: 'warehouse' },
     { kind: 'guardElite', x: T(938), y: fy(LF), facing: -1, group: 'warehouse' },
     { kind: 'guardRanged', x: T(946), y: fy(LF), facing: -1, group: 'warehouse' },
+    { kind: 'guard', x: T(924), y: fy(LF), facing: -1, group: 'warehouse', wave: 1 },
+    { kind: 'guardElite', x: T(928), y: fy(LF), facing: -1, group: 'warehouse', wave: 1 },
+    { kind: 'guard', x: T(938), y: fy(LF), facing: -1, group: 'warehouse', wave: 1 },
+    { kind: 'guardRanged', x: T(946), y: fy(LF), facing: -1, group: 'warehouse', wave: 1 },
     // power: top of the climb, a short mixed fight
     { kind: 'guard', x: T(1036), y: fy(pw.top), facing: -1 },
     { kind: 'guardRanged', x: T(1050), y: fy(pw.top), facing: -1 },
@@ -221,7 +240,12 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
     { kind: 'atBoss', x: T(1200), y: fy(RF), facing: -1 },
     { kind: 'chief', x: T(1240), y: fy(RF), facing: -1 },
   ];
-  const enemies = placed.map((e) => (e.kind === 'atBoss' || e.kind === 'chief' ? e : { ...e, damageMul: S1_ENEMY_DAMAGE_MUL }));
+  // 2차 피드백: normal enemies keep ×2 on melee swings, touch 20, bullets 30; the AT boss touches for 40
+  // (its patterns are 50 in AtBossAI); the chief is a story actor (no damage)
+  const enemies = placed.map((e): EnemySpawn =>
+    e.kind === 'chief' ? e
+    : e.kind === 'atBoss' ? { ...e, contactDamage: AT_CONTACT_DAMAGE }
+    : { ...e, damageMul: S1_ENEMY_DAMAGE_MUL, contactDamage: S1_CONTACT_DAMAGE, shotDamage: S1_SHOT_DAMAGE });
 
   // ------------------------------------------------------------------ props (no collision)
   const P = (kind: SeungsaPropKind, x: number, row: number, extra: Partial<Prop> = {}): Prop => ({ kind, x: T(x), y: fy(row), ...extra });

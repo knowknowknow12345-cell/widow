@@ -60,8 +60,13 @@ export class GimmickRenderer {
     for (const c of gs.crushers) {
       const s = c.spec, h = c.head;
       if (!this.visible(s.x, s.top - s.h - 120, s.w, s.bottom - s.top + s.h + 140)) continue;
-      const anchor = s.top - s.h - 80; // the press beam (stage) sits 5 tiles above the raised head
-      F('#3a4250', h.x + h.w / 2 - 5, anchor, 10, h.y - anchor); F('#5a6472', h.x + h.w / 2 - 5, anchor, 2, h.y - anchor);
+      const anchor = s.columnTop ?? s.top - s.h - 80; // the press beam (stage)
+      if (s.columnTop !== undefined) {
+        // solid column (collision = column + head): ram housing the width of the head
+        F('#1b2230', h.x, anchor, h.w, h.y - anchor); F('#3a4250', h.x + 2, anchor, h.w - 4, h.y - anchor);
+        F('#5a6472', h.x + 2, anchor, 2, h.y - anchor); F('#232b38', h.x + h.w - 6, anchor, 4, h.y - anchor);
+        for (let y = anchor + 10; y < h.y - 4; y += 18) F('#2a3240', h.x + 4, y, h.w - 8, 2);
+      } else { F('#3a4250', h.x + h.w / 2 - 5, anchor, 10, h.y - anchor); F('#5a6472', h.x + h.w / 2 - 5, anchor, 2, h.y - anchor); }
       if (c.phase === 'warn') {
         const a = 0.25 + 0.25 * (blink(10) ? 1 : 0);
         F(`rgba(255,40,60,${a})`, h.x, s.bottom - 3, h.w, 3);
@@ -141,12 +146,25 @@ export class GimmickRenderer {
       F(locked ? (blink(4) ? '#ff3a46' : '#5a1820') : d.open ? '#3ad070' : '#c8a020', r.x + r.w / 2 - 3, r.y - 10, 6, 4);
     }
 
-    // ---- ceiling hatches (combat zones): a duct from the ceiling to a housing whose two leaves swing open
+    // ---- guard insertion passage (combat zones): a ceiling crawl duct hung from the real ceiling, the
+    // hatches set into its underside (drawn behind the actors, no collision)
+    for (const z of gs.zones) {
+      if (!z.hatches.length) continue;
+      const x0 = Math.min(...z.hatches.map((h) => h.x - h.w / 2)) - 24, x1 = Math.max(...z.hatches.map((h) => h.x + h.w / 2)) + 24;
+      const bot = Math.min(...z.hatches.map((h) => h.y - 14)), top = bot - 22, ceil = Math.min(...z.hatches.map((h) => h.ceilY));
+      if (!this.visible(x0, ceil, x1 - x0, bot - ceil + 4)) continue;
+      for (let x = x0 + 12; x < x1 - 8; x += 72) { F('#141a24', x, ceil, 6, top - ceil); F('#232b38', x + 1, ceil, 1, top - ceil); }
+      F('#0c1018', x0 - 1, top - 1, x1 - x0 + 2, bot - top + 2);
+      F('#1e2531', x0, top, x1 - x0, bot - top); F('#4a5668', x0, top, x1 - x0, 1); F('#3a4250', x0, bot - 2, x1 - x0, 2);
+      for (let x = x0 + 4; x < x1 - 4; x += 8) F('#141a24', x, top + 4, 3, bot - top - 8); // grating
+      F('#0c1018', x0, top, 3, bot - top); F('#0c1018', x1 - 3, top, 3, bot - top);
+      const live = z.state === 'locked';
+      for (let x = x0 + 30; x < x1 - 20; x += 96) F(live ? (blink(4) ? '#ff3a46' : '#5a1820') : '#3a1820', x, top + 3, 4, 3);
+    }
+    // ---- ceiling hatches: a housing under the passage whose two leaves swing open
     for (const z of gs.zones) for (const h of z.hatches) {
       if (!this.visible(h.x - h.w / 2, h.ceilY, h.w, h.y - h.ceilY + 4)) continue;
       const x0 = h.x - h.w / 2, hy = h.y - 14;
-      F('#141a24', h.x - 6, h.ceilY, 12, hy - h.ceilY); F('#232b38', h.x - 5, h.ceilY, 2, hy - h.ceilY);
-      for (let y = h.ceilY + 12; y < hy - 4; y += 22) F('#2a3240', h.x - 7, y, 14, 3);
       F('#0c1018', x0 - 1, hy - 1, h.w + 2, 16); F('#2a3240', x0, hy, h.w, 12); F('#4a5668', x0, hy, h.w, 1);
       for (let x = x0; x < x0 + h.w; x += 6) F(Math.floor((x - x0) / 6) % 2 ? '#c8a020' : '#1b1b16', x, hy + 9, Math.min(6, x0 + h.w - x), 3);
       const half = h.w / 2, k = h.k;

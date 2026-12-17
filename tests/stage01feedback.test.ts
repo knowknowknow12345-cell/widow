@@ -4,14 +4,14 @@ import { GameWorld } from '../src/core/GameWorld';
 import { ENEMY_ATTACKS } from '../src/enemies/EnemyAI';
 import { ENEMY_DEFS } from '../src/enemies/EnemyDefs';
 import { TURRET } from '../src/enemies/TurretAI';
-import { ZONE_DROP, type GimmickSpec } from '../src/gimmicks/GimmickData';
+import { cyclePhase, ZONE_DROP, type GimmickSpec } from '../src/gimmicks/GimmickData';
 import { AT } from '../src/enemies/AtBossAI';
 import { buildLabStage, L_TILE } from '../src/stages/LabStage';
-import { S1_ENEMY_DAMAGE_MUL, S1_HAZARD_DAMAGE } from '../src/stages/SeungsaStage';
+import { S1, S1_ENEMY_DAMAGE_MUL, S1_HAZARD_DAMAGE } from '../src/stages/SeungsaStage';
 import type { EnemySpawn } from '../src/stages/StageData';
 import type { Solid } from '../src/physics/Collision';
 import { newGameUnlocks } from '../src/story/Abilities';
-import { flatStage, run, settle, until } from './helpers';
+import { flatStage, playerInsideTerrain, run, settle, until } from './helpers';
 
 /**
  * 승사전자 스테이지 1차 플레이 피드백: normal enemies hit ×2, traps hit 40 once per activation,
@@ -99,12 +99,13 @@ describe('STAGE 01 enemy damage ×2', () => {
 
 describe('STAGE 01 traps: 40 per activation', () => {
   const stage = buildLabStage();
-  const traps = stage.gimmicks!.filter((g) => g.kind === 'crusher' || g.kind === 'electricFloor' || g.kind === 'electricEmitter');
+  const traps = stage.gimmicks!.filter((g) => g.kind === 'electricFloor' || g.kind === 'electricEmitter');
 
-  it('every damaging trap deals 40 (crushers, floors, emitters)', () => {
+  it('every damaging trap deals 40 (electric floors incl. the warehouse pit, emitters; presses kill instead)', () => {
     expect(S1_HAZARD_DAMAGE).toBe(40);
-    expect(traps.length).toBeGreaterThanOrEqual(9);
+    expect(traps.length).toBeGreaterThanOrEqual(7);
     for (const t of traps) expect((t as { damage: number }).damage, t.id).toBe(40);
+    expect(stage.gimmicks!.some((g) => g.kind === 'crusher' && 'damage' in g)).toBe(false);
   });
 
   it('max HP 100 unchanged: two trap hits leave 20 HP, the third kills', () => {
@@ -130,15 +131,6 @@ describe('STAGE 01 traps: 40 per activation', () => {
     expect(w.player.dead).toBe(false);
   });
 
-  it('crusher: one hit per stroke, pushed out (never pinned)', () => {
-    const w = gWorld([{ id: 'c', kind: 'crusher', x: 180, w: 40, top: 200, bottom: 400, h: 60, idle: 0.2, warn: 0.5, down: 0.2, hold: 1.5, up: 0.5, damage: 40 }]);
-    const h = hits(w, 3 * 60, 10);
-    expect(h).toEqual([40]);
-    const c = w.gimmicks.crushers[0];
-    const b = w.player.box;
-    expect(b.x + b.w <= c.head.x + 0.5 || b.x >= c.head.x + c.head.w - 0.5).toBe(true);
-  });
-
   it('the next activation can hit again (not a one-off)', () => {
     const w = gWorld([{ id: 'f', kind: 'electricFloor', x: -400, y: 400, w: 1200, cycle: { off: 0.2, warn: 0.5, on: 0.8 }, damage: 40 }]);
     const h = hits(w, Math.round(2.6 * 60), 10);
@@ -162,10 +154,11 @@ describe('STAGE 01 traps: 40 per activation', () => {
     }
   });
 
-  it('the AT boss keeps its damage (slam 16, charge 14, shots 8, electric floor 12, overload 18) and is no gimmick', () => {
-    expect([AT.slam.damage, AT.charge.damage, AT.shots.damage, AT.floor.damage, AT.overload.damage]).toEqual([16, 14, 8, 12, 18]);
+  it('2차: every AT boss pattern hits 50 (slam, charge, shots, electric floor, overload), body contact 40', () => {
+    expect([AT.slam.damage, AT.charge.damage, AT.shots.damage, AT.floor.damage, AT.overload.damage]).toEqual([50, 50, 50, 50, 50]);
     const boss = stage.enemies.find((e) => e.kind === 'atBoss')!;
     expect(boss.damageMul ?? 1).toBe(1);
+    expect(boss.contactDamage).toBe(40);
   });
 });
 
@@ -343,7 +336,7 @@ describe('ceiling-hatch entrance', () => {
     const w = new GameWorld(undefined, buildLabStage());
     for (const id of ['officeRoom', 'warehouseArena']) {
       const z = w.gimmicks.zone(id)!;
-      expect(z.hatches.length).toBe(3);
+      expect(z.hatches.length).toBe(4); // 2차: a second wave of 4, one new hatch, the rest shared
       for (const h of z.hatches) {
         expect(h.y).toBeGreaterThan(h.ceilY);
         const sp = w.stage.enemies.find((e) => e.group === z.spec.group && e.x === h.x)!;
@@ -354,5 +347,176 @@ describe('ceiling-hatch entrance', () => {
         expect(w.collision.overlapsSolid({ x: sp.x - 15, y: h.y - 10, w: 30, h: sp.y - h.y + 8 })).toBe(false);
       }
     }
+  });
+});
+
+describe('2차 플레이 피드백', () => {
+  const stage = buildLabStage();
+  const T16 = (t: number) => t * 16;
+
+  it('touch 20 and bullets 30 for every normal STAGE 01 enemy (turrets do not touch), melee swings stay ×2', () => {
+    const normal = stage.enemies.filter((e) => e.x >= T16(600) && e.kind !== 'atBoss' && e.kind !== 'chief');
+    for (const e of normal) { expect(e.contactDamage, e.kind).toBe(20); expect(e.shotDamage, e.kind).toBe(30); expect(e.damageMul).toBe(2); }
+    // tutorial guards untouched
+    for (const e of stage.enemies.filter((e) => e.x < T16(600))) { expect(e.contactDamage).toBeUndefined(); expect(e.shotDamage).toBeUndefined(); }
+  });
+
+  it.each([['guard', 20], ['guardElite', 20], ['guardRanged', 20]] as const)('real contact: %s → %i', (kind, dmg) => {
+    const w = gWorld([], [], [{ kind, x: 700, y: 400, facing: -1, damageMul: 2, contactDamage: 20, shotDamage: 30 }]);
+    const e = w.enemies[0];
+    e.cooldown = 9999;
+    e.box.x = w.player.cx - e.box.w / 2; e.prevX = e.box.x;
+    expect(hits(w, 30)).toEqual([dmg]);
+  });
+
+  it.each([['guardRanged', 200], ['turret', 200]] as const)('real bullet: %s → 30', (kind, dx) => {
+    const w = gWorld([], [], [{ kind, x: 200 + dx, y: 400, facing: -1, damageMul: 2, contactDamage: 20, shotDamage: 30 }]);
+    for (const e of w.enemies) { e.noContact = true; e.alert = 'combat'; e.awareness = 1.5; }
+    expect(hits(w, 600)).toEqual([30]);
+  });
+
+  it('AT boss body contact = 40 in the real stage data', () => {
+    const boss = stage.enemies.find((e) => e.kind === 'atBoss')!;
+    const st = flatStage([], [{ ...boss, x: 700, y: 400 }]);
+    const w = new GameWorld(undefined, st);
+    settle(w, 3);
+    const e = w.enemies[0];
+    expect(e.contactDamage()).toBe(40);
+  });
+
+  // ---- presses
+  const press = (x: number, extra: Partial<GimmickSpec & { kind: 'crusher' }> = {}): GimmickSpec =>
+    ({ id: 'c', kind: 'crusher', x, w: 48, top: 288, bottom: 400, h: 64, idle: 0.6, warn: 0.6, down: 0.15, hold: 0.35, up: 0.35, columnTop: 144, ...extra });
+
+  it('press: being caught under the falling head = instant death', () => {
+    const w = gWorld([press(180)]);
+    expect(w.player.hp).toBe(100);
+    until(w, () => w.player.dead, 200);
+    expect(w.player.dead).toBe(true);
+  });
+
+  it('press: touching the resting press (and its column) never hurts, it blocks like a wall', () => {
+    const w = gWorld([press(260)]);
+    until(w, () => w.gimmicks.crushers[0].phase === 'hold', 200);
+    run(w, 18, ['right']);
+    expect(w.player.hp).toBe(100);
+    expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(260.01);
+    // keep pushing through a whole cycle: still nothing
+    run(w, 150, ['right']);
+    expect(w.player.hp).toBe(100);
+    expect(w.player.dead).toBe(false);
+  });
+
+  it('press: it cannot be jumped over (column up to the beam), but can be passed under while raised', () => {
+    const w = gWorld([press(300, { hold: 2.5 })], [{ x: 280, y: 128, w: 120, h: 16 }]);
+    until(w, () => w.gimmicks.crushers[0].phase === 'hold', 200);
+    for (let i = 0; i < 100; i++) run(w, 1, ['right'], i % 30 === 10 ? ['jump'] : []);
+    expect(w.gimmicks.crushers[0].phase).toBe('hold');
+    expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(300.01);
+    // next raise: run under
+    until(w, () => w.gimmicks.crushers[0].phase === 'idle', 200);
+    run(w, 3, ['left']);
+    until(w, () => w.player.grounded, 60);
+    run(w, 20, ['right']);
+    expect(w.player.cx).toBeGreaterThan(348);
+    expect(w.player.dead).toBe(false);
+  });
+
+  it('press: a sliver at the edge is pushed out, not crushed; infinite HP is never pinned', () => {
+    const w = gWorld([press(219)]); // player box 190–210: 0 overlap; nudge to a 3 px overlap
+    w.player.box.x = 222 - w.player.box.w; // right edge 3 px into the head
+    until(w, () => w.gimmicks.crushers[0].phase === 'hold', 200);
+    expect(w.player.dead).toBe(false);
+    const c = w.gimmicks.crushers[0];
+    expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(c.solid.x + 0.5);
+    const w2 = gWorld([press(180)]);
+    w2.flags.infiniteHp = true;
+    run(w2, 200);
+    expect(playerInsideTerrain(w2)).toBe(false);
+  });
+
+  it('press: faster cycle in STAGE 01 (3.33 s → 2.05 s), solid column up to the press beam', () => {
+    const cr = stage.gimmicks!.filter((g) => g.kind === 'crusher') as (GimmickSpec & { kind: 'crusher' })[];
+    expect(cr.length).toBe(3);
+    for (const c of cr) {
+      expect(c.idle + c.warn + c.down + c.hold + c.up).toBeCloseTo(2.05, 5);
+      expect(c.warn).toBeGreaterThanOrEqual(0.5);
+      expect(c.columnTop).toBe(T16(24));
+      // the beam really is there above it
+      expect(stage.solids.some((s) => s.y + s.h === T16(24) && s.x <= c.x && s.x + s.w >= c.x + c.w)).toBe(true);
+    }
+  });
+
+  it('press: the real production line is crossable by waiting for each raise (no infinite HP)', () => {
+    const w = new GameWorld(undefined, stage);
+    w.abilities = newGameUnlocks();
+    w.flags.aiStop = true;
+    for (const e of w.enemies) { e.hp = 0; e.incapacitate(); }
+    w.respawnAt(T16(750), T16(S1.lowFloor));
+    const cr = w.gimmicks.crushers;
+    const goal = T16(812);
+    let ok = false;
+    for (let i = 0; i < 60 * 30 && !w.player.dead; i++) {
+      const p = w.player;
+      if (p.cx >= goal) { ok = true; break; }
+      // the next press ahead: go only if it is raised (idle) and has ≥ 0.45 s of idle left, else wait
+      const ahead = cr.filter((c) => c.spec.x + c.spec.w > p.box.x).sort((a, b) => a.spec.x - b.spec.x)[0];
+      let go = true;
+      if (ahead && ahead.spec.x - (p.box.x + p.box.w) < 40) {
+        const total = ahead.spec.idle + ahead.spec.warn + ahead.spec.down + ahead.spec.hold + ahead.spec.up;
+        const u = (w.gimmicks.time + (ahead.spec.offset ?? 0)) % total;
+        go = ahead.phase === 'idle' && ahead.spec.idle - u > 0.0 && u < ahead.spec.idle && (ahead.spec.idle - u) + ahead.spec.warn > 0.45;
+        if (p.box.x + p.box.w > ahead.spec.x) go = true; // already under: keep going
+      }
+      w.update(InputState.of({ held: go ? ['right'] : [] }));
+    }
+    expect(w.player.dead).toBe(false);
+    expect(ok).toBe(true);
+  });
+
+  // ---- warehouse pit
+  it('warehouse pit floor is always live: 40 per hit, never an off/warn phase', () => {
+    const pit = stage.gimmicks!.find((g) => g.id === 'pitStrip') as GimmickSpec & { kind: 'electricFloor' };
+    expect(pit).toBeDefined();
+    expect(pit.x).toBe(T16(S1.warehouse.pit[0]));
+    expect(pit.w).toBe(T16(S1.warehouse.pit[1] - S1.warehouse.pit[0]));
+    expect(pit.y).toBe(T16(S1.lowFloor));
+    for (let t = 0; t < 10; t += 0.05) expect(cyclePhase(pit.cycle, t).phase).toBe('on');
+    const w = new GameWorld(undefined, stage);
+    w.abilities = newGameUnlocks();
+    w.flags.aiStop = true;
+    w.respawnAt(pit.x + pit.w / 2, T16(S1.officeFloor) - 4); // falls off the shuttle level into the pit
+    w.player.hp = 100;
+    const h = hits(w, 90, 1);
+    expect(h).toEqual([40]);
+    expect(w.player.dead).toBe(false); // one hit, then invulnerability: time to climb out
+  });
+
+  // ---- second wave and insertion passage
+  it('office and warehouse: 3 first, 4 more drop from the ceiling after the first 3 are down', () => {
+    for (const g of ['office', 'warehouse']) {
+      const ws = stage.enemies.filter((e) => e.group === g);
+      expect(ws.filter((e) => (e.wave ?? 0) === 0).length).toBe(3);
+      expect(ws.filter((e) => e.wave === 1).length).toBe(4);
+    }
+    const w = new GameWorld(undefined, stage);
+    w.abilities = newGameUnlocks();
+    w.flags.aiStop = true;
+    const z = w.gimmicks.zone('officeRoom')!;
+    w.respawnAt(T16(619), T16(S1.officeFloor));
+    expect(until(w, () => z.state === 'locked', 30)).toBeGreaterThanOrEqual(0);
+    until(w, () => z.drops.every((d) => d.phase === 'done'), 300);
+    expect(w.enemyMgr.groupMembers('office').length).toBe(3);
+    for (const e of w.enemyMgr.groupMembers('office')) { e.hp = 0; e.incapacitate(); }
+    run(w, 2);
+    expect(z.wave).toBe(1);
+    expect(z.state).toBe('locked');
+    until(w, () => z.drops.every((d) => d.phase === 'done'), 400);
+    const wave1 = w.enemyMgr.groupMembers('office').filter((e) => e.spawn.wave === 1);
+    expect(wave1.length).toBe(4);
+    for (const e of wave1) { expect(e.grounded).toBe(true); expect(w.collision.overlapsSolid(e.box)).toBe(false); }
+    for (const e of wave1) { e.hp = 0; e.incapacitate(); }
+    run(w, 2);
+    expect(z.state).toBe('cleared');
   });
 });
