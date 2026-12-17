@@ -138,6 +138,10 @@ export class LabStaff {
     for (let i=0; i<7; i++) {
       g.fillStyle = '#142436'; g.fillRect(left+i*34, top+9, 29, 79);
       g.fillStyle = '#44707a'; g.fillRect(left+i*34+2, top+13, 23, 4);
+      for (let j=0;j<5;j++) {
+        g.fillStyle='#254057'; g.fillRect(left+i*34+3,top+24+10*j,23,8);
+        g.fillStyle=j===i%5?'#84e0d6':'#4c7582'; g.fillRect(left+i*34+5,top+26+10*j,3,2);
+      }
     }
     if (since < 110) {
       const pose = since < 0 ? 'idle' : since < 19 ? 'startled' : since < 43 ? 'walk' : since < 65 ? 'run' : 'escape';

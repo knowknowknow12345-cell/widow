@@ -2,7 +2,7 @@ import type { GameWorld } from '../core/GameWorld';
 import { cyclePhase, emitterBeam } from '../gimmicks/GimmickData';
 
 /**
- * Draws the environment gimmicks (STAGE 01 명세 12–16, 17): placeholder pixel art in code, read-only.
+ * Draws the environment gimmicks (STAGE 01 명세 12–16, 17): industrial pixel art, read-only.
  * Fairness rule: every telegraph is drawn on exactly the rect that will hurt (crusher shadow = head
  * width, emitter outline = beam rect, floor strip = strip), and every warning starts before damage.
  */
@@ -36,6 +36,14 @@ export class GimmickRenderer {
         for (let k = 0; k < 3; k++) F('#c8a020', x + (dir > 0 ? k : 4 - k), c.y - 3 + k, 2, 1);
         for (let k = 0; k < 2; k++) F('#c8a020', x + (dir > 0 ? 1 - k : 3 + k), c.y + k, 2, 1);
       }
+      F('#0e1626',c.x,c.y+2,c.w,12);
+      for (let j=6; j<c.w-4; j+=12) {
+        const x=c.x+j, a=time*c.speed/5;
+        F('#414c67',x-4,c.y+4,9,7); F('#687792',x-3,c.y+3,7,2);
+        F('#1c2639',x-2,c.y+5,5,5);
+        F('#98a1ad',x+Math.cos(a)*3,c.y+7+Math.sin(a)*3,2,2);
+      }
+      F('#596176',c.x,c.y+13,c.w,1);
       // end rollers
       F('#4a5668', c.x - 3, c.y - 5, 6, 8); F('#4a5668', c.x + c.w - 3, c.y - 5, 6, 8);
     }
@@ -52,7 +60,17 @@ export class GimmickRenderer {
       if (!this.visible(b.x, b.y, b.w, 20)) continue;
       F('#2a3240', b.x, b.y, b.w, 8); F('#e6ecf2', b.x, b.y, b.w, 1);
       for (let x = b.x; x < b.x + b.w; x += 8) F(Math.floor((x - b.x) / 8) % 2 ? '#c8a020' : '#1b1b16', x, b.y + 2, 8, 2);
+      F('#111925',b.x+1,b.y+5,b.w-2,6);
+      F('#536985',b.x+3,b.y+6,b.w-6,2);
+      for (const x of [b.x,b.x+b.w-8]) {
+        F('#2e394e',x,b.y,8,13); F('#e0faff',x,b.y,8,2); F('#98b0bf',x+2,b.y+5,4,3);
+      }
       F('#1b2230', b.x + b.w / 2 - 6, b.y + 8, 12, 6);
+      const sx=Math.sign(pl.dx), sy=Math.sign(pl.dy);
+      if (sx || sy) for (let j=-3;j<=3;j++) {
+        const k=4-Math.abs(j);
+        for (const offset of [-17,17]) F('#96ffff',b.x+b.w/2+offset+sx*k+sy*j,b.y+7+sy*k+sx*j,2,2);
+      }
       F(pl.wait > 0 ? '#3ad070' : '#c8a020', b.x + b.w / 2 - 1, b.y + 10, 2, 2);
     }
 
@@ -67,6 +85,13 @@ export class GimmickRenderer {
         F('#5a6472', h.x + 2, anchor, 2, h.y - anchor); F('#232b38', h.x + h.w - 6, anchor, 4, h.y - anchor);
         for (let y = anchor + 10; y < h.y - 4; y += 18) F('#2a3240', h.x + 4, y, h.w - 8, 2);
       } else { F('#3a4250', h.x + h.w / 2 - 5, anchor, 10, h.y - anchor); F('#5a6472', h.x + h.w / 2 - 5, anchor, 2, h.y - anchor); }
+      for (const xx of [h.x+6,h.x+h.w-14]) {
+        F('#151826',xx,anchor,9,h.y-anchor);
+        F('#88919c',xx+1,anchor,6,h.y-anchor);
+        F('#cad2ce',xx+2,anchor,2,h.y-anchor);
+        F('#1c2b3c',xx-2,h.y-10,13,10);
+        F('#748391',xx-2,h.y-9,13,2);
+      }
       if (c.phase === 'warn') {
         const a = 0.25 + 0.25 * (blink(10) ? 1 : 0);
         F(`rgba(255,40,60,${a})`, h.x, s.bottom - 3, h.w, 3);
@@ -74,16 +99,42 @@ export class GimmickRenderer {
       }
       F('#2a3240', h.x, h.y, h.w, h.h); F('#4a5668', h.x, h.y, h.w, 2);
       for (let x = h.x; x < h.x + h.w; x += 8) F(Math.floor((x - h.x) / 8) % 2 ? '#c8a020' : '#1b1b16', x, h.y + h.h - 6, 8, 6);
+      F('#151b2c',h.x+4,h.y+4,h.w-8,h.h-15);
+      F('#596678',h.x+6,h.y+5,h.w-12,h.h-19);
+      F('#374357',h.x+7,h.y+8,h.w-14,h.h-24);
+      F('#101627',h.x+9,h.y+13,h.w-18,h.h-30);
+      const warning = c.phase==='warn' || c.phase==='down';
+      for (let k=0;k<3;k++) for(let j=-7;j<=7;j++) {
+        const lit = warning && Math.floor(time*9)%3===k;
+        F(lit?'#ffedb0':warning?'#ef4535':'#536483',h.x+h.w/2+j,h.y+21+k*8-Math.abs(j)*.56,1,3);
+      }
+      for (const x of [h.x+2,h.x+h.w-5]) {
+        F('#9eabb5',x,h.y+4,3,h.h-12);
+        F('#343846',x,h.y+9,3,4); F('#343846',x,h.y+h.h-16,3,4);
+        if(warning) F('#ff4037',x,h.y+15,3,h.h-33);
+      }
+      if(warning) for(const x of [h.x,h.x+h.w-2]) F('#ff4639',x,s.bottom-10,2,10);
       const lamp = c.phase === 'warn' ? (blink(10) ? '#ff3a46' : '#5a1820') : c.phase === 'down' || c.phase === 'hold' ? '#ff3a46' : '#3ad070';
       F(lamp, h.x + h.w / 2 - 3, h.y + 6, 6, 4);
-      if (c.phase === 'hold' && gs.time % 0.2 < 0.1) F('rgba(220,220,220,0.5)', h.x - 6, s.bottom - 4, h.w + 12, 2);
+      if (c.phase==='hold' && c.k<.74) {
+        for (let i=0;i<12;i++) {
+          const side=i%2 ? 1 : -1;
+          F(i%3?'#96909e9c':'#fdd29d',h.x+h.w/2+side*(h.w/2+c.k*(12+i*3)),s.bottom-3-Math.sin(c.k*4)*(i+1),5,2);
+        }
+      }
     }
 
     // ---- electric floors: off (dark plates), warn (amber blink + small sparks), on (arcs)
     for (const f of gs.floors) {
       if (!this.visible(f.x, f.y - 30, f.w, 40)) continue;
       const ph = cyclePhase(f.cycle, time);
-      F('#1d2430', f.x, f.y - 3, f.w, 3);
+      const hot=ph.phase==='on', warn=ph.phase==='warn';
+      const light=hot?'#c5fbff':warn?'#ffb32e':'#525872';
+      F('#101828', f.x, f.y-3, f.w, 13);
+      for(let x=f.x+3;x<f.x+12*Math.floor(f.w/12);x+=12){
+        F('#353e54',x,f.y,8,8); F(light,x+1,f.y+2,6,3);
+      }
+      for(const x of [f.x,f.x+f.w-3]) F(light,x,f.y-6,3,15);
       for (let x = f.x + 2; x < f.x + f.w - 2; x += 12) F('#2f3a48', x, f.y - 3, 8, 1);
       F('#c8a020', f.x, f.y - 3, 2, 3); F('#c8a020', f.x + f.w - 2, f.y - 3, 2, 3);
       if (ph.phase === 'warn') {
@@ -94,8 +145,8 @@ export class GimmickRenderer {
         }
       } else if (ph.phase === 'on') {
         F('rgba(200,240,255,0.9)', f.x, f.y - 3, f.w, 2);
-        this.arcs(g, f.x, f.y - 2, f.w, 26, 6);
-        g.fillStyle = 'rgba(160,220,255,0.12)'; g.fillRect(f.x, f.y - 40, f.w, 38);
+        this.arcs(g, f.x, f.y - 2, f.w, 14, 9);
+        g.fillStyle = 'rgba(160,220,255,0.12)'; g.fillRect(f.x, f.y - 16, f.w, 14);
       }
     }
 
@@ -111,13 +162,24 @@ export class GimmickRenderer {
       const lamp = ph.phase === 'on' ? '#e6f6ff' : ph.phase === 'warn' ? (blink(10) ? '#ffe070' : '#5a4a18') : '#1d3a3c';
       if (vertical) F(lamp, e.x - 4, e.y + (e.dir === 'down' ? -4 : 0), 8, 3); else F(lamp, e.x + (e.dir === 'left' ? 1 : -4), e.y - 4, 3, 8);
       if (ph.phase === 'warn') {
+        F('#ffb13423',b.x,b.y,b.w,b.h);
+        if (vertical) F('#ffcb47',b.x,b.y+b.h-4,b.w,4);
+        else F('#ffcb47',b.x,b.y,3,b.h);
         g.strokeStyle = blink(8) ? 'rgba(255,220,90,0.8)' : 'rgba(255,220,90,0.35)';
         g.setLineDash([4, 4]); g.lineWidth = 1;
         g.strokeRect(Math.round(b.x) + 0.5, Math.round(b.y) + 0.5, Math.round(b.w) - 1, Math.round(b.h) - 1);
         g.setLineDash([]);
       } else if (ph.phase === 'on') {
         g.fillStyle = 'rgba(150,220,255,0.22)'; g.fillRect(b.x, b.y, b.w, b.h);
+        g.save();
+        g.beginPath(); g.rect(b.x,b.y,b.w,b.h); g.clip();
+        if (vertical) {
+          F('#68d6ff',b.x,b.y,1,b.h); F('#68d6ff',b.x+b.w-1,b.y,1,b.h);
+        } else {
+          F('#68d6ff',b.x,b.y,b.w,1); F('#68d6ff',b.x,b.y+b.h-1,b.w,1);
+        }
         if (vertical) this.vArcs(g, b.x, b.y, b.w, b.h); else this.arcs(g, b.x, b.y + b.h / 2, b.w, b.h / 2, 3);
+        g.restore();
         g.fillStyle = 'rgba(230,250,255,0.7)';
         if (vertical) g.fillRect(Math.round(b.x + b.w / 2 - 1), b.y, 2, b.h); else g.fillRect(b.x, Math.round(b.y + b.h / 2 - 1), b.w, 2);
       }
@@ -168,15 +230,22 @@ export class GimmickRenderer {
       F('#0c1018', x0 - 1, hy - 1, h.w + 2, 16); F('#2a3240', x0, hy, h.w, 12); F('#4a5668', x0, hy, h.w, 1);
       for (let x = x0; x < x0 + h.w; x += 6) F(Math.floor((x - x0) / 6) % 2 ? '#c8a020' : '#1b1b16', x, hy + 9, Math.min(6, x0 + h.w - x), 3);
       const half = h.w / 2, k = h.k;
-      if (k > 0.01) {
-        F('#05070b', x0 + 2, h.y - 2, h.w - 4, 2); // the dark opening
-        // leaves hinge at the outer edges and swing down
-        const lw = Math.max(1, half * (1 - k)), drop = Math.round(half * 0.8 * k);
-        F('#3a4250', x0, h.y - 2, lw, 3); F('#3a4250', x0 + h.w - lw, h.y - 2, lw, 3);
-        F('#3a4250', x0, h.y, 3, drop); F('#3a4250', x0 + h.w - 3, h.y, 3, drop);
-        F('#c8a020', x0, h.y + drop - 2, 3, 2); F('#c8a020', x0 + h.w - 3, h.y + drop - 2, 3, 2);
-      } else {
-        F('#3a4250', x0, h.y - 2, h.w, 3); F('#1b2230', h.x - 1, h.y - 2, 2, 3);
+      F('#090e1a',x0+2,hy+1,h.w-4,14);
+      for (const side of [-1,1]) {
+        const pivot=h.x+side*half;
+        F('#121827',pivot-6,hy-5,12,21);
+        F('#414e64',pivot-5,hy-4,10,17);
+        F('#8092a3',pivot-4,hy-3,8,2);
+        F(h.open?'#f96939':'#283348',pivot-2,hy,4,7);
+        g.save();
+        g.translate(pivot,h.y-2); g.scale(-side,1); g.rotate(k*1.48);
+        F('#0c1424',0,-6,half,9); F('#69788c',1,-5,half-2,6);
+        F('#273249',1,-4,half-2,4);
+        for (let i=3;i<half-2;i+=6) F('#e4ac47',i,-4,3,4);
+        F('#abb3ba',0,1,half-1,1);
+        g.restore();
+        F('#232c44',pivot-4,h.y-6,9,9); F('#9cacb8',pivot-2,h.y-4,5,5);
+        F('#1d2134',pivot-1,h.y-3,3,3);
       }
       F(h.open ? (blink(8) ? '#ff3a46' : '#5a1820') : '#3a1820', h.x - 2, hy + 3, 4, 4);
     }
@@ -188,6 +257,11 @@ export class GimmickRenderer {
       g.fillStyle = `rgba(255,58,70,${a})`; g.fillRect(Math.round(mx), my - 3, Math.round(d.markerW), 3);
       g.fillStyle = 'rgba(255,58,70,0.14)'; g.fillRect(Math.round(mx), d.hatch.y, Math.round(d.markerW), my - d.hatch.y);
       F('#ff3a46', mx, my - 6, 2, 3); F('#ff3a46', mx + d.markerW - 2, my - 6, 2, 3);
+      for (const x of [mx,mx+d.markerW-2]) {
+        F('#ff9c58',x,my-12,2,11);
+        for (let yy=d.hatch.y+5;yy<my-16;yy+=12) F('#ff755893',x,yy,1,6);
+      }
+      for (let j=-8;j<=8;j++) F('#ffb361',d.landX+j,my-29-Math.abs(j)+Math.floor(gs.time*18)%7,1,3);
       const ay = my - 22 + (Math.floor(this.t * 6) % 3) * 3;
       for (let k = 0; k < 4; k++) F('#ff3a46', d.landX - 4 + k, ay + k, 8 - 2 * k, 1);
     }
@@ -223,7 +297,7 @@ export class GimmickRenderer {
     const seed = Math.floor(this.t * 24);
     for (let k = 0; k < n; k++) {
       g.beginPath();
-      const x0 = x + ((k * 53 + seed * 17) % Math.max(1, w));
+      const x0 = x + 5 + ((k * 53 + seed * 17) % Math.max(1, w-10));
       g.moveTo(x0, y);
       for (let i = 1; i <= 4; i++) {
         const r = Math.sin((seed + k * 7 + i) * 12.9898) * 43758.5453;

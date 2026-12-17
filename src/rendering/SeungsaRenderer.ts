@@ -1,3 +1,6 @@
+import atlas from '../../assets/characters/stage01/rooms.json';
+import { sheet } from './StageArt';
+type Room = keyof typeof atlas.rooms;
 import { LabStaff } from './FacilityPeople';
 import type { GameWorld } from '../core/GameWorld';
 import type { Solid } from '../physics/Collision';
@@ -5,8 +8,7 @@ import type { Prop } from '../stages/StageData';
 import { S1 } from '../stages/SeungsaStage';
 
 /**
- * STAGE 01 — 승사전자(陞巳電子) environment, drawn in code as pixel art (no external images; every
- * function here is a placeholder that can be swapped for sprites later). Corporate colours: navy,
+ * STAGE 01 — 승사전자(陞巳電子) environment, native pixel strips and interactive props. Corporate colours: navy,
  * white, grey; teal for instruments, red only for warnings. Read-only.
  *
  * Called by LabRenderer for solids with a `skin`, for STAGE 01 prop kinds and for the back walls of
@@ -22,7 +24,7 @@ export const SEUNGSA = {
 const K = SEUNGSA;
 
 /** Back wall rects [x0, x1, y0, y1] in tiles and their look. */
-const BACK: [number, number, number, number, string][] = [
+const BACK: [number, number, number, number, Room][] = [
   [556, S1.office.x1, 4, S1.officeFloor, 'office'],
   [S1.production.x0, S1.production.x1, 4, S1.lowFloor, 'factory'],
   [S1.warehouse.x0, S1.warehouse.x1, 4, S1.lowFloor, 'warehouse'],
@@ -85,74 +87,51 @@ export class SeungsaRenderer {
 
   // ------------------------------------------------------------------ back walls
 
+  private left = 0;
+  private right = 0;
+
+  /** Clip repeated native pixels to the existing wall, floor or glazing. */
+  private strip(g: CanvasRenderingContext2D, name: Room, x: number, y: number, width: number, height: number, shift=0, sourceY=0): void {
+    const {rooms,w,h,cols} = atlas;
+    const id = rooms[name], sx = (id%cols)*w, sy = Math.floor(id/cols)*h;
+    const end = Math.min(this.right,x+width);
+    const im = sheet(atlas.src);
+    for (let left=Math.max(this.left,x); left<end;) {
+      const offset = ((left-x+shift)%w+w)%w;
+      const span = Math.min(w-offset,end-left);
+      g.drawImage(im,sx+offset,sy+sourceY,span,height,left,y,span,height);
+      left+=span;
+    }
+  }
+
   drawBack(g: CanvasRenderingContext2D, camX: number, viewW: number): void {
+    this.left = Math.floor(camX);
+    this.right = Math.ceil(camX + viewW);
     for (const [x0, x1, y0, y1, look] of BACK) {
       if (T(x1) < camX - 40 || T(x0) > camX + viewW + 40) continue;
       this.drawWall(g, T(x0), T(x1), T(y0), T(y1), look);
     }
   }
 
-  private drawWall(g: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number, look: string): void {
+  private drawWall(g: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number, look: Room): void {
     const F = (c: string, x: number, y: number, w: number, h: number) => this.F(g, c, x, y, w, h);
     const W = x1 - x0, H = y1 - y0;
-    switch (look) {
-      case 'office': {
-        F('#c9d2dc', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 48) { F('#d6dee6', x + 2, y0 + 2, 44, H - 40); F('#aeb9c5', x, y0, 1, H); }
-        F(K.navy, x0, y1 - 46, W, 6); F(K.navyLight, x0, y1 - 46, W, 1); // corporate navy band
-        F('#9aa6b4', x0, y1 - 10, W, 10);
-        break;
-      }
-      case 'factory':
-      case 'warehouse': {
-        F(look === 'factory' ? '#1d2430' : '#1f2329', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 64) {
-          F(look === 'factory' ? '#222a37' : '#252a31', x + 2, y0, 60, H);
-          F('#151a22', x, y0, 2, H);
-          for (let y = y0 + 40; y < y1; y += 80) F('#2b3441', x + 8, y, 46, 2); // girders
-        }
-        F(K.navy, x0, y0 + 120, W, 10); F('#e6ecf2', x0, y0 + 124, W, 1);
-        F('#16191f', x0, y1 - 14, W, 14);
-        break;
-      }
-      case 'power': {
-        F('#141a24', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 40) { F('#18202c', x + 2, y0, 36, H); F('#0e131a', x, y0, 2, H); }
-        // conduit bundles
-        for (let k = 0; k < 4; k++) F(k % 2 ? '#222b38' : '#1b2330', x0, y0 + 60 + k * 7, W, 4);
-        break;
-      }
-      case 'research': {
-        F('#1a2330', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 56) { F('#202b3a', x + 2, y0 + 2, 52, H - 40); F('#121821', x, y0, 1, H); }
-        F('#2a6f73', x0, y1 - 48, W, 2); F('#1b4648', x0, y1 - 46, W, 2);
-        F('#121821', x0, y1 - 12, W, 12);
-        break;
-      }
-      case 'hangar': {
-        F('#181d25', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 96) {
-          F('#1d232d', x + 4, y0, 88, H);
-          // ribbed bulkhead
-          for (let y = y0 + 20; y < y1 - 20; y += 24) F('#222a35', x + 8, y, 80, 3);
-        }
-        // hazard band
-        for (let x = x0; x < x1; x += 16) F((x / 16) % 2 ? '#c8a020' : '#1b1b16', x, y1 - 30, 16, 6);
-        this.drawLogo(g, x0 + W / 2, y0 + 80, 2.2, true, true);
-        break;
-      }
-      case 'executive': {
-        F('#1d2234', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 32) { F('#232a40', x + 2, y0 + 4, 28, H - 50); F('#151a28', x, y0, 1, H); }
-        F('#3a2a1e', x0, y1 - 40, W, 30); F('#4a3626', x0, y1 - 40, W, 2); // wood wainscot
-        F('#1a1410', x0, y1 - 10, W, 10);
-        break;
-      }
-      case 'dataroom': {
-        F('#0c111b', x0, y0, W, H);
-        for (let x = x0; x < x1; x += 24) { F('#101725', x + 1, y0, 22, H); }
-        F('#123040', x0, y0 + 8, W, 2);
-        break;
+    const shift = Math.round((x0-this.left)*.075);
+    // A second bank of shelves/cables is visible when the camera rises in tall shafts.
+    F('#151e30',x0,y0,W,H);
+    for (let y=y1; y>y0; y-=atlas.h) {
+      const height = Math.min(atlas.h,y-y0);
+      this.strip(g,look,x0,y-height,W,height,shift+(y===y1 ? 0 : 93),atlas.h-height);
+    }
+    F(look === 'office' ? '#141b362c' : '#0b102337',x0,y0,W,H);
+    if (look === 'hangar') this.drawLogo(g, x0+W/2-64,y0+108,1.5,true,true);
+    if (look === 'office') {
+      for (const tx of [600,636,674]) {
+        const x=T(tx);
+        F(K.navyDark,x-45,y1-153,90,22);
+        F('#8297b4',x-45,y1-153,90,1);
+        g.fillStyle='#d3dfed'; g.font='11px Galmuri11, monospace'; g.textAlign='center';
+        g.fillText('생산 라인  →', x,y1-138);
       }
     }
     if (look === 'research') this.staff.draw(g, this.w, T(1078), y1);
@@ -177,7 +156,8 @@ export class SeungsaRenderer {
         F(ex ? '#6a4a34' : '#9aa6b4', s.x, s.y, s.w, 2);
         F(ex ? '#3a2a20' : '#5a6472', s.x, s.y + 2, s.w, 3);
         for (let x = s.x; x < s.x + s.w; x += 32) F(ex ? '#24191a' : '#343c48', x, s.y + 5, 1, 8);
-        for (let y = s.y + 28; y < s.y + s.h; y += 40) F('#1a1f28', s.x, y, s.w, 3);
+        if (s.h>5) this.strip(g,'deck',s.x,s.y+5,s.w,Math.min(s.h-5,atlas.h));
+        if (ex) F('#52251660',s.x,s.y+5,s.w,s.h-5);
         return;
       }
       case 'desk':
@@ -195,10 +175,10 @@ export class SeungsaRenderer {
       case 'labFloor':
       case 'pitFloor': {
         const top = s.skin === 'hangarFloor' ? '#6a7484' : s.skin === 'labFloor' ? '#7fa0b0' : '#56667a';
-        F('#232b38', s.x, s.y, s.w, s.h); F(top, s.x, s.y, s.w, 2); F('#151a22', s.x, s.y + 2, s.w, 2);
-        for (let x = s.x; x < s.x + s.w; x += 24) F('#1a212b', x, s.y + 4, 1, 10);
-        for (let y = s.y + 24; y < s.y + s.h; y += 40) F('#1a202a', s.x, y, s.w, 4);
-        if (s.skin === 'factoryFloor') for (let x = s.x + 8; x < s.x + s.w; x += 64) F('#c8a020', x, s.y + 6, 10, 2);
+        F('#101423',s.x,s.y,s.w,s.h);
+        if (s.h>2) this.strip(g,'deck',s.x,s.y+2,s.w,Math.min(s.h-2,atlas.h));
+        F(top,s.x,s.y,s.w,2);
+        F('#a6c3d1',s.x,s.y,s.w,1);
         return;
       }
       case 'machine': {
@@ -215,12 +195,22 @@ export class SeungsaRenderer {
       }
       case 'containers': {
         // stacked shipping containers (navy / grey / white)
-        const cols = ['#24365c', '#5a6472', '#c9d2dc', '#2e4472'];
+        const cols = ['#263655', '#48546e', '#8794a1', '#33476a'];
         for (let y = s.y, k = 0; y < s.y + s.h; y += 48, k++) {
           for (let x = s.x, j = 0; x < s.x + s.w; x += 96, j++) {
             const c = cols[(k + j) % cols.length], ww = Math.min(96, s.x + s.w - x), hh = Math.min(48, s.y + s.h - y);
             F(c, x, y, ww, hh); F('rgba(0,0,0,0.25)', x, y + hh - 2, ww, 2);
-            for (let i = 6; i < ww - 2; i += 6) F('rgba(0,0,0,0.18)', x + i, y + 3, 1, hh - 6);
+            for (let i = 6; i < ww - 2; i += 6) F('#0b162845', x + i, y + 3, 2, hh - 6);
+            F('#172032',x,y,ww,2); F('#111928',x,y,3,hh);
+            if (ww > 30 && hh > 30) {
+              F('#1e2333',x+6,y+6,21,10);
+              F('#b3bcc4',x+8,y+8,13,2); F('#948562',x+8,y+12,7,2);
+              for(const u of [x+ww-6,x+ww-17]) {
+                F('#242d43',u,y+1,3,hh-2);
+                F('#8692a1',u,y+3,1,hh-6);
+                F('#172337',u-1,y+hh-11,6,4);
+              }
+            }
           }
         }
         F('#e6ecf2', s.x, s.y, s.w, 2);
@@ -230,10 +220,13 @@ export class SeungsaRenderer {
       case 'tower': {
         F('#1c2027', s.x, s.y, s.w, s.h);
         for (let y = s.y; y < s.y + s.h; y += 40) {
-          F('#c8a020', s.x, y, s.w, 3); F('#3a4250', s.x, y + 3, s.w, 2);
+          F('#82613b', s.x, y, s.w, 3); F('#3a4250', s.x, y + 3, s.w, 2);
           for (let x = s.x + 4; x < s.x + s.w - 12; x += 18) {
             const h = 14 + Math.floor(this.hash(x, y) * 18);
-            F(this.hash(y, x) > 0.5 ? '#8a6a44' : '#6a7484', x, y + 40 - h, 14, h);
+            F(this.hash(y, x) > 0.5 ? '#825d42' : '#4e607e', x, y + 40 - h, 14, h);
+            F('#1c243875',x+3,y+40-h,2,h);
+            F('#a69a8f',x+7,y+44-h,5,3);
+            F('#151a30',x,y+38,14,2);
           }
         }
         F('#3a4250', s.x, s.y, 3, s.h); F('#3a4250', s.x + s.w - 3, s.y, 3, s.h);
@@ -275,7 +268,8 @@ export class SeungsaRenderer {
 
   drawProp(g: CanvasRenderingContext2D, p: Prop): void {
     const x = Math.round(p.x), y = Math.round(p.y);
-    const R = (c: string, rx: number, ry: number, rw: number, rh: number) => this.F(g, c, x + rx, y + ry, rw, rh);
+    let yOffset = 0;
+    const R = (c: string, rx: number, ry: number, rw: number, rh: number) => this.F(g, c, x + rx, y + ry + yOffset, rw, rh);
     const t = this.t;
     switch (p.kind) {
       case 'logoSign':
@@ -288,13 +282,9 @@ export class SeungsaRenderer {
         break;
       case 'officeWindow': {
         const w = p.w ?? 300;
-        R('#0b1220', -w / 2, -60, w, 70);
-        for (let i = 0; i < 16; i++) {
-          const bx = -w / 2 + Math.floor(this.hash(i, 3) * (w - 16)), bh = 20 + Math.floor(this.hash(3, i) * 40);
-          R('#121b2c', bx, 10 - bh, 14, bh);
-          if (this.hash(i, 9) > 0.4) R('#3d6f78', bx + 5, 14 - bh, 2, 2);
-        }
-        R('rgba(150,200,220,0.12)', -w / 2, -60, w, 70);
+        this.strip(g,'skyline',x-w/2,y-60,w,70,Math.round((x-this.left)*.32),50);
+        R('#101a2b',-w/2,10,w,4);
+        R('#5c8291',-w/2,10,w,1);
         for (let k = 0; k <= 6; k++) R('#8a95a3', -w / 2 + Math.round(k * w / 6) - 1, -62, 2, 74);
         R('#8a95a3', -w / 2, -62, w, 3); R('#8a95a3', -w / 2, 9, w, 3);
         break;
@@ -309,6 +299,13 @@ export class SeungsaRenderer {
         break;
       case 'officeDesk': {
         // PC on a desk top (the desk body is terrain or this prop)
+        if(y===T(S1.officeFloor)) {
+          R('#23283a',-28,-34,56,34);
+          R('#6a778b',-29,-35,58,2);
+          R('#3c475d',-24,-30,46,26);
+          R('#1c2636',-24,-17,46,2);
+          yOffset = -35;
+        }
         R('#14181f', -12, -24, 22, 16); R(this.lights === 'emergency' ? '#14303a' : '#1d4a5a', -10, -22, 18, 12);
         for (let k = 0; k < 5; k++) R(K.teal, -8, -20 + k * 2, 4 + Math.floor(this.hash(k, x) * 10), 1);
         R('#2a3240', -3, -8, 4, 8); R('#2a3240', -10, -2, 18, 2);
@@ -414,7 +411,7 @@ export class SeungsaRenderer {
       }
       case 'atMonitor':
       case 'hangarMonitor': {
-        const w = 64, h = 40, oy = p.kind === 'hangarMonitor' ? 0 : -78;
+        const w = 86, h = 40, oy = p.kind === 'hangarMonitor' ? 0 : -78;
         R('#0c1018', -w / 2 - 2, oy - 2, w + 4, h + 4); R('#0f1e26', -w / 2, oy, w, h);
         R('#2a3240', -2, oy + h + 2, 4, p.kind === 'hangarMonitor' ? 4 : 78 - h - 2);
         g.fillStyle = K.tealSoft; g.font = '8px Galmuri11, monospace'; g.textAlign = 'left';
@@ -433,6 +430,14 @@ export class SeungsaRenderer {
         break;
       case 'hangarRig':
         // the storage rig the robot hangs in (drawn behind it): frame, clamps, cables
+        for (const side of [-1,1]) {
+          R('#0b1020',side*97-8,0,16,185);
+          R('#445770',side*97-6,1,10,166);
+          for (let j=0;j<9;j++) R('#172239',side*97-6,10+j*18,10,6);
+          R('#1b283d',side*84-16,137,32,29);
+          R('#58667a',side*84-12,140,24,3);
+          R(this.hangarAlarm ? '#ed5851' : '#6794a0',side*84-10,148,20,3);
+        }
         R('#2a3240', -90, 0, 8, 150); R('#2a3240', 82, 0, 8, 150); R('#3a4250', -90, 0, 180, 10);
         for (let k = -60; k <= 60; k += 30) R('#10141b', k, 10, 2, 60 + Math.abs(k) / 2);
         break;
@@ -449,24 +454,28 @@ export class SeungsaRenderer {
       }
       case 'execWindow': {
         const w = p.w ?? 300;
-        R('#05080f', -w / 2, -40, w, 120);
-        for (let i = 0; i < 20; i++) {
-          const bx = -w / 2 + Math.floor(this.hash(i, 5) * (w - 12)), bh = 30 + Math.floor(this.hash(5, i) * 70);
-          R('#0d1522', bx, 80 - bh, 12, bh);
-          if (this.hash(i, 6) > 0.5) R('#3d6f78', bx + 4, 84 - bh, 2, 2);
-        }
-        R('rgba(150,200,220,0.08)', -w / 2, -40, w, 120);
+        this.strip(g,'skyline',x-w/2,y-40,w,120,Math.round((x-this.left)*.32),0);
+        R('#101a2b',-w/2,80,w,4);
+        R('#5c8291',-w/2,80,w,1);
         for (let k = 0; k <= 4; k++) R('#3a4250', -w / 2 + Math.round(k * w / 4) - 1, -42, 2, 124);
         break;
       }
       case 'execDesk':
-        R('#3a2418', -46, -34, 92, 6); R('#5a3a26', -46, -34, 92, 2); R('#2a1a12', -42, -28, 84, 28);
-        R('#c9b88a', -30, -37, 14, 3); R('#e6ecf2', -10, -36, 10, 2); R('#3a4250', 20, -38, 10, 4);
+        R('#191423',-61,-45,121,45);
+        R('#734639',-61,-45,121,5);
+        R('#bd905d',-60,-45,119,1);
+        R('#5f3931',-59,-39,117,33);
+        R('#ad8656',-56,-36,111,27);
+        R('#402939',-55,-35,109,25);
+        R('#c5b9a3',-49,-51,19,6);
+        R('#675565',-49,-48,17,1);
+        R('#e2d0ae',39,-55,9,10);
+        R('#764038',40,-55,7,2);
         break;
       case 'bigMonitor':
         R('#0c1018', -34, -74, 68, 38); R('#14202c', -32, -72, 64, 34);
         this.drawLogo(g, x, y - 58, 0.55, true, false);
-        R('#2a3240', -2, -36, 4, 4);
+        R('#2a3240', -2, -36, 4, 39);
         break;
       case 'leatherChair':
         R('#1a1210', -12, -48, 24, 30); R('#2a1a14', -10, -46, 20, 26); R('#1a1210', -14, -22, 28, 6); R('#3a4250', -1, -16, 2, 12); R('#3a4250', -10, -3, 20, 3);
@@ -491,6 +500,10 @@ export class SeungsaRenderer {
         R('#0c1018', -16, -62, 32, 24); R('#0e2a30', -14, -60, 28, 20);
         for (let k = 0; k < 4; k++) R(K.teal, -12, -57 + k * 4, 6 + Math.floor(this.hash(k, x + Math.floor(t)) * 16), 1);
         R('#2a3240', -2, -38, 4, 8);
+        R('#467789',-20,-31,40,2);
+        R('#162337',-13,-23,26,15);
+        for (let j=0;j<4;j++) R('#495d75',-10,-20+j*3,20,1);
+        R('#45c3c8',-16,-63,32,1);
         R('#3a4250', -14, -33, 28, 3); // keyboard
         break;
       }

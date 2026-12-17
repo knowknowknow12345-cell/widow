@@ -1,0 +1,18 @@
+{
+  "src": "rooms.png",
+  "cols": 2,
+  "w": 512,
+  "h": 288,
+  "rooms": {
+    "skyline": 0,
+    "office": 1,
+    "factory": 2,
+    "warehouse": 3,
+    "power": 4,
+    "research": 5,
+    "hangar": 6,
+    "executive": 7,
+    "dataroom": 8,
+    "deck": 9
+  }
+}
