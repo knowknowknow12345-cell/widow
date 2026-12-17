@@ -130,26 +130,22 @@ describe('animation controller', () => {
     expect(CLIPS.walkSlow.loop).toBe(true);
   });
 
-  it('slow walk is even: the near-leg step and the far-leg step are mirror images (절뚝거림 수정)', () => {
-    const a = new AnimationController();
-    a.display.secondaryPhysics = false;
-    const s = input({ move: 'run', vx: 78, walk: true });
-    const dur = CLIPS.walkSlow.duration, n = Math.round(dur * 60);
-    const ankle = (b: string) => (a as any).rig.bone(b).world.apply(0, 0).x as number;
-    let maxNear = -99, minNear = 99, maxFar = -99, minFar = 99;
-    for (let k = 0; k < n * 2; k++) {
-      a.update(1 / 60, s);
-      if (k < n) continue; // one cycle of warm-up (blend from idle)
-      const xn = ankle('FootNear'), xf = ankle('FootFar');
-      maxNear = Math.max(maxNear, xn); minNear = Math.min(minNear, xn);
-      maxFar = Math.max(maxFar, xf); minFar = Math.min(minFar, xf);
+  it('slow walk: both steps mirror in absolute leg angles (rest legs are apart; equal deltas limped)', () => {
+    const rest = Object.fromEntries(RIG_DATA.bones.map((b) => [b.name, b.angle])) as Record<string, number>;
+    const c = CLIPS.walkSlow;
+    const d = (t: number, bone: string) => (samplePose(c, t) as Record<string, number>)[bone] ?? 0;
+    const thigh = (t: number, side: string) => rest[`Thigh${side}`] + d(t, `Thigh${side}`); // absolute
+    const knee = (t: number, side: string) => rest[`Shin${side}`] - rest[`Thigh${side}`] + d(t, `Shin${side}`); // bend
+    for (const [a, b] of [[0, 0.5], [0.25, 0.75]]) {
+      // the near leg at t=a does exactly what the far leg does at t=b, and the other way round
+      expect(Math.abs(thigh(a, 'Near') - thigh(b, 'Far'))).toBeLessThanOrEqual(1);
+      expect(Math.abs(thigh(a, 'Far') - thigh(b, 'Near'))).toBeLessThanOrEqual(1);
+      expect(Math.abs(knee(a, 'Near') - knee(b, 'Far'))).toBeLessThanOrEqual(1);
+      expect(Math.abs(knee(a, 'Far') - knee(b, 'Near'))).toBeLessThanOrEqual(1);
     }
-    // each foot reaches as far forward and as far back as the other (the limp was 8 vs 17 px)
-    expect(Math.abs(maxNear - maxFar)).toBeLessThanOrEqual(2);
-    expect(Math.abs(minNear - minFar)).toBeLessThanOrEqual(2);
-    // a real stride, about symmetric around the body
-    expect(maxNear - minNear).toBeGreaterThanOrEqual(20);
-    expect(Math.abs(maxNear + minNear)).toBeLessThanOrEqual(3);
+    // heel strike: the front thigh well forward of vertical, the back one well behind it
+    expect(thigh(0, 'Near')).toBeLessThan(80);
+    expect(thigh(0, 'Far')).toBeGreaterThan(100);
   });
 
   it('chooses the dedicated clips for the new movement states', () => {

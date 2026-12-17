@@ -25,58 +25,36 @@ def clip(name, duration, keys, loop=False, **extra):
 
 
 # ---------------------------------------------------------------- slow walk (one cycle = two steps)
-# Walk v2 (user feedback: the first version limped). In the 3/4 view the hips are 9 px apart (near hip
-# 5 px behind the body centre, far hip 4 px ahead) and the rest legs are nearly straight, so equal joint
-# angles gave an 18 px stride with the near leg leading and a 37 px stride with the far leg leading.
-# Now the ANKLES are placed symmetrically around the body centre and each leg is solved by two-bone IK
-# from its own hip (knee bends forward), then turned into rest-relative deltas from rig.json. Both steps
-# are exact mirrors on screen. The pelvis drops a little at heel strike so the short legs can reach.
-import json, math, os
+# Walk v3 (user's choice from the pose sheets): the legs are written as ABSOLUTE angles around vertical
+# (90 = straight down, less = forward) and turned into rest-relative deltas from rig.json, because the
+# rest pose stands with the legs apart (near thigh 19 deg behind vertical, far thigh 3 deg) and equal
+# deltas on both legs looked like a limp (v1). The IK-placed version (v2, symmetric ankles) was dropped by
+# the user as less natural.
+import json, os
 _rig = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'assets', 'characters', 'protagonist', 'rig.json')))
-B = {b['name']: b for b in _rig['bones']}
-CENTRE = (B['ThighNear']['x'] + B['ThighFar']['x']) / 2  # body centre between the hips (rig x)
+REST = {b['name']: b['angle'] for b in _rig['bones']}
 
 
-def leg(side, ax, ay, foot, root_y):
-    """Joint deltas for one leg so its ankle lands at (CENTRE + ax, ay) in rig space (y down, the pelvis
-    lowered by root_y). foot = absolute sole angle (0 = flat, - = toe up, + = toe down / heel up)."""
-    th, sh, ft = B['Thigh' + side], B['Shin' + side], B['Foot' + side]
-    l1 = math.hypot(sh['x'] - th['x'], sh['y'] - th['y'])
-    l2 = math.hypot(ft['x'] - sh['x'], ft['y'] - sh['y'])
-    hx, hy = th['x'], th['y'] + root_y
-    dx, dy = CENTRE + ax - hx, ay - hy
-    d = min(math.hypot(dx, dy), l1 + l2 - 0.3)  # never fully locked: keeps a hint of knee
-    base = math.degrees(math.atan2(dy, dx))
-    alpha = math.degrees(math.acos(max(-1, min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))))
-    thigh = base - alpha  # knee forward (+x)
-    kx, ky = hx + l1 * math.cos(math.radians(thigh)), hy + l1 * math.sin(math.radians(thigh))
-    shin = math.degrees(math.atan2(hy + d * math.sin(math.radians(base)) - ky, hx + d * math.cos(math.radians(base)) - kx))
-    t0, s0, f0 = th['angle'], sh['angle'], ft['angle']
-    return {'Thigh' + side: round(thigh - t0), 'Shin' + side: round((shin - thigh) - (s0 - t0)),
-            'Foot' + side: round((foot - shin) - (f0 - s0))}
+def leg(side, thigh, bend, foot):
+    """side 'Near'/'Far'; thigh = absolute thigh angle; bend = knee bend (deg, +); foot = absolute sole angle
+    (0 = flat, - = toe up, + = toe down / heel up)."""
+    t0, s0, f0 = REST['Thigh' + side], REST['Shin' + side], REST['Foot' + side]
+    shin = thigh + bend
+    return {'Thigh' + side: round(thigh - t0), 'Shin' + side: round(shin - thigh - (s0 - t0)),
+            'Foot' + side: round(foot - shin - (f0 - s0))}
 
 
-GROUND = B['FootNear']['y']  # ankle height of a planted foot
 UP = {'Spine': 3, 'Head': -2, 'ForearmNear': -12, 'ForearmFar': -14}
 HAIR = {'PonytailRoot': 6, 'PonytailMiddle': 2, 'JacketTailNear': 4, 'JacketTailFar': 4}
-STRIDE = 13  # ankle distance in front of / behind the body centre at heel strike (px)
-DROP, RISE = 4, 0  # pelvis lower at heel strike, back at rest height while passing
-
-
-def contact(front, back):
-    return {**leg(front, STRIDE, GROUND, -10, DROP), **leg(back, -STRIDE, GROUND - 2, 16, DROP), 'rootY': DROP}
-
-
-def passing(support, swing):
-    return {**leg(support, -1, GROUND, 0, RISE), **leg(swing, 2, GROUND - 6, 6, RISE), 'rootY': RISE}
-
-
-contactA = {**UP, **HAIR, **contact('Near', 'Far'), 'UpperArmNear': 12, 'UpperArmFar': -12}
-passA = {**UP, **HAIR, **passing('Near', 'Far'), 'UpperArmNear': 0, 'UpperArmFar': 0}
-contactB = {**UP, **HAIR, **contact('Far', 'Near'), 'UpperArmNear': -12, 'UpperArmFar': 12}
-passB = {**UP, **HAIR, **passing('Far', 'Near'), 'UpperArmNear': 0, 'UpperArmFar': 0}
-# 0.75 s a cycle at rate 1 (78 px/s): two 26 px steps, unhurried; the feet slide only a little
-clip('walkSlow', 0.75, [[0, contactA], [0.25, passA], [0.5, contactB], [0.75, passB], [1, contactA]], loop=True)
+# contact: front leg reaching (heel down, toe up), back leg pushing off (heel up); body lowest.
+# passing: the support leg straight under the body, the swing leg bent passing it; body highest.
+FRONT, BACK = (66, 3, -12), (112, 10, 18)
+SUPPORT, SWING = (91, 4, 0), (82, 36, 2)
+contactA = {**UP, **HAIR, **leg('Near', *FRONT), **leg('Far', *BACK), 'UpperArmNear': 12, 'UpperArmFar': -12, 'rootY': 1}
+passA = {**UP, **HAIR, **leg('Near', *SUPPORT), **leg('Far', *SWING), 'UpperArmNear': 0, 'UpperArmFar': 0, 'rootY': -1}
+contactB = {**UP, **HAIR, **leg('Far', *FRONT), **leg('Near', *BACK), 'UpperArmNear': -12, 'UpperArmFar': 12, 'rootY': 1}
+passB = {**UP, **HAIR, **leg('Far', *SUPPORT), **leg('Near', *SWING), 'UpperArmNear': 0, 'UpperArmFar': 0, 'rootY': -1}
+clip('walkSlow', 0.8, [[0, contactA], [0.25, passA], [0.5, contactB], [0.75, passB], [1, contactA]], loop=True)
 
 # ---------------------------------------------------------------- collar grab (upper body overlay)
 # near arm straight out at shoulder height (IK puts the hand on the collar), the body leans in, the far
