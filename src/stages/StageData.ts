@@ -18,6 +18,13 @@ export interface EnemySpawn {
   facing?: 1 | -1;
   /** Combat-zone group (STAGE 01): waits out of the world until its zone locks. */
   group?: string;
+  /** Combat-zone wave (0 first): the next wave drops in once every enemy of this one is down. */
+  wave?: number;
+  /**
+   * Multiplier on every hit this enemy deals (attacks, shots, contact). Per spawn, so a stage can make
+   * the same enemy kind hit harder without touching the tutorial (STAGE 01 피드백 1: ×2).
+   */
+  damageMul?: number;
 }
 
 export interface Zone {

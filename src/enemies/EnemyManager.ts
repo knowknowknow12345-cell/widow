@@ -41,6 +41,23 @@ export class EnemyManager {
     return g;
   }
 
+  /** Brings one waiting combat-zone enemy into the fight as a ceiling-hatch drop: aware of the player,
+   * but `dropping` (no AI, no attacks, no contact) until GimmickSystem lands it. False if it is not waiting. */
+  activateOne(e: Enemy): boolean {
+    const g = this.reserve.get(e.spawn.group ?? '');
+    const i = g ? g.indexOf(e) : -1;
+    if (!g || i < 0) return false;
+    g.splice(i, 1);
+    if (!g.length) this.reserve.delete(e.spawn.group!);
+    e.reset(this.w.tuning.enemySizeScale);
+    e.alert = 'combat';
+    e.awareness = 1.5;
+    e.cooldown = 45;
+    e.dropping = true;
+    this.list.push(e);
+    return true;
+  }
+
   /** Active members of a group (empty while it waits). */
   groupMembers(group: string): Enemy[] { return this.list.filter((e) => e.spawn.group === group); }
 
@@ -83,6 +100,7 @@ export class EnemyManager {
         this.physics(e, true);
         continue;
       }
+      if (e.dropping) { this.physics(e, true); continue; } // falling in / getting ready (GimmickSystem)
       if (e.def.ai && e.canAct && !aiStop) updateEnemyAI(e, w);
       else if (!e.canAct) e.floating = false;
       if (e.bound) {
@@ -91,8 +109,9 @@ export class EnemyManager {
       }
       this.physics(e, true);
       // contact damage
-      if (e.def.contactDamage > 0 && e.canAct && !e.noContact && !aiStop && overlaps(e.box, w.player.box)) {
-        w.combatSys.hurtPlayer(e.def.contactDamage, e.cx, { attacker: e });
+      if (e.landGrace && !overlaps(e.box, w.player.box)) e.landGrace = false;
+      if (e.def.contactDamage > 0 && e.canAct && !e.noContact && !e.landGrace && !aiStop && overlaps(e.box, w.player.box)) {
+        w.combatSys.hurtPlayer(e.damage(e.def.contactDamage), e.cx, { attacker: e });
       }
     }
   }

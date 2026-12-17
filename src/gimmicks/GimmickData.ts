@@ -105,6 +105,32 @@ export interface RecoveryPickupSpec extends Base { kind: 'recoveryPickup'; x: nu
  */
 export interface CombatZoneSpec extends Base { kind: 'combatZone'; trigger: Rect; doors: string[]; group: string; label?: string }
 
+/**
+ * Ceiling-hatch entrance of combat-zone enemies (STAGE 01 피드백 1). Per enemy: red landing marker →
+ * the hatch above it opens (mechanical sound) → the enemy falls with gravity → lands (dust, sound),
+ * the marker goes, the hatch closes → `ready` later it fights. Enemies of one wave are staggered; a
+ * wave (`EnemySpawn.wave`) starts when every enemy of the previous one is down.
+ */
+export const ZONE_DROP = {
+  /** Lock → first marker (the doors close first). */
+  first: 0.35,
+  /** Between two markers of the same wave. */
+  stagger: 0.3,
+  /** Marker → hatch starts opening. */
+  openAt: 0.12,
+  /** Marker → the enemy is let go (hatch fully open). Landing follows ≈0.35–0.45 s later. */
+  releaseAt: 0.3,
+  /** Landing → the enemy may act. */
+  ready: 0.2,
+  /** Hatch bottom above the landing floor (px): high enough to read as ceiling equipment, low enough to
+   * stay on screen. Clamped below the real ceiling. Drawn only (no collision). */
+  height: 196,
+  /** Hatch opening / closing speed (fraction per second). */
+  hatchSpeed: 7,
+  /** Never fall longer than this (s): a stuck drop is landed where it is. */
+  maxFall: 2,
+} as const;
+
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec;

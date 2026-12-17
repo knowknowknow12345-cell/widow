@@ -42,7 +42,7 @@ export function updateTurret(e: Enemy, w: GameWorld): void {
   }
   if (a.frame === a.windup) {
     const dx = (a.tx ?? m.x) - m.x, dy = (a.ty ?? m.y) - m.y, l = Math.hypot(dx, dy) || 1;
-    w.combatSys.spawnEnemyProjectile(e, 'energy', m.x, m.y, (dx / l) * TURRET.speed, (dy / l) * TURRET.speed, TURRET.damage, 4, 1.4);
+    w.combatSys.spawnEnemyProjectile(e, 'energy', m.x, m.y, (dx / l) * TURRET.speed, (dy / l) * TURRET.speed, e.damage(TURRET.damage), 4, 1.4);
     w.sounds.push('turretShot');
   }
   if (a.frame >= a.windup + a.active + a.recovery) {

@@ -158,7 +158,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
     const p = w.player;
     const sx = e.cx + e.facing * 14, sy = e.box.y + 17;
     const dx = p.cx - sx, dy = p.cy - 8 - sy, l = Math.hypot(dx, dy) || 1;
-    w.combatSys.spawnEnemyProjectile(e, 'bullet', sx, sy, (dx / l) * 290, (dy / l) * 290, def.damage);
+    w.combatSys.spawnEnemyProjectile(e, 'bullet', sx, sy, (dx / l) * 290, (dy / l) * 290, e.damage(def.damage));
   }
   if (a.id === 'eliteDash' && a.frame >= activeStart && a.frame < activeEnd) e.vel.x = a.dir * 380;
   if (a.id === 'dive') {
@@ -173,7 +173,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
       const pb = w.player.box;
       if (r.x < pb.x + pb.w && r.x + r.w > pb.x && r.y < pb.y + pb.h && r.y + r.h > pb.y) {
         a.hitDone.add(1);
-        w.combatSys.hurtPlayer(def.damage, e.cx, { attacker: e, knockbackX: 180, knockbackY: -150 });
+        w.combatSys.hurtPlayer(e.damage(def.damage), e.cx, { attacker: e, knockbackX: 180, knockbackY: -150 });
         break;
       }
     }

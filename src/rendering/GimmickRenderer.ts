@@ -141,6 +141,39 @@ export class GimmickRenderer {
       F(locked ? (blink(4) ? '#ff3a46' : '#5a1820') : d.open ? '#3ad070' : '#c8a020', r.x + r.w / 2 - 3, r.y - 10, 6, 4);
     }
 
+    // ---- ceiling hatches (combat zones): a duct from the ceiling to a housing whose two leaves swing open
+    for (const z of gs.zones) for (const h of z.hatches) {
+      if (!this.visible(h.x - h.w / 2, h.ceilY, h.w, h.y - h.ceilY + 4)) continue;
+      const x0 = h.x - h.w / 2, hy = h.y - 14;
+      F('#141a24', h.x - 6, h.ceilY, 12, hy - h.ceilY); F('#232b38', h.x - 5, h.ceilY, 2, hy - h.ceilY);
+      for (let y = h.ceilY + 12; y < hy - 4; y += 22) F('#2a3240', h.x - 7, y, 14, 3);
+      F('#0c1018', x0 - 1, hy - 1, h.w + 2, 16); F('#2a3240', x0, hy, h.w, 12); F('#4a5668', x0, hy, h.w, 1);
+      for (let x = x0; x < x0 + h.w; x += 6) F(Math.floor((x - x0) / 6) % 2 ? '#c8a020' : '#1b1b16', x, hy + 9, Math.min(6, x0 + h.w - x), 3);
+      const half = h.w / 2, k = h.k;
+      if (k > 0.01) {
+        F('#05070b', x0 + 2, h.y - 2, h.w - 4, 2); // the dark opening
+        // leaves hinge at the outer edges and swing down
+        const lw = Math.max(1, half * (1 - k)), drop = Math.round(half * 0.8 * k);
+        F('#3a4250', x0, h.y - 2, lw, 3); F('#3a4250', x0 + h.w - lw, h.y - 2, lw, 3);
+        F('#3a4250', x0, h.y, 3, drop); F('#3a4250', x0 + h.w - 3, h.y, 3, drop);
+        F('#c8a020', x0, h.y + drop - 2, 3, 2); F('#c8a020', x0 + h.w - 3, h.y + drop - 2, 3, 2);
+      } else {
+        F('#3a4250', x0, h.y - 2, h.w, 3); F('#1b2230', h.x - 1, h.y - 2, 2, 3);
+      }
+      F(h.open ? (blink(8) ? '#ff3a46' : '#5a1820') : '#3a1820', h.x - 2, hy + 3, 4, 4);
+    }
+    // ---- landing markers: a red band on the floor exactly where the enemy will land, arrows pointing down
+    for (const d of gs.markers()) {
+      const mx = d.landX - d.markerW / 2, my = d.landY;
+      if (!this.visible(mx, my - 40, d.markerW, 44)) continue;
+      const a = blink(10) ? 0.85 : 0.55;
+      g.fillStyle = `rgba(255,58,70,${a})`; g.fillRect(Math.round(mx), my - 3, Math.round(d.markerW), 3);
+      g.fillStyle = 'rgba(255,58,70,0.14)'; g.fillRect(Math.round(mx), d.hatch.y, Math.round(d.markerW), my - d.hatch.y);
+      F('#ff3a46', mx, my - 6, 2, 3); F('#ff3a46', mx + d.markerW - 2, my - 6, 2, 3);
+      const ay = my - 22 + (Math.floor(this.t * 6) % 3) * 3;
+      for (let k = 0; k < 4; k++) F('#ff3a46', d.landX - 4 + k, ay + k, 8 - 2 * k, 1);
+    }
+
     // ---- checkpoints: a beacon pillar; touched = teal light ring; locked = dark
     for (const cp of gs.checkpoints) {
       if (!this.visible(cp.x - 20, cp.y - 80, 40, 80)) continue;

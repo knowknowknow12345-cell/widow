@@ -103,6 +103,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 검 피해는 이전 값의 1.5배다: sword1·swordWalk 15, sword2 18, sword3 27, swordAir·swordSpin 17, 차지 검 60(지상·공중). 대시 공격은 여기에 1.5배를 곱하고 반올림한다(23).
 - 실 바늘 피해는 발당 4다: 기본·공중, 차지 묶음 5발 각각, `NEEDLE_HIT`. 대시 바늘은 4 × 1.5 = 6이다.
 - 다른 피해량은 사용자 요청 없이 바꾸지 않는다. `tests/scale.test.ts`가 값을 검사한다.
+- STAGE 01(승사전자) 1차 플레이 피드백(사용자 요청): 승사전자의 일반 적은 모든 공격·탄·접촉 피해가 ×2다. 적 정의는 그대로 두고 스폰마다 `damageMul`(`S1_ENEMY_DAMAGE_MUL`)을 붙여 `Enemy.damage()`가 발생 지점에서 한 번만 곱한다(탄은 발사 때 고정). 그래서 연구 시설 튜토리얼의 같은 적은 그대로이고, AT 보스·최고 책임자는 제외다. 환경 함정(프레스·전기 바닥·방출기)은 40(`S1_HAZARD_DAMAGE`)이고 함정마다 작동 1회당 한 번만 맞는다(`GimmickSystem.trapHurt`). 최대 체력 100은 그대로(함정 3번에 사망). `tests/stage01feedback.test.ts`가 검사한다.
 - 접촉 피해(사용자 요청): 적에게 닿기만 해도 `EnemyDef.contactDamage`만큼 피해를 입는다(`EnemyManager`, 적이 행동 가능할 때만: 쓰러짐·경직·구속·비틀거림 중에는 없음). 값은 경비원 5, 사격 경비원 4, 정예 경비원 7, 근접·순찰 8, 원거리 6, 공중형 10, 엘리트 10, 보스 12이다. 박사·허수아비·표적은 0이다. 피격 무적 동안에는 다시 맞지 않는다. `tests/enemies.test.ts` "contact damage"가 검사한다.
 - 틈 즉사(사용자 요청): 연구 시설의 두 틈은 한 번 건넌 뒤(체크포인트가 너머 구역)에는 떨어지면 즉사(`CombatSystem.killPlayer`)한다. 건너기 전에는 안전 복귀 그대로다. 죽은 몸이 `killY` 아래로 떨어져도 죽음 타이머가 끝날 때까지 기다렸다가 다시 시작한다.
 
@@ -143,6 +144,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이야기는 `src/story/Stage01Director.ts`(RaidDirector 소유, 플레이 중 매 틱, 연출 걷기 중에도)다. 고정 문장은 `Stage01Text.ts`에만 있고 고치지 않는다. 진행 플래그(`RaidSave.stage01`)는 앞으로만 간다(보스, 최고 책임자, 단말, 클리어). 연출은 끝나면 반드시 조작을 돌려준다.
 - Enter(`confirm`)는 데이터 보관실 단말 조사에만 임시로 게임 조작에 쓴다(명세가 허용한 임시 키). 다른 곳에서 게임 조작에 쓰지 않는다. 조사 중 이동은 막히고, 닫는 입력은 점프로 새지 않는다.
 - 연출 걷기는 `player.scriptSpeedMul`(연출 전용, 리스폰 때 1)로 느리게 한다. 이동 수치(`Tuning`)는 바꾸지 않는다.
+- 전투 구역 적은 천장 해치로 내려온다(1차 플레이 피드백): 경고 표시(착지 지점) → 해치 열림 → 중력 낙하(`Enemy.dropping`: AI·공격·접촉 없음) → 착지·해치 닫힘 → `ZONE_DROP.ready` 뒤 전투. 웨이브는 `EnemySpawn.wave`, 수치는 `ZONE_DROP`(`GimmickData.ts`). 구역은 모든 웨이브의 적이 쓰러져야 열린다. 해치는 그림 전용(충돌 없음)이다. 화면 확인: `node scripts/stage01-hatch-shots.mjs [outDir]`.
 - 보스는 `AtBossAI`/`AtBossRenderer`, 판정은 그림과 별개(`atBossHitRects`). 잠긴 능력(차지, 와이어, 폭탄, 천장 매달리기)은 STAGE 01에서 해금하지 않는다(코드는 그대로 둔다).
 - 개발용 진입: `?stage=raid4&from=<구역>&s1=beacon=<id>,bossDefeated,chiefDead,terminals=t1+t2,investigationDone`(저장 안 함). 화면 확인: `npm run build && node scripts/stage01-shots.mjs [outDir]`(구역), `node scripts/stage01-story-shots.mjs [outDir] [boss,chief,data]`(보스·심문·조사·엔딩·클리어). 테스트: `tests/gimmicks.test.ts`, `tests/stage01route.test.ts`, `tests/stage01story.test.ts`, `tests/stage01save.test.ts`.
 
