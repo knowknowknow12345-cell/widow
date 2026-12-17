@@ -591,6 +591,20 @@ try {
   await p2.waitForTimeout(1500);
   const op_s3 = await p2.evaluate(() => { const d = window.__game.raid; return { ph: d.phase, zone: window.__game.world.zone.id, down: d.doctor.down, win: d.windowBroken }; });
   check('이어하기 resumes at the checkpoint without the opening; the lab stays wrecked', op_cont.enabled && op_s3.ph === 'play' && op_s3.zone === 'corridor' && op_s3.down && op_s3.win, JSON.stringify({ op_cont, ...op_s3 }));
+  // 보스 처치 후부터 (사용자 요청): writes the post-boss save, keeps the replaced save as a backup, never touches v1
+  await p2.reload();
+  await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+  const pb_before = await p2.evaluate(() => localStorage.getItem('wft.save.v2'));
+  const pb_idx = await p2.evaluate(() => window.__game.menuItems.findIndex((m) => m.id === 'postBoss'));
+  for (let i = 0; i < pb_idx; i++) { await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60); }
+  await p2.keyboard.press('Enter');
+  await p2.waitForTimeout(1500);
+  const pb = await p2.evaluate(() => { const g = window.__game, d = g.raid; return { ph: d.phase, cut: d.cutscene, zone: g.world.zone.id, boss: d.s1.boss, save: JSON.parse(localStorage.getItem('wft.save.v2')), backup: localStorage.getItem('wft.save.v2.backup'), legacy: localStorage.getItem('wft.save.v1') }; });
+  check('보스 처치 후부터: hangar after the boss, in control; post-boss save written; old save backed up; v1 untouched',
+    pb_idx > 1 && pb.ph === 'play' && !pb.cut && pb.zone === 'hangar' && pb.boss === 'done' && pb.save.stage01.bossDefeated && !pb.save.stage01.chiefDead && pb.save.stage01.beacon === 'postBoss'
+      && pb.backup === pb_before && pb.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}',
+    JSON.stringify({ pb_idx, ph: pb.ph, zone: pb.zone, boss: pb.boss, backedUp: pb.backup === pb_before }));
+  await p2.screenshot({ path: 'screenshots/e2e-postboss.png' });
   await p2.close();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

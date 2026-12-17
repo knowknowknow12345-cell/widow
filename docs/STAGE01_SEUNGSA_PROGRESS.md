@@ -80,6 +80,9 @@
 - 피해: 일반 적 접촉 20(`S1_CONTACT_DAMAGE`), 일반 적 탄 30(`S1_SHOT_DAMAGE`), AT 보스 접촉 40(`AT_CONTACT_DAMAGE`), AT 보스 패턴 50(`AT_PATTERN_DAMAGE`). 근접 베기는 ×2 그대로, 튜토리얼 그대로.
 - 테스트: `tests/stage01feedback.test.ts` "2차 플레이 피드백". 화면: `node scripts/stage01-hatch-shots.mjs`, `node scripts/stage01-shots.mjs <dir> 06-production-crushers,09b-warehouse-pit-floor`.
 
+### 보스 처치 후부터 시작 ✅
+- 메인 메뉴 "보스 처치 후부터": 보스를 막 쓰러뜨린 저장(`postBossSave`)을 쓰고 격납고에서 시작. 바뀌기 전 저장은 `wft.save.v2.backup`.
+
 ### 심문 걷기·멱살 개선 ✅
 - 최고 책임자에게 걸어갈 때 느린 걷기 클립(`walkSlow`), 멱살은 위도우 자신의 팔(`grabCollar` → `grabSnap`, IK).
 
