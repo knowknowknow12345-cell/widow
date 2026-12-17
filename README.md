@@ -1,7 +1,7 @@
 # WIDOW, FORGOTTEN THREAD — 웹 기반 2D 하이스피드 액션 프로토타입 (개정 2)
 
 브라우저에서 바로 실행되는 2D 하이스피드 액션 테스트 샌드박스입니다.
-TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 전신 픽셀 레퍼런스를 파츠로 나눠 관절 애니메이션으로 움직이고, 나머지 그래픽은 코드로 그립니다. 외부 유료 에셋은 쓰지 않습니다.
+TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 전신 픽셀 레퍼런스를 파츠로 나눠 관절 애니메이션으로 움직이고, 승사전자 인물과 시설은 픽셀 제작 스크립트로 만든 PNG 시트와 Canvas 연출을 함께 씁니다. 외부 유료 에셋은 쓰지 않습니다.
 **조작은 키보드만 씁니다.** 마우스는 게임플레이에 쓰이지 않고, 캔버스를 클릭하면 키보드 포커스만 가져옵니다.
 
 ## 실행
@@ -14,6 +14,19 @@ npm run preview    # 빌드 결과 미리보기 http://localhost:4173
 npm run test       # Vitest 단위/시뮬레이션 테스트
 npm run e2e        # (build 후) 실제 Chromium에서 키보드 조작 검증 + screenshots/
 ```
+
+## 승사전자 그래픽 검수
+
+[제작 기준과 검수 결과](docs/STAGE01_REMASTER.md)에 인물별 상태와 프레임 기준을 기록했습니다. 시트와 메타데이터는 `assets/characters/stage01/`에 포함되어 있습니다. 원화를 수정할 때만 Python과 Pillow로 해당 `scripts/build_stage01_people.py`, `build_stage01_mech.py`, `build_stage01_rooms.py`를 실행하세요.
+
+Playwright와 Chromium을 준비한 뒤 `npm run dev`를 실행한 상태에서 다음 명령을 사용합니다.
+
+```bash
+node scripts/stage01-pattern-shots.mjs screenshots/patterns http://localhost:5173
+node scripts/stage01-playthrough.mjs http://localhost:5173
+```
+
+첫 명령은 다섯 공격을 모두 촬영하기 위해 무적과 보스 체력 조정을 사용합니다. 두 번째는 별도 브라우저 프로필에서 새 게임부터 자동 입력으로 완주를 시도합니다. 전투 결과에 따라 사망 후 체크포인트로 돌아가거나 재시도 한도를 넘길 수 있습니다.
 
 ## 시작 화면 · 오프닝 · 튜토리얼
 

@@ -125,6 +125,8 @@ def helmet(b,elite,gun,alert):
     b.r(edge,-8,12,2,3)
 
 def cel(who,pose,t,i):
+    pose,_,angle=pose.partition('@')
+    aim=math.radians(int(angle or '0'))
     im = canvas(W,H)
     b = Pen(im,X,Y)
     doc,chief,worker = who=='doctor',who=='chief',who=='researcher'
@@ -210,7 +212,13 @@ def cel(who,pose,t,i):
         ox = -4+i if pose=='fire' else 0
         oy = -12 if up else 9
         if pose=='aim': oy += round(15*(1-t)**3)
-        nearArm,farArm = ((-9,11),(7+ox,oy+5)),((15,12),(21+ox,oy+4))
+        # The barrel passes through the actual projectile origin (+14,-73).
+        if pose in ('aim','fire'):
+            aim*=min(1,t*2) if pose=='aim' else 1
+            ox += 14-lean-11
+        def grip(u,v):
+            return round(ox+11+cos(aim)*(u-11)-sin(aim)*v),round(oy+cos(aim)*v+sin(aim)*(u-11))
+        nearArm,farArm = ((-8,8),grip(7,5)),((16,10),grip(21,4))
     elif guard and not fold:
         ang = 1.08
         if not walk: nearArm = ((-9,15),(8,14))
@@ -317,7 +325,8 @@ def cel(who,pose,t,i):
     im.alpha_composite(head,(round(X+lean-18+run*2),Y+sy-34+2*slump))
     if guard and not fold:
         if gun:
-            q = a.at(ox,oy)
+            weapon=canvas(56,56)
+            q=Pen(weapon,17,28)
             q.p(ink,-5,0,1,-3,16,-3,19,-5,24,-5,24,-2,32,-2,32,2,18,3,16,11,11,10,11,4,-5,5)
             q.r(steel[1],-3,0,25,3)
             q.r(steel[2],2,-2,17,2)
@@ -325,6 +334,7 @@ def cel(who,pose,t,i):
             q.r(accent,19,-4,4,2)
             q.r(steel[2],29,-2,2,4)
             q.r(red if alert else mint,31,-1,2,2)
+            im.alpha_composite(weapon.rotate(-math.degrees(aim)), (a.x+ox-17,a.y+oy-28))
         else:
             u,v=nearArm[1]
             length=40 if elite else 33
@@ -339,8 +349,14 @@ def cel(who,pose,t,i):
         a.p(ink,u-3,v-8,u+1,v-9,u+3,v+4,u-1,v+5)
         a.l(mint,u-2,v-7,u-2,v-3)
     arm(False)
+    if doc and pose in ('phone','listen','laugh','startled'):
+        a.r('#14202f',u-4,v-9,5,8)
+        a.r('#5be3d5',u-3,v-8,2,3)
+        a.l('#526081',u-4,v-9,u,v-9)
+        a.l(light,u-2,v,u+1,v-1)
     if pose=='turn' and i==0: im=im.transpose(0)
     im = outline(im)
+    im.paste((0,0,0,0), (0,Y,W,H))
     if pose in ('fall','dead'):
         k=1 if pose=='dead' else t
         im=im.rotate(88*k,center=(X,Y-39))
@@ -384,8 +400,9 @@ def build(who):
             clip('land',[2,3,4,3])
             clip('knock',[3,5,6])
             if who=='guardRanged':
-                clip('aim',[6,8,9,9,14])
-                clip('fire',[1,2,3,3])
+                for suffix in ('','@-60','@-30','@30','@60'):
+                    clip('aim'+suffix,[6,8,9,9,14])
+                    clip('fire'+suffix,[1,2,3,3])
                 clip('recover',[7,7,8,10])
             else:
                 elite=who=='guardElite'

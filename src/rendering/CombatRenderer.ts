@@ -276,6 +276,10 @@ export class CombatRenderer {
       } else if (pr.kind === 'energy') {
         // energy bolt (turret / boss): white-hot head, red trail; neutral colours (AT is not defined)
         const l = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / l, uy = pr.vy / l;
+        for (let i=0;i<4;i++) {
+          g.fillStyle = i%2 ? '#ff692b95' : '#ffa655c0';
+          g.fillRect(Math.round(pr.x-ux*i*6)-2,Math.round(pr.y-uy*i*6)-2,4,4);
+        }
         g.strokeStyle = 'rgba(255,58,70,0.6)'; g.lineWidth = Math.max(1, pr.radius - 2);
         g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(pr.x - ux * pr.radius * 4, pr.y - uy * pr.radius * 4); g.stroke();
         g.fillStyle = frame % 4 < 2 ? '#ffffff' : '#ffd0d4';
@@ -284,7 +288,13 @@ export class CombatRenderer {
         g.fillStyle = '#2a1a4a'; g.beginPath(); g.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2); g.fill();
         g.strokeStyle = frame % 6 < 3 ? '#b49bff' : '#e0d0ff'; g.beginPath(); g.arc(pr.x, pr.y, pr.radius + 1, 0, Math.PI * 2); g.stroke();
       } else {
-        g.fillStyle = '#ffd080'; g.fillRect(Math.round(pr.x) - 2, Math.round(pr.y) - 1, 4, 2);
+        const x=Math.round(pr.x), y=Math.round(pr.y), len=Math.hypot(pr.vx,pr.vy)||1;
+        for(let i=1;i<=4;i++) {
+          g.fillStyle=i<3?'#ffad43':'#f9622599';
+          g.fillRect(x-Math.round(pr.vx*i*3/len)-1,y-Math.round(pr.vy*i*3/len)-1,3,2);
+        }
+        g.fillStyle='#f76029'; g.fillRect(x-3,y-2,6,4);
+        g.fillStyle='#fff4c7'; g.fillRect(x-2,y-1,4,2);
       }
     }
   }

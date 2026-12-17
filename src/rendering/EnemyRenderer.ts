@@ -6,7 +6,7 @@ import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 import { AtBossRenderer } from './AtBossRenderer';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 
-/** Placeholder pixel figures for enemies (code-drawn, replaceable by sprites). */
+/** Shared interpolation, stage-specific actor rigs and original training figures. */
 export class EnemyRenderer {
   /** Figure scale: the placeholder figures were drawn for the 64px era and scale with the colliders. */
   private k = 1;
@@ -33,8 +33,17 @@ export class EnemyRenderer {
       this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
       const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
+      if ((e.def.guard || e.def.atBoss || e.def.turret) && e.hitSway > 15) {
+        const k = 24-e.hitSway;
+        for (let j=0; j<7; j++) {
+          const a = j*2.4, r = (k+1)*(j%3+1);
+          g.fillStyle=j%2 ? '#ffe5a4' : '#ff9237';
+          g.fillRect(Math.round(-e.hitDir*e.box.w*.46+Math.cos(a)*r),
+            Math.round(-e.box.h/2+Math.sin(a)*r), k<4 ? 4 : 2, 2);
+        }
+      }
       this.k = (e.def.boss ? BOSS_SCALE : ENEMY_SCALE) * e.sizeScale;
-      if (e.def.atBoss) { this.atR.draw(g, e, now); g.restore(); continue; }
+      if (e.def.atBoss) { this.atR.draw(g, e); g.restore(); continue; }
       if (e.def.story || e.def.guard) {
         this.people.draw(g, e);
         g.restore();
