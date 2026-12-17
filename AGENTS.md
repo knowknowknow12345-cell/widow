@@ -49,7 +49,8 @@ src/
 tests/        Vitest. GameWorld를 node에서 직접 구동한다
 assets/       사용자가 준 원본(source/)과 그 원본에서 만든 파츠·프레임·글꼴(Galmuri11, SIL OFL)
 scripts/      e2e, 화면 확인, 에셋 생성 스크립트
-docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼, STAGE01_SEUNGSA_PROGRESS.md = STAGE 01)
+docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼, STAGE01_SEUNGSA_PROGRESS.md = STAGE 01, INTERLUDE01_PROGRESS.md = 막간)
+docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md, 게임에 넣지 않는다)
 ```
 
 ## 절대 규칙
@@ -77,6 +78,8 @@ docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼
 - 저장 키 `wft.save.v1`(이전 은신처 저장)은 지우거나 덮어쓰지 않는다. 현재 저장은 `wft.save.v2`다.
 - 네 번째 조직은 STAGE 01 명세로 승사전자(陞巳電子)로 정해졌다(전기세 절감용 AT 에너지 발전 연구, 위도우가 찾는 것과 무관). 고정 문장은 `src/story/Stage01Text.ts`에만 있고 고치지 않는다.
 - 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
+- INTERLUDE 01(STAGE 01 클리어 뒤 막간): 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 그림은 `src/rendering/interlude/`(인물 3명·배경은 임시 그림, 정식 디자인 아님). 저장 `RaidSave.interlude01`. 기준 문서 `docs/INTERLUDE01_PROGRESS.md`.
+- **비공개 스토리 설정**은 `docs/dev/STORY_SETTINGS_DEV.md`에만 둔다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다(`tests/interlude01.test.ts`가 검사). 그 문서에 '미정'인 것은 정하지 않는다.
 - 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
 
 ## 아키텍처 규칙
