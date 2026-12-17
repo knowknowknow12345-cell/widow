@@ -84,7 +84,8 @@ if (only.has('chief')) {
   await play((s) => s.cut);
   await page.keyboard.up('ArrowRight');
   await sleep(900); await shot('c02-chief-backs-away');
-  await sleep(1800); await shot('c03-widow-approaches');
+  for (let i = 0; i < 4; i++) { await sleep(300); await shot(`c02b-slow-walk-${i}`); }
+  await sleep(600); await shot('c03-widow-approaches');
   let n = 0;
   await play((s) => s.box === 0 && n >= 3, 40000, async () => { await shot(`c04-line${++n}`); });
   await sleep(250); await shot('c05-snap');

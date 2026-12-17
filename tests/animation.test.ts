@@ -117,6 +117,19 @@ describe('character rig', () => {
 });
 
 describe('animation controller', () => {
+  it('cutscene walks use the slow-walk clip; normal running is unchanged (박사에게 걸어가는 모션)', () => {
+    const a = new AnimationController();
+    const choose = (o: Partial<AnimInput>) => a.chooseClip(input(o));
+    expect(choose({ move: 'run', vx: 280 }).clip).toBe('run');
+    expect(choose({ move: 'run', vx: 280, walk: false }).clip).toBe('run');
+    const slow = choose({ move: 'run', vx: 78, walk: true });
+    expect(slow.clip).toBe('walkSlow');
+    expect(slow.rate).toBeCloseTo(1, 5);
+    expect(choose({ move: 'run', vx: 168, walk: true }).rate).toBeLessThanOrEqual(2.2);
+    for (const n of ['walkSlow', 'grabCollar', 'grabSnap']) expect(CLIPS[n], n).toBeDefined();
+    expect(CLIPS.walkSlow.loop).toBe(true);
+  });
+
   it('chooses the dedicated clips for the new movement states', () => {
     const a = new AnimationController();
     const pick = (o: Partial<AnimInput>) => a.chooseClip(input(o)).clip;
