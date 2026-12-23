@@ -23,6 +23,7 @@ import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
 import { LabRenderer } from './LabRenderer';
+import { CheonhangRenderer } from './CheonhangRenderer';
 import { GimmickRenderer } from './GimmickRenderer';
 import { Stage01UiRenderer } from './Stage01UiRenderer';
 import { AirGauge } from './AirGauge';
@@ -31,7 +32,7 @@ import { drawHandThread } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: StageRenderer | HideoutRenderer | LabRenderer;
+  private stageR: StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -64,7 +65,8 @@ export class Renderer {
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld, private ui: CanvasRenderingContext2D | null = null) {
     g.imageSmoothingEnabled = false;
     this.stageR = world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
-      : world.stage.id === 'lab' ? new LabRenderer(world.stage, world) : new StageRenderer(world.stage);
+      : world.stage.id === 'lab' ? new LabRenderer(world.stage, world)
+      : world.stage.id === 'cheonhang' ? new CheonhangRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
     this.s1Ui = new Stage01UiRenderer(world);
     this.threadR = new ThreadRenderer(world);
@@ -92,6 +94,8 @@ export class Renderer {
     const view = snapView(camAt.x, camAt.y, raw.x, raw.y);
     const cx = view.cx, cy = view.cy;
     this.enemyR.alpha = alpha;
+    const harbor = this.stageR instanceof CheonhangRenderer ? this.stageR : null;
+    if (harbor) harbor.alpha = alpha;
     this.stageR.drawBackground(g, cx, cy);
     g.save();
     if (cam.zoom !== 1) g.scale(cam.zoom, cam.zoom);
@@ -128,6 +132,7 @@ export class Renderer {
     }
     if (spinTicks !== null) this.swordR.update(this.anim, alpha); // hidden in the spin (no sword drawn)
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
+    harbor?.drawFront(g, cx, cy, cam.viewW, cam.viewH);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawBlasts(g);

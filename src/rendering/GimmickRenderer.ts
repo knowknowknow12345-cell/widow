@@ -195,6 +195,7 @@ export class GimmickRenderer {
 
     // ---- doors: a heavy slab sliding up into the wall; red lamp while locked by a combat zone
     for (const d of gs.doors.values()) {
+      if (d.spec.look) continue; // drawn by its stage's renderer
       const r = d.spec.rect;
       if (!this.visible(r.x - 8, r.y - 8, r.w + 16, r.h + 16)) continue;
       F('#0c1018', r.x - 4, r.y - 4, r.w + 8, 4); F('#0c1018', r.x - 4, r.y + r.h, r.w + 8, 2);

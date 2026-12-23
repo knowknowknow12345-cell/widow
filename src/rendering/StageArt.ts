@@ -1,5 +1,5 @@
-/** Vite emits fingerprinted sheets. Decode each exactly once, before the loop starts. */
-const urls = import.meta.glob('../../assets/characters/stage01/*.png', {
+/** Vite emits fingerprinted sheets (file names are unique across the stage folders). Decode each exactly once, before the loop starts. */
+const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png'], {
   eager: true,
   query: '?url',
   import: 'default',
@@ -19,6 +19,6 @@ export function preloadStageArt(): Promise<void> {
 
 export function sheet(name: string): HTMLImageElement {
   const image = sheets.get(name);
-  if (!image) throw new Error('Undecoded STAGE 01 sheet ' + name);
+  if (!image) throw new Error('Undecoded stage sheet ' + name);
   return image;
 }

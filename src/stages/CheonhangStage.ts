@@ -1,5 +1,6 @@
 import type { Solid } from '../physics/Collision';
 import { LEVER_HEIGHT, type GimmickSpec, type SpikeDir } from '../gimmicks/GimmickData';
+import { cheonhangProps } from './CheonhangProps';
 import type { CameraFrame, EnemySpawn, Prop, Room, StageData, StoryPoint, Zone } from './StageData';
 
 /**
@@ -32,13 +33,19 @@ export const CH = {
   down: 2,
 } as const;
 
-/** Prop kinds the 천항그룹 renderer draws. */
+/** Prop kinds the 천항그룹 renderer draws (rendering/cheonhang/HarborProps). */
 export type CheonhangPropKind =
-  | 'gate' | 'chLogo' | 'booth' | 'fence' | 'lampPost' | 'gantry' | 'cableReel' | 'bollard' | 'warnBoard' | 'arrowSign' | 'crateStack'
-  | 'hollow' | 'hook' | 'floodLight' | 'forklift' | 'buoyRing' | 'pipeRun' | 'gauge' | 'redLamp' | 'portWindow' | 'windowRow'
-  | 'safeMark' | 'hangMark' | 'wreck' | 'seaweed' | 'fan' | 'shipVent' | 'shipCrane' | 'railing' | 'stairsProp' | 'lifeboat'
-  | 'engine' | 'boiler' | 'hatchFrame' | 'cellBars' | 'cot' | 'dishes' | 'scrawl' | 'cellNumber' | 'manifest' | 'stoppedLog' | 'chainRing'
-  | 'ctrlDesk' | 'ctrlScreen' | 'cargoPc' | 'bossDoor' | 'mapScreen' | 'ladder' | 'cable' | 'poster' | 'shutterFrame';
+  // the quay, the yard, the unloading line
+  | 'gate' | 'chLogo' | 'booth' | 'barrierArm' | 'fence' | 'lampPost' | 'warehouse' | 'cctv' | 'flag' | 'gantry' | 'cableReel' | 'bollard' | 'warnBoard' | 'arrowSign'
+  | 'crateStack' | 'palletGoods' | 'hollow' | 'hook' | 'floodLight' | 'forklift' | 'buoyRing'
+  // indoors, under water
+  | 'pipeRun' | 'gauge' | 'redLamp' | 'wallLamp' | 'portWindow' | 'shutterFrame' | 'ladder' | 'cable' | 'drip' | 'steam' | 'fan' | 'wreck' | 'seaweed'
+  // where the wire holds and she is safe
+  | 'safeMark' | 'hangMark'
+  // the ship, the holding area, the control centre
+  | 'shipVent' | 'shipCrane' | 'derrick' | 'railing' | 'stairsProp' | 'lifeboat' | 'boiler' | 'hatchFrame'
+  | 'cot' | 'dishes' | 'bucket' | 'blanket' | 'shoes' | 'scrawl' | 'cellOpen' | 'manifest' | 'stoppedLog'
+  | 'ctrlDesk' | 'ctrlScreen' | 'mapScreen' | 'cargoPc' | 'server';
 
 /** A place that cannot be passed without the wire (tests prove it): no way from `start` into `goal`. */
 export interface WireGate {
@@ -59,7 +66,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   const solids: Solid[] = [];
   const enemies: EnemySpawn[] = [];
   const g: GimmickSpec[] = [];
-  const props: Prop[] = [];
+  const props: Prop[] = cheonhangProps(); // and the lights that belong to the ground (safeMark, hangMark)
   const rooms: Room[] = [];
   const frames: CameraFrame[] = [];
   const gates: WireGate[] = [];
@@ -108,6 +115,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
     sp(at(LIP, cl - LIP), root, cl - LIP, 1, 'down');
     r(at(0, fl), f + 1, fl, (o.bed ?? H) - f - 1, o.skin);
     sp(at(0, fl), f, fl, 1, 'up');
+    P('safeMark', m + dir * run, f, { w: T(WIN), text: dir > 0 ? 'right' : 'left' });
   };
   /**
    * Open spike field `w` tiles wide beside a platform at `row`. Flat, its tips half a tile above the
@@ -191,19 +199,19 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   sp(410, 56, 1, 15, 'left');                             // the outer wall cannot be climbed: the way is through
   door('shutter', 411, 2, D - 8, D, 'shutter', 120);
   r(413, 30, 12, 36, 'shed');
-  room(411, 50, 14, 46, 'shed');
+  room(411, 66, 11, 16, 'shed');
+  room(445.5, 62, 19, 18, 'shed');
+  room(422, 66, 27, 28, 'shed');
   // the first WINDOW: she drops into the pocket (story: the wire), wire to the far wall, up its chimney
   mass(422, 94, 3, 'shed');
   curb(425, 94, 1);
   passage(425, 94, 1, { top: 30, vent: 3, skin: 'shed' });
-  room(422, 82, 27, 13, 'shed');
   beacon('wire', 423.4, 94, '폐쇄된 하역 통로');
   frame(421.5, 84, 27.5, 11, 435.5, 87.5);
   gates.push({ id: '04 first passage', start: { x: 423.5, row: 94 }, goal: { x: 446, y: 78, w: 6, h: 17 }, area: { x: 420, y: 74, w: 30, h: 22 } });
   // straight up: ledge 12 tiles above, spiked walls, a ceiling to hang from
   mass(448.5, 80, 16, 'shed');
   r(445.5, 50, 23, 12, 'shed');
-  room(445.5, 62, 19, 25, 'shed');
   sp(445.5, 64, 1, 14, 'right');
   mass(464.5, 68, 22, 'shed');
   sp(463.5, 69, 1, 11, 'left');
@@ -217,7 +225,8 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   mass(486.5, 37, 11.5, 'shed');
   sp(485.5, 46, 1, 7, 'left');                            // above a full jump from the floor
   sp(468.5, 31, 1, 7, 'right');
-  P('safeMark', 468.5, 45.5, { w: T(18) });
+  P('safeMark', 468.5, 50, { w: T(11.5), text: 'left' });
+  P('safeMark', 486.5, 45.5, { w: T(8), text: 'right' });
   // a rifleman across a gap: wire to him, or to the post behind him when he is gone
   mass(498, 45, 18, 'girder');
   sp(498, 44, 18, 1, 'up');
@@ -278,8 +287,10 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   sp(677 + LIP, 67.5, RUN - LIP, 1, 'down');
   mass(674, 76, m2 - 674, 'girder');
   sp(674, 75, m2 - 674, 1, 'up');
-  P('safeMark', 674, 74.9, { w: T(6) });
-  P('safeMark', 700.5, 63.4, { w: T(6) });
+  P('safeMark', 700.5, 52, { w: T(WIN), text: 'right' });
+  P('safeMark', 674, 63.5, { w: T(WIN), text: 'left' });
+  P('safeMark', 674, 75, { w: T(WIN), text: 'left' });
+  P('safeMark', 700.5, 75, { w: T(WIN), text: 'right' });
   r(700.5, 14, 3, 61.5, 'girder');
   mass(m2, 82, 703.5 - m2, 'girder');
   frame(673.5, 42, 27.2, 14.4, 687.2, 47.5);
@@ -359,6 +370,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   mass(mE, 30.75, xE - DOWN - mE, 'girder');
   sp(mE, 29.75, xE - DOWN - mE, 1, 'up');
   r(mE - 0.5, 30.75, 0.5, 13.25, 'plate', { noThread: true });
+  P('safeMark', xE, 29.75, { w: T(WIN), text: 'right' });
   mass(858, 44, mE - 858, 'girder');
   room(854, 22, 32, 22, 'truss');
   r(xE, 12, 3, 25, 'girder');
@@ -421,7 +433,8 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   foe('portMelee', 1090, 121, { variant: 'diver' });
   g.push({ id: 'flowIn', kind: 'current', rect: { x: T(1074), y: T(113), w: T(24), h: T(8) }, vx: 45, vy: 0 });
   // hub
-  room(1098, 84, 32, 54, 'flooded');
+  room(1098, 84, 32, 16, 'flooded');
+  room(1098, 100, 32, 38, 'flooded');
   r(1098, 80, 34, 4, 'facility');
   r(1098, 100, 12, 4, 'facility');
   r(1116, 100, 16, 4, 'facility');
@@ -435,7 +448,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   door('sluice1', 1130, 2, 126, 137, 'sluice');
   mass(1130, 137, 2, 'facility');
   // optional: against the current to a hidden pocket of air under the tunnel
-  room(1070, 126, 28, 12, 'flooded');
+  room(1070, 126, 28, 11, 'flooded');
   r(1066, 124, 4, 36, 'facility');
   r(1080, 128, 18, 2, 'facility');
   mass(1070, 137, 28, 'facility');
@@ -467,11 +480,11 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   sp(wb, 127.5, 17, 1, 'down');
   mass(wb, 136, 20, 'facility');
   sp(wb, 135, 17, 1, 'up');
-  room(wb, 127, 17, 10, 'flooded');
+  room(wb, 127, 17, 9, 'flooded');
   g.push({ id: 'flowSpikes', kind: 'current', rect: { x: T(wb), y: T(127), w: T(17), h: T(9.5) }, vx: -340, vy: 0 });
   gates.push({ id: '06 spiked current', start: { x: 1218, row: 134 }, goal: { x: 1239.5, y: 118, w: 8, h: 20 }, area: { x: 1196, y: 110, w: 52, h: 32 } });
   // --- under water C: the shaft she cannot swim up
-  room(1239, 120, 20, 18, 'flooded');
+  room(1239, 120, 20, 16, 'flooded');
   room(1246, 96, 12, 26, 'flooded');
   r(1242, 126, 1.5, 10, 'anchor');
   mass(1242, 136, 17, 'facility');
@@ -589,7 +602,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
 
   // ================================================================== 10 중앙 통제 시설
   r(1564, 124, 8, H - 124, 'cell');
-  room(1564, 82, 8, 42, 'cells');
+  room(1564, 82, 8, 42, 'bilge');
   g.push({ id: 'ctrlLift', kind: 'movingPlatform', w: T(6), path: [{ x: T(1568), y: T(124) }, { x: T(1568), y: T(100) }], speed: 90, wait: 1.2 });
   mass(1572, 100, 112, 'control');
   r(1564, 78, 120, 4, 'control');
