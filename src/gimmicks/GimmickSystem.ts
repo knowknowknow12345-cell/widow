@@ -8,7 +8,7 @@ import {
   cyclePhase, emitterBeam,
   type AutomaticDoorSpec, type CheckpointSpec, type CombatZoneSpec, type ConveyorSpec, type CrusherSpec,
   type ElectricEmitterSpec, type ElectricFloorSpec, type GimmickSpec, type HazardZoneSpec, type LeverSpec, type MovingPlatformSpec,
-  type Rect, type RecoveryPickupSpec, ZONE_DROP,
+  type RecordSpec, type Rect, type RecoveryPickupSpec, ZONE_DROP,
 } from './GimmickData';
 import { Levers } from './Levers';
 import { MovingSolids } from './MovingSolids';
@@ -101,6 +101,8 @@ export class GimmickSystem {
   readonly hazards: HazardZoneSpec[] = [];
   readonly checkpoints: CheckpointSpec[] = [];
   readonly pickups: (RecoveryPickupSpec & { taken: boolean })[] = [];
+  /** Optional records (`taken` for good, also across deaths and in the save). */
+  readonly records: (RecordSpec & { taken: boolean })[] = [];
   readonly zones: ZoneState[] = [];
   readonly spikes: Spikes;
   /** Falling containers and moving blocks. */
@@ -166,6 +168,7 @@ export class GimmickSystem {
       case 'hazardZone': this.hazards.push(s); break;
       case 'checkpoint': this.checkpoints.push(s); if (s.locked) this.lockedCheckpoints.add(s.id); break;
       case 'recoveryPickup': this.pickups.push({ ...s, taken: false }); break;
+      case 'record': this.records.push({ ...s, taken: false }); break;
       case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, wave: -1, drops: [], hatches: this.makeHatches(s) }); break;
       case 'spikes': this.spikes.add(s); break;
       case 'fallingContainer': this.solids.addContainer(s); break;
@@ -253,10 +256,11 @@ export class GimmickSystem {
     return true;
   }
 
-  /** Save restore: checkpoints touched, zones cleared, levers thrown and containers dropped earlier. */
-  restore(checkpoints: readonly string[], clearedZones: readonly string[], levers: readonly string[] = [], containers: readonly string[] = []): void {
+  /** Save restore: checkpoints touched, zones cleared, levers thrown, containers dropped and records read earlier. */
+  restore(checkpoints: readonly string[], clearedZones: readonly string[], levers: readonly string[] = [], containers: readonly string[] = [], records: readonly string[] = []): void {
     this.levers.restore(levers);
     this.solids.restore(containers);
+    for (const r of this.records) if (records.includes(r.id)) r.taken = true;
     for (const id of checkpoints) this.activated.add(id);
     for (const id of clearedZones) {
       const z = this.zone(id);
@@ -421,7 +425,7 @@ export class GimmickSystem {
         else w.combatSys.hurtPlayer(h.damage, h.rect.x + h.rect.w / 2);
       }
       for (const cp of this.checkpoints) {
-        if (this.current === cp.id || this.lockedCheckpoints.has(cp.id) || Math.abs(p.cx - cp.x) > 18 || p.feetY < cp.y - 90 || p.feetY > cp.y + 4) continue;
+        if (this.current === cp.id || this.lockedCheckpoints.has(cp.id) || Math.abs(p.cx - cp.x) > 18 || p.feetY < cp.y - (cp.tall ?? 90) || p.feetY > cp.y + 4) continue;
         const first = !this.activated.has(cp.id);
         this.activated.add(cp.id);
         this.current = cp.id;
@@ -437,6 +441,13 @@ export class GimmickSystem {
         w.sounds.push('pickup');
         w.fx.text(pk.x, pk.y - 24, `+${pk.amount}`, '#9fe8e2');
         w.fx.burst(pk.x, pk.y - 8, 12, '#4fd6d0', 120, 0.4, 200, 2);
+      }
+      for (const rc of this.records) {
+        if (rc.taken || Math.abs(p.cx - rc.x) > 18 || rc.y < b.y - 4 || rc.y - 24 > b.y + b.h) continue;
+        rc.taken = true;
+        w.events.push({ type: 'record', id: rc.id });
+        w.sounds.push('record');
+        w.fx.burst(rc.x, rc.y - 12, 10, '#ffe2b0', 100, 0.4, 160, 2);
       }
     }
     // combat zones

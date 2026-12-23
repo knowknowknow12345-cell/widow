@@ -325,7 +325,7 @@ export class CombatController {
   dashAttack(): AttackData {
     const w = this.world, p = w.player, t = w.tuning;
     const air = p.move === 'airDash' || !p.grounded;
-    return buildDashAttack(this.weapon, t, air ? t.airDashSpeed : t.dashSpeed, air);
+    return buildDashAttack(this.weapon, t, air ? (p.swimming ? t.waterDashSpeed : t.airDashSpeed) : t.dashSpeed, air);
   }
 
   private start(a: AttackData): void {

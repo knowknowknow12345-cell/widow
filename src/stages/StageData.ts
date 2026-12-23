@@ -1,5 +1,6 @@
 import type { Solid } from '../physics/Collision';
 import type { GimmickSpec } from '../gimmicks/GimmickData';
+import type { CheonhangPropKind } from './CheonhangStage';
 import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
@@ -35,6 +36,11 @@ export interface EnemySpawn {
   hold?: boolean;
   /** Look only (STAGE 02): 'diver' = the harbour soldier in diving gear (flooded rooms). */
   variant?: 'diver';
+  /**
+   * Does not come back once this checkpoint was touched (STAGE 02 명세 42·43): a soldier whose line of
+   * fire covers the respawn point, or one she would have to fight again right behind it.
+   */
+  until?: string;
 }
 
 export interface Zone {
@@ -46,7 +52,20 @@ export interface Zone {
   spawn: { x: number; y: number };
   /** Entering does not move the respawn point (STAGE 01: checkpoint beacons do). */
   noCheckpoint?: boolean;
+  /** Height range (px), for areas that lie above each other (STAGE 02: deck and hold). Default: any height. */
+  y0?: number;
+  y1?: number;
 }
+
+/**
+ * Camera framing (STAGE 02): while the player is in `rect` the camera eases to a fixed look-at point
+ * instead of following her, on the axes that are given. For places she must see as a whole before she
+ * moves (the far wall of a spiked passage, the ceiling of a shaft). `rect` must fit the screen.
+ */
+export interface CameraFrame { rect: { x: number; y: number; w: number; h: number }; x?: number; y?: number }
+
+/** Inside of a building (renderer): its back wall is drawn over the outdoor background. */
+export interface Room { x: number; y: number; w: number; h: number; theme: string }
 
 export interface Interactable {
   id: number;
@@ -64,7 +83,9 @@ export interface Prop {
     | 'labDesk' | 'monitors' | 'tank' | 'cabinet' | 'server' | 'alarm' | 'labLight' | 'console' | 'labDoor' | 'blastDoor'
     | 'research' | 'cables' | 'vent' | 'debris' | 'warning' | 'equipment' | 'emergencyLight' | 'stairs'
     // STAGE 01 (SeungsaRenderer)
-    | SeungsaPropKind;
+    | SeungsaPropKind
+    // STAGE 02 (CheonhangRenderer)
+    | CheonhangPropKind;
   /** Optional width in px (stairs, debris). */
   w?: number;
   x: number;
@@ -93,4 +114,6 @@ export interface StageData {
   points?: StoryPoint[];
   /** Environment gimmicks (GimmickSystem). */
   gimmicks?: GimmickSpec[];
+  frames?: CameraFrame[];
+  rooms?: Room[];
 }

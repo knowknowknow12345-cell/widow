@@ -260,8 +260,10 @@ export class ThreadController implements ThreadMovementHooks {
     p.vel.y *= 0.5;
     w.collision.moveX(p.box, p.vel.x * FIXED_DT);
     w.collision.moveY(p.box, p.vel.y * FIXED_DT);
-    if (this.phaseFrames < WIRE_FIRE_FRAMES) return;
     const tg = this.target!;
+    // from the floor a side wire first lifts her to the height it left from: then it flies level, over a low edge
+    if (!this.keepHeight && this.dir.x !== 0 && tg.kind === 'terrain') w.collision.moveY(p.box, -WIRE_ORIGIN_UP / WIRE_FIRE_FRAMES);
+    if (this.phaseFrames < WIRE_FIRE_FRAMES) return;
     const a = this.anchorPoint!;
     w.fx.burst(a.x, a.y, 6, '#ffb3dc', 80, 0.22, 0, 2);
     w.fx.ring(a.x, a.y, 12, 0.18);
@@ -317,8 +319,8 @@ export class ThreadController implements ThreadMovementHooks {
     if (this.exitInputs(input)) return;
     const a = (this.target as { kind: 'terrain'; anchor: Anchor }).anchor;
     // a side anchor is WIRE_ORIGIN_UP above the body centre. Fired in the air or from a wall the wire
-    // keeps its height exactly (wall to wall never creeps up); fired from the floor the pull lifts her
-    // those few px, so she arrives hanging on the wall instead of standing at its foot
+    // keeps its height exactly (wall to wall never creeps up); fired from the floor she was lifted by
+    // those few px (stepFire), so she arrives hanging on the wall instead of standing at its foot
     const r = this.pull(a.x, a.y + (this.keepHeight && Math.abs(a.nx) > 0.5 ? WIRE_ORIGIN_UP : 0), 4);
     if (r.dist <= 10 || (r.hit && r.dist < 48)) { this.arrive(a); return; }
     if (r.hit && r.progress < 0.35) {

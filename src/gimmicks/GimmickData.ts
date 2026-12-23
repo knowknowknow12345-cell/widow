@@ -183,12 +183,20 @@ export interface CurrentSpec extends Base { kind: 'current'; rect: Rect; vx: num
 /** Checkpoint beacon: touching it moves the respawn point here (and the save, via the story layer). */
 export interface CheckpointSpec extends Base {
   kind: 'checkpoint'; x: number; y: number; label: string;
+  /** How high above its foot (px) passing by still counts (default 90): open places she may leap through. */
+  tall?: number;
   /** Cannot be touched until the story unlocks it (GimmickSystem.unlockCheckpoint). */
   locked?: boolean;
 }
 
 /** Health pickup: heals `amount` once (comes back after a death; a death refills HP anyway). */
 export interface RecoveryPickupSpec extends Base { kind: 'recoveryPickup'; x: number; y: number; amount: number }
+
+/**
+ * Optional record lying in a side room (STAGE 02 명세 32): touching it raises a `record` event once; the
+ * story layer shows its text and keeps it in the save. Feet position, like a pickup.
+ */
+export interface RecordSpec extends Base { kind: 'record'; x: number; y: number }
 
 /**
  * Combat lock (명세 20): entering `trigger` closes `doors`, wakes the enemies of `group` (stage enemies
@@ -226,7 +234,7 @@ export const ZONE_DROP = {
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
-  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec;
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 

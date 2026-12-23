@@ -76,6 +76,11 @@ export class EnemyManager {
     for (const e of this.groupMembers(group)) this.list.splice(this.list.indexOf(e), 1);
   }
 
+  /** Soldiers that guarded the way to a checkpoint she has reached are gone (`EnemySpawn.until`). */
+  dropPassed(checkpoints: ReadonlySet<string>): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (checkpoints.has(this.list[i].spawn.until ?? '')) this.list.splice(i, 1);
+  }
+
   /** Waiting group (tests). */
   reserved(group: string): Enemy[] { return this.reserve.get(group) ?? []; }
 
