@@ -24,11 +24,27 @@ export interface RaidSave {
    * interlude load as 'none' (no wipe). Only ever goes forward.
    */
   interlude01: Interlude01State;
+  /** Home base (아지트). Once INTERLUDE 01 is done the game always continues here. Missing in older saves: the defaults. */
+  hideout: HideoutProgress;
+}
+
+export interface HideoutProgress {
+  /** Widow has been back at the base since the interlude. */
+  entered: boolean;
+  /** Mission she confirmed at the exit (null: none yet). It stays set while that mission is not built. */
+  departReady: string | null;
+}
+
+export const newHideout = (): HideoutProgress => ({ entered: false, departReady: null });
+
+export function parseHideout(v: unknown): HideoutProgress {
+  const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return { entered: d.entered === true, departReady: typeof d.departReady === 'string' ? d.departReady : null };
 }
 
 /**
  * INTERLUDE 01 states (막간 명세 저장): not entered → detective scene (office / hallway) → informant scene
- * (bar) → complete → STAGE 02 ready (the next-stage placeholder; STAGE 02 itself is not built).
+ * (bar) → complete → STAGE 02 ready (Widow is at the home base; STAGE 02 itself is not built).
  */
 export type Interlude01State = 'none' | 'detective' | 'informant' | 'complete' | 'stage02Ready';
 export const INTERLUDE01_ORDER: readonly Interlude01State[] = ['none', 'detective', 'informant', 'complete', 'stage02Ready'];
@@ -38,7 +54,7 @@ export function parseInterlude01(v: unknown): Interlude01State {
   return typeof v === 'string' && (INTERLUDE01_ORDER as readonly string[]).includes(v) ? (v as Interlude01State) : 'none';
 }
 
-/** The interlude was played through (the next start is the STAGE 02 placeholder). */
+/** The interlude was played through (the next start is the home base). */
 export const interlude01Done = (s: Interlude01State): boolean => s === 'complete' || s === 'stage02Ready';
 
 /** Moves the state forward only (a later state never goes back). */
@@ -95,7 +111,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none' };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout() };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -113,6 +129,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       hintsDone: strings(d.hintsDone),
       stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
       interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
+      hideout: parseHideout(d.hideout), // absent before the home base
     };
   } catch {
     return null; // corrupt: treated as none (and left in place)

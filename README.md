@@ -36,11 +36,12 @@ node scripts/stage01-playthrough.mjs http://localhost:5173
   - 그 뒤 시설을 지나가며 상황형 튜토리얼 힌트(01~13)가 나오고, 14는 자유 전투입니다.
   - 튜토리얼 끝의 격벽이 열리면 STAGE 01 승사전자입니다: 사무 구역 → 생산 라인 → 부품 창고 → 전력 설비 → AT 연구 구역 → 격납고(보스 'AT 구동 방어 시스템') → 임원실 → 데이터 보관실 → STAGE CLEAR.
   - 데이터 보관실 단말은 가까이에서 **Enter**로 조사합니다(임시 조사 키).
-  - 클리어 뒤 다음 스테이지는 안내 화면뿐입니다.
+  - 클리어 뒤 막간(INTERLUDE 01)을 보고 아지트로 돌아옵니다. 아지트는 자유롭게 움직이는 안전한 거점이고, 오른쪽 출입구에서 **Enter**로 다음 임무로 출발합니다. STAGE 02는 아직 없어서 안내만 나옵니다.
 - **이어하기**: 저장된 체크포인트부터 시작합니다(LocalStorage `wft.save.v2`). 이전 은신처 저장 `wft.save.v1`은 지우지 않습니다.
 - **개발용 진입**(주소 뒤에 붙임):
   - `?stage=test`: 기존 A~I 테스트 맵. 모든 능력이 해금되고, 저장하지 않습니다.
   - `?stage=raid4[&from=<구역>][&s1=...]`: 연구 시설·STAGE 01. 저장하지 않습니다. `s1`은 `beacon=<id>,bossDefeated,chiefDead,terminals=t1+t2,investigationDone`.
+  - `?stage=base`: 아지트(거점). 저장하지 않습니다.
   - `?stage=hideout`: 이전 은신처 튜토리얼.
 
 대화는 Z 또는 Enter로 넘깁니다(타이핑 중이면 전체 표시). 대화 중에는 게임 조작이 멈춥니다.

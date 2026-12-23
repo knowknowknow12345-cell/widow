@@ -605,7 +605,7 @@ try {
       && pb.backup === pb_before && pb.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}',
     JSON.stringify({ pb_idx, ph: pb.ph, zone: pb.zone, boss: pb.boss, backedUp: pb.backup === pb_before }));
   await p2.screenshot({ path: 'screenshots/e2e-postboss.png' });
-  // INTERLUDE 01 (막간): a cleared STAGE 01 continues with the interlude; once seen, the STAGE 02 placeholder
+  // INTERLUDE 01 (막간): a cleared STAGE 01 continues with the interlude; once seen, the home base
   const cleared = (state) => p2.evaluate((st) => {
     const s = JSON.parse(localStorage.getItem('wft.save.v2'));
     s.stage01.stageClear = true; s.stage01.chiefDead = true; s.stage01.investigationDone = true;
@@ -648,8 +648,23 @@ try {
   await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60);
   await p2.keyboard.press('Enter');
   await p2.waitForTimeout(500);
-  const ilD = await p2.evaluate(() => ({ mode: window.__game.mode, stage: window.__game.transitionStage }));
-  check('INTERLUDE 01: once seen, continue goes to the STAGE 02 placeholder (no black screen)', ilNote === null && ilD.mode === 'transition' && ilD.stage === 'stage02' && /INTERLUDE 01 완료/.test(note), JSON.stringify({ ...ilD, note }));
+  // the next step after the interlude is the home base now (아지트 복원), not the STAGE 02 placeholder screen
+  await p2.waitForFunction(() => window.__game.base?.phase === 'free', null, { timeout: 10000 });
+  const hb = () => p2.evaluate(() => { const g = window.__game, b = g.base, w = g.world; return { mode: g.mode, stage: w.stage.id, phase: b?.phase, spot: b?.spot?.id ?? null, x: Math.round(w.player.cx), enemies: w.enemies.length, unlocked: Object.values(w.abilities).some(Boolean), fade: b?.dialogue.view.fade, save: JSON.parse(localStorage.getItem('wft.save.v2')), legacy: localStorage.getItem('wft.save.v1') }; });
+  const ilD = await hb();
+  check('INTERLUDE 01: once seen, continue goes to the home base (no black screen, no replay)', ilNote === null && ilD.mode === 'play' && ilD.stage === 'hideoutBase' && ilD.fade === 0 && ilD.enemies === 0 && !ilD.unlocked && ilD.save.hideout.entered && ilD.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}' && /INTERLUDE 01 완료/.test(note), JSON.stringify({ mode: ilD.mode, stage: ilD.stage, note }));
+  await p2.keyboard.down('ArrowRight'); await p2.waitForTimeout(3500); await p2.keyboard.up('ArrowRight');
+  await p2.waitForTimeout(100);
+  const hbR = await hb();
+  await p2.keyboard.press('Enter'); await p2.waitForTimeout(150);
+  const hbAsk = await hb();
+  await p2.keyboard.press('Enter'); await p2.waitForTimeout(150);
+  const hbNo = await hb();
+  await p2.screenshot({ path: 'screenshots/e2e-base.png' });
+  await p2.keyboard.press('Enter'); await p2.waitForTimeout(150);
+  await p2.keyboard.down('ArrowLeft'); await p2.waitForTimeout(400); await p2.keyboard.up('ArrowLeft');
+  const hbL = await hb();
+  check('home base: right wall holds, exit asks, STAGE 02 not built → notice, back in control', hbR.x === 790 && hbR.spot === 'exit' && hbAsk.phase === 'ask' && hbNo.phase === 'notice' && hbNo.save.hideout.departReady === 'stage02' && hbL.phase === 'free' && hbL.x < 760 && hbL.mode === 'play', JSON.stringify({ x: hbR.x, ask: hbAsk.phase, no: hbNo.phase, x2: hbL.x }));
   await p2.close();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {

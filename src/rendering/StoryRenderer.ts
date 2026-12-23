@@ -6,6 +6,8 @@ import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { GameWorld } from '../core/GameWorld';
 import { StoryDirector, TITLE_SECONDS } from '../story/StoryDirector';
 import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
+import { HideoutDirector } from '../story/HideoutDirector';
+import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
 import type { DialogueView } from '../story/Dialogue';
 import { FONT, FONT_BOLD } from './Fonts';
 import { PortraitStage } from './PortraitStage';
@@ -49,7 +51,7 @@ export class StoryRenderer {
    * resolution, then the pixel UI buffer is scaled over it (nearest), so the box covers the waist and the
    * world canvas stays pixel art. Without one, everything goes on `g`.
    */
-  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
+  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.clock += dt;
@@ -64,6 +66,8 @@ export class StoryRenderer {
       if (d.objective) this.drawObjective(u, d.objective);
       const gx = d.goalX;
       if (gx !== null && !d.dialogue.blocking) this.drawGoalArrow(u, gx);
+    } else if (d instanceof HideoutDirector) {
+      drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d);
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
@@ -73,7 +77,8 @@ export class StoryRenderer {
     if (fade > 0) { u.fillStyle = `rgba(0,0,0,${fade})`; u.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (d instanceof StoryDirector) {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
-    } else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
+    } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
+    else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 
     // composite: portrait (smooth, hi-res) under the pixel UI
     const target = hi ?? g;

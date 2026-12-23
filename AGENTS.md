@@ -110,6 +110,15 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 ## 멱살 연출
 - 최고 책임자는 멱살을 잡힌 동안 바닥에서 `CHIEF_LIFT`(9px)만큼 들린다(`Enemy.scriptLift`, 그림 전용, 충돌체는 그대로). 위도우의 손 IK도 같이 올라간다.
 
+## 아지트 — 메인 스토리 거점 (기존 아지트 복원)
+- 기준 문서는 `docs/HIDEOUT_BASE_PROGRESS.md`다. 바꾸면 같이 고친다.
+- 맵은 `src/stages/HideoutBaseStage.ts`(`hideoutBase`)다. 최초 튜토리얼 은신처(`HideoutStage`)의 생활 공간(0~46칸) 데이터를 그대로 읽고, 오른쪽 훈련장(구덩이·탑·상자·더미·트리거)은 가져오지 않는다. 가구와 배경을 새로 그리거나 옮기지 않는다. 원래 데이터를 고치면 두 맵이 같이 바뀐다.
+- 진행은 `HideoutDirector`(DOM 없음): 암전 → 페이드 인 + `HIDEOUT` 자막 → 자유 행동 → 출입구. 안전 구역이다: 적·함정·튜토리얼·대사 없음, 능력 해금 없음. 대사, NPC, 상점, 강화, 가구를 임의로 추가하지 않는다.
+- 새 기능은 `BASE_SPOTS`에 지점을 더하고 `HideoutDirector.use`에 처리를 넣는다. 다음 임무는 `Game.missions`에 id로 등록한다(STAGE 02가 생기면 `stage02` 한 줄). 등록되지 않은 임무는 "개발 중" 안내만 보여 준다.
+- 상호작용 키는 데이터 보관실 단말과 같은 Enter(`confirm`)다.
+- 막간을 마친 저장은 언제나 아지트에서 이어진다(`Game.afterStage01`). `RaidSave.hideout`은 진입 여부와 출발을 확인한 임무이고, 없는 저장은 기본값으로 읽는다.
+- 개발용 진입 `?stage=base`(저장 안 함). 이전 튜토리얼 은신처는 `?stage=hideout`에 그대로 있다(기존 테스트가 쓴다). 화면 확인: `npm run build && node scripts/base-shots.mjs [outDir]`. 테스트: `tests/hideoutbase.test.ts`.
+
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
 - 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.
 - 표정 추가 = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
