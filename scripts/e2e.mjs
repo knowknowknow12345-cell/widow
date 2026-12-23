@@ -595,16 +595,45 @@ try {
   await p2.reload();
   await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
   const pb_before = await p2.evaluate(() => localStorage.getItem('wft.save.v2'));
-  const pb_idx = await p2.evaluate(() => window.__game.menuItems.findIndex((m) => m.id === 'postBoss'));
+  const pb_idx = await p2.evaluate(() => window.__game.menuItems.findIndex((m) => m.id === 'sections'));
   for (let i = 0; i < pb_idx; i++) { await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60); }
+  await p2.keyboard.press('Enter'); await p2.waitForTimeout(100);
+  // the post-boss save now sits in the section list (구간 선택)
+  const secAt = (id) => p2.evaluate((x) => window.__game.menuItems.findIndex((m) => m.id === 'section:' + x), id);
+  const pb_sec = await secAt('postBoss');
+  await p2.screenshot({ path: 'screenshots/e2e-sections.png' });
+  for (let i = 0; i < pb_sec; i++) { await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60); }
   await p2.keyboard.press('Enter');
   await p2.waitForTimeout(1500);
   const pb = await p2.evaluate(() => { const g = window.__game, d = g.raid; return { ph: d.phase, cut: d.cutscene, zone: g.world.zone.id, boss: d.s1.boss, save: JSON.parse(localStorage.getItem('wft.save.v2')), backup: localStorage.getItem('wft.save.v2.backup'), legacy: localStorage.getItem('wft.save.v1') }; });
   check('보스 처치 후부터: hangar after the boss, in control; post-boss save written; old save backed up; v1 untouched',
-    pb_idx > 1 && pb.ph === 'play' && !pb.cut && pb.zone === 'hangar' && pb.boss === 'done' && pb.save.stage01.bossDefeated && !pb.save.stage01.chiefDead && pb.save.stage01.beacon === 'postBoss'
+    pb_idx > 1 && pb_sec > 0 && pb.ph === 'play' && !pb.cut && pb.zone === 'hangar' && pb.boss === 'done' && pb.save.stage01.bossDefeated && !pb.save.stage01.chiefDead && pb.save.stage01.beacon === 'postBoss'
       && pb.backup === pb_before && pb.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}',
     JSON.stringify({ pb_idx, ph: pb.ph, zone: pb.zone, boss: pb.boss, backedUp: pb.backup === pb_before }));
   await p2.screenshot({ path: 'screenshots/e2e-postboss.png' });
+  {
+  // 아지트 section: chosen by keys on top of another section; the own progress stays in the backup and can be put back
+  const openSections = async () => {
+    await p2.reload();
+    await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+    await p2.locator('canvas').first().focus();
+    for (let i = 0; i < pb_idx; i++) { await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60); }
+    await p2.keyboard.press('KeyZ'); await p2.waitForTimeout(100);
+  };
+  await openSections();
+  const bs_sec = await secAt('base');
+  for (let i = 0; i < bs_sec; i++) { await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60); }
+  await p2.keyboard.press('KeyZ');
+  await p2.waitForFunction(() => window.__game.base?.phase === 'talk' && window.__game.base.dialogue.view.waiting, null, { timeout: 10000 });
+  const bs = await p2.evaluate(() => ({ stage: window.__game.world.stage.id, missions: window.__game.base.missions.map((m) => m.status), sec: JSON.parse(localStorage.getItem('wft.save.v2')).section, backup: localStorage.getItem('wft.save.v2.backup') }));
+  const pbSave = await p2.evaluate(() => localStorage.getItem('wft.save.v2'));
+  await openSections();
+  await p2.keyboard.press('ArrowUp'); await p2.waitForTimeout(60); // wraps to the last row: put the own progress back
+  await p2.keyboard.press('KeyZ'); await p2.waitForTimeout(100);
+  const rs = await p2.evaluate(() => ({ page: window.__game.menuPage, sel: window.__game.menuItems[window.__game.menuIndex].id, save: localStorage.getItem('wft.save.v2'), legacy: localStorage.getItem('wft.save.v1') }));
+  check('구간 선택: 아지트 starts at the hideout; the own progress survives two sections and is put back', bs.stage === 'hideoutBase' && bs.missions.join() === 'done,available' && bs.sec === 'base' && bs.backup === pb_before && rs.save === pb_before && rs.page === 'main' && rs.sel === 'continue' && rs.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}', JSON.stringify({ stage: bs.stage, sec: bs.sec, page: rs.page, sel: rs.sel }));
+  await p2.evaluate((s) => localStorage.setItem('wft.save.v2', s), pbSave);
+  }
   // INTERLUDE 01 (막간): a cleared STAGE 01 continues with the interlude; once seen, the home base
   const cleared = (state) => p2.evaluate((st) => {
     const s = JSON.parse(localStorage.getItem('wft.save.v2'));

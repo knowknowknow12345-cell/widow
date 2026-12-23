@@ -26,6 +26,8 @@ export interface RaidSave {
   interlude01: Interlude01State;
   /** Home base (아지트). Once INTERLUDE 01 is done the game always continues here. Missing in older saves: the defaults. */
   hideout: HideoutProgress;
+  /** Started from this section of the menu (null: the player's own progress). */
+  section: string | null;
 }
 
 export interface HideoutProgress {
@@ -115,7 +117,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout() };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout(), section: null };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -134,6 +136,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
       interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
       hideout: parseHideout(d.hideout), // absent before the home base
+      section: typeof d.section === 'string' ? d.section : null,
     };
   } catch {
     return null; // corrupt: treated as none (and left in place)

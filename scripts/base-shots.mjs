@@ -26,7 +26,7 @@ const go = `http://127.0.0.1:${PORT}/`;
 await page.goto(go);
 await page.waitForFunction(() => window.__game?.loop.running);
 // a real save from before the base existed: post-boss preset, then cleared, no `hideout` field
-await page.evaluate(() => { const g = window.__game; g.menuChoose('postBoss'); const s = JSON.parse(localStorage.getItem('wft.save.v2')); s.stage01.stageClear = true; s.stage01.chiefDead = true; s.interlude01 = 'stage02Ready'; delete s.hideout; localStorage.setItem('wft.save.v2', JSON.stringify(s)); });
+await page.evaluate(() => { const g = window.__game; g.menuChoose('section:postBoss'); const s = JSON.parse(localStorage.getItem('wft.save.v2')); s.stage01.stageClear = true; s.stage01.chiefDead = true; s.interlude01 = 'stage02Ready'; delete s.hideout; localStorage.setItem('wft.save.v2', JSON.stringify(s)); });
 const cont = async () => { await page.goto(go); await page.waitForFunction(() => window.__game?.loop.running); await page.locator('canvas').first().focus(); await page.keyboard.press('ArrowDown'); await sleep(80); await shot('0-menu'); await page.keyboard.press('Enter'); };
 const tap = async (k) => { await page.keyboard.press(k); await sleep(350); };
 const phase = (p) => page.waitForFunction((x) => window.__game.base?.phase === x, p, { timeout: 10000 });
