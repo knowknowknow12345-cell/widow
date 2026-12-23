@@ -2,6 +2,7 @@ import { Vec2 } from '../math/Vector2';
 import type { AABB } from '../physics/Collision';
 import type { Hurtbox } from '../combat/Hurtbox';
 import type { EnemySpawn } from '../stages/StageData';
+import type { Severed } from './Sever';
 import { ENEMY_DEFS, type EnemyDef } from './EnemyDefs';
 
 export type AlertState = 'calm' | 'suspicious' | 'searching' | 'alert' | 'combat' | 'down';
@@ -57,6 +58,8 @@ export class Enemy {
   hitDir = 0;
   hitSway = 0;
   downTimer = 0;
+  /** Cut apart by a blade kill: the flying / lying parts (visual only, enemies/Sever.ts). */
+  severed: Severed | null = null;
   /** Cutscene pose set by the story director (visual only; e.g. the doctor: 'phone', 'startled', 'turn'). */
   scriptPose: string | null = null;
   /** Frames since scriptPose changed (visual only). */
@@ -147,6 +150,7 @@ export class Enemy {
     this.noContact = false;
     this.dropping = false;
     this.landGrace = false;
+    this.severed = null;
   }
 
   /** Puts the enemy out of the fight. */

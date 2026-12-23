@@ -4,6 +4,7 @@ import { approach } from '../math/Vector2';
 import { overlaps } from '../physics/Collision';
 import { Enemy } from './Enemy';
 import { updateEnemyAI } from './EnemyAI';
+import { updateSevered } from './Sever';
 
 /** Owns enemy instances: physics, status timers, contact damage and AI dispatch. */
 export class EnemyManager {
@@ -97,6 +98,7 @@ export class EnemyManager {
       }
       if (e.down) {
         e.downTimer++;
+        if (e.severed) updateSevered(e.severed, w);
         this.physics(e, true);
         continue;
       }

@@ -6,6 +6,7 @@ import type { Hurtbox } from './Hurtbox';
 import { lineOfSight, raycast } from '../physics/Raycast';
 import { FIXED_DT } from '../core/GameTime';
 import { alertNearby } from '../enemies/EnemyAI';
+import { isBlade, sever } from '../enemies/Sever';
 import { sz } from '../config/CharacterScale';
 
 let PROJ_ID = 1;
@@ -84,7 +85,10 @@ export class CombatSystem {
     w.fx.burst(e.cx, e.cy, 10, '#ff4fa8', 190, 0.3, 300, 2);
     w.fx.cut(e.cx, e.cy - 4, dir > 0 ? -25 : 205, 22);
     p.mp = Math.min(t.maxMp, p.mp + 2);
-    if (e.hp <= 0 && !e.def.infinite) this.defeat(e);
+    if (e.hp <= 0 && !e.def.infinite) {
+      this.defeat(e);
+      if (isBlade(a)) sever(e, w, a, dir);
+    }
   }
 
   defeat(e: Enemy): void {

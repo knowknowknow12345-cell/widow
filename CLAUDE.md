@@ -158,6 +158,12 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - **비공개 설정**(정보상의 실제 소속, 아포크라파의 목적, 위도우의 과거, 한소율의 과거·가족, 밀수 회사의 실제 사업 등)은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다. `tests/interlude01.test.ts`가 비공개 단어를 검사한다.
 - 화면 확인: `npm run build && node scripts/interlude01-shots.mjs [outDir]`(실제 키 입력으로 끝까지 재생, 대사마다 캡처). 개발용 진입 `?stage=interlude01[&scene=bar]`(저장 안 함).
 
+## 적 절단 사망 (사용자 요청: 검으로 죽이면 오체분시)
+- 칼날 처치(검 공격 전부 + 와이어 회전 베기, `isBlade`)만 `src/enemies/Sever.ts`로 머리·몸통·두 팔·두 다리로 나뉜다. 실 바늘·폭탄·낙사는 기존 쓰러짐 그대로다.
+- 보스, 포탑, 훈련 표적, 스토리 인물(박사·최고 책임자)은 나누지 않는다(`severLayout`). 조각은 시각 전용이다: 지형에만 부딪히고(`moveX/moveY`), 전투·AI·구역 클리어는 `e.severed`를 읽지 않는다.
+- 경비원 조각은 기존 시트의 'hit' 컷을 실행 중에 잘라 쓴다(`rendering/SeveredSprites.ts`, 원본 PNG 수정 금지). 시트의 'hit' 컷이 바뀌면 절단선(`PLANS`)과 `SEVER_PARTS`를 같이 고친다.
+- 화면 확인: `npm run build && node scripts/sever-shots.mjs [outDir]`. 테스트: `tests/sever.test.ts`.
+
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run test` — Vitest. 변경 후 항상 실행한다.
