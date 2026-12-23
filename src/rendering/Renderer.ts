@@ -7,7 +7,7 @@ import { CharacterRig } from '../animation/CharacterRig';
 import { WEAPON_LABELS } from '../combat/AttackData';
 import { ACTION_LABELS } from '../core/Actions';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
-import { wireDirection } from '../thread/ThreadController';
+import { WIRE_ORIGIN_UP, wireDirection } from '../thread/ThreadController';
 import { MotionInspector } from './MotionInspector';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 import { CharacterRenderer } from './CharacterRenderer';
@@ -167,12 +167,12 @@ export class Renderer {
     };
   }
 
-  /** Where a wire fired now would go (5 directions: forward / up diagonals / up; never down). */
+  /** Where a wire fired now would go (forward or straight up; never diagonal or down). */
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
     if (th.active || p.move === 'dead') return;
     const dir = wireDirection(w.lastInput, p);
-    const origin = { x: p.cx, y: p.cy - 6 };
+    const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);
     const g = this.g;
     const ready = th.cooldown <= 0;
@@ -373,7 +373,7 @@ export class Renderer {
     } else if (this.showKeyGuide) {
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
       const m = w.player.move;
-      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·↖·↗·앞)'
+      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·앞)'
         : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 떨어지기  X 공격  V 와이어  (끝에서 모서리를 돌아 벽으로)'
         : '←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지  ·  점프 중 천장 ↑ / 벽 방향 → 매달리기';
       g.fillText(guide, 6, VIEW_H - 5);

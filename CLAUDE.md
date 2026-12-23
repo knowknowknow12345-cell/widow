@@ -19,7 +19,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 관련 테스트: `movement.test.ts`의 "instant control", e2e의 즉시 정지/반전.
 - 대시 어택("대시 어택 추가"): 지상·공중 대시 중 X, 대시 1회당 1회(`player.dashAttackUsed`). `buildDashAttack`이 무기 기본 공격 × `dashAttack*` 설정(피해 1.5, 범위 1.3, 지속 0.2초, 후딜 0.08초; 검은 `CombatBalance`의 후딜 12F·경직 6F)으로 만든다. 시작 틱에 `endDashForAttack`으로 대시를 끝내고 돌진(`forceVelX`, 공중은 `rushHover`로 높이 유지)이 속도를 맡는다. 판정이 끝날 때까지 캔슬 불가(검은 경직이 끝날 때까지), 무적 없음, 첫 적에서 멈춤(`stopOnHit`). 대시 점프 중 X는 공중 공격이다.
 - 와이어 쿨타임: 적 `wireCooldown` 1.5초, 지형 `wireTerrainCooldown` 0(없음), 빗나감 `wireMissCooldown`.
-- 와이어는 5방향(←, →, ↑, ↖, ↗)만 쏜다. 아래쪽(↓, ↙, ↘)은 금지이고 ↓는 방향 계산에서 뺀다. 방향은 `wireDirection()` 한 곳에서 계산한다(렌더러 조준 표시도 같은 함수를 쓴다).
+- 와이어는 3방향(←, →, ↑)만 쏜다(STAGE 02 명세 9: 대각선 금지). ↑를 누르고 있으면 ←/→와 관계없이 바로 위다. 아래쪽은 금지이고 ↓는 방향 계산에서 뺀다. 벽·공중에서 쏜 수평 와이어는 높이를 그대로 유지한다(바닥에서 쏘면 6px 떠서 벽에 매달린다). 방향은 `wireDirection()` 한 곳에서 계산한다(렌더러 조준 표시도 같은 함수를 쓴다).
 - 벽·천장 이동은 `SurfaceClimbController`가 맡는다(벽 슬라이드는 없다).
   - 상태: `wallCling`/`wallClimb`/`ceilingCling`/`ceilingMove`/`corner`. 표면에 붙어 있는 동안 중력이 없고, 속도는 매 틱 방향키로 대입한다(미끄러짐·관성 없음).
   - 벽에서는 벽을 등진다(`facing = -clingDir`). 벽 방향 수평 와이어는 바깥쪽으로 바뀐다.

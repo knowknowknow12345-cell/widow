@@ -52,8 +52,8 @@ export function buildTestStage(): StageData {
   r(304, 44, 8, 2); // ceiling beam: straight-up wire
   r(338, 64, 6, 5); // P1: horizontal wire target (side face)
   r(330, 40, 6, 2, { noThread: true }); // thread cannot attach
-  r(356, 36, 4, 26); // tall structure: diagonal up-right from P1
-  r(374, 50, 8, 2); // far platform: diagonal down-right from the structure top
+  r(356, 36, 4, 26); // tall structure: → from the top of P1 (climb P1's side first), then climb it
+  r(374, 50, 8, 2); // far platform: jump down from the structure top
   r(396, 40, 2, 12); // obstacle in the direct path
   r(406, 56, 24, 22); // arrival ledge
 
@@ -138,7 +138,7 @@ export function buildTestStage(): StageData {
     { x: T(192), y: T(F - 1), text: '23 DASH JUMP + AIR DASH' },
     { x: T(221.5), y: T(F - 2), text: 'ONE WALL' }, { x: T(245.5), y: T(F - 2), text: 'TWO WALLS' },
     { x: T(308), y: T(43), text: '↑+V' }, { x: T(341), y: T(63), text: '→+V' },
-    { x: T(333), y: T(39), text: 'NO THREAD' }, { x: T(358), y: T(35), text: '↗+V' },
+    { x: T(333), y: T(39), text: 'NO THREAD' }, { x: T(350), y: T(60), text: '→+V (TOP)' },
     { x: T(378), y: T(49), text: '→+V / DROP' }, { x: T(397), y: T(39), text: 'OBSTACLE' },
     { x: T(637), y: T(F - 13), text: 'BEHIND WALL' },
     { x: T(706), y: T(F - 2), text: 'LURE [F]' },

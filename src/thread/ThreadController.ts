@@ -15,24 +15,21 @@ import type { Anchor, SocketName, WireAbortReason, WirePhase } from './ThreadTyp
 
 /** Frames the thread takes to shoot out before the body is pulled. */
 export const WIRE_FIRE_FRAMES = 3;
+/** The thread leaves the body this many px above its centre. */
+export const WIRE_ORIGIN_UP = 6;
 const BLOCKED_STATES = new Set(['dead', 'hurt', 'locked']);
 const WIRE_STATES = new Set(['wireFire', 'wire', 'wireSpin']);
 
 /**
- * Wire direction (spec "와이어 발사 방향 제한"): forward, diagonal up or straight
- * up only — left, right, up, up-left, up-right. ↓ is ignored (↓ alone = forward).
- * No arrow = facing. On a wall the open side is forward: a plain horizontal
- * arrow into the wall is turned away from it (diagonal up into it is kept: it
- * can pass over the top of the wall).
+ * Wire direction (STAGE 02 명세 9): straight forward or straight up, nothing else. ↑ held = up (side
+ * arrows are ignored with it: no diagonal wire). Otherwise horizontal: the held arrow, else facing;
+ * ↓ is ignored (↓ alone = forward). On a wall the open side is forward: an arrow into the wall is
+ * turned away from it.
  */
 export function wireDirection(input: InputState, p: Player): { x: number; y: number } {
-  let x = input.axisX();
-  const y = Math.min(0, input.axisY());
+  if (input.axisY() < 0) return { x: 0, y: -1 };
   const onWall = isWallMove(p.move) || (p.move === 'corner' && p.corner?.to === 'wall');
-  if (onWall && x === p.clingDir && y === 0) x = -p.clingDir; // straight into the wall: useless, fire away from it
-  if (x === 0 && y === 0) x = onWall ? -p.clingDir : p.facing;
-  const l = Math.hypot(x, y);
-  return { x: x / l, y: y / l };
+  return { x: onWall ? -p.clingDir : input.axisX() || p.facing, y: 0 };
 }
 
 export type WireTarget =
@@ -40,8 +37,8 @@ export type WireTarget =
   | { kind: 'enemy'; enemy: Enemy; point: { x: number; y: number } };
 
 /**
- * V: wire action (spec 11). Fires a thread in one of 5 directions (←, →, ↑, ↖,
- * ↗; never downward — see `wireDirection`). A terrain hit pulls the body to the anchor at high speed; an
+ * V: wire action (spec 11). Fires a thread in one of 3 directions (←, →, ↑; never
+ * diagonal or downward — see `wireDirection`). A terrain hit pulls the body to the anchor at high speed; an
  * enemy hit chases the enemy and ends in an automatic spin slash that is
  * invulnerable only while it spins. The cooldown starts when V is pressed:
  * enemy wires use `wireCooldown`, terrain wires `wireTerrainCooldown` (none by
@@ -69,6 +66,8 @@ export class ThreadController implements ThreadMovementHooks {
   travelled = 0;
   private hiddenFrames = 0;
   private maxFrames = 0;
+  /** Fired in the air / from a surface: a horizontal wire arrives at the height it was fired from. */
+  private keepHeight = false;
   readonly spinHitbox = new Hitbox('player');
   /** Statistics for tests and the debug panel. */
   fired = 0;
@@ -180,7 +179,7 @@ export class ThreadController implements ThreadMovementHooks {
     if (!w.movement.standUp()) return;
     this.dir = dir;
     if (dir.x !== 0) p.facing = dir.x > 0 ? 1 : -1;
-    const origin = { x: p.cx, y: p.cy - 6 };
+    const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const { target, end } = this.findTarget(origin, dir, t.wireRange);
     this.fired++;
     // enemy: wireCooldown; terrain: wireTerrainCooldown (0 = none); miss: wireMissCooldown
@@ -204,6 +203,7 @@ export class ThreadController implements ThreadMovementHooks {
     p.dashJump = false;
     p.jumpCutArmed = false;
     p.wireFrom = from;
+    this.keepHeight = !p.grounded;
     p.corner = null;
     w.movement.surface.leave();
     if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
@@ -221,7 +221,7 @@ export class ThreadController implements ThreadMovementHooks {
     this.target = null;
     p.spinInvuln = 0;
     if (wasSpin) this.endSpinFx();
-    if (a && reason !== 'hurt') w.fx.threadGhost(a.x, a.y, p.cx, p.cy - 6, reason === 'blocked' || reason === 'targetHidden', 0.18);
+    if (a && reason !== 'hurt') w.fx.threadGhost(a.x, a.y, p.cx, p.cy - WIRE_ORIGIN_UP, reason === 'blocked' || reason === 'targetHidden', 0.18);
     if (WIRE_STATES.has(p.move)) {
       if (!wasSpin) {
         // no horizontal inertia after the wire: arrow keys take over next tick
@@ -310,7 +310,10 @@ export class ThreadController implements ThreadMovementHooks {
     const w = this.w, p = w.player;
     if (this.exitInputs(input)) return;
     const a = (this.target as { kind: 'terrain'; anchor: Anchor }).anchor;
-    const r = this.pull(a.x, a.y, 4);
+    // a side anchor is WIRE_ORIGIN_UP above the body centre. Fired in the air or from a wall the wire
+    // keeps its height exactly (wall to wall never creeps up); fired from the floor the pull lifts her
+    // those few px, so she arrives hanging on the wall instead of standing at its foot
+    const r = this.pull(a.x, a.y + (this.keepHeight && Math.abs(a.nx) > 0.5 ? WIRE_ORIGIN_UP : 0), 4);
     if (r.dist <= 10 || (r.hit && r.dist < 48)) { this.arrive(a); return; }
     if (r.hit && r.progress < 0.35) {
       // something is in the way: stop safely in front of it

@@ -191,7 +191,7 @@ export class AnimationController {
       case 'wireFire':
         if (s.wireFrom === 'wall') return { clip: 'wallWire', rate: 1 };
         if (s.wireFrom === 'ceiling') return { clip: 'ceilingWire', rate: 1 };
-        // forward (← →) and upward (↑ ↖ ↗) shots have their own poses
+        // forward (← →) and upward (↑) shots have their own poses
         return { clip: s.wireDir && s.wireDir.y < -0.3 ? 'wireFireUp' : 'wireFire', rate: 1 };
       case 'wire': return { clip: 'wire', rate: 1 };
       case 'wireSpin': return { clip: 'wireSpin', rate: 1 };

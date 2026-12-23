@@ -296,7 +296,7 @@ try {
   await page.screenshot({ path: 'screenshots/e2e-wire-up.png' });
   await wait(1500);
 
-  // diagonal ↗
+  // ↗ held: no diagonal wire (STAGE 02 명세 9), it goes straight up
   await goto('D', 308 * 16, 70 * 16);
   await wait(200);
   await page.keyboard.down('ArrowUp'); await page.keyboard.down('ArrowRight');
@@ -305,7 +305,7 @@ try {
   await wait(60);
   await page.keyboard.up('ArrowUp'); await page.keyboard.up('ArrowRight');
   const diag = await page.evaluate(() => window.__game.world.thread.dir);
-  check('↗+V direction is normalised', Math.abs(Math.hypot(diag.x, diag.y) - 1) < 1e-6 && diag.x > 0 && diag.y < 0, JSON.stringify(diag));
+  check('↗+V: no diagonal wire, fires straight up', diag.x === 0 && diag.y === -1, JSON.stringify(diag));
 
   // enemy wire → automatic spin slash
   await page.evaluate(() => { window.__game.world.flags.aiStop = true; });

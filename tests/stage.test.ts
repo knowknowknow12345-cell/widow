@@ -100,16 +100,33 @@ describe('zone C (one wall)', () => {
 });
 
 describe('zone D (wire route)', () => {
-  it('→+V from the start ledge catches P1; ↗ from there reaches the tower', () => {
-    const w = at(312);
-    w.player.facing = 1;
-    tick(w, ['right'], ['wire']);
-    expect(w.thread.lastResult).toBe('terrain');
-    for (let i = 0; i < 90 && w.thread.phase !== 'idle'; i++) tick(w);
-    expect(w.player.box.x + w.player.box.w).toBeLessThanOrEqual(T(338) + 1e-6);
-    // diagonal up-right toward the tower (cooldown skipped for the test)
-    w.thread.cooldown = 0;
-    tick(w, ['up', 'right'], ['wire']);
-    expect(w.thread.lastResult).toBe('terrain');
+  it('the whole chasm is crossed with horizontal wires and climbing only (no diagonal wire)', () => {
+    const w = at(312), p = w.player;
+    const wire = () => {
+      tick(w, ['right'], ['wire']);
+      expect(w.thread.lastResult).toBe('terrain');
+      for (let i = 0; i < 90 && w.thread.phase !== 'idle'; i++) tick(w);
+    };
+    const climbOnto = (row: number) => {
+      for (let i = 0; i < 400 && !(p.grounded && p.feetY <= T(row) + 1); i++) tick(w, ['up']);
+      expect(p.feetY).toBeCloseTo(T(row), 0);
+    };
+    p.facing = 1;
+    wire(); // start ledge -> P1's side
+    expect(p.box.x + p.box.w).toBeLessThanOrEqual(T(338) + 1e-6);
+    climbOnto(64);
+    wire(); // top of P1 -> tower
+    expect(p.move).toBe('wallCling');
+    climbOnto(36);
+    // drop onto the far platform, wire to the obstacle, climb over it, drop onto the arrival ledge
+    const hopTo = (from: number, done: () => boolean) => {
+      for (let i = 0; i < 300 && !done(); i++) tick(w, p.grounded ? ['right'] : ['right', 'jump'], p.grounded && p.cx > T(from) ? ['jump'] : []);
+    };
+    hopTo(359, () => p.grounded && Math.abs(p.feetY - T(50)) < 1);
+    expect(p.feetY).toBeCloseTo(T(50), 0);
+    wire();
+    climbOnto(40);
+    hopTo(397, () => p.grounded && p.cx > T(406));
+    expect(p.feetY).toBeCloseTo(T(56), 0);
   });
 });
