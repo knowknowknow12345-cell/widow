@@ -1,0 +1,13 @@
+{
+  "system": "standing",
+  "id": "han_soyul",
+  "displayName": "한소율",
+  "body": { "file": "body.png", "width": 1024, "height": 1536, "neck": [539.7, 109.3] },
+  "head": { "width": 1312, "height": 1199, "neck": [721.5, 1122], "scale": 0.3 },
+  "expressions": { "neutral": "neutral.png" },
+  "defaultExpression": "neutral",
+  "facing": "right",
+  "screen": { "side": "left", "scale": 1.27, "x": -285, "hairTop": 6 },
+  "breath": { "enabled": true, "amplitude": 2.4, "inhale": 1.4, "hold": 0.2, "exhale": 1.6, "rest": 0.4, "variation": 0.06 },
+  "fade": { "enabled": true, "seconds": 0.25 }
+}

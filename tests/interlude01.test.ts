@@ -60,16 +60,17 @@ describe('INTERLUDE 01 (막간)', () => {
     expect(Object.keys(INTERLUDE01_LINES)).toHaveLength(18 + 2 + 24);
   });
 
-  it('only Widow has a portrait; the others speak from the box alone', () => {
-    const d = new Interlude01Director(clearedSave(), { save: () => {}, finish: () => {} }, 'bar');
-    let widowSeen = false, otherWithPortrait = false;
-    for (let t = 0; t < 60 * 300 && !d.finished; t++) {
+  it('Widow and 한소율 have a portrait; the others speak from the box alone', () => {
+    const d = new Interlude01Director(clearedSave(), { save: () => {}, finish: () => {} });
+    let widowSeen = false, soyulSeen = false, otherWithPortrait = false;
+    for (let t = 0; t < 60 * 600 && !d.finished; t++) {
       d.update(t % 8 === 0 ? Z : InputState.EMPTY);
       const v = d.dialogue.view;
       if (v.box > 0 && v.speakerName === '위도우') widowSeen = widowSeen || v.portraitId === 'widow';
-      if (v.box > 0 && v.speakerName !== '위도우' && v.portraitId) otherWithPortrait = true;
+      if (v.box > 0 && v.speakerName === '한소율') soyulSeen = soyulSeen || v.portraitId === 'han_soyul';
+      if (v.box > 0 && !['위도우', '한소율'].includes(v.speakerName) && v.portraitId) otherWithPortrait = true;
     }
-    expect(widowSeen).toBe(true);
+    expect(widowSeen && soyulSeen).toBe(true);
     expect(otherWithPortrait).toBe(false);
   });
 

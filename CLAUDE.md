@@ -7,7 +7,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
   - 원격: `origin` = https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`(사용자 요청으로 연결). 강제 푸시하지 않는다. Codex 등 다른 에이전트용 같은 규칙은 `AGENTS.md`에 있다. 규칙을 바꾸면 둘 다 고친다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v2/source/standing_new.webp`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v2/source/standing_new.webp`, 한소율은 `assets/portraits/han_soyul/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)뿐이다.
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -154,12 +154,20 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - STAGE 01 클리어 화면 → `Game.startInterlude`(막간 미완료일 때만) → 'interlude' 모드(월드 없음) → 끝나면 STAGE 02 안내 화면. STAGE 02의 맵·회사명·보스·적·해금은 만들지 않는다.
 - 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 화자 표기는 '상관', '정보상' 그대로(이름을 지어내지 않는다). 밀수 회사 이름은 미정이다.
 - 진행은 `Interlude01Director`(DOM 없음). 모든 동작은 `DialogueRunner` 단계(event/wait/until)라 연타로 중복 실행되지 않는다. 위치·시간은 `INTERLUDE01_LAYOUT`. 저장은 `RaidSave.interlude01`(none → detective → informant → complete → stage02Ready, 앞으로만).
-- 그림은 `src/rendering/interlude/`(막간 전용). 한소율·상관·정보상과 배경 3종은 임시 그림이고 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
+- 그림은 `src/rendering/interlude/`(막간 전용). 한소율·상관·정보상의 장면 속 그림과 배경 3종은 임시 그림이고(한소율의 대화 스탠딩은 정식) 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
 - **비공개 설정**(정보상의 실제 소속, 아포크라파의 목적, 위도우의 과거, 한소율의 과거·가족, 밀수 회사의 실제 사업 등)은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다. `tests/interlude01.test.ts`가 비공개 단어를 검사한다.
 - 화면 확인: `npm run build && node scripts/interlude01-shots.mjs [outDir]`(실제 키 입력으로 끝까지 재생, 대사마다 캡처). 개발용 진입 `?stage=interlude01[&scene=bar]`(저장 안 함).
 
 ## 멱살 연출
 - 최고 책임자는 멱살을 잡힌 동안 바닥에서 `CHIEF_LIFT`(9px)만큼 들린다(`Enemy.scriptLift`, 그림 전용, 충돌체는 그대로). 위도우의 손 IK도 같이 올라간다.
+
+## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
+- 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.
+- 표정 추가 = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
+- 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
+- 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
+- 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.
+- 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`.
 
 ## 적 절단 사망 (사용자 요청: 검으로 죽이면 오체분시)
 - 칼날 처치(검 공격 전부 + 와이어 회전 베기, `isBlade`)만 `src/enemies/Sever.ts`로 머리·몸통·두 팔·두 다리로 나뉜다. 실 바늘·폭탄·낙사는 기존 쓰러짐 그대로다.

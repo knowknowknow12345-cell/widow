@@ -1,3 +1,4 @@
+import { STANDING_SETTINGS } from '../config/Standings';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
 import { RIG_DATA } from '../animation/CharacterRig';
@@ -138,6 +139,8 @@ export class DebugPanel {
         items: [
           { kind: 'button', label: '오프닝 건너뛰기', run: () => raid.devSkipOpening() },
           { kind: 'button', label: '모든 능력 해금 (이번 실행만, 저장 안 함)', run: () => { raid.devUnlockAll(); this.flash('모두 해금 (저장 안 함)'); } },
+          { kind: 'flag', label: '스탠딩 호흡 애니메이션', get: () => STANDING_SETTINGS.breathe, set: (v) => { STANDING_SETTINGS.breathe = v; } },
+          { kind: 'flag', label: '스탠딩 페이드', get: () => STANDING_SETTINGS.fade, set: (v) => { STANDING_SETTINGS.fade = v; } },
           { kind: 'num', label: '스탠딩 일러스트 배율', get: () => this.renderer?.storyR.portraitScale ?? 1, set: (v) => { if (this.renderer) this.renderer.storyR.portraitScale = v; }, min: 0.7, max: 1.3, step: 0.05, def: 1 },
         ],
       });
