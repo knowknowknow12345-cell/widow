@@ -1,8 +1,7 @@
 import { VIEW_H, VIEW_W } from '../../camera/Camera';
 import { AnimationController, type AnimInput } from '../../animation/AnimationController';
 import { CharacterRenderer } from '../CharacterRenderer';
-import { StoryRenderer, DIALOGUE_LAYOUT } from '../StoryRenderer';
-import { PORTRAIT } from '../PortraitRenderer';
+import { StoryRenderer } from '../StoryRenderer';
 import { FONT, FONT_BOLD } from '../Fonts';
 import { INTERLUDE01_LAYOUT, type Interlude01Director, type InterludeActor } from '../../story/Interlude01Director';
 import { INTERLUDE01_FILE_LABEL } from '../../story/Interlude01Text';
@@ -30,7 +29,7 @@ export class InterludeRenderer {
   private buf: HTMLCanvasElement | null = null;
   private clock = 0;
   private last = 0;
-  /** Last frame drew Widow's portrait (e2e). */
+  /** Last frame drew a portrait (e2e). */
   portraitDrawn = false;
 
   draw(g: G, d: Interlude01Director, hi: G | null): void {
@@ -47,7 +46,7 @@ export class InterludeRenderer {
       this.drawActors(g, d, d.paused ? 0 : dt);
     }
     g.restore();
-    this.drawUi(g, d, hi);
+    this.drawUi(g, d, hi, d.paused ? 0 : dt);
   }
 
   private talking(d: Interlude01Director, a: InterludeActor): boolean {
@@ -141,7 +140,7 @@ export class InterludeRenderer {
 
   // ------------------------------------------------------------------ UI (pixel buffer + hi-res portrait)
 
-  private drawUi(g: G, d: Interlude01Director, hi: G | null): void {
+  private drawUi(g: G, d: Interlude01Director, hi: G | null, dt: number): void {
     if (!this.buf) { this.buf = document.createElement('canvas'); this.buf.width = VIEW_W; this.buf.height = VIEW_H; }
     const u = this.buf.getContext('2d')!;
     u.setTransform(1, 0, 0, 1, 0, 0);
@@ -165,15 +164,8 @@ export class InterludeRenderer {
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
     if (hi) hi.clearRect(0, 0, hi.canvas.width, hi.canvas.height);
-    this.portraitDrawn = false;
-    if (v.portrait > 0 && v.portraitId) {
-      const L = DIALOGUE_LAYOUT;
-      const e = ease(v.portrait);
-      const s = (L.portraitH / PORTRAIT.height) * k;
-      const px = (L.portraitX - (1 - e) * 28) * k, py = L.portraitTop * k;
-      this.story.portrait.draw(target, px, py, s, this.clock, v.expressionId, true, e);
-      this.portraitDrawn = true;
-    }
+    this.story.portrait.draw(target, v, this.clock, dt);
+    this.portraitDrawn = this.story.portrait.drawn !== '';
     target.imageSmoothingEnabled = false;
     target.drawImage(this.buf, 0, 0, VIEW_W * k, VIEW_H * k);
     target.restore();

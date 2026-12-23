@@ -1,3 +1,5 @@
+import { STANDINGS } from '../config/Standings';
+import { standingTest } from '../story/Speakers';
 import { GameLoop } from './GameLoop';
 import { GameWorld } from './GameWorld';
 import { InputManager } from './InputManager';
@@ -88,7 +90,12 @@ export class Game {
     const stage = q.get('stage');
     if (stage === 'test') this.startTest();
     else if (stage === 'hideout') this.startHideout(newSave());
-    else if (stage === 'raid4') this.startRaid(devStage01(newRaidSave(), q.get('s1')), false, q.get('from'));
+    else if (stage === 'raid4') {
+      this.startRaid(devStage01(newRaidSave(), q.get('s1')), false, q.get('from'));
+      // temporary check of a standing illustration over the real stage (needs `from`: the opening is skipped)
+      const talk = q.get('talk');
+      if (talk && Object.hasOwn(STANDINGS, talk) && q.get('from')) this.raid!.dialogue.play([{ type: 'fade', to: 0, seconds: 0.7 }, ...standingTest(talk, q.get('say')).map((line) => ({ type: 'line' as const, line }))]);
+    }
     else if (stage === 'interlude01') {
       // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
       const s = newRaidSave();

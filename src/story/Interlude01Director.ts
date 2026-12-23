@@ -182,14 +182,14 @@ export class Interlude01Director {
 
   private line(id: Interlude01LineId, extra: Partial<DialogueLine> = {}): SequenceStep {
     const [who, text] = INTERLUDE01_LINES[id];
-    const widow = who === 'widow';
+    const portraitId = who === 'widow' ? 'widow' : who === 'soyul' ? 'han_soyul' : '';
     const { onStart, onComplete, ...rest } = extra;
     return {
       type: 'line',
       line: {
         speakerId: who, speakerName: INTERLUDE01_NAMES[who],
-        // the hi-res standing illustration exists only for Widow; the others speak from the box alone
-        portraitId: widow ? 'widow' : '', expressionId: 'neutral',
+        // standing illustrations exist for Widow and 한소율; the others speak from the box alone
+        portraitId, expressionId: 'neutral',
         text,
         ...rest,
         onStart: () => { this.speaking = who; this.linesShown.push(id); onStart?.(); },

@@ -8,7 +8,7 @@ import { StoryDirector, TITLE_SECONDS } from '../story/StoryDirector';
 import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
 import type { DialogueView } from '../story/Dialogue';
 import { FONT, FONT_BOLD } from './Fonts';
-import { PortraitRenderer, PORTRAIT } from './PortraitRenderer';
+import { PortraitStage } from './PortraitStage';
 
 /**
  * Screen-space story UI (오프닝·튜토리얼 명세 7, 10, 13): dialogue portrait and
@@ -18,13 +18,9 @@ import { PortraitRenderer, PORTRAIT } from './PortraitRenderer';
 const load = (src: string): HTMLImageElement => { const im = new Image(); im.src = src; return im; };
 const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 
-/** Dialogue layout on the 640x360 canvas (명세 7: box 2–3 % margins, ~20 % height; portrait left). */
+/** Dialogue layout on the 640x360 canvas (명세 7: box 2–3 % margins, ~20 % height; portraits: PortraitStage). */
 export const DIALOGUE_LAYOUT = {
   boxX: 12, boxW: VIEW_W - 24, boxH: 72, boxBottom: 10,
-  /** Standing illustration (640-space): left edge, hair top just under the screen top, height. */
-  portraitX: 0,
-  portraitTop: 2,
-  portraitH: 290,
   lineHeight: 16,
 };
 
@@ -34,7 +30,7 @@ export class StoryRenderer {
   private frame = load(FRAME_URL);
   private plate = load(PLATE_URL);
   private next = load(NEXT_URL);
-  readonly portrait = new PortraitRenderer();
+  readonly portrait = new PortraitStage();
   /** Visual clock for breathing (never reset between lines). */
   private clock = 0;
   private last = 0;
@@ -84,16 +80,8 @@ export class StoryRenderer {
     const k = target === g ? 1 : target.canvas.width / VIEW_W;
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
-    this.portraitDrawn = false;
-    if (v.portrait > 0 && v.portraitId) {
-      const L = DIALOGUE_LAYOUT;
-      const e = ease(v.portrait), m = this.portraitScale;
-      const h = L.portraitH * m, s = (h / PORTRAIT.height) * k;
-      const bottom = L.portraitTop + L.portraitH;
-      const px = (L.portraitX - (1 - e) * 28) * k, py = (bottom - h) * k;
-      this.portrait.draw(target, px, py, s, this.clock, v.expressionId, true, e);
-      this.portraitDrawn = true;
-    }
+    this.portrait.draw(target, v, this.clock, dt, this.portraitScale);
+    this.portraitDrawn = this.portrait.drawn !== '';
     target.imageSmoothingEnabled = false;
     target.drawImage(this.buf, 0, 0, VIEW_W * k, VIEW_H * k);
     target.restore();
