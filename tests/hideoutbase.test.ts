@@ -5,21 +5,34 @@ import { createTuning } from '../src/config/Tuning';
 import { MemoryStorage } from '../src/config/Storage';
 import { BASE, BASE_SPOTS, buildHideoutBaseStage } from '../src/stages/HideoutBaseStage';
 import { buildHideoutStage, H_FLOOR, H_TILE, HIDEOUT } from '../src/stages/HideoutStage';
-import { HideoutDirector, NEXT_MISSION } from '../src/story/HideoutDirector';
-import { LEGACY_SAVE_KEY, loadRaidSave, newRaidSave, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../src/story/RaidSave';
+import { BASE_TEXT, HideoutDirector, type HideoutCallbacks } from '../src/story/HideoutDirector';
+import { missionList, MISSIONS } from '../src/story/Missions';
+import { LEGACY_SAVE_KEY, loadRaidSave, newHideout, newRaidSave, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../src/story/RaidSave';
 
 const END = HIDEOUT.livingEnd * H_TILE, WALL = BASE.wall * H_TILE, FLOOR = H_FLOOR * H_TILE;
-const saved = (): RaidSave => ({ ...newRaidSave(), openingSeen: true, checkpoint: 'hangar', interlude01: 'stage02Ready' });
+/** Just back from the interlude: first arrival. */
+const saved = (): RaidSave => { const s = newRaidSave(); return { ...s, openingSeen: true, checkpoint: 'hangar', stage01: { ...s.stage01, stageClear: true }, interlude01: 'stage02Ready' }; };
+const visited = (): RaidSave => ({ ...saved(), hideout: { entered: true, arrivalSeen: true, missionTutorialDone: true, departReady: null } });
 
-function base(ready = false, save = saved()) {
+function base(over: Partial<HideoutCallbacks> = {}, save = visited()) {
   const w = new GameWorld(createTuning(), buildHideoutBaseStage());
   const saves: RaidSave[] = [], left: string[] = [];
-  const d = new HideoutDirector(w, save, { save: (s) => saves.push(structuredClone(s)), canDepart: () => ready, depart: (m) => left.push(m) });
+  const d = new HideoutDirector(w, save, { save: (s) => saves.push(structuredClone(s)), canDepart: () => false, depart: (m) => left.push(m), ...over });
   const go = (n: number, held: Action[] = [], pressed: Action[] = []) => { for (let i = 0; i < n; i++) w.update(InputState.of({ held: [...held, ...(i ? [] : pressed)], pressed: i ? [] : pressed })); };
-  return { w, d, saves, left, go };
+  const tap = (a: Action) => { go(1, [], [a]); go(1); };
+  return { w, d, saves, left, go, tap };
 }
-const enter = (b: ReturnType<typeof base>) => { for (let i = 0; i < 300 && b.d.phase !== 'free'; i++) b.go(1); };
-const toDoor = (b: ReturnType<typeof base>) => { for (let i = 0; i < 600 && !(b.d.spot && b.w.player.cx > BASE_SPOTS[0].x - 20); i++) b.go(1, ['right']); };
+type B = ReturnType<typeof base>;
+const enter = (b: B) => { for (let i = 0; i < 300 && b.d.phase === 'enter'; i++) b.go(1); };
+/** Finishes Widow's line with Z. */
+const hear = (b: B) => { for (let i = 0; i < 600 && b.d.phase === 'talk'; i++) b.go(1, [], i % 20 === 19 ? ['jump'] : []); };
+const walkTo = (b: B, id: 'board' | 'exit') => {
+  const s = BASE_SPOTS.find((q) => q.id === id)!;
+  for (let i = 0; i < 600 && Math.abs(b.w.player.cx - s.x) > 6; i++) b.go(1, [b.w.player.cx < s.x ? 'right' : 'left']);
+  b.go(2);
+  expect(b.d.spot?.id).toBe(id);
+};
+const openBoard = (b: B) => { enter(b); walkTo(b, 'board'); b.tap('jump'); expect(b.d.phase).toBe('missions'); };
 
 describe('home base stage (아지트 복원)', () => {
   const src = buildHideoutStage(), st = buildHideoutBaseStage();
@@ -55,6 +68,8 @@ describe('home base stage (아지트 복원)', () => {
       if (rnd() < 0.85) held.push(Math.floor(k / 12) % 2 ? 'left' : 'right');
       if (rnd() < 0.4) held.push('up');
       const pressed: Action[] = rnd() < 0.4 ? ['jump'] : rnd() < 0.4 ? ['dash'] : rnd() < 0.3 ? ['attack'] : [];
+      if (b.d.missionScreen) b.tap('pause'); // a random Z near a spot used it
+      hear(b);
       b.go(12, held, pressed);
       const p = b.w.player.box, c = b.w.camera;
       min = Math.min(min, p.x); max = Math.max(max, p.x + p.w);
@@ -72,10 +87,10 @@ describe('home base stage (아지트 복원)', () => {
 });
 
 describe('home base play', () => {
-  it('fades in without lines, then gives control; abilities stay as saved', () => {
-    const s = saved();
+  it('a later visit fades in without lines, then gives control; abilities stay as saved', () => {
+    const s = visited();
     s.abilities.wire = true;
-    const b = base(false, s);
+    const b = base({}, s);
     const x0 = b.w.player.cx;
     b.go(20, ['right']);
     expect(b.w.player.cx).toBe(x0);
@@ -88,47 +103,144 @@ describe('home base play', () => {
     expect(Object.values(base().w.abilities).some(Boolean)).toBe(false);
   });
 
-  it('exit: only in reach, stay closes it, the closing key does not jump', () => {
-    const b = base();
+  it('first arrival: the line, then a guide to the board that Widow walks to herself; opening it ends the tutorial', () => {
+    const b = base({}, saved());
     enter(b);
-    b.go(1, [], ['confirm']);
+    expect(b.d.phase).toBe('talk');
+    const x0 = b.w.player.cx;
+    b.go(90, ['right']);
+    expect(b.w.player.cx).toBe(x0);
+    expect(b.d.dialogue.view).toMatchObject({ speakerName: '위도우', text: '가져온 정보로 습격해볼까.' });
+    expect(b.d.objective).toBeNull();
+    hear(b);
     expect(b.d.phase).toBe('free');
-    toDoor(b);
-    b.go(1, [], ['confirm']);
-    expect(b.d.phase).toBe('ask');
-    const x = b.w.player.cx;
-    b.go(20, ['left']);
-    expect(b.w.player.cx).toBeCloseTo(x, 0);
-    b.go(1, [], ['down']);
-    b.go(1, [], ['jump']);
-    expect(b.d.phase).toBe('free');
-    b.go(5);
     expect(b.w.player.grounded).toBe(true);
-    expect(b.saves.at(-1)!.hideout.departReady).toBeNull();
+    b.go(60);
+    expect(b.w.player.cx).toBe(x0); // no automatic walk
+    expect(b.d.objective).toBe('사건 게시판으로 이동하세요.');
+    walkTo(b, 'board');
+    expect(b.d.objective).toBe('Z — 임무 확인');
+    expect(b.saves.at(-1)!.hideout).toMatchObject({ arrivalSeen: true, missionTutorialDone: false });
+    b.tap('jump');
+    expect(b.saves.at(-1)!.hideout.missionTutorialDone).toBe(true);
+    b.tap('pause');
+    expect(b.d.phase).toBe('free');
+    expect(b.d.objective).toBeNull();
+    // next start: neither the line nor the guide
+    const c = base({}, structuredClone(b.saves.at(-1)!));
+    enter(c);
+    expect(c.d.phase).toBe('free');
+    expect(c.d.guiding).toBe(false);
   });
 
-  it('a mission that is not built shows the notice and returns to the base; it is remembered', () => {
+  it('left between the line and the board: the guide comes back, the line does not', () => {
+    const s = saved();
+    s.hideout = { ...s.hideout, entered: true, arrivalSeen: true };
+    const b = base({}, s);
+    enter(b);
+    expect(b.d.phase).toBe('free');
+    expect(b.d.guiding).toBe(true);
+  });
+
+  it('Z: jumps away from the spots, uses the board in reach without jumping, holding it does nothing more', () => {
     const b = base();
-    enter(b); toDoor(b);
-    b.go(1, [], ['confirm']); b.go(1, [], ['confirm']);
+    enter(b);
+    b.go(3, ['jump'], ['jump']);
+    expect(b.w.player.grounded).toBe(false);
+    b.go(120);
+    walkTo(b, 'board');
+    const at = { x: b.w.player.box.x, y: b.w.player.box.y };
+    b.go(120, ['jump'], ['jump']);
+    expect(b.d.phase).toBe('missions');
+    b.go(30, ['right', 'dash', 'attack'], ['dash', 'attack', 'nextWeapon']);
+    b.tap('pause');
+    expect(b.d.phase).toBe('free');
+    b.go(30, ['jump']);
+    expect(b.d.phase).toBe('free');
+    expect({ x: b.w.player.box.x, y: b.w.player.box.y }).toEqual(at);
+    // in the air over the board Z does not open it; Enter is no interaction key
+    b.go(1, [], ['confirm']);
+    expect(b.d.phase).toBe('free');
+    walkTo(b, 'exit');
+    for (let i = 0; i < 300 && Math.abs(b.w.player.cx - BASE_SPOTS[0].x) > 70; i++) b.go(1, ['left']);
+    b.go(1, ['left', 'jump'], ['jump']);
+    b.go(6, ['left', 'jump']);
+    expect(Math.abs(b.w.player.cx - BASE_SPOTS[0].x)).toBeLessThan(BASE_SPOTS[0].half);
+    b.go(1, ['jump'], ['jump']);
+    expect(b.d.phase).toBe('free');
+    expect(b.d.spot).toBeNull();
+  });
+
+  it('mission screen: STAGE 01 closed, STAGE 02 new; only STAGE 02 asks; cancel and ESC go back one step', () => {
+    const b = base();
+    openBoard(b);
+    expect(b.d.missions.map((e) => [e.mission.code, e.mission.name, e.status])).toEqual([['STAGE 01', '승사전자', 'done'], ['STAGE 02', '밤의 항구', 'available']]);
+    expect(b.d.selected).toBe(1);
+    b.tap('up');
+    b.tap('jump');
+    expect([b.d.selected, b.d.phase]).toEqual([0, 'missions']);
+    b.tap('down'); b.tap('jump');
+    expect(b.d.phase).toBe('ask');
+    b.tap('down'); b.tap('jump');
+    expect(b.d.phase).toBe('missions');
+    b.tap('jump'); b.tap('pause');
+    expect(b.d.phase).toBe('missions');
+    expect(b.d.ownsEscape).toBe(true);
+    b.tap('pause');
+    expect(b.d.ownsEscape).toBe(false);
+  });
+
+  it('STAGE 02 not built: notice, back to the mission screen, no departure', () => {
+    const b = base();
+    openBoard(b);
+    b.tap('jump'); b.tap('jump');
     expect(b.d.phase).toBe('notice');
     b.go(200);
     expect(b.left).toEqual([]);
-    b.go(1, [], ['confirm']);
-    expect(b.d.phase).toBe('free');
-    b.go(20, ['left']);
+    b.tap('jump');
+    expect(b.d.phase).toBe('missions');
     expect(b.d.dialogue.view.fade).toBe(0);
-    expect(b.saves.at(-1)!.hideout).toEqual({ entered: true, departReady: NEXT_MISSION });
+    expect(b.d.save.hideout.departReady).toBeNull();
   });
 
   it('a built mission is started once, after the fade', () => {
-    const b = base(true);
-    enter(b); toDoor(b);
-    b.go(1, [], ['confirm']); b.go(1, [], ['confirm']);
+    const b = base({ canDepart: (m) => m === 'stage02' });
+    openBoard(b);
+    b.tap('jump'); b.tap('jump');
     expect(b.left).toEqual([]);
-    b.go(200, [], ['confirm']);
-    expect(b.left).toEqual([NEXT_MISSION]);
+    b.go(200, [], ['jump']);
+    expect(b.left).toEqual(['stage02']);
     expect(b.d.dialogue.view.fade).toBe(1);
+    expect(b.saves.at(-1)!.hideout.departReady).toBe('stage02');
+  });
+
+  it('right door: Widow stays in and says so; it never starts a mission; a later outing plugs in', () => {
+    const b = base({ canDepart: () => true });
+    enter(b); walkTo(b, 'exit');
+    const x = b.w.player.cx;
+    b.go(1, [], ['jump']);
+    expect(b.d.phase).toBe('talk');
+    b.go(40, ['left']);
+    expect(b.d.dialogue.view).toMatchObject({ speakerName: '위도우', text: '지금은 나갈 필요 없다.' });
+    hear(b);
+    expect([b.d.phase, b.w.player.cx, b.w.player.grounded]).toEqual(['free', x, true]);
+    expect(b.left).toEqual([]);
+    let out = 0;
+    const c = base({ outing: () => () => { out++; } });
+    enter(c); walkTo(c, 'exit'); c.tap('jump'); c.go(120);
+    expect(out).toBe(1);
+  });
+});
+
+describe('mission data', () => {
+  it('follows the save and says only what Widow knows', () => {
+    expect(missionList(newRaidSave())).toEqual([]);
+    expect(missionList({ ...saved(), interlude01: 'informant' }).map((e) => e.mission.id)).toEqual(['stage01']);
+    const m = MISSIONS[1];
+    expect([m.target, m.ask, BASE_TEXT.notReady]).toEqual(['항구의 밀수 회사', '밤의 항구로 출발하시겠습니까?', '해당 임무는 아직 준비 중입니다.']);
+    expect(MISSIONS).toHaveLength(2);
+    const all = JSON.stringify(MISSIONS);
+    for (const word of ['인신매매', '실험체', '남편', '복제', '군단', '스파이']) expect(all).not.toContain(word);
   });
 });
 
@@ -139,12 +251,15 @@ describe('home base save', () => {
     const b = base();
     writeRaidSave(st, b.saves.at(-1)!);
     const back = loadRaidSave(st)!;
-    expect(back).toEqual({ ...saved(), hideout: { entered: true, departReady: null } });
-    const { hideout: _, ...older } = saved();
+    expect(back).toEqual({ ...visited(), hideout: b.d.save.hideout });
+    const { hideout: _, ...older } = visited();
     st.setItem(RAID_SAVE_KEY, JSON.stringify(older));
-    expect(loadRaidSave(st)!.hideout).toEqual({ entered: false, departReady: null });
+    expect(loadRaidSave(st)!.hideout).toEqual(newHideout());
     st.setItem(RAID_SAVE_KEY, JSON.stringify({ ...older, hideout: 'x' }));
-    expect(loadRaidSave(st)!.hideout).toEqual({ entered: false, departReady: null });
+    expect(loadRaidSave(st)!.hideout).toEqual(newHideout());
+    // saves written by the first version of the base: visited, but the board is still new
+    st.setItem(RAID_SAVE_KEY, JSON.stringify({ ...older, hideout: { entered: true, departReady: 'stage02' } }));
+    expect(loadRaidSave(st)!.hideout).toEqual({ entered: true, arrivalSeen: false, missionTutorialDone: false, departReady: 'stage02' });
     expect(st.getItem(LEGACY_SAVE_KEY)).toBe('old');
   });
 });

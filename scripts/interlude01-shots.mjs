@@ -59,6 +59,9 @@ while (Date.now() - t0 < 300000) {
 }
 await sleep(1000);
 await shot('i98-base-caption');
+await page.waitForFunction(() => window.__game.base?.phase === 'talk' && window.__game.base.dialogue.view.waiting, null, { timeout: 10000 });
+await shot('i98-base-line');
+await page.keyboard.press('KeyZ');
 await page.waitForFunction(() => window.__game.base?.phase === 'free', null, { timeout: 10000 });
 await sleep(1500);
 await shot('i99-base');

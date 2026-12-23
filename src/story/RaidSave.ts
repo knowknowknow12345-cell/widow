@@ -31,15 +31,19 @@ export interface RaidSave {
 export interface HideoutProgress {
   /** Widow has been back at the base since the interlude. */
   entered: boolean;
-  /** Mission she confirmed at the exit (null: none yet). It stays set while that mission is not built. */
+  /** Widow's line on the first arrival was heard. */
+  arrivalSeen: boolean;
+  /** The mission screen was opened once (the guide to the case board never comes back). */
+  missionTutorialDone: boolean;
+  /** Mission last started from the case board (null: none yet). What can be started is derived: `missionList`. */
   departReady: string | null;
 }
 
-export const newHideout = (): HideoutProgress => ({ entered: false, departReady: null });
+export const newHideout = (): HideoutProgress => ({ entered: false, arrivalSeen: false, missionTutorialDone: false, departReady: null });
 
 export function parseHideout(v: unknown): HideoutProgress {
   const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  return { entered: d.entered === true, departReady: typeof d.departReady === 'string' ? d.departReady : null };
+  return { entered: d.entered === true, arrivalSeen: d.arrivalSeen === true, missionTutorialDone: d.missionTutorialDone === true, departReady: typeof d.departReady === 'string' ? d.departReady : null };
 }
 
 /**

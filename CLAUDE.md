@@ -8,7 +8,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 원격: `origin` = https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`(사용자 요청으로 연결). 강제 푸시하지 않는다. Codex 등 다른 에이전트용 같은 규칙은 `AGENTS.md`에 있다. 규칙을 바꾸면 둘 다 고친다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
 - 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v2/source/standing_new.webp`, 한소율은 `assets/portraits/han_soyul/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
-- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)와 아지트 출입구뿐이다.
+- 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)뿐이다. 아지트의 상호작용은 Z다(아래 '아지트' 절).
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
 - 이동은 즉각 조작이다(미끄러짐 제거 요구사항, 기존 가속/감속 설정보다 우선한다).
@@ -143,7 +143,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 맵은 `src/stages/SeungsaStage.ts`(`S1` 상수)이고 `LabStage`가 이어 붙인다. 이동 수치는 바꾸지 않고 지형을 맞춘다. `tests/stage01route.test.ts`가 실제 컨트롤러 봇으로 사무 구역 → 격납고 문을 통과하고, 서 있을 수 있는 모든 곳에서 점프해 천장을 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
 - 기믹은 데이터(`StageData.gimmicks`, `src/gimmicks/GimmickData.ts`) + `GimmickSystem`(`GameWorld.gimmicks`, 이동 전 `preUpdate` / 이동 후 `postUpdate`)이다. 경고 그림 = 판정, 화면 밖 피격·끼임 없음. 프레스는 2차 플레이 피드백(사용자 요청)으로 기둥(`columnTop`, 프레스 빔)까지 이어진 동적 고체다: 닿으면 막힐 뿐 피해 없음, 내려오는 머리에 깔리면 즉사(`GimmickSystem.crush`, 가장자리는 밀어냄, 깔린 뒤 그 행정 동안 고체 꺼짐). 부품 창고 구덩이 바닥은 항상 켜진 전기 바닥이다. 봉쇄 구역은 2웨이브(3명 → 4명)이고 천장 투입 통로는 그림 전용이다. 생산 라인 프레스 구간의 천장은 프레스 빔 높이(행 22)까지 내려와 있고 빔·천장은 `noThread`다(3차 피드백: 빔 위로 올라가 넘어가는 길 차단). 새 종류는 쓸 때 추가한다(미래 종류를 미리 배치하지 않는다). 이동 발판·문은 동적 고체(`CollisionWorld.addDynamic`, `disabled`)이고 `moveX/moveY`로 태운다.
 - 이야기는 `src/story/Stage01Director.ts`(RaidDirector 소유, 플레이 중 매 틱, 연출 걷기 중에도)다. 고정 문장은 `Stage01Text.ts`에만 있고 고치지 않는다. 진행 플래그(`RaidSave.stage01`)는 앞으로만 간다(보스, 최고 책임자, 단말, 클리어). 연출은 끝나면 반드시 조작을 돌려준다.
-- Enter(`confirm`)는 데이터 보관실 단말 조사에만 임시로 게임 조작에 쓴다(명세가 허용한 임시 키). 아지트 출입구 말고 다른 곳에서 게임 조작에 쓰지 않는다. 조사 중 이동은 막히고, 닫는 입력은 점프로 새지 않는다.
+- Enter(`confirm`)는 데이터 보관실 단말 조사에만 임시로 게임 조작에 쓴다(명세가 허용한 임시 키). 다른 곳에서 게임 조작에 쓰지 않는다. 조사 중 이동은 막히고, 닫는 입력은 점프로 새지 않는다.
 - 연출 걷기는 `player.scriptSpeedMul`(연출 전용, 리스폰 때 1)로 느리게 한다. 이동 수치(`Tuning`)는 바꾸지 않는다. 클립은 걷기마다 고른다(`walkTo`의 `slow` → `player.scriptSlowWalk` → `AnimInput.walk`): 최고 책임자에게 걸어갈 때만 느린 걷기 `walkSlow`이고, 데이터 보관실로 가는 걸음은 평소 이동 모션(run)이다(사용자 요청). 엔딩에는 걸어 나가는 장면이 없다(사용자 요청, 그 자리에서 페이드). 연출용 상체 동작은 `player.scriptUpper`(clip/t/ik/ikArm, 리스폰 때 null)이고 렌더러가 전투 오버레이보다 먼저 쓴다. 심문 멱살은 위도우의 가까운 팔 IK(`grabCollar`/`grabSnap`)이고, 최고 책임자 그림에는 위도우 손을 그리지 않는다.
 - 전투 구역 적은 천장 해치로 내려온다(1차 플레이 피드백): 경고 표시(착지 지점) → 해치 열림 → 중력 낙하(`Enemy.dropping`: AI·공격·접촉 없음) → 착지·해치 닫힘 → `ZONE_DROP.ready` 뒤 전투. 웨이브는 `EnemySpawn.wave`, 수치는 `ZONE_DROP`(`GimmickData.ts`). 구역은 모든 웨이브의 적이 쓰러져야 열린다. 해치는 그림 전용(충돌 없음)이다. 화면 확인: `node scripts/stage01-hatch-shots.mjs [outDir]`.
 - 보스는 `AtBossAI`/`AtBossRenderer`, 판정은 그림과 별개(`atBossHitRects`). 잠긴 능력(차지, 와이어, 폭탄, 천장 매달리기)은 STAGE 01에서 해금하지 않는다(코드는 그대로 둔다).
@@ -164,10 +164,11 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## 아지트 — 메인 스토리 거점 (기존 아지트 복원)
 - 기준 문서는 `docs/HIDEOUT_BASE_PROGRESS.md`다. 바꾸면 같이 고친다.
 - 맵은 `src/stages/HideoutBaseStage.ts`(`hideoutBase`)다. 최초 튜토리얼 은신처(`HideoutStage`)의 생활 공간(0~46칸) 데이터를 그대로 읽고, 오른쪽 훈련장(구덩이·탑·상자·더미·트리거)은 가져오지 않는다. 가구와 배경을 새로 그리거나 옮기지 않는다. 원래 데이터를 고치면 두 맵이 같이 바뀐다.
-- 진행은 `HideoutDirector`(DOM 없음): 암전 → 페이드 인 + `HIDEOUT` 자막 → 자유 행동 → 출입구. 안전 구역이다: 적·함정·튜토리얼·대사 없음, 능력 해금 없음. 대사, NPC, 상점, 강화, 가구를 임의로 추가하지 않는다.
-- 새 기능은 `BASE_SPOTS`에 지점을 더하고 `HideoutDirector.use`에 처리를 넣는다. 다음 임무는 `Game.missions`에 id로 등록한다(STAGE 02가 생기면 `stage02` 한 줄). 등록되지 않은 임무는 "개발 중" 안내만 보여 준다.
-- 상호작용 키는 데이터 보관실 단말과 같은 Enter(`confirm`)다.
-- 막간을 마친 저장은 언제나 아지트에서 이어진다(`Game.afterStage01`). `RaidSave.hideout`은 진입 여부와 출발을 확인한 임무이고, 없는 저장은 기본값으로 읽는다.
+- 진행은 `HideoutDirector`(DOM 없음): 암전 → 페이드 인 + `HIDEOUT` 자막 → (첫 방문만) 위도우 독백과 게시판 안내 → 자유 행동. 안전 구역이다: 적·함정 없음, 능력 해금 없음. 대사, NPC, 상점, 강화, 가구를 임의로 추가하지 않는다. 고정 문장은 `BASE_TEXT`와 `Missions.ts`에만 있고 고치지 않는다.
+- 두 지점(`BASE_SPOTS`)의 역할을 섞지 않는다: **사건 게시판**(`board`) = 메인 전투 임무 화면, **오른쪽 출입구**(`exit`) = 나중의 일상 탐색(지금은 독백만, `HideoutCallbacks.outing`이 연결점). 출입구로 임무에 출발하지 않는다. 새 기능은 지점을 더하고 `HideoutDirector.use`에 처리를 넣는다.
+- 임무 데이터는 `src/story/Missions.ts`다. 상태(잠김·신규·완료)는 저장에서 계산하고 따로 저장하지 않는다. 출발은 `Game.missions`에 id로 등록한다(STAGE 02가 생기면 `stage02` 한 줄). 등록되지 않은 임무는 "아직 준비 중" 안내 뒤 임무 화면으로 돌아온다. 밀수 회사 이름, 게임 시작 전의 세 조직, 비공개 설정을 넣지 않는다. 화면은 `MissionRenderer`.
+- 상호작용 키는 Z다(아지트 한정). 우선순위: 대화·메뉴 → 지점 상호작용(지상, 범위 안, 새로 누름) → 점프. 쓴 Z는 `InputState.EMPTY`로 막혀 점프로 새지 않는다. 임무 화면의 ESC는 한 단계 닫기이고 일시정지가 아니다(`ownsEscape`).
+- 막간을 마친 저장은 언제나 아지트에서 이어진다(`Game.afterStage01`). `RaidSave.hideout`은 진입 여부(`entered`), 독백 들음(`arrivalSeen`), 임무 화면 튜토리얼 완료(`missionTutorialDone`), 출발한 임무(`departReady`)이고, 없는 값은 기본값으로 읽는다.
 - 개발용 진입 `?stage=base`(저장 안 함). 이전 튜토리얼 은신처는 `?stage=hideout`에 그대로 있다(기존 테스트가 쓴다). 화면 확인: `npm run build && node scripts/base-shots.mjs [outDir]`. 테스트: `tests/hideoutbase.test.ts`.
 
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)

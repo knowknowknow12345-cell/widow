@@ -65,7 +65,7 @@ export class Game {
   raid: RaidDirector | null = null;
   /** The hideout as home base (after INTERLUDE 01). */
   base: HideoutDirector | null = null;
-  /** Missions that can be started from the base's exit, by id. STAGE 02 goes here once it exists. */
+  /** Missions that can be started from the base's case board, by id. STAGE 02 goes here once it exists. */
   private readonly missions: Record<string, (save: RaidSave, persist: boolean) => void> = {};
   /** INTERLUDE 01 (after STAGE 01 clear); runs in its own mode, no world. */
   interlude: Interlude01Director | null = null;
@@ -202,7 +202,7 @@ export class Game {
     else this.startInterlude(save, persist);
   }
 
-  /** The hideout as home base (아지트 복원): safe room, free play, the exit leads to the next mission. */
+  /** The hideout as home base (아지트 복원): safe room, free play, the case board leads to the next mission. */
   startBase(save: RaidSave, persist = true): void {
     this.sfx.stopAll();
     const tuning = createTuning();
@@ -273,7 +273,7 @@ export class Game {
     if (this.mode === 'interlude') { this.interludeTick(input); return; }
     const w = this.world;
     if (input.pressed('debugPanel')) this.debug?.toggle();
-    if (input.pressed('pause')) w.time.paused = !w.time.paused;
+    if (input.pressed('pause') && (w.time.paused || !this.base?.ownsEscape)) w.time.paused = !w.time.paused;
     if (w.time.paused && w.debugSteps > 0 && !this.autoPaused) {
       w.debugSteps--; // debug: one tick while paused
       w.update(input);

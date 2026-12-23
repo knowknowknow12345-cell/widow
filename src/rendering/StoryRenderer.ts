@@ -8,6 +8,7 @@ import { StoryDirector, TITLE_SECONDS } from '../story/StoryDirector';
 import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
 import { HideoutDirector } from '../story/HideoutDirector';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
+import { drawMissionScreen } from './MissionRenderer';
 import type { DialogueView } from '../story/Dialogue';
 import { FONT, FONT_BOLD } from './Fonts';
 import { PortraitStage } from './PortraitStage';
@@ -67,6 +68,8 @@ export class StoryRenderer {
       const gx = d.goalX;
       if (gx !== null && !d.dialogue.blocking) this.drawGoalArrow(u, gx);
     } else if (d instanceof HideoutDirector) {
+      if (d.objective) this.drawObjective(u, d.objective);
+      if (d.missionScreen) drawMissionScreen(u, d, this.clock, wrap);
       drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d);
