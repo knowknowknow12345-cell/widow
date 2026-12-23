@@ -90,6 +90,12 @@ export class ThreadController implements ThreadMovementHooks {
     return t.kind === 'terrain' ? { x: t.anchor.x, y: t.anchor.y } : { x: t.enemy.cx, y: t.enemy.cy };
   }
 
+  /** The solid a wire is anchored to moved (moving blocks, containers): the anchor goes with it. */
+  shiftAnchor(solidId: number, dx: number, dy: number): void {
+    const t = this.target;
+    if (t?.kind === 'terrain' && this.attached && t.anchor.solidId === solidId) { t.anchor.x += dx; t.anchor.y += dy; }
+  }
+
   /** Thread extension progress 0..1 while firing. */
   get extension(): number {
     return this.phase === 'fire' ? Math.min(1, (this.phaseFrames + 1) / WIRE_FIRE_FRAMES) : 1;

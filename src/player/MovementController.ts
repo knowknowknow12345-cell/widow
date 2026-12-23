@@ -1,6 +1,7 @@
 import type { InputState } from '../core/Actions';
 import type { CollisionWorld } from '../physics/Collision';
-import { frames, jumpVelocity, wallJumpVelocity, type Tuning } from '../config/Tuning';
+import { frames, jumpVelocity, launchVelocity, wallJumpVelocity, type Tuning } from '../config/Tuning';
+import { approach } from '../math/Vector2';
 import { FIXED_DT } from '../core/GameTime';
 import type { Effects } from '../core/Effects';
 import type { Player } from './Player';
@@ -22,6 +23,10 @@ export interface MovementFlags {
 
 /** Distance (px) at which a wall still counts for a wall jump. */
 const WALL_JUMP_REACH = 4;
+/** Within this many px under her floating height the water lifts her to the surface by itself. */
+const FLOAT_ZONE = 28;
+/** A new Z this close to the floating height jumps out of the water. */
+const SURFACE_JUMP_ZONE = 16;
 
 /**
  * Movement layer: run, jump, dash, dash jump, air dash, wall jump, and the
@@ -71,6 +76,8 @@ export class MovementController {
     if (p.dashEndFrames > 0 && --p.dashEndFrames > 0 && p.move !== 'idle') p.dashEndFrames = 0;
     if (p.wireArriveFrames > 0) p.wireArriveFrames--;
     if (this.flags.infiniteAirDash) p.airDashesLeft = Math.max(p.airDashesLeft, 1);
+    if (p.waterExit > 0) p.waterExit = p.swimming ? p.waterExit - 1 : 0;
+    if (p.waterDashWait > 0) p.waterDashWait--;
     const vx0 = p.vel.x, vy0 = p.vel.y;
 
     switch (p.move) {
@@ -91,7 +98,7 @@ export class MovementController {
       case 'wallCling': case 'wallClimb': this.surface.stepWall(input); break;
       case 'ceilingCling': case 'ceilingMove': this.surface.stepCeiling(input); break;
       case 'corner': this.surface.stepCorner(); break;
-      default: this.stepNormal(input); break;
+      default: if (p.swimming && p.waterExit <= 0) this.stepSwim(input); else this.stepNormal(input); break;
     }
 
     p.accel.set((p.vel.x - vx0) / this.dt, (p.vel.y - vy0) / this.dt);
@@ -150,8 +157,12 @@ export class MovementController {
 
   /** Knockback / death physics: no control. */
   private stepPassive(friction: number): void {
-    this.applyGravity();
-    if (this.p.grounded) this.p.vel.x *= friction;
+    const p = this.p, t = this.t;
+    if (p.swimming) { // knocked about in the water: it slows her, and she sinks gently
+      p.vel.x *= 0.9;
+      p.vel.y = approach(p.vel.y, t.waterSinkSpeed, (Math.abs(p.vel.y) > t.waterSinkSpeed ? t.waterDrag : t.waterGravity) * this.dt);
+    } else this.applyGravity();
+    if (p.grounded) p.vel.x *= friction;
     this.integrate();
   }
 
@@ -212,6 +223,15 @@ export class MovementController {
     if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
     p.dashDir = p.facing;
     p.dashAttackUsed = false; // a new dash allows a new dash attack
+    if (p.swimming) { // under water: a short burst, on the bottom too, with a pause between two
+      if (p.waterDashWait > 0) return false;
+      p.waterDashWait = frames(t.waterDashDuration) + frames(t.waterDashCooldown);
+      p.airDashFromDashJump = false;
+      p.dashFrames = frames(t.waterDashDuration);
+      p.vel.y = 0;
+      p.setMove('airDash');
+      return true;
+    }
     if (p.grounded) {
       if (!this.setCrouch(false)) return false;
       p.dashFrames = frames(t.dashDuration);
@@ -245,8 +265,8 @@ export class MovementController {
     const dashKick = input.held('dash');
     const speedX = dashKick ? Math.max(t.dashJumpSpeed, t.wallJumpSpeedX) : t.wallJumpSpeedX;
     p.vel.x = -wallDir * speedX;
-    p.vel.y = -wallJumpVelocity(t);
-    p.dashJump = dashKick;
+    p.vel.y = p.swimming ? -t.waterRiseSpeed : -wallJumpVelocity(t); // under water: just a push off the wall
+    p.dashJump = dashKick && !p.swimming;
     p.facing = wallDir > 0 ? -1 : 1;
     p.wallJumpLock = frames(t.wallJumpLock);
     p.wallJumpArmed = false;
@@ -342,6 +362,52 @@ export class MovementController {
   }
 
   /**
+   * Under water (STAGE 02 명세 27–28): its own numbers (Tuning water*), the land ones are not touched.
+   * Arrows set the horizontal speed at once, as everywhere else. Z held rises; let go, she sinks slowly;
+   * ↓ sinks faster. Just below the surface she floats up by herself, head out; a new Z there jumps out.
+   */
+  private stepSwim(input: InputState): void {
+    const p = this.p, t = this.t;
+    const ax = input.axisX();
+    if (p.crouching) this.setCrouch(false);
+    p.sneaking = false;
+    p.dashJump = false;
+    p.jumpCutArmed = false;
+    if (this.startDash(input)) return;
+    this.faceInput(ax);
+    p.vel.x = p.forceVelX !== null ? p.forceVelX : ax * (p.grounded ? t.waterWalkSpeed : t.waterSwimSpeed) * p.speedMul;
+
+    const rise = input.held('jump'), dive = input.held('down');
+    const below = p.waterSurface === null ? Infinity : p.box.y - (p.waterSurface - t.waterFloat); // px under her floating height
+    if (p.jumpBuffer > 0 && !p.actionLock && !p.grounded && below < SURFACE_JUMP_ZONE) {
+      p.vel.y = -launchVelocity(t.gravity, t.waterJumpHeight);
+      p.jumpBuffer = 0;
+      p.jumpCutArmed = true;
+      p.waterExit = 12;
+      p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
+      p.setMove('jump');
+      this.integrate();
+      return;
+    }
+    if (p.jumpBuffer > 0 && !p.actionLock) { // a push off the bottom / the first stroke
+      if (below > FLOAT_ZONE * 2) p.jumpBuffer = 0; // close to the surface the press is kept: it jumps out on arrival
+      p.vel.y = Math.min(p.vel.y, -t.waterRiseSpeed * 0.7);
+    }
+    let want = rise && !p.actionLock ? -t.waterRiseSpeed : dive ? t.waterDiveSpeed : t.waterSinkSpeed;
+    let pull = want < 0 ? t.waterRiseAccel : t.waterGravity * (dive ? 3 : 1);
+    if (!dive && below < FLOAT_ZONE) { want = Math.max(-t.waterRiseSpeed, Math.min(t.waterRiseSpeed, -below * 9)); pull = t.waterDrag; } // afloat
+    if (Math.abs(p.vel.y) > Math.abs(want) && Math.sign(p.vel.y) === Math.sign(want || p.vel.y)) pull = t.waterDrag; // a plunge is slowed
+    p.vel.y = p.attackHover ? 0 : approach(p.vel.y, want, pull * this.dt);
+    if (p.forceVelX !== null && p.rushHover) p.vel.y = 0;
+    this.integrate();
+
+    if (p.grounded) { p.setMove(ax !== 0 && Math.abs(p.vel.x) > 0 ? 'run' : 'idle'); return; }
+    p.setMove('swim');
+    if (p.wallDir !== 0 && ax === p.wallDir && p.vel.y >= 0 && this.surface.canClingWall(p.wallDir)) this.surface.enterWall(p.wallDir);
+    else if (p.ceilingTouch && input.held('up') && this.surface.canClingCeiling()) this.surface.enterCeiling();
+  }
+
+  /**
    * Ground dash (variable length): runs while C is held, ends the moment C is released or
    * after dashDuration (the maximum). Holding C past the maximum does not dash again: a new
    * dash needs a new press (dashBuffer is only set on the press).
@@ -364,7 +430,7 @@ export class MovementController {
       return;
     }
     p.dashFrames--;
-    p.vel.x = p.dashDir * this.t.dashSpeed * p.speedMul;
+    p.vel.x = p.dashDir * (p.swimming ? this.t.waterDashSpeed : this.t.dashSpeed) * p.speedMul;
     if (p.jumpBuffer > 0 && !p.actionLock) {
       // dash jump: keeps the dash-jump speed even if C is released afterwards
       this.doDashJump(p.dashDir);
@@ -392,7 +458,7 @@ export class MovementController {
       return;
     }
     p.dashFrames--;
-    p.vel.x = p.dashDir * t.airDashSpeed;
+    p.vel.x = p.dashDir * (p.swimming ? t.waterDashSpeed : t.airDashSpeed);
     p.vel.y = 0;
     this.integrate();
     if (p.wallDir === p.dashDir && input.axisX() === p.dashDir && this.surface.canClingWall(p.dashDir)) {
@@ -425,7 +491,7 @@ export class MovementController {
     // jumping right away skips it (the pose never holds control back)
     p.dashEndFrames = p.move === 'dash' && p.grounded ? 8 : 0;
     p.setMove(p.grounded ? 'idle' : 'fall');
-    this.stepNormal(input);
+    if (p.swimming && p.waterExit <= 0) this.stepSwim(input); else this.stepNormal(input);
   }
 
   /**

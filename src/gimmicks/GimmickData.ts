@@ -4,9 +4,9 @@
  * (stage builders convert from tiles). Timings are in seconds at the fixed 60 Hz step.
  *
  * Extension (명세 16 확장성): a new kind = a new union member here + a case in GimmickSystem
- * (update / reset) + a draw function in GimmickRenderer. Planned later kinds (instant-death spikes,
- * crossing lasers, wire-only terrain, crumbling platforms, forced scroll, chasers, compound crushers)
- * are not placed in STAGE 01.
+ * (update / reset) + a draw function in GimmickRenderer. The kinds STAGE 02 added (spikes, falling
+ * containers, moving blocks, levers, water) live in their own modules (Spikes, MovingSolids, Levers,
+ * Water) that GimmickSystem runs; none of them knows which stage it is in.
  */
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -88,7 +88,97 @@ export interface AutomaticDoorSpec extends Base {
   rect: Rect;
   initial: 'open' | 'closed';
   sensor?: number;
+  /** Renderer look (default: the sliding facility door). */
+  look?: 'shutter' | 'sluice' | 'bulkhead';
 }
+
+/** Which way the points of a spike row face (away from the surface it is bolted to). */
+export type SpikeDir = 'up' | 'down' | 'left' | 'right';
+
+/**
+ * Instant-death spikes (STAGE 02 명세 18): any contact of the body collider kills, whatever the HP, the
+ * hurt invulnerability, the dash or the wire. `rect` is the drawn metal; the lethal box is that rect
+ * less `SPIKE_INSET` at the tips and the row ends, so nothing outside the picture ever kills. The body
+ * path of the tick is swept (Spikes.ts), so no speed can jump a row. Under water they are the same.
+ */
+export interface SpikesSpec extends Base { kind: 'spikes'; rect: Rect; dir: SpikeDir }
+export const SPIKE_INSET = { tip: 3, end: 3 } as const;
+
+/**
+ * Container dropped by a crane (STAGE 02 명세 19). hang → warn (red landing area, alarm, `warn` s) →
+ * fall → rest on the ground → lift back up → hang. A full moving solid: it can be stood on, clung to and
+ * wired to; only being caught under it while it falls (or pinned against terrain while it moves) kills.
+ * With `cycle` it repeats, exactly every `period` s (a function of time: a restart is predictable).
+ * Without, it drops once, from `trigger` or a lever, and stays where it landed (a new way through).
+ */
+export interface FallingContainerSpec extends Base {
+  kind: 'fallingContainer';
+  x: number; w: number; h: number;
+  /** Its bottom edge while it hangs and when it has landed (y). */
+  top: number;
+  bottom: number;
+  /** Warning before the fall (s): 0.8–1.2 (tested). */
+  warn: number;
+  cycle?: { period: number; rest: number; lift: number; offset?: number };
+  /** Drop-once kind: the player entering this area sets it off. */
+  trigger?: Rect;
+  /** Paint (renderer). */
+  paint?: string;
+  /** Crane rail the cable hangs from (y, renderer). */
+  rail?: number;
+}
+/** Acceleration and top speed of a falling container (px/s², px/s). */
+export const CONTAINER_FALL = { gravity: 2200, max: 900 } as const;
+
+/**
+ * Solid block that travels between stops (a container on a crane, a lift): stand on it, cling to it, hang
+ * under it, wire to it; whoever is attached moves along. `path` = its top-left corner at each stop
+ * (ping-pong; `loop` = back to the first after the last). `offset` s into the route at the start.
+ */
+export interface MovingBlockSpec extends Base {
+  kind: 'movingBlock';
+  w: number; h: number;
+  path: { x: number; y: number }[];
+  loop?: boolean;
+  speed: number;
+  wait: number;
+  offset?: number;
+  paint?: string;
+  look?: 'container' | 'lift' | 'steel';
+  rail?: number;
+  noThread?: boolean;
+}
+
+/**
+ * Control device worked by an attack (sword, needle, spin): no new key (STAGE 02 명세 33). Works once:
+ * opens doors, drops containers, drains water. Stays thrown after a death; the save keeps it.
+ */
+export interface LeverSpec extends Base {
+  kind: 'lever';
+  /** Centre of the device (px). */
+  x: number; y: number;
+  label: string;
+  look?: 'lever' | 'valve';
+  opens?: string[];
+  drops?: string[];
+  drains?: string[];
+}
+/** Half size of a lever's hit area (px). */
+export const LEVER_REACH = 18;
+/** Height of its centre above the floor (px) when it stands on one: within the sword's swing and the needles' flight (64 px). */
+export const LEVER_HEIGHT = 52;
+
+/**
+ * Body of water (STAGE 02 명세 27): everything inside `rects` below the surface `level` (y). A lever can
+ * drain it: the surface sinks to `drainTo` at `drainSpeed` px/s.
+ */
+export interface WaterSpec extends Base { kind: 'water'; rects: Rect[]; level: number; drainTo?: number; drainSpeed?: number }
+
+/** Air left under a ceiling inside a body of water: breathing space (its bottom edge is a small surface). */
+export interface AirPocketSpec extends Base { kind: 'airPocket'; rect: Rect }
+
+/** Current: carries a swimmer at (vx, vy) px/s. Clinging to a surface or riding the wire resists it. */
+export interface CurrentSpec extends Base { kind: 'current'; rect: Rect; vx: number; vy: number }
 
 /** Checkpoint beacon: touching it moves the respawn point here (and the save, via the story layer). */
 export interface CheckpointSpec extends Base {
@@ -135,7 +225,8 @@ export const ZONE_DROP = {
 
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
-  | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec;
+  | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 

@@ -116,6 +116,21 @@ export class CombatSystem {
     return true;
   }
 
+  /**
+   * Out of air under water (STAGE 02 명세 29): straight off the HP. No knockback, no invulnerability before
+   * or after it, so a hit taken earlier never holds it off.
+   */
+  drown(amount: number): void {
+    const w = this.w, p = w.player;
+    if (p.dead || w.flags.god) return;
+    p.hp -= amount;
+    if (w.flags.infiniteHp) p.hp = Math.max(p.hp, 1);
+    w.fx.text(p.cx, p.box.y - 8, `-${amount}`, '#7fe0ea');
+    w.camera.shake(1.5 * w.tuning.shakeScale, 8);
+    w.sounds.push('drown');
+    if (p.hp <= 0) this.killPlayer();
+  }
+
   /** Enemy/boss/hazard -> player. There is no guard or parry in this game. */
   hurtPlayer(amount: number, srcX: number, opt: PlayerHitOptions = {}): 'hit' | 'ignored' {
     const w = this.w, p = w.player, t = w.tuning;

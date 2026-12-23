@@ -16,6 +16,7 @@ export type MoveState =
   | 'wallCling' | 'wallClimb' // wall: hold still / climb (SurfaceClimbController)
   | 'ceilingCling' | 'ceilingMove' // ceiling: hang / move along it
   | 'corner' // corner transition between connected surfaces
+  | 'swim' // in open water (STAGE 02); standing on the bottom is idle / run
   | 'crouch' | 'sneak' // test-only inputs (controls not final)
   | 'wireFire' | 'wire' | 'wireSpin'
   | 'hurt' | 'dead' | 'locked';

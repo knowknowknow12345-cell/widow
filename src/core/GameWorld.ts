@@ -26,6 +26,7 @@ export type WorldEvent =
   | { type: 'safeReturn' }
   | { type: 'checkpoint'; id: string; label: string; first: boolean }
   | { type: 'pickup'; id: string }
+  | { type: 'lever'; id: string; label: string }
   | { type: 'zoneLock'; id: string; label: string }
   | { type: 'zoneClear'; id: string }
   | { type: 'bossPhase'; phase: number };
@@ -191,6 +192,7 @@ export class GameWorld {
     this.camera.prevX = this.camera.x;
     this.camera.prevY = this.camera.y;
     for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; if (e.severed) snapshotSevered(e.severed); }
+    this.gimmicks.solids.snapshot();
     if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
     this.applyFlags();
     this.thread.preUpdate(input);
