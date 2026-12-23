@@ -17,6 +17,8 @@ import { ThreadSwordRenderer, preloadThreadSword } from './ThreadSwordRenderer';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
 import { HideoutRenderer } from './HideoutRenderer';
+import { HideoutDirector } from '../story/HideoutDirector';
+import { drawBasePrompt } from './HideoutUiRenderer';
 import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
@@ -57,7 +59,7 @@ export class Renderer {
    */
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld, private ui: CanvasRenderingContext2D | null = null) {
     g.imageSmoothingEnabled = false;
-    this.stageR = world.stage.id === 'hideout' ? new HideoutRenderer(world.stage)
+    this.stageR = world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
       : world.stage.id === 'lab' ? new LabRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
     this.s1Ui = new Stage01UiRenderer(world);
@@ -131,6 +133,7 @@ export class Renderer {
     this.drawParticles();
     this.combatR.drawTexts(g);
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
+    if (w.director instanceof HideoutDirector) drawBasePrompt(g, w.director, performance.now() / 1000);
     this.debugR.draw(g);
     if (w.flags.showSlashFx) this.combatR.drawSpriteFxDebug(g, pos.x, feetY);
     this.drawWireHint();
@@ -140,9 +143,10 @@ export class Renderer {
     if (!(this.stageR instanceof StageRenderer)) this.stageR.drawOverlay(g, cx);
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
+    const base = w.director instanceof HideoutDirector ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : false;
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'leaving' : false;
     if (!hudOff) this.drawHud();
     if (this.ui) {
       const u = this.ui;
@@ -150,7 +154,7 @@ export class Renderer {
       u.clearRect(0, 0, u.canvas.width, u.canvas.height);
     }
     if (raid) this.s1Ui.drawScreen(g, raid.s1, performance.now() / 1000); // toast, boss bar, document terminal
-    if (dir || raid) this.storyR.draw(g, (dir ?? raid)!, performance.now(), this.ui);
+    if (dir || raid || base) this.storyR.draw(g, (dir ?? raid ?? base)!, performance.now(), this.ui);
     if (raid) this.s1Ui.drawClear(g, raid.s1, performance.now() / 1000);
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
@@ -356,7 +360,7 @@ export class Renderer {
       .filter(Boolean).join(' ');
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
-    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector;
+    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector;
     const bossBar = w.director instanceof RaidDirector && !!w.director.s1.bossBar;
     if (bossBar) {
       // the STAGE 01 boss bar takes the bottom line: no key guide under it

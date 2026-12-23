@@ -1,7 +1,7 @@
 // INTERLUDE 01 in real Chromium (dist build), driven with real key presses (Enter on waiting lines):
 //   npm run build && node scripts/interlude01-shots.mjs [outDir]
 // Uses the dev entry ?stage=interlude01 (never saves). Shoots every line once it is fully shown, plus the
-// captions, the handover, the 'WIDOW' close-up, the bar beats and the STAGE 02 placeholder at the end.
+// captions, the handover, the 'WIDOW' close-up, the bar beats and the home base at the end.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -35,7 +35,7 @@ let last = '', pressed = '', n = 0;
 const t0 = Date.now();
 while (Date.now() - t0 < 300000) {
   const s = await state();
-  if (s.mode === 'transition') break;
+  if (s.mode === 'play') break; // the home base
   await once('cap1', 'i00-caption-office', s.caption >= 1 && s.scene === 'black' && s.lines === 0);
   await once('walkin', 'i01-office-walkin', s.scene === 'office' && s.sp === 'walk' && s.lines === 0 && s.fade < 0.02);
   await once('hand', 'i02-handfile', s.file === 'soyul' && s.sp === 'receive');
@@ -57,10 +57,13 @@ while (Date.now() - t0 < 300000) {
   if (s.waiting && s.text !== pressed) { pressed = s.text; await sleep(80); await page.keyboard.press('Enter'); }
   await sleep(50);
 }
-await sleep(400);
-await shot('i99-stage02-placeholder');
-const fin = await page.evaluate(() => ({ mode: window.__game.mode, stage: window.__game.transitionStage, lines: window.__game.interlude.linesShown.length, state: window.__game.interlude.save.interlude01 }));
+await sleep(1000);
+await shot('i98-base-caption');
+await page.waitForFunction(() => window.__game.base?.phase === 'free', null, { timeout: 10000 });
+await sleep(1500);
+await shot('i99-base');
+const fin = await page.evaluate(() => ({ mode: window.__game.mode, stage: window.__game.world.stage.id, lines: window.__game.interlude.linesShown.length, state: window.__game.interlude.save.interlude01 }));
 console.log(JSON.stringify(fin));
 console.log('errors', errors.length ? errors : 'none');
 await browser.close();
-process.exit(fin.mode === 'transition' && fin.lines === 44 && !errors.length ? 0 : 1);
+process.exit(fin.mode === 'play' && fin.stage === 'hideoutBase' && fin.lines === 44 && !errors.length ? 0 : 1);

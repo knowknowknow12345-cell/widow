@@ -279,6 +279,7 @@ export class HideoutRenderer {
       for (let x = s.x - (s.x % 64); x < s.x + s.w; x += 64) F(C.steelDark, x, s.y + s.h, 4, 10); // truss drops
       return;
     }
+    if (isBoundary && s.x > 0 && st.id === 'hideoutBase') { this.drawEndWall(g, s); return; }
     if (isBoundary) { F('#0d0b14', s.x, s.y, s.w, s.h); F(C.steelDark, s.x + (s.x === 0 ? s.w - 2 : 0), s.y, 2, s.h); return; }
     if (isFloor) {
       F(C.floor, s.x, s.y, s.w, s.h);
@@ -305,6 +306,24 @@ export class HideoutRenderer {
     }
     F(C.steelDark, s.x, s.y, s.w, s.h); F(C.steel, s.x + 1, s.y + 1, s.w - 2, s.h - 2); F(C.steelLight, s.x, s.y, s.w, 1);
     for (let i = 0; i < s.w; i += 8) F('#4a3a3a', s.x + i, s.y + 2, 4, 2);
+  }
+
+  /** Home base: the wall that closes the room where the training ground began (same bricks and steel as the hideout). */
+  private drawEndWall(g: CanvasRenderingContext2D, s: Solid): void {
+    const F = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    F(C.brickLine, s.x, s.y, s.w, s.h);
+    for (let y = s.y, row = 0; y < s.y + s.h; y += 8, row++) {
+      for (let x = s.x + 10 - (row % 2) * 8; x < s.x + s.w; x += 16) {
+        const x0 = Math.max(x, s.x + 10), x1 = Math.min(x + 15, s.x + s.w);
+        if (x1 > x0) F(this.hash(x, row) > 0.8 ? C.steelDark : '#262134', x0, y, x1 - x0, 7);
+      }
+    }
+    // steel column on the room side, riveted like the ones in the back
+    F(C.steelDark, s.x, s.y, 10, s.h); F(C.steel, s.x + 1, s.y, 7, s.h); F(C.steelLight, s.x + 1, s.y, 1, s.h);
+    for (let y = s.y + 12; y < s.y + s.h; y += 24) F(C.steelLight, s.x + 4, y, 2, 2);
+    // foot plate on the floor line
+    const fy = this.stage.zones[0].spawn.y;
+    F(C.steelDark, s.x - 2, fy - 6, 13, 6); F(C.steelLight, s.x - 2, fy - 6, 13, 1);
   }
 
   // ------------------------------------------------------------------ screen-space overlay
