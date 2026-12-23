@@ -6,10 +6,11 @@ import { FONT, FONT_BOLD } from '../Fonts';
 import { INTERLUDE01_LAYOUT, type Interlude01Director, type InterludeActor } from '../../story/Interlude01Director';
 import { INTERLUDE01_FILE_LABEL } from '../../story/Interlude01Text';
 import { BAR_TABLE, drawBarTable, interludeBackground } from './InterludeBackgrounds';
+import { SoyulRenderer } from './SoyulRenderer';
 import { paintActor, type ActorFrame } from './TempActors';
 
 /**
- * INTERLUDE 01 view (read-only): scene background, the temporary characters, Widow's real rig in the bar,
+ * INTERLUDE 01 view (read-only): scene background, Soyul and Widow's rigs, temporary chief and informant,
  * props, the 'WIDOW' close-up, captions, then the shared dialogue box / Widow's hi-res portrait (the same
  * `StoryRenderer` pieces as the raid, so the box, fades and breathing portrait are identical).
  */
@@ -24,6 +25,8 @@ const R = (g: G, x: number, y: number, w: number, h: number, c: string) => { g.f
 
 export class InterludeRenderer {
   private readonly story = new StoryRenderer(null);
+  private soyul = new SoyulRenderer();
+  private lastScene?: Interlude01Director['scene'];
   private readonly widowAnim = new AnimationController();
   private readonly widowPaint = new CharacterRenderer();
   private buf: HTMLCanvasElement | null = null;
@@ -56,12 +59,18 @@ export class InterludeRenderer {
 
   private drawActors(g: G, d: Interlude01Director, dt: number): void {
     const t = d.time;
+    if (this.lastScene !== d.scene) {
+      this.soyul = new SoyulRenderer();
+      this.lastScene = d.scene;
+    }
     const frames: Partial<Record<string, ActorFrame>> = {};
     for (const id of ['chief', 'soyul', 'informant'] as const) {
       const a = d.actors[id];
       if (!a.visible) continue;
       if ((d.scene === 'bar') !== (id === 'informant')) continue;
-      frames[id] = paintActor(g, a, FLOOR, t, this.talking(d, a));
+      frames[id] = id === 'soyul'
+        ? this.soyul.draw(g, a, FLOOR, dt, this.talking(d, a), d.props.file === 'soyul')
+        : paintActor(g, a, FLOOR, t, this.talking(d, a));
     }
     // case file in a hand
     if (d.scene === 'office' || d.scene === 'hallway') {
@@ -87,7 +96,8 @@ export class InterludeRenderer {
       R(g, x - 1, y - 4, 1, 6, '#a88a52');
       return;
     }
-    const x = Math.round(f.nearHand.x), y = Math.round(f.nearHand.y);
+    const hand = a.pose === 'receive' ? f.farHand : f.nearHand;
+    const x = Math.round(hand.x), y = Math.round(hand.y);
     R(g, x - 2, y - 12, 4, 16, '#c9a76a');
     R(g, x - 2, y - 12, 4, 1, '#e0c58a');
     R(g, x + (a.facing > 0 ? 1 : -2), y - 10, 1, 4, '#f1ece0');

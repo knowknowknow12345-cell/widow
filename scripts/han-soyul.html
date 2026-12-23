@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>한소율 · 동작 검수</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        padding: 28px 16px;
+        max-width: 1000px;
+        background: #100f19;
+        color: #f3edf7;
+        font-family: system-ui, sans-serif;
+      }
+      header,
+      footer,
+      nav {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 auto 0 0;
+      }
+      small {
+        color: #f6bf67;
+        letter-spacing: 0.08em;
+      }
+      canvas {
+        width: 100%;
+        image-rendering: pixelated;
+        background: #272435;
+        display: block;
+        margin: 20px 0;
+      }
+      button,
+      a {
+        font: inherit;
+        font-size: 14px;
+        color: inherit;
+        background: #252331;
+        border: 1px solid #484052;
+        border-radius: 5px;
+        padding: 7px 12px;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button:hover,
+      a:hover {
+        border-color: #f6bf67;
+      }
+      button[aria-pressed='true'] {
+        background: #f6bf67;
+        color: #201b25;
+      }
+      footer {
+        margin-top: 16px;
+      }
+      input {
+        flex: 1;
+        accent-color: #f6bf67;
+        min-width: 100px;
+      }
+      output {
+        font: 14px monospace;
+        min-width: 58px;
+        text-align: right;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>한소율　<small>동작 검수</small></h1>
+      <a href="/?stage=interlude01">막간에서 보기 ↗</a>
+    </header>
+    <canvas width="320" height="152" aria-label="위도우와 한소율의 실제 게임 크기 비교"></canvas>
+    <nav></nav>
+    <footer>
+      <button id="play">일시정지</button><button id="mirror">방향 전환</button><button id="next">한 프레임</button
+      ><input aria-label="재생 위치" type="range" min="0" max="240" value="0" /><output></output>
+    </footer>
+    <script type="module">
+      import { SoyulRenderer, preloadSoyul } from '/src/rendering/interlude/SoyulRenderer.ts';
+      import { SOYUL_CLIPS } from '/src/animation/HanSoyul.ts';
+      import { CharacterRenderer, preloadCharacterParts } from '/src/rendering/CharacterRenderer.ts';
+      import { AnimationController } from '/src/animation/AnimationController.ts';
+      import { loadFonts } from '/src/rendering/Fonts.ts';
+      await Promise.all([preloadSoyul(), preloadCharacterParts(), loadFonts()]);
+      const canvas = document.querySelector('canvas'),
+        ctx = canvas.getContext('2d');
+      const widow = new CharacterRenderer(),
+        anim = new AnimationController();
+      const labels = {
+        rest: '원본 자세',
+        idle: '대기',
+        walk: '걷기',
+        run: '달리기',
+        turn: '전환',
+        talk: '대화',
+        look: '시선',
+        surprise: '놀람',
+        hurt: '피격',
+        receive: '받기',
+        read: '읽기',
+        displeased: '불만',
+        sigh: '한숨',
+      };
+      const nav = document.querySelector('nav'),
+        slider = document.querySelector('input'),
+        label = document.querySelector('output');
+      const play = document.querySelector('#play');
+      let r,
+        clip = 'idle',
+        facing = 1,
+        frame = 0,
+        playing = true,
+        total = 1,
+        distance = 0;
+      const floor = 129;
+      function step() {
+        const dir = clip === 'turn' && frame >= 12 ? -facing : facing;
+        const speed = clip === 'walk' ? 72 : clip === 'run' ? 163 : 0;
+        distance += (speed * facing) / 60;
+        if (clip !== 'rest')
+          r.actor.update(1 / 60, {
+            clip: clip === 'turn' ? 'idle' : clip,
+            x: distance,
+            y: floor,
+            speed,
+            facing: dir,
+          });
+        else r.actor.facing = facing;
+        frame++;
+      }
+      function draw() {
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#252332';
+        ctx.fillRect(0, 0, 320, 152);
+        ctx.fillStyle = '#302e3e';
+        for (let i = 0; i < 320; i += 16) ctx.fillRect(i, 0, 1, floor);
+        for (let i = floor; i > 0; i -= 16) ctx.fillRect(0, i, 320, 1);
+        ctx.fillStyle = '#524558';
+        ctx.fillRect(0, floor, 320, 1);
+        ctx.fillStyle = '#151421';
+        ctx.fillRect(0, floor + 1, 320, 22);
+        ctx.font = '11px Galmuri11, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ef91a8';
+        ctx.fillText('위도우 · 96px', 84, 144);
+        ctx.fillStyle = '#f6bf67';
+        ctx.fillText('한소율 · 90px', 232, 144);
+        widow.paint(anim, 84, floor, 1);
+        ctx.drawImage(
+          widow.canvas,
+          Math.round(84 - CharacterRenderer.OX),
+          Math.round(floor - CharacterRenderer.OY),
+        );
+        r.paint(ctx, 232, floor);
+        slider.value = frame;
+        label.value = frame + ' / ' + total;
+      }
+      function seek(k) {
+        r = new SoyulRenderer();
+        frame = 0;
+        distance = 0;
+        r.actor.facing = facing;
+        for (let i = 0; i < k; i++) step();
+        draw();
+      }
+      function select(name) {
+        clip = name;
+        total = clip === 'turn' ? 48 : Math.max(1, Math.round((SOYUL_CLIPS[clip]?.duration ?? 1) * 60));
+        slider.max = total;
+        for (const el of nav.children) el.setAttribute('aria-pressed', el.dataset.clip === name);
+        seek(0);
+      }
+      for (const [key, txt] of Object.entries(labels)) {
+        const btn = document.createElement('button');
+        btn.textContent = txt;
+        btn.dataset.clip = key;
+        btn.onclick = () => select(key);
+        nav.append(btn);
+      }
+      function pause(stop) {
+        playing = !stop;
+        play.textContent = playing ? '일시정지' : '재생';
+      }
+      play.onclick = () => pause(playing);
+      document.querySelector('#mirror').onclick = () => {
+        facing *= -1;
+        seek(frame);
+      };
+      document.querySelector('#next').onclick = () => {
+        pause(true);
+        if (frame >= total) seek(0);
+        step();
+        draw();
+      };
+      slider.oninput = () => {
+        pause(true);
+        seek(+slider.value);
+      };
+      let last = performance.now(),
+        acc = 0;
+      function tick(now) {
+        if (playing) {
+          acc += Math.min(100, now - last);
+          while (acc >= 1000 / 60) {
+            if (frame >= total) {
+              if (SOYUL_CLIPS[clip]?.loop) frame = 0;
+              else {
+                if (clip === 'turn') facing *= -1;
+                seek(0);
+              }
+            }
+            step();
+            acc -= 1000 / 60;
+          }
+          draw();
+        }
+        last = now;
+        requestAnimationFrame(tick);
+      }
+      select('idle');
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

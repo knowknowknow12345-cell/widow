@@ -163,6 +163,12 @@ node scripts/stage01-playthrough.mjs http://localhost:5173
   - 포니테일 물리(관절별 강성·감쇠·최대 회전, 중력, 관성, 공기 저항), 가슴 물리(사용, 강성, 감쇠, 수평/수직 강도, 회전 강도, 착지 반동, 최대 이동, 최대 회전, 호흡), 재킷 물리
   - 저장: LocalStorage(`wft.character.v2`) 자동 저장, 기본값, JSON 내보내기(파일 + 클립보드), JSON 가져오기(파일 / 붙여넣기)
 
+## 한소율 스프라이트와 막간
+
+한소율은 막간 사무실과 복도에서 39개 파츠를 조립해 움직입니다. `npm run dev`로 실행한 뒤 [동작 검수 화면](http://localhost:5173/scripts/han-soyul.html)에서 위도우와 키를 비교하고 12개 동작을 한 프레임씩 볼 수 있습니다. [막간 바로 보기](http://localhost:5173/?stage=interlude01)는 저장에 영향을 주지 않습니다.
+
+[원본 비교와 재생성 방법](docs/HAN_SOYUL_RIG.md) · [8가지 기본 동작 미리보기](assets/characters/han_soyul/previews/motion.png)
+
 ## 주인공 스프라이트와 관절 애니메이션
 
 ```

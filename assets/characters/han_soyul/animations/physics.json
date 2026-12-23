@@ -1,0 +1,23 @@
+{
+  "fixedStep": 0.004166666666666667, "maxSteps": 24, "teleportDistance": 62,
+  "ponytail": {
+    "gravity": 900, "inertia": 0.19, "drag": 1.0, "turnImpulse": 2.4, "hangSpeed": 8,
+    "joints": [
+      {"bone":"PonytailRoot","stiffness":184,"damping":21,"maxAngle":8},
+      {"bone":"PonytailMiddle","stiffness":119,"damping":16,"maxAngle":13},
+      {"bone":"PonytailTip","stiffness":86,"damping":12,"maxAngle":18}
+    ]
+  },
+  "jacket": {
+    "gravity": 700, "inertia": 0.47, "drag": 1.65, "hangSpeed": 8,
+    "joints": [
+      {"bone":"JacketTailNear","stiffness":113,"damping":14,"minAngle":-7,"maxAngle":24},
+      {"bone":"JacketTailFar","stiffness":150,"damping":18,"minAngle":-5,"maxAngle":17}
+    ]
+  },
+  "bust": {
+    "enabled":true,"stiffness":213,"damping":24,"strengthX":0.65,"strengthY":0.8,
+    "rotationStrength":0.4,"maxX":0.28,"maxY":0.48,"maxRotation":1.2,
+    "landingRebound":0.05,"breathing":0.16,"breathRate":0.33
+  }
+}

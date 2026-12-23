@@ -1,7 +1,7 @@
 import type { InterludeActor, InterludePose } from '../../story/Interlude01Director';
 
 /**
- * TEMPORARY characters of INTERLUDE 01 (막간 명세: 임시 그래픽, 쉽게 교체 가능): 한소율, 상관, 정보상.
+ * TEMPORARY characters of INTERLUDE 01 (막간 명세: 임시 그래픽, 쉽게 교체 가능): 상관, 정보상.
  * Drawn in code with crisp 1 px rectangles at the game's 4-head scale (Widow is 96 px). Everything a
  * replacement needs is in `LOOKS` (colours, height) and `handTargets` (pose → hand positions); a real
  * sprite sheet can take over `paintActor` without touching the director.
@@ -17,12 +17,10 @@ export interface ActorLook {
   shoes: string;
   tie: string | null;
   eye: string;
-  style: 'soyul' | 'chief' | 'informant';
+  style: 'chief' | 'informant';
 }
 
-export const LOOKS: Record<'soyul' | 'chief' | 'informant', ActorLook> = {
-  // 21, brown hair, neat detective suit (navy blazer, white blouse, slacks, ID card)
-  soyul: { height: 90, skin: '#f3d2bd', skinShade: '#d9ac94', hair: '#8a5634', hairDark: '#5f3820', coat: '#2f3a5c', coatDark: '#222a45', shirt: '#eef0f4', pants: '#2a3048', shoes: '#1d1d24', tie: null, eye: '#3b2418', style: 'soyul' },
+export const LOOKS: Record<'chief' | 'informant', ActorLook> = {
   // the superior: grey hair, dark suit, tie
   chief: { height: 96, skin: '#e2bda2', skinShade: '#c39a80', hair: '#8f9097', hairDark: '#6b6c73', coat: '#30333b', coatDark: '#24262d', shirt: '#dfe3ea', pants: '#2a2c33', shoes: '#151519', tie: '#6b2a30', eye: '#1e1a18', style: 'chief' },
   // the informant: slicked-back dark hair, stubble, charcoal jacket over an open-collar shirt
@@ -40,19 +38,8 @@ type Pt = { x: number; y: number };
  * Hand targets relative to the shoulder (+x = facing direction, +y = down) for [near, far] hands.
  * `wave` is a 0..1 oscillator for walk / gestures.
  */
-export function handTargets(id: 'soyul' | 'chief' | 'informant', pose: InterludePose, wave: number, talking: boolean): [Pt, Pt] {
+export function handTargets(id: 'chief' | 'informant', pose: InterludePose, wave: number, talking: boolean): [Pt, Pt] {
   const sw = Math.sin(wave * Math.PI * 2);
-  if (id === 'soyul') {
-    switch (pose) {
-      case 'walk': return [{ x: sw * 9, y: 23 }, { x: -sw * 9, y: 23 }];
-      case 'receive': return [{ x: 20, y: 10 }, { x: 17, y: 12 }];
-      case 'read': return [{ x: 13, y: 9 }, { x: 10, y: 10 }];
-      case 'flustered': return [{ x: 9, y: 5 }, { x: 6, y: 7 }];
-      case 'displeased': return [{ x: 3, y: 23 }, { x: -1, y: 24 }];
-      case 'sigh': return [{ x: 2, y: 25 }, { x: -1, y: 25 }];
-      default: return [{ x: 3, y: 23 }, { x: -1, y: 24 }];
-    }
-  }
   if (id === 'chief') {
     if (pose === 'handFile') return [{ x: 23, y: 9 }, { x: -5, y: 21 }];
     if (talking) return [{ x: 11 + sw * 2, y: 13 - Math.abs(sw) * 2 }, { x: -5, y: 21 }];
@@ -90,7 +77,8 @@ export interface ActorFrame { nearHand: Pt; farHand: Pt; mouth: Pt; headTop: Pt 
  * Returns hand / mouth positions so props (file, glass, envelope) can be drawn in the hands.
  */
 export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floorY: number, time: number, talking: boolean): ActorFrame {
-  const id = a.id as 'soyul' | 'chief' | 'informant';
+  const id = a.id;
+  if (id !== 'chief' && id !== 'informant') throw new Error('Expected a temporary actor');
   const L = LOOKS[id];
   const f = a.facing;
   const ox = Math.round(a.x);
@@ -162,7 +150,7 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
   rect(farArm.h.x - 1.5, farArm.h.y - 1, 4, 4, L.skinShade);
 
   // ---- torso
-  const tw = id === 'soyul' ? 15 : 18;
+  const tw = 18;
   rect(-tw / 2, shoulderY, tw, torso + 2, L.coat);
   rect(-tw / 2, shoulderY, 2, torso + 2, L.coatDark); // back edge
   // shirt / collar opening at the front
@@ -172,33 +160,16 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
   // jacket front edge + hem
   rect(5, shoulderY + 2, 1, torso, L.coatDark);
   rect(-tw / 2, hipY - 1, tw, 3, L.coatDark);
-  if (id === 'soyul') {
-    // detective ID card on a lanyard
-    rect(0, shoulderY + 1, 1, 9, '#c9a646');
-    rect(-1, shoulderY + 10, 4, 5, '#e8e2cc');
-    rect(0, shoulderY + 11, 2, 2, '#4d6ea8');
-  }
-
   // ---- head
   const hx = headX, hy = headTopY;
   rect(hx - 1, hy + headH - 1, 5, 4, L.skinShade); // neck
-  // hair behind the head (soyul: shoulder-length; others short)
-  if (id === 'soyul') rect(hx - headW / 2 - 1, hy + 2, 12, headH + 4, L.hairDark);
   rect(hx - headW / 2, hy + 1, headW, headH - 2, L.skin);
   rect(hx - headW / 2 + 1, hy, headW - 2, 1, L.skin);
   rect(hx - headW / 2 + 1, hy + headH - 1, headW - 3, 1, L.skin);
   // ear (back side)
   rect(hx - 3, hy + 10, 3, 4, L.skinShade);
   // hair
-  if (id === 'soyul') {
-    rect(hx - headW / 2 - 1, hy - 2, headW + 2, 7, L.hair);
-    rect(hx - headW / 2 - 1, hy + 2, 7, 14, L.hair); // back of the head
-    rect(hx + 1, hy + 4, 8, 3, L.hair); // side-swept bangs
-    rect(hx + 6, hy + 5, 4, 3, L.hair);
-    rect(hx - headW / 2 - 1, hy + 16, 6, 9, L.hair); // shoulder length
-    rect(hx - 1, hy + 2, 3, 2, '#e9c86a'); // hairpin
-    rect(hx - headW / 2, hy - 2, headW, 1, L.hairDark);
-  } else if (id === 'chief') {
+  if (id === 'chief') {
     rect(hx - headW / 2, hy - 1, headW - 2, 5, L.hair);
     rect(hx - headW / 2, hy + 2, 6, 9, L.hair);
     rect(hx - headW / 2, hy - 1, headW - 2, 1, L.hairDark);
@@ -218,12 +189,10 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
       else rect(lx, eyeY + 1, 3, 1, L.eye);
       return;
     }
-    const big = id === 'soyul';
     const blink = Math.sin(time * 1.3 + ox * 0.1) > 0.985;
-    if (blink) { rect(lx, eyeY + 1, big ? 3 : 2, 1, L.eye); return; }
-    rect(lx, eyeY + look, big ? 3 : 2, big ? 4 : 2, L.eye);
-    if (big) rect(lx + 1, eyeY + look, 1, 1, '#ffffff');
-    if (a.pose === 'flustered') rect(lx, eyeY - 1, big ? 3 : 2, 1, '#ffffff'); // wide eyes
+    if (blink) { rect(lx, eyeY + 1, 2, 1, L.eye); return; }
+    rect(lx, eyeY + look, 2, 2, L.eye);
+    if (a.pose === 'flustered') rect(lx, eyeY - 1, 2, 1, '#ffffff'); // wide eyes
   };
   eye(hx + 2);
   eye(hx + 7);
@@ -231,7 +200,7 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
   const browY = eyeY - 3 + (a.pose === 'flustered' ? -1 : 0);
   const browC = id === 'chief' ? L.hairDark : L.hairDark;
   if (a.pose === 'displeased') { rect(hx + 2, browY + 1, 2, 1, browC); rect(hx + 4, browY + 2, 1, 1, browC); rect(hx + 7, browY + 2, 1, 1, browC); rect(hx + 8, browY + 1, 2, 1, browC); }
-  else if (id !== 'soyul' || a.pose === 'flustered') { rect(hx + 2, browY, 3, 1, browC); rect(hx + 7, browY, 3, 1, browC); }
+  else { rect(hx + 2, browY, 3, 1, browC); rect(hx + 7, browY, 3, 1, browC); }
   // nose
   rect(hx + 9, hy + 14, 1, 2, L.skinShade);
   // mouth
@@ -242,8 +211,7 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
   else if (a.pose === 'sigh') rect(mx + 1, my, 2, 2, '#7a3a3a');
   else if (open) rect(mx, my - 1, 3, 2, '#7a3a3a');
   else if (a.pose === 'displeased') rect(mx, my, 4, 1, '#8a4a44');
-  else rect(mx, my, 3, 1, id === 'soyul' ? '#c0605a' : '#8a5a50');
-  if (id === 'soyul') { rect(hx + 1, hy + 15, 2, 1, '#f0a8a0'); rect(hx + 9, hy + 15, 1, 1, '#f0a8a0'); } // blush
+  else rect(mx, my, 3, 1, '#8a5a50');
   if (id === 'informant') { for (const [sx, sy] of [[3, 18], [5, 19], [7, 19], [9, 18], [4, 20], [8, 20]]) rect(hx + sx, hy + sy, 1, 1, '#a08068'); } // stubble
   if (a.pose === 'flustered') { rect(hx - 8, hy + 6, 2, 3, '#9fd6ff'); rect(hx - 7, hy + 5, 1, 1, '#9fd6ff'); } // sweat drop
 
