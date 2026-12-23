@@ -5,6 +5,7 @@ import { MemoryStorage } from '../src/config/Storage';
 import { atBossState, AT } from '../src/enemies/AtBossAI';
 import { buildLabStage, L_TILE } from '../src/stages/LabStage';
 import { S1 } from '../src/stages/SeungsaStage';
+import { CHIEF_LIFT } from '../src/story/Stage01Director';
 import { RaidDirector } from '../src/story/RaidDirector';
 import { loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../src/story/RaidSave';
 import { postBossSave } from '../src/story/PresetSaves';
@@ -196,6 +197,7 @@ describe('STAGE 01 story: chief, data room, ending', () => {
     walkTo(r, T(S1.executive.x0 + 4));
     expect(r.d.s1.interrogated).toBe(true);
     let slowWalk = 0, normalWalk = 0, grabbed = 0, snapped = 0, maxReachErr = 0, heldWhileFallen = 0;
+    const floor = chief(r).feetY;
     const p = r.w.player;
     until(r, () => {
       const c = chief(r), u = p.scriptUpper;
@@ -207,9 +209,9 @@ describe('STAGE 01 story: chief, data room, ending', () => {
         expect(u, c.scriptPose).not.toBeNull();
         expect(u!.ikArm).toBe('near');
         // the hand target sits on the chief's collar: in front of his body, at about his neck
-        maxReachErr = Math.max(maxReachErr, Math.abs(u!.ik!.x - (c.cx + c.facing * 9)), Math.abs(u!.ik!.y - (c.feetY - 66)));
+        maxReachErr = Math.max(maxReachErr, Math.abs(u!.ik!.x - (c.cx + c.facing * 9)), Math.abs(u!.ik!.y - (c.feetY - 66 - c.scriptLift)));
         if (u!.clip === 'grabCollar') grabbed++;
-        if (u!.clip === 'grabSnap') snapped++;
+        if (u!.clip === 'grabSnap') { snapped++; expect(c.scriptLift).toBeGreaterThan(CHIEF_LIFT - 1); expect(c.feetY).toBeCloseTo(floor, 2); }
       }
       if ((c.scriptPose === 'fall' || c.scriptPose === 'dead') && u) heldWhileFallen++;
       return !r.d.cutscene;
@@ -221,6 +223,7 @@ describe('STAGE 01 story: chief, data room, ending', () => {
     expect(snapped).toBeGreaterThan(5);
     expect(maxReachErr).toBeLessThanOrEqual(3);
     expect(heldWhileFallen).toBe(0);
+    expect(chief(r).scriptLift).toBe(0); // back on the floor
     expect(p.scriptUpper).toBeNull();
   });
 

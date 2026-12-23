@@ -54,7 +54,37 @@ async function strip(url, kinds) {
   }
   await page.close();
 }
+// The opening: the doctor loses only his head (real opening, Enter on waiting lines)
+async function doctor() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`http://127.0.0.1:${PORT}/?stage=raid4`);
+  await page.waitForFunction(() => window.__game?.loop.running && window.__game.raid);
+  await page.locator('canvas').first().focus();
+  await page.evaluate(() => { // freeze on the exact tick of the cut
+    const g = window.__game, tick = g.tick.bind(g);
+    g.tick = () => { if (!window.__hold) tick(); if (!window.__sv && g.raid.doctor?.severed) { window.__sv = g.raid.doctor; window.__hold = true; } };
+    window.__step = tick;
+  });
+  for (let i = 0; i < 400 && !(await page.evaluate(() => !!window.__sv)); i++) {
+    if (await page.evaluate(() => window.__game.raid.dialogue.view.waiting)) await page.keyboard.press('Enter');
+    await page.waitForTimeout(80);
+  }
+  for (const t of [0, 5, 12, 22, 40, 90]) {
+    await page.evaluate((n) => { for (let i = 0; i < 200 && window.__sv.severed.ticks < n; i++) window.__step(); }, t);
+    await page.waitForTimeout(80);
+    await page.locator('#stage-wrap').screenshot({ path: `${OUT}/doctor-${String(t).padStart(2, '0')}.png` });
+  }
+  // a continued save: the wrecked lab with the head already on the floor
+  await page.goto(`http://127.0.0.1:${PORT}/?stage=raid4&from=lab`);
+  await page.waitForFunction(() => window.__game?.loop.running && window.__game.raid);
+  await page.waitForTimeout(1200);
+  await page.locator('#stage-wrap').screenshot({ path: `${OUT}/doctor-continue.png` });
+  console.log('shot doctor');
+  await page.close();
+}
 await Promise.all([
+  doctor(),
   strip('?stage=raid4&from=L4', ['guard', 'guardRanged', 'guardElite']),
   strip('?stage=test', ['melee', 'flyer', 'ranged', 'elite']),
 ]);

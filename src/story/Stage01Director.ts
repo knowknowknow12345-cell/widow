@@ -51,6 +51,9 @@ export interface DocView {
 }
 export interface ClearView { t: number; canLeave: boolean }
 
+/** The executive is held this far off the floor by his collar (px, visual only). */
+export const CHIEF_LIFT = 9;
+
 export class Stage01Director {
   boss: BossFlow = 'idle';
   toast: Toast | null = null;
@@ -360,13 +363,15 @@ export class Stage01Director {
    */
   private updateGrab(): void {
     const p = this.r.w.player, c = this.chiefEnemy;
+    // held: hoisted a little off the floor, slowing as the arm locks; let go: he drops back at once
+    if (c) c.scriptLift = this.grab && !p.dead ? c.scriptLift + (CHIEF_LIFT - c.scriptLift) * 0.14 : Math.max(0, c.scriptLift - 2.5);
     if (!this.grab || !c || p.dead) { if (p.scriptUpper?.clip.startsWith('grab')) p.scriptUpper = null; return; }
     const g = this.grab, dur = g.clip === 'grabSnap' ? 0.45 : 0.4;
     g.ticks++;
     const t = Math.min(1, g.ticks / (dur * 60));
     // collar: just under the chin on the side facing her (chief art units × ENEMY_SCALE, lifted 2 units)
     const twist = g.clip === 'grabSnap' ? Math.sin(Math.min(1, t / 0.3) * Math.PI) * 3 : 0;
-    p.scriptUpper = { clip: g.clip, t, ik: { x: c.cx + c.facing * 9, y: c.feetY - 66 - twist }, ikArm: 'near' };
+    p.scriptUpper = { clip: g.clip, t, ik: { x: c.cx + c.facing * 9, y: c.feetY - 66 - twist - c.scriptLift }, ikArm: 'near' };
   }
 
   private startInterrogation(): void {

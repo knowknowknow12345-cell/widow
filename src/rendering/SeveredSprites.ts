@@ -49,27 +49,66 @@ export function partAt(layout: 'guard' | 'guardElite', x: number, y: number): Pa
   return y < p.hip ? 'torso' : x < p.mid ? 'legB' : 'legF';
 }
 
+/**
+ * The doctor is only beheaded: his 'hit' / 'fall' / 'dead' cels are played without the head. Per cel:
+ * the neck line from its back end to its throat end; everything on the head side of it is the head.
+ */
+const NECKS: Record<number, [number, number, number, number]> = {
+  24: [60, 53, 72, 53], 25: [61, 53, 73, 53], 26: [61, 53, 73, 53], 27: [68, 50, 80, 50], 28: [58, 52, 73, 47.5],
+  29: [51, 58, 63.5, 48.5], 30: [43, 69, 55, 56], 31: [43, 89, 49, 73], 32: [42.5, 105, 42.5, 90], 33: [42.5, 105, 42.5, 90],
+};
+/** Signed distance (px) of a cell pixel from the neck line: < 0 = head side. `along` = 0..length on the line. */
+export function neckDistance(cel: number, x: number, y: number): { d: number; along: number; len: number } {
+  const [ax, ay, bx, by] = NECKS[cel], len = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / len, uy = (by - ay) / len, px = x + 0.5 - ax, py = y + 0.5 - ay;
+  return { d: ux * py - uy * px, along: ux * px + uy * py, len };
+}
+
+/** One doctor cel, cut at the neck: the head alone or everything but the head. Built once per cel. */
+export function doctorCut(cel: number, half: 'head' | 'body'): HTMLCanvasElement {
+  const key = `doctor${cel}${half}`;
+  const done = cache.get(key);
+  if (done) return done;
+  const c = maskedCel('doctor', cel, (x, y) => neckDistance(cel, x, y).d < 0 === (half === 'head'));
+  const g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'source-atop';
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const n = neckDistance(cel, x, y);
+    if (Math.abs(n.d) >= 3 || n.along < 0 || n.along > n.len) continue;
+    g.fillStyle = (x + y) % 4 === 0 ? FLESH_EDGE : FLESH;
+    g.fillRect(x, y, 1, 1);
+  }
+  cache.set(key, c);
+  return c;
+}
+
 const FLESH = '#a01838', FLESH_EDGE = '#e0486a';
 const cache = new Map<string, HTMLCanvasElement>();
+
+/** A copy of one sheet cel holding only the pixels `keep` accepts (row spans; the sheet is not changed). */
+function maskedCel(role: 'doctor' | 'guard' | 'guardRanged' | 'guardElite', id: number, keep: (x: number, y: number) => boolean): HTMLCanvasElement {
+  const s = people[role], c = document.createElement('canvas');
+  c.width = s.w; c.height = s.h;
+  const g = c.getContext('2d')!;
+  const sx = (id % s.cols) * s.w, sy = Math.floor(id / s.cols) * s.h, img = sheet(s.src);
+  for (let y = 0; y < s.h; y++) {
+    for (let x = 0; x < s.w; ) {
+      if (!keep(x, y)) { x++; continue; }
+      const x0 = x;
+      while (x < s.w && keep(x, y)) x++;
+      g.drawImage(img, sx + x0, sy + y, x - x0, 1, x0, y, x - x0, 1);
+    }
+  }
+  return c;
+}
 
 /** One guard part cut from its sheet, whole-pixel mask, with raw cut faces. Built once per role and part. */
 export function severedSprite(role: 'guard' | 'guardRanged' | 'guardElite', layout: 'guard' | 'guardElite', part: PartName): HTMLCanvasElement {
   const key = role + part;
   const done = cache.get(key);
   if (done) return done;
-  const s = people[role], id = s.clips.hit.frames[0];
-  const c = document.createElement('canvas');
-  c.width = s.w; c.height = s.h;
+  const c = maskedCel(role, people[role].clips.hit.frames[0], (x, y) => partAt(layout, x, y) === part);
   const g = c.getContext('2d')!;
-  const sx = (id % s.cols) * s.w, sy = Math.floor(id / s.cols) * s.h, img = sheet(s.src);
-  for (let y = 0; y < s.h; y++) {
-    for (let x = 0; x < s.w; ) {
-      if (partAt(layout, x, y) !== part) { x++; continue; }
-      const x0 = x;
-      while (x < s.w && partAt(layout, x, y) === part) x++;
-      g.drawImage(img, sx + x0, sy + y, x - x0, 1, x0, y, x - x0, 1);
-    }
-  }
   g.globalCompositeOperation = 'source-atop'; // faces only where the body is
   for (const [x, y, w, h] of PLANS[layout].faces[part] ?? []) {
     g.fillStyle = FLESH; g.fillRect(x, y, w, h);

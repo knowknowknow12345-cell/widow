@@ -310,6 +310,7 @@ describe('abilities, hints, checkpoints, save', () => {
     expect(d.phase).toBe('play');
     expect(d.hidePlayer).toBe(false);
     expect(d.doctor!.down).toBe(true);
+    expect(d.doctor!.severed!.pieces.map((q) => q.shape.name)).toEqual(['head']); // still beheaded
     expect(d.windowBroken).toBe(true);
     expect(d.alarm).toBe(true);
     expect(d.phone.state).toBe('broken');

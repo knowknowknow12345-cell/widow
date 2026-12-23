@@ -12,7 +12,7 @@ import type { EnemyDef } from './EnemyDefs';
  * nothing in combat, AI or zone clearing reads them (the enemy itself stays `down` as before).
  * No DOM here; EnemyRenderer draws the pieces.
  */
-export type SeverLayout = 'guard' | 'guardElite' | 'figure' | 'flyer';
+export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer';
 export type PartName = 'head' | 'torso' | 'armB' | 'armF' | 'legB' | 'legF';
 
 export interface PartShape {
@@ -49,6 +49,8 @@ const part = (name: PartName, x0: number, y0: number, x1: number, y1: number, re
 
 /** Part bounds. The guard layouts are the opaque bounds of each cut of the 'hit' cel (rendering/SeveredSprites). */
 export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
+  // beheaded only: the body keeps its own collapse animation, without the head (FacilityPeople)
+  doctor: [part('head', -20, -88, 5, -65, 'roll')],
   guard: [
     part('armF', 7, -64, 24, -46), part('legF', 3, -31, 21, 0), part('torso', -15, -65, 15, -31),
     part('legB', -16, -31, 3, 0), part('head', -21, -88, 7, -65, 'roll'), part('armB', -32, -65, -9, -31),
@@ -87,8 +89,9 @@ const MAX_FALL = 600;
 const BLEED_TICKS = 34;
 export const BLOOD = ['#8e1230', '#c81e46', '#5e0c22'];
 
-/** Which cut layout an enemy uses; null = never dismembered (bosses, turrets, training targets, story actors). */
+/** Which cut layout an enemy uses; null = never dismembered (bosses, turrets, training targets, the chief). */
 export function severLayout(d: EnemyDef): SeverLayout | null {
+  if (d.kind === 'doctor') return 'doctor';
   if (d.kind === 'guardElite') return 'guardElite';
   if (d.guard) return 'guard';
   if (!d.ai || d.boss || d.turret || d.story || d.stationary) return null;
@@ -127,7 +130,20 @@ export function sever(e: Enemy, w: GameWorld, a: AttackData, dir: number): void 
     };
   });
   e.severed = { layout, facing: e.facing, scale, ticks: 0, pieces };
-  for (const color of BLOOD) w.fx.burst(e.cx, e.cy - e.box.h * 0.15, 10, color, 230, 0.42, 520, color === BLOOD[1] ? 2 : 3);
+  for (const color of BLOOD) w.fx.burst(e.cx, layout === 'doctor' ? e.box.y + e.box.h * 0.25 : e.cy - e.box.h * 0.15, 10, color, 230, 0.42, 520, color === BLOOD[1] ? 2 : 3);
+}
+
+/** The beheaded doctor as a continued save finds him: the head already lies on the floor beside the body. */
+export function restSevered(e: Enemy, w: GameWorld, dx: number): void {
+  const layout = severLayout(e.def);
+  if (!layout) return;
+  const pieces = SEVER_PARTS[layout].map((shape): SeveredPiece => {
+    const side = Math.round((shape.y1 - shape.y0) * e.sizeScale - 2);
+    const box = { x: e.cx - side / 2, y: e.feetY - side, w: side, h: side };
+    w.collision.moveX(box, dx);
+    return { shape, box, prevX: box.x, prevY: box.y, prevAngle: 2, vx: 0, vy: 0, angle: 2, spin: 0, grounded: true };
+  });
+  e.severed = { layout, facing: e.facing, scale: e.sizeScale, ticks: 1000, pieces };
 }
 
 /** Start-of-tick snapshot for render interpolation (also through hitstop). */

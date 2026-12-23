@@ -107,9 +107,13 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 레벨: `TestStage.ts`, `LabStage.ts`
 - 새 게임의 능력 잠금은 `world.abilities`다. 잠긴 기능의 코드를 지우지 말고 입구에서 막는다.
 
+## 멱살 연출
+- 최고 책임자는 멱살을 잡힌 동안 바닥에서 `CHIEF_LIFT`(9px)만큼 들린다(`Enemy.scriptLift`, 그림 전용, 충돌체는 그대로). 위도우의 손 IK도 같이 올라간다.
+
 ## 적 절단 사망 (사용자 요청: 검으로 죽이면 오체분시)
 - 칼날 처치(검 공격 전부 + 와이어 회전 베기, `isBlade`)만 `src/enemies/Sever.ts`로 머리·몸통·두 팔·두 다리로 나뉜다. 실 바늘·폭탄·낙사는 기존 쓰러짐 그대로다.
-- 보스, 포탑, 훈련 표적, 스토리 인물(박사·최고 책임자)은 나누지 않는다(`severLayout`). 조각은 시각 전용이다: 지형에만 부딪히고(`moveX/moveY`), 전투·AI·구역 클리어는 `e.severed`를 읽지 않는다.
+- 오프닝의 박사는 목만 떨어진다(사용자 요청): 몸은 기존 쓰러짐 컷을 머리 없이 재생하고(`doctorCut`, 컷별 목선 `NECKS`), 이어하기에서는 `restSevered`로 머리가 바닥에 놓여 있다.
+- 보스, 포탑, 훈련 표적, 최고 책임자는 나누지 않는다(`severLayout`). 조각은 시각 전용이다: 지형에만 부딪히고(`moveX/moveY`), 전투·AI·구역 클리어는 `e.severed`를 읽지 않는다.
 - 경비원 조각은 기존 시트의 'hit' 컷을 실행 중에 잘라 쓴다(`rendering/SeveredSprites.ts`, 원본 PNG 수정 금지). 시트의 'hit' 컷이 바뀌면 절단선(`PLANS`)과 `SEVER_PARTS`를 같이 고친다.
 - 화면 확인: `npm run build && node scripts/sever-shots.mjs [outDir]`. 테스트: `tests/sever.test.ts`.
 

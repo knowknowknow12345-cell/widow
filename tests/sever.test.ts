@@ -48,8 +48,17 @@ describe('blade kills dismember enemies', () => {
   });
 
   it('bosses, turrets, targets and story actors are never cut apart', () => {
-    for (const k of ['atBoss', 'boss', 'turret', 'dummy', 'doctor'] as EnemyKind[]) expect(kill(k).e.severed, k).toBeNull();
+    for (const k of ['atBoss', 'boss', 'turret', 'dummy', 'chief'] as EnemyKind[]) expect(kill(k).e.severed, k).toBeNull();
     expect(kill('flyer').e.severed!.pieces).toHaveLength(SEVER_PARTS.flyer.length);
+  });
+
+  it('the doctor loses only his head; the body stays', () => {
+    const { w, e } = kill('doctor');
+    expect(e.down).toBe(true);
+    expect(e.severed!.pieces.map((p) => p.shape.name)).toEqual(['head']);
+    run(w, 240);
+    expect(e.severed!.pieces[0].grounded).toBe(true);
+    expect(Math.abs(e.cx - 260)).toBeLessThan(1);
   });
 
   it('parts stay out of walls, never touch the player, and disappear on reset', () => {

@@ -1,3 +1,4 @@
+import { restSevered } from '../enemies/Sever';
 import { InputState, type Action } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
@@ -33,6 +34,8 @@ export const RAID_TITLE_SECONDS = 2.8;
 const T = (t: number) => t * L_TILE;
 const FLOOR_Y = T(L_FLOOR);
 
+/** Continued save: where the doctor's head lies, from his feet (px). */
+const DOCTOR_HEAD_REST = 98;
 const DOCTOR = { speakerId: 'doctor', speakerName: '박사', portraitId: '' } as const;
 const PHONE = { speakerId: 'phone', speakerName: '전화기 너머의 목소리', portraitId: '' } as const;
 const WIDOW = { speakerId: 'widow', speakerName: '위도우', portraitId: 'widow', expressionId: 'neutral' } as const;
@@ -394,7 +397,7 @@ export class RaidDirector implements WorldDirector {
     this.alarm = true;
     this.doorOpen = true;
     this.phone = { ...this.phone, state: 'broken', y: FLOOR_Y - 2, x: d ? d.cx + 34 : 0 };
-    if (d) { d.hp = 0; d.incapacitate(); d.downTimer = 600; d.scriptPose = 'down'; }
+    if (d) { d.hp = 0; d.incapacitate(); d.downTimer = 600; d.scriptPose = 'down'; d.facing = -1; restSevered(d, w, DOCTOR_HEAD_REST); }
     this.restingGlass();
     w.teleport(ZONE_ORDER.includes(this.save.checkpoint) ? this.save.checkpoint : 'lab');
     this.s1.restore(); // STAGE 01: beacon, cleared zones, the wreck, the chief
