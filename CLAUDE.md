@@ -133,7 +133,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 컷신은 `DialogueRunner` 단계(line/close/wait/camera/fade/sound/event/until, 줄의 `cutAt`/`autoAdvance`)와 `RaidDirector`의 연출 입력(`script`/`scriptFn`, 플레이어 입력과 별개, 플레이어 키는 `InputState.EMPTY`)으로 만든다. 연출로 쓴 기술은 힌트 학습으로 치지 않는다(조작 시작 때 `RaidTracker`를 새로 만든다).
 - 오프닝 진입 경로(창 개구부 13칸, 박사 위치 24칸, 위도우 시작 -9칸)는 `tests/raid.test.ts`가 대사·사용 기술과 함께 검사한다. 이동 수치나 지형을 바꾸면 이 테스트를 돌린다. 시설 거리(`LAB`)도 같은 테스트가 실제 컨트롤러로 검사한다.
 - 천장 높이는 `LAB.ceiling`(바닥에서 천장까지의 칸 수), 연구실 문 개구부는 `LAB.labDoorH`다. 점프는 13.75칸이고, 어디서 뛰어도 머리가 닿지 않아야 한다(사용자 요청). `tests/raid.test.ts` "ceilings"가 서 있을 수 있는 모든 지점에서 실제로 점프해 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
-- 저장은 `wft.save.v2`(`RaidSave`)다. `wft.save.v1`은 절대 지우거나 덮어쓰지 않는다. 메인 메뉴 "보스 처치 후부터"(사용자 요청)는 보스 직후 저장(`src/story/PresetSaves.ts`의 `postBossSave`, 체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음)을 v2에 쓰고 시작하며, 바뀌기 전 v2는 `wft.save.v2.backup`에 남긴다. 튜토리얼(연구 시설) 적의 피해는 STAGE 01 피드백 값을 적용하지 않는다(사용자 확인). 해금 시점은 정하지 않았다(`RaidDirector.unlock`만 확장점).
+- 저장은 `wft.save.v2`(`RaidSave`)다. `wft.save.v1`은 절대 지우거나 덮어쓰지 않는다. 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. 튜토리얼(연구 시설) 적의 피해는 STAGE 01 피드백 값을 적용하지 않는다(사용자 확인). 해금 시점은 정하지 않았다(`RaidDirector.unlock`만 확장점).
 - 네 번째 조직은 승사전자다(STAGE 01 명세). 격벽은 이제 감지식 자동문이고 그 뒤가 STAGE 01이다. 위도우의 배경과 다음 조직은 정하지 않는다.
 - 화면 확인: `npm run build && node scripts/raid-shots.mjs [outDir] [w] [h]`. 이 스크립트와 e2e의 오프닝 검사는 실제 흐름(메뉴 → 새 게임)을 검사하려고 `?stage=test` 규칙의 예외로 메뉴에서 시작한다.
 

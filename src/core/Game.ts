@@ -18,7 +18,7 @@ import { newSave, type SaveData } from '../story/SaveData';
 import { buildLabStage } from '../stages/LabStage';
 import { RaidDirector } from '../story/RaidDirector';
 import { hasLegacySave, loadRaidSave, newRaidSave, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { postBossSave, RAID_SAVE_BACKUP_KEY } from '../story/PresetSaves';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
@@ -73,6 +73,8 @@ export class Game {
   mode: GameMode = 'menu';
   private menuR = new MenuRenderer();
   menuIndex = 0;
+  /** main menu or the section list (구간 선택) */
+  menuPage: 'main' | 'sections' = 'main';
   /** Next-stage placeholder text (the 4th raid stage is not built yet). */
   transitionStage = '';
   private ctx: CanvasRenderingContext2D;
@@ -104,9 +106,7 @@ export class Game {
     }
     else if (stage === 'base') {
       // dev entry (never saved): the home base after INTERLUDE 01
-      const s = postBossSave();
-      s.stage01.stageClear = true; s.interlude01 = 'stage02Ready';
-      this.startBase(s, false);
+      this.startBase(baseSave(), false);
     }
     else if (stage === 'interlude01') {
       // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
@@ -117,12 +117,18 @@ export class Game {
   }
 
   get menuItems(): MenuItem[] {
+    if (this.menuPage === 'sections') {
+      return [
+        ...SECTIONS.map((s) => ({ id: `section:${s.id}`, label: s.label, enabled: true, note: s.note, group: s.group })),
+        ...(canRestoreOwn(this.storage) ? [{ id: 'restore', label: '원래 진행으로 되돌리기', enabled: true, note: '구간 선택 전의 저장', group: '' }] : []),
+      ];
+    }
     const save = loadRaidSave(this.storage);
     const legacy = !save && hasLegacySave(this.storage);
     return [
       { id: 'new', label: '새 게임', enabled: true },
-      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? this.continueNote(save) : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
-      { id: 'postBoss', label: '보스 처치 후부터', enabled: true, note: 'STAGE 01 격납고 · 이 저장으로 바뀜 (이전 저장은 백업)' },
+      { id: 'continue', label: '이어하기', enabled: !!save, note: save ? this.continueNote(save) + (save.section ? ' (구간 선택)' : '') : legacy ? '이전 버전 저장은 이어할 수 없음 (보관됨)' : '저장 없음' },
+      { id: 'sections', label: '구간 선택', enabled: true, note: '구간별 저장으로 시작 (원래 진행은 백업)' },
       { id: 'test', label: '개발용 테스트 맵', enabled: true, note: '모든 능력 해금 · 저장 안 함' },
       { id: 'hideout', label: '개발용 은신처', enabled: true, note: '이전 튜토리얼 · 저장 안 함' },
     ];
@@ -235,22 +241,29 @@ export class Game {
     this.sfx.stopAll();
   }
 
+  private openMenu(page: 'main' | 'sections'): void {
+    this.menuIndex = page === 'main' ? 2 : 0; // back on "구간 선택"
+    this.menuPage = page;
+  }
+
+  /** A cleared STAGE 01 goes on with the interlude (or, once it was seen, at the home base). */
+  private resumeSave(s: RaidSave): void {
+    if (s.stage01.stageClear) this.afterStage01(s);
+    else this.startRaid(s);
+  }
+
   private menuChoose(id: string): void {
     this.sfx.play('confirm');
     // a new game replaces only the v2 save; the hideout-era save (wft.save.v1) is never touched
     if (id === 'new') { const s = newRaidSave(); writeRaidSave(this.storage, s); this.startRaid(s); }
-    else if (id === 'postBoss') {
-      // a ready-made save right after the AT boss (사용자 요청); the save it replaces is kept as a backup
-      const old = this.storage.getItem(RAID_SAVE_KEY);
-      if (old) this.storage.setItem(RAID_SAVE_BACKUP_KEY, old);
-      const s = postBossSave();
-      writeRaidSave(this.storage, s);
-      this.startRaid(s);
-    } else if (id === 'continue') {
+    else if (id === 'sections') this.openMenu('sections');
+    else if (id.startsWith('section:')) {
+      const sec = SECTIONS.find((x) => `section:${x.id}` === id);
+      if (sec) this.resumeSave(useSection(this.storage, sec));
+    } else if (id === 'restore') { restoreOwn(this.storage); this.openMenu('main'); this.menuIndex = 1; }
+    else if (id === 'continue') {
       const s = loadRaidSave(this.storage);
-      // a cleared STAGE 01 continues with the interlude (or, once it was seen, at the home base)
-      if (s && s.stage01.stageClear) this.afterStage01(s);
-      else if (s) this.startRaid(s);
+      if (s) this.resumeSave(s);
     } else if (id === 'test') this.startTest();
     else if (id === 'hideout') this.startHideout(newSave());
   }
@@ -311,13 +324,14 @@ export class Game {
     if (input.pressed('down')) move(1);
     if (input.pressed('up')) move(-1);
     if (!items[this.menuIndex]?.enabled) move(1);
+    if (this.menuPage === 'sections' && input.pressed('pause')) { this.sfx.play('menu'); this.openMenu('main'); return; }
     if (input.pressed('jump') || input.pressed('confirm')) this.menuChoose(items[this.menuIndex].id);
     this.menuR.tick();
   }
 
   private render(alpha: number): void {
     if (this.mode !== 'play') this.clearUi();
-    if (this.mode === 'menu') { this.menuR.draw(this.ctx, this.menuItems, this.menuIndex); return; }
+    if (this.mode === 'menu') { if (this.menuPage === 'sections') this.menuR.drawSections(this.ctx, this.menuItems, this.menuIndex); else this.menuR.draw(this.ctx, this.menuItems, this.menuIndex); return; }
     if (this.mode === 'transition') { this.menuR.drawTransition(this.ctx, this.transitionStage); return; }
     if (this.mode === 'interlude') { this.interludeR!.draw(this.ctx, this.interlude!, this.screen.ui?.getContext('2d') ?? null); return; }
     this.loop.timeScale = this.world.timeScale;
