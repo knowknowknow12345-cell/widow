@@ -282,7 +282,7 @@ export function buildSeungsa(nextId: number): SeungsaBuild {
     P('hangarMonitor', 1172, RF - 8, { text: '시스템 과부하 경고' }), P('hangarMonitor', 1212, RF - 8, { text: '실험 가동 상태' }), P('hazardStripe', 1192, RF, { w: T(48) }),
     // executive office
     P('execWindow', 1230, 9, { w: T(20) }), P('logoSign', 1222, 10), P('bigMonitor', 1236, RF - 3), P('execDesk', 1236, RF), P('leatherChair', 1242, RF),
-    P('paperPile', 1228, RF), P('plant', 1246, RF), P('securityDoor', ex.door + 1, RF),
+    P('paperPile', 1228, RF), P('plant', 1221, RF), P('securityDoor', ex.door + 1, RF),
     // data room
     P('serverRack', 1256, RF), P('serverRack', 1260, RF), P('dataTerminal', 1266, RF), P('storageUnit', 1272, RF), P('dataTerminal', 1278, RF),
     P('powerMonitor', 1284, RF), P('dataTerminal', 1290, RF), P('dataTerminal', 1297, RF), P('serverRack', 1252.6, 16),

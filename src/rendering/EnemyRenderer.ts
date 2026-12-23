@@ -5,7 +5,7 @@ import { PAL } from './Palette';
 import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 import { AtBossRenderer } from './AtBossRenderer';
 import type { Severed } from '../enemies/Sever';
-import { GUARD_ANCHOR, severedSprite } from './SeveredSprites';
+import { GUARD_ANCHOR, doctorCut, severedSprite } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 
 /** Shared interpolation, stage-specific actor rigs and original training figures. */
@@ -28,7 +28,7 @@ export class EnemyRenderer {
     for (const e of this.w.enemies) {
       const margin = e.def.atBoss ? 260 : e.severed ? 320 : 60;
       if (e.box.x > this.w.camera.x + this.w.camera.viewW + margin || e.box.x + e.box.w < this.w.camera.x - margin) continue;
-      if (e.severed) { this.drawSevered(g, e, e.severed); continue; }
+      if (e.severed && e.severed.layout !== 'doctor') { this.drawSevered(g, e, e.severed); continue; }
       if (e.def.atBoss) this.atR.drawTelegraphs(g, e, now);
       if (e.def.turret) this.drawTurretAim(g, e, frame);
       g.save();
@@ -50,6 +50,7 @@ export class EnemyRenderer {
       if (e.def.story || e.def.guard) {
         this.people.draw(g, e);
         g.restore();
+        if (e.severed) this.drawSevered(g, e, e.severed); // the doctor's head beside his body
         if (e.def.guard && !e.down) {
           this.drawStatus(g, e, frame);
           if (e.bound) this.drawBind(g, e, frame);
@@ -94,11 +95,14 @@ export class EnemyRenderer {
       const b = p.box, q = p.shape;
       const mx = (q.x0 + q.x1) / 2, my = (q.y0 + q.y1) / 2;
       g.save();
-      g.globalAlpha = Math.max(0.35, 1 - e.downTimer / 240); // same fade as every fallen enemy
+      if (s.layout !== 'doctor') g.globalAlpha = Math.max(0.35, 1 - e.downTimer / 240); // same fade as every fallen enemy
       g.translate(Math.round(p.prevX + (b.x - p.prevX) * a + b.w / 2), Math.round(p.prevY + (b.y - p.prevY) * a + b.h / 2));
       g.rotate(p.prevAngle + (p.angle - p.prevAngle) * a);
       g.scale(s.facing, 1);
-      if (s.layout === 'guard' || s.layout === 'guardElite') {
+      if (s.layout === 'doctor') {
+        g.scale(s.scale, s.scale);
+        g.drawImage(doctorCut(24, 'head'), -GUARD_ANCHOR[0] - mx, -GUARD_ANCHOR[1] - my);
+      } else if (s.layout === 'guard' || s.layout === 'guardElite') {
         const role = e.def.kind as 'guard' | 'guardRanged' | 'guardElite';
         g.scale(s.scale, s.scale);
         g.drawImage(severedSprite(role, s.layout, q.name), -GUARD_ANCHOR[0] - mx, -GUARD_ANCHOR[1] - my);

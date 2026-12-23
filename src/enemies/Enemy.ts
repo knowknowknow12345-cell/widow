@@ -64,6 +64,8 @@ export class Enemy {
   scriptPose: string | null = null;
   /** Frames since scriptPose changed (visual only). */
   scriptPoseTime = 0;
+  /** Cutscene: drawn this many px above the floor (visual only; the executive held up by the collar). */
+  scriptLift = 0;
   /** Frames until it can attack again. */
   cooldown = 0;
   attack: EnemyAttackState | null = null;
@@ -151,6 +153,7 @@ export class Enemy {
     this.dropping = false;
     this.landGrace = false;
     this.severed = null;
+    this.scriptLift = 0;
   }
 
   /** Puts the enemy out of the fight. */

@@ -3,6 +3,7 @@ import type { Enemy } from '../enemies/Enemy';
 import { enemyHitRects } from '../enemies/EnemyAI';
 import type { GameWorld } from '../core/GameWorld';
 import { sheet } from './StageArt';
+import { doctorCut } from './SeveredSprites';
 
 type Role = keyof typeof people;
 interface Clip {
@@ -21,9 +22,10 @@ export function celAt(clip: Clip, ticks: number): number {
   return clip.frames[clip.frames.length - 1];
 }
 
-function paint(g: CanvasRenderingContext2D, role: Role, name: string, ticks: number): void {
+function paint(g: CanvasRenderingContext2D, role: Role, name: string, ticks: number, beheaded = false): void {
   const s = people[role];
   const id = celAt((s.clips as Record<string, Clip>)[name], ticks);
+  if (beheaded) { g.drawImage(doctorCut(id, 'body'), -s.anchor[0], -s.anchor[1]); return; }
   g.drawImage(
     sheet(s.src),
     (id % s.cols) * s.w,
@@ -116,10 +118,11 @@ export class FacilityPeople {
       }
     }
     g.save();
+    g.translate(0, -Math.round(e.scriptLift));
     g.scale(e.sizeScale, e.sizeScale);
     if (e.flash > 0 && e.flash % 3 !== 0) g.filter = 'brightness(190%)';
     const variant = angle && (pose === 'aim' || pose === 'fire') ? pose + '@' + angle : pose;
-    paint(g, e.def.kind as Role, variant, t);
+    paint(g, e.def.kind as Role, variant, t, e.severed?.layout === 'doctor');
     g.restore();
     if (a && t >= 0 && (pose === 'wind' || pose === 'aim')) {
       const y = -e.box.h - 20;
