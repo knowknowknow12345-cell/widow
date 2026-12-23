@@ -13,6 +13,7 @@ import { CombatController } from '../combat/CombatController';
 import { CombatSystem } from '../combat/CombatSystem';
 import { EnemyManager } from '../enemies/EnemyManager';
 import type { Enemy } from '../enemies/Enemy';
+import { snapshotSevered } from '../enemies/Sever';
 import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
@@ -189,7 +190,7 @@ export class GameWorld {
     // (also through hitstop, so a frozen frame never swings between two positions)
     this.camera.prevX = this.camera.x;
     this.camera.prevY = this.camera.y;
-    for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; }
+    for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; if (e.severed) snapshotSevered(e.severed); }
     if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
     this.applyFlags();
     this.thread.preUpdate(input);

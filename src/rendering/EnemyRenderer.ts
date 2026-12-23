@@ -4,6 +4,8 @@ import type { Enemy } from '../enemies/Enemy';
 import { PAL } from './Palette';
 import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 import { AtBossRenderer } from './AtBossRenderer';
+import type { Severed } from '../enemies/Sever';
+import { GUARD_ANCHOR, severedSprite } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 
 /** Shared interpolation, stage-specific actor rigs and original training figures. */
@@ -24,8 +26,9 @@ export class EnemyRenderer {
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
     for (const e of this.w.enemies) {
-      const margin = e.def.atBoss ? 260 : 60;
+      const margin = e.def.atBoss ? 260 : e.severed ? 320 : 60;
       if (e.box.x > this.w.camera.x + this.w.camera.viewW + margin || e.box.x + e.box.w < this.w.camera.x - margin) continue;
+      if (e.severed) { this.drawSevered(g, e, e.severed); continue; }
       if (e.def.atBoss) this.atR.drawTelegraphs(g, e, now);
       if (e.def.turret) this.drawTurretAim(g, e, frame);
       g.save();
@@ -81,6 +84,56 @@ export class EnemyRenderer {
     const k = this.k;
     const x0 = Math.round(x * k), y0 = Math.round(y * k);
     g.fillRect(x0, y0, Math.max(1, Math.round((x + w) * k) - x0), Math.max(1, Math.round((y + h) * k) - y0));
+  }
+
+  /** An enemy killed by a blade: its parts, each turned about its own centre (enemies/Sever.ts). */
+  private drawSevered(g: CanvasRenderingContext2D, e: Enemy, s: Severed): void {
+    const a = this.alpha;
+    this.k = s.scale;
+    for (const p of s.pieces) {
+      const b = p.box, q = p.shape;
+      const mx = (q.x0 + q.x1) / 2, my = (q.y0 + q.y1) / 2;
+      g.save();
+      g.globalAlpha = Math.max(0.35, 1 - e.downTimer / 240); // same fade as every fallen enemy
+      g.translate(Math.round(p.prevX + (b.x - p.prevX) * a + b.w / 2), Math.round(p.prevY + (b.y - p.prevY) * a + b.h / 2));
+      g.rotate(p.prevAngle + (p.angle - p.prevAngle) * a);
+      g.scale(s.facing, 1);
+      if (s.layout === 'guard' || s.layout === 'guardElite') {
+        const role = e.def.kind as 'guard' | 'guardRanged' | 'guardElite';
+        g.scale(s.scale, s.scale);
+        g.drawImage(severedSprite(role, s.layout, q.name), -GUARD_ANCHOR[0] - mx, -GUARD_ANCHOR[1] - my);
+      } else {
+        g.translate(Math.round(-mx * s.scale), Math.round(-my * s.scale));
+        this.drawFigurePart(g, e, s, q);
+      }
+      g.restore();
+    }
+  }
+
+  /** Parts of the code-drawn figures (test stage), facing right, with a raw cut face. */
+  private drawFigurePart(g: CanvasRenderingContext2D, e: Enemy, s: Severed, q: Severed['pieces'][number]['shape']): void {
+    const B = (c: string, x: number, y: number, w: number, h: number) => { g.fillStyle = c; this.rect(g, x, y, w, h); };
+    const W = q.x1 - q.x0, H = q.y1 - q.y0, cut = '#a01838';
+    if (s.layout === 'flyer') {
+      const wing = q.name === 'armB' || q.name === 'armF';
+      B(wing ? '#3a2032' : e.def.color, q.x0, q.y0, W, H);
+      if (wing) B(cut, q.name === 'armB' ? q.x1 - 1 : q.x0, q.y0, 1, H);
+      else B(cut, q.x0 + 1, q.name === 'head' ? q.y1 - 1 : q.y0, W - 2, 1);
+      if (q.name === 'head') B('#ffd0f0', 2, -12, 3, 1);
+      return;
+    }
+    if (q.name === 'head') {
+      B('#b8a898', -5, -49, 10, 11); B('#2a2a30', -5, -50, 10, 4); B('#e0e0ff', 2, -45, 2, 2); B(cut, -3, -39, 6, 1);
+    } else if (q.name === 'torso') {
+      B(e.def.color, q.x0, q.y0, W, H); B('#1a1d24', q.x0, -22, W, 3);
+      if (e.def.elite) B('#c03030', q.x0, -38, W, 3);
+      B(cut, -3, -38, 6, 1); B(cut, -4, -20, 3, 1); B(cut, 1, -20, 3, 1);
+    } else {
+      const arm = q.name === 'armB' || q.name === 'armF';
+      B(arm ? e.def.color : q.name === 'legB' ? '#1c1f26' : '#22262e', q.x0, q.y0, W, H);
+      if (arm) B('#b8a898', q.x0, q.y1 - 3, W, 3);
+      B(cut, q.x0, q.y0, W, 1);
+    }
   }
 
   private drawDummy(g: CanvasRenderingContext2D, e: Enemy): void {
