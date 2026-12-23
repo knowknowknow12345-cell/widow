@@ -55,6 +55,9 @@ export interface Zone {
   /** Height range (px), for areas that lie above each other (STAGE 02: deck and hold). Default: any height. */
   y0?: number;
   y1?: number;
+  /** Music and background noise of the area (Sfx ids; the stage's director plays them). Default: silence. */
+  bgm?: string;
+  ambience?: string;
 }
 
 /**
@@ -116,4 +119,6 @@ export interface StageData {
   gimmicks?: GimmickSpec[];
   frames?: CameraFrame[];
   rooms?: Room[];
+  /** After a death everyone stands at their post again (STAGE 02), except who `EnemySpawn.until` lets go. */
+  enemiesReturn?: boolean;
 }

@@ -81,7 +81,27 @@ STAGE 02의 기준 문서다. 맵·기믹·적·연출을 바꾸면 같이 고�
 - 접촉 피해 20. 화면 밖에서는 쏘지 않는다. 맞으면 공격이 끊긴다.
 - `EnemySpawn.until`: 그 체크포인트를 지난 뒤 다시 시작하면 나오지 않는다(긴 전투 반복 금지).
 
-## 7. 확인 방법
+## 7. 진행과 저장 (`src/story/Stage02Director.ts`)
+- 상태: enter → play ⇄ event(해금 이벤트) → card(NEW ABILITY) / record(화물 기록) / end(마지막 문) → leaving. `play`가 아니면 HUD가 물러나고 공기가 줄지 않는다. 기록과 마지막 안내는 세계 전체를 멈춘다(`holdsWorld`).
+- 해금 이벤트: 갱도로 내려서는 순간 시작 → 턱 안쪽에 착지 → 가시 → 반대편 벽 → 위도우 → 대사 → 가장자리로 → 반대편 벽 → 대사 → 손끝의 분홍 실 → 카드. 와이어와 천장 매달리기가 함께 열린다(차지·폭탄은 잠금 유지).
+- 고정 문장은 `Stage02Text.ts`에만 있다. 위도우의 대사 2줄, 카드, 교육 문구 3줄은 명세 원문이다.
+- 저장(`RaidSave.stage02`): active(출격 중), zone, beacon, beacons, levers, dropped, records, wireEvent, hints, reachedEnd. 임무를 다시 출발하면 처음부터 시작하되 배운 것(와이어, 안내, 기록)은 남는다.
+- 연결점: 보스·결말은 `Stage02Callbacks.finale`(마지막 문에 닿을 때, 지금은 개발 중 안내).
+
+**승인이 필요한 문구** (명세에 원문이 없어 직접 쓴 것)
+
+| 위치 | 문구 |
+|---|---|
+| 천장 와이어 안내 둘째 줄 | 천장에서는 ←→로 이동하고 ↓로 내려옵니다. |
+| 적 연결 안내 | V — 적에게 맞히면 다가가 회전 베기를 합니다. |
+| 제어기 안내 | X — 제어기를 공격하면 작동합니다. |
+| 수영 안내 | 방향키로 헤엄치고 C로 짧게 돌진합니다. / AIR가 바닥나면 HP가 줄어듭니다. 물 밖에서 회복합니다. |
+| 화물 기록 4장 | `CARGO_RECORDS`: 컨테이너 반출 전표, 적재 확인서, 하역 일지, 운송 기록(양식 항목만, 인물·대사 없음) |
+| 마지막 문 | [개발 중] 이 문 너머는 아직 준비 중입니다. / 아지트로 돌아간다. / 이 자리에 남는다. |
+
+## 8. 확인 방법
+- `npx vitest run tests/stage02story.test.ts`: 해금 이벤트, 교육, 저장·재시작, 기록, 마지막 문.
+- `npm run build && node scripts/stage02-shots.mjs [outDir] [event,ui,areas] [배율]`: 실제 브라우저, 실제 키 입력. 개발용 진입 `?stage=stage02[&from=<체크포인트>]`(저장 안 함).
 - `npx vitest run tests/stage02route.test.ts`: 자동 플레이어. 적 없이 한 번에, 적이 있을 때 사망 8회 이내.
 - `npx vitest run tests/stage02gates-a.test.ts` … `-d`: 와이어 필수 구간(약 1분).
 - `npx vitest run tests/stage02map.test.ts tests/harborgimmicks.test.ts tests/water.test.ts tests/portsoldiers.test.ts`.

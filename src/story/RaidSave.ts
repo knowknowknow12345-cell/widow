@@ -24,8 +24,10 @@ export interface RaidSave {
    * interlude load as 'none' (no wipe). Only ever goes forward.
    */
   interlude01: Interlude01State;
-  /** Home base (아지트). Once INTERLUDE 01 is done the game always continues here. Missing in older saves: the defaults. */
+  /** Home base (아지트). Once INTERLUDE 01 is done the game continues here between missions. Missing in older saves: the defaults. */
   hideout: HideoutProgress;
+  /** STAGE 02 (천항그룹) progress. Missing in older saves: the defaults (not started). */
+  stage02: Stage02Progress;
   /** Started from this section of the menu (null: the player's own progress). */
   section: string | null;
 }
@@ -48,9 +50,53 @@ export function parseHideout(v: unknown): HideoutProgress {
   return { entered: d.entered === true, arrivalSeen: d.arrivalSeen === true, missionTutorialDone: d.missionTutorialDone === true, departReady: typeof d.departReady === 'string' ? d.departReady : null };
 }
 
+/** STAGE 02 progress (명세 42, 43). The wire itself is an ability (`RaidSave.abilities`), kept for every later stage. */
+export interface Stage02Progress {
+  /** She is out on this mission: continuing goes on here. False: at the hideout. */
+  active: boolean;
+  /** Area she was last in (menu note). */
+  zone: string;
+  /** Last checkpoint touched (null: the way in), and all of them. */
+  beacon: string | null;
+  beacons: string[];
+  /** Control devices thrown (what they opened, dropped or drained stays so) and containers down for good. */
+  levers: string[];
+  dropped: string[];
+  /** Cargo papers read. */
+  records: string[];
+  /** The wire event was played: it never plays again, whatever happens afterwards. */
+  wireEvent: boolean;
+  /** Lessons and control hints learned. */
+  hints: string[];
+  /** She stood at the last door. Not a clear: the boss and the end of the stage do not exist yet (명세 37). */
+  reachedEnd: boolean;
+}
+
+export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false });
+
+/** Missing / wrong fields read as the defaults. */
+export function parseStage02(v: unknown): Stage02Progress {
+  const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return {
+    active: d.active === true,
+    zone: typeof d.zone === 'string' ? d.zone : '',
+    beacon: typeof d.beacon === 'string' ? d.beacon : null,
+    beacons: strings(d.beacons), levers: strings(d.levers), dropped: strings(d.dropped), records: strings(d.records),
+    wireEvent: d.wireEvent === true,
+    hints: strings(d.hints),
+    reachedEnd: d.reachedEnd === true,
+  };
+}
+
+/** Setting out from the hideout: the stage from its beginning. What she learned and read stays with her. */
+export function departStage02(s: RaidSave): RaidSave {
+  const { records, wireEvent, hints, reachedEnd } = s.stage02;
+  return { ...s, stage02: { ...newStage02(), active: true, records, wireEvent, hints, reachedEnd } };
+}
+
 /**
  * INTERLUDE 01 states (막간 명세 저장): not entered → detective scene (office / hallway) → informant scene
- * (bar) → complete → STAGE 02 ready (Widow is at the home base; STAGE 02 itself is not built).
+ * (bar) → complete → STAGE 02 ready (Widow is at the home base).
  */
 export type Interlude01State = 'none' | 'detective' | 'informant' | 'complete' | 'stage02Ready';
 export const INTERLUDE01_ORDER: readonly Interlude01State[] = ['none', 'detective', 'informant', 'complete', 'stage02Ready'];
@@ -117,7 +163,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout(), section: null };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout(), stage02: newStage02(), section: null };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -136,6 +182,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
       interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
       hideout: parseHideout(d.hideout), // absent before the home base
+      stage02: parseStage02(d.stage02), // absent before STAGE 02
       section: typeof d.section === 'string' ? d.section : null,
     };
   } catch {

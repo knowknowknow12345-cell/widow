@@ -1,0 +1,355 @@
+import { InputState } from '../core/Actions';
+import { FIXED_DT } from '../core/GameTime';
+import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
+import { isCeilingMove, isWallMove } from '../player/PlayerState';
+import { allUnlocked } from './Abilities';
+import { CutsceneCamera } from './CutsceneCamera';
+import { DialogueRunner } from './Dialogue';
+import type { RaidSave, Stage02Progress } from './RaidSave';
+import { lineFromData } from './Speakers';
+import type { Toast } from './Stage01Director';
+import { CONTROL_NOTES, WIRE_LESSONS, WIRE_LINES, type LessonText } from './Stage02Text';
+
+export interface Stage02Callbacks {
+  save(data: RaidSave): void;
+  /** Back to the hideout (called after the fade out). The mission stays open: nothing here clears it yet. */
+  leave(): void;
+  /**
+   * What waits behind the last door (boss, end of the stage), once it exists: called instead of the
+   * development notice. Returns true when it took over.
+   */
+  finale?(d: Stage02Director): boolean;
+}
+
+/**
+ * enter: fade in · play: free · event: the wire event · card: NEW ABILITY · record: a paper is open ·
+ * end: the notice at the last door · leaving: fade out.
+ */
+export type Stage02Phase = 'enter' | 'play' | 'event' | 'card' | 'record' | 'end' | 'leaving';
+
+export const STAGE02_CAPTION_SECONDS = 4.2;
+/** The card and a paper cannot be closed before they were seen (seconds). */
+export const CARD_MIN = 0.8;
+export const RECORD_MIN = 0.4;
+/** The pink thread at her hand after the event (seconds). */
+export const THREAD_SHOW = 1.4;
+
+/** Seconds a learned lesson stays with its check mark, and a fade. */
+const LEARNED_HOLD = 0.8;
+const LESSON_FADE = 0.25;
+
+/** A lesson is shown while she is in its area (tiles) until it is learned, or left behind for good (past `x1`). */
+interface Lesson {
+  id: string;
+  text: LessonText;
+  area: { x0: number; y0: number; x1: number; y1: number };
+  /** Needs the wire. */
+  wire?: boolean;
+  done(d: Stage02Director): boolean;
+}
+
+/** In route order: the four wire lessons (명세 10) and the two controls that are new here. */
+export const STAGE02_LESSONS: readonly Lesson[] = [
+  { id: 'lever', text: CONTROL_NOTES.lever, area: { x0: 318, y0: 80, x1: 346, y1: 100 }, done: (d) => d.leverOn('levYard') },
+  { id: 'forward', text: WIRE_LESSONS.forward, area: { x0: 420, y0: 72, x1: 449, y1: 96 }, wire: true, done: (d) => d.learned.walls > 0 },
+  { id: 'up', text: WIRE_LESSONS.up, area: { x0: 445, y0: 60, x1: 465, y1: 82 }, wire: true, done: (d) => d.learned.ceilings > 0 },
+  { id: 'chain', text: WIRE_LESSONS.chain, area: { x0: 464, y0: 30, x1: 487, y1: 70 }, wire: true, done: (d) => d.learned.chained > 1 },
+  { id: 'enemy', text: WIRE_LESSONS.enemy, area: { x0: 486, y0: 28, x1: 516, y1: 46 }, wire: true, done: (d) => d.learned.enemies > 0 },
+  { id: 'swim', text: CONTROL_NOTES.swim, area: { x0: 1026, y0: 88, x1: 1074, y1: 126 }, done: (d) => d.learned.swum > 4 },
+];
+
+export interface LessonView { id: string; hint: LessonText; alpha: number; /** Learned: check mark. */ done: boolean }
+
+/**
+ * STAGE 02 (천항그룹 : 밤의 항구) story layer. DOM-free. It opens the wire in the closed passage (명세 8),
+ * teaches it on the way (10), keeps the save (42, 43) and ends at the door of the control centre, where the
+ * boss is still to come. Progress only ever goes forward; every scene hands the controls back.
+ */
+export class Stage02Director implements WorldDirector {
+  readonly dialogue = new DialogueRunner();
+  readonly sounds: string[] = [];
+  phase: Stage02Phase = 'enter';
+  /** Seconds since the start and in the current phase. */
+  time = 0;
+  phaseTime = 0;
+  /** The place name is shown (setting out, not when continuing). */
+  readonly showCaption: boolean;
+  toast: Toast | null = null;
+  lesson: LessonView | null = null;
+  /** Seconds since the thread appeared at her hand (null: none). */
+  threadT: number | null = null;
+  /** The open paper. */
+  record: string | null = null;
+  /** Selected answer at the last door. */
+  choice = 0;
+  /** What she has done since the stage was opened: wall / ceiling wires, wall-to-wall wires, wires to an enemy, seconds swum. */
+  readonly learned = { walls: 0, ceilings: 0, chained: 0, enemies: 0, swum: 0 };
+  private readonly view: CutsceneCamera;
+  /** Cutscene walk: she goes on to this x. */
+  private walkX: number | null = null;
+  /** Seconds since the lesson on screen ended (null: it runs). */
+  private lessonOver: number | null = null;
+  private wireSeen = 0;
+  /** She turned down going back: asked again once she has walked away from the door. */
+  private stayed = false;
+  private bgm = '';
+  private ambience = '';
+
+  constructor(readonly w: GameWorld, readonly save: RaidSave, private cb: Stage02Callbacks) {
+    w.director = this;
+    const s = this.s;
+    this.view = new CutsceneCamera(w);
+    this.showCaption = s.beacon === null;
+    w.abilities = { ...save.abilities };
+    if (s.wireEvent || this.pastWire(s.beacon)) w.abilities.wire = w.abilities.ceilingHang = true; // opened for good
+    w.combat.ensureWeaponUnlocked();
+    w.gimmicks.restore(s.beacons, [], s.levers, s.dropped, s.records);
+    if (s.beacon) w.gimmicks.useCheckpoint(s.beacon);
+    w.enemyMgr.dropPassed(w.gimmicks.activated);
+    w.respawn();
+    w.zone = w.zoneAt(w.player.cx, w.player.cy) ?? w.zone;
+    this.persist({ active: true });
+    this.dialogue.setFade(1);
+    this.dialogue.play([{ type: 'wait', seconds: 0.4 }, { type: 'fade', to: 0, seconds: this.showCaption ? 1.4 : 0.7 }], () => this.go('play'));
+  }
+
+  get s(): Stage02Progress { return this.save.stage02; }
+  /** She is not in control: the HUD steps aside. */
+  get cutscene(): boolean { return this.phase !== 'play'; }
+  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'end'; }
+
+  /** Place name: alpha 0..1. */
+  get captionAlpha(): number {
+    if (!this.showCaption) return 0;
+    const t = this.time, T = STAGE02_CAPTION_SECONDS;
+    return Math.max(0, Math.min(1, (t - 0.4) / 0.5, (T - t) / 0.7));
+  }
+
+  /** A checkpoint that cannot be reached without the wire. */
+  private pastWire(id: string | null): boolean {
+    const order = this.w.gimmicks.checkpoints.map((c) => c.id);
+    return id !== null && order.indexOf(id) > order.indexOf('wire');
+  }
+
+  leverOn(id: string): boolean { return this.w.gimmicks.levers.list.some((l) => l.spec.id === id && l.on); }
+
+  private go(p: Stage02Phase): void { this.phase = p; this.phaseTime = 0; }
+
+  private point(id: string): { x: number; y: number } {
+    const p = this.w.stage.points?.find((q) => q.id === id);
+    if (!p) throw new Error(`STAGE 02 has no point "${id}"`);
+    return { x: p.x, y: p.y };
+  }
+
+  // ------------------------------------------------------------------ tick
+
+  update(input: InputState, events: readonly WorldEvent[]): InputState {
+    const w = this.w, dt = FIXED_DT, was = this.phase;
+    this.time += dt;
+    this.phaseTime += dt;
+    if (this.threadT !== null && (this.threadT += dt) > THREAD_SHOW) { this.threadT = null; w.player.scriptUpper = null; }
+    if (this.toast && (this.toast.t += dt) > 2.4) this.toast = null;
+    this.dialogue.update(was === 'event' ? input : InputState.EMPTY);
+    while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
+    this.view.update(this.dialogue.camera);
+    this.observe(events);
+    this.updateMusic();
+    this.updateLesson();
+    const out = this.step(input);
+    w.gimmicks.water.hold = this.phase !== 'play'; // no air is used while she cannot act (명세 29)
+    return was === 'play' || this.phase !== 'play' ? out : InputState.EMPTY; // the press that closed something never reaches the game
+  }
+
+  /** What gameplay gets this tick. */
+  private step(input: InputState): InputState {
+    const ok = input.pressed('jump') || input.pressed('confirm');
+    switch (this.phase) {
+      case 'play':
+        this.triggers();
+        return this.cutscene ? InputState.EMPTY : input;
+      case 'event': return this.script();
+      case 'card':
+        if (ok && this.phaseTime >= CARD_MIN) { this.sounds.push('confirm'); this.go('play'); }
+        break;
+      case 'record':
+        if (ok && this.phaseTime >= RECORD_MIN) { this.sounds.push('docClose'); this.record = null; this.go('play'); }
+        break;
+      case 'end':
+        if (input.pressed('down') || input.pressed('up')) { this.choice = 1 - this.choice; this.sounds.push('menu'); }
+        else if (ok && this.phaseTime >= RECORD_MIN) {
+          this.sounds.push('confirm');
+          if (this.choice === 0) this.leave(); else { this.stayed = true; this.go('play'); }
+        }
+        break;
+    }
+    return InputState.EMPTY;
+  }
+
+  /** Places that start something by themselves while she is free. */
+  private triggers(): void {
+    const p = this.w.player;
+    if (p.dead) return;
+    if (!this.s.wireEvent) {
+      // as soon as she lets herself down into the passage: she lands in front of the spikes, never in them (명세 8)
+      const at = this.point('wirePocket'), T = this.w.stage.tile;
+      if (Math.abs(p.cx - at.x) < 1.7 * T && p.feetY > at.y - 11 * T && p.feetY < at.y + 2) { this.startWireEvent(); return; }
+    }
+    const door = this.point('bossDoor');
+    if (p.cx < door.x - 160) this.stayed = false;
+    else if (p.cx >= door.x && p.grounded && !this.stayed) {
+      if (!this.s.reachedEnd) this.persist({ reachedEnd: true });
+      this.stayed = true;
+      if (this.cb.finale?.(this)) return;
+      this.choice = 0;
+      this.go('end');
+    }
+  }
+
+  // ------------------------------------------------------------------ the wire event (명세 8)
+
+  private startWireEvent(): void {
+    const w = this.w, p = w.player, at = this.point('wirePocket'), spikes = this.point('wireSpikes'), wall = this.point('wireWall');
+    const her = { x: at.x + 60, y: at.y - 44 };
+    const widow = (text: string) => ({ type: 'line' as const, line: lineFromData({ speaker: 'widow', text }) });
+    w.combat.cancel();
+    this.go('event');
+    this.dialogue.play([
+      { type: 'until', cond: () => p.grounded, timeout: 5 },
+      { type: 'event', run: () => { p.facing = 1; } },
+      { type: 'camera', target: her, seconds: 0.6 },
+      // the spikes, the wall beyond them, and back to her
+      { type: 'camera', target: spikes, seconds: 1.4 },
+      { type: 'camera', target: wall, seconds: 1.7 },
+      { type: 'camera', target: her, seconds: 1.3 },
+      widow(WIRE_LINES[0]),
+      { type: 'close' },
+      // she steps up to the edge and looks across
+      { type: 'event', run: () => { this.walkX = this.point('wireEdge').x; } },
+      { type: 'until', cond: () => this.walkX === null, timeout: 2 },
+      { type: 'event', run: () => { this.walkX = null; p.scriptSpeedMul = 1; p.scriptSlowWalk = false; p.facing = 1; } },
+      { type: 'wait', seconds: 0.3 },
+      { type: 'camera', target: wall, seconds: 1.4 },
+      { type: 'camera', target: her, seconds: 1.1 },
+      widow(WIRE_LINES[1]),
+      { type: 'close' },
+      { type: 'wait', seconds: 0.25 },
+      // the pink thread at her hand, with the arm she fires the wire with: nothing new, only its new use
+      { type: 'event', run: () => { this.threadT = 0; p.scriptUpper = { clip: 'wireFire', t: 1, ikArm: 'far' }; this.sounds.push('threadShow'); } },
+      { type: 'wait', seconds: THREAD_SHOW - 0.2 },
+      { type: 'event', run: () => this.openWire() },
+      { type: 'camera', target: null },
+    ], () => this.go('card'));
+  }
+
+  /** The wire (and hanging from what it reaches) is hers from now on, in every stage: saved before the card shows. */
+  private openWire(): void {
+    this.w.abilities.wire = this.w.abilities.ceilingHang = true;
+    this.save.abilities = { ...this.save.abilities, wire: true, ceilingHang: true };
+    this.persist({ wireEvent: true });
+    this.sounds.push('wireUnlock');
+  }
+
+  /** Her own moves in the event: down to the floor of the passage (behind its curb, never on it), then slowly on to `walkX`. */
+  private script(): InputState {
+    const p = this.w.player;
+    if (!p.grounded) return InputState.of({ held: isWallMove(p.move) ? ['down'] : p.cx > this.point('wireEdge').x ? ['left'] : [] });
+    if (this.walkX === null) return InputState.EMPTY;
+    const dx = this.walkX - p.cx, there = Math.abs(dx) < 2;
+    if (there) this.walkX = null;
+    p.scriptSpeedMul = there ? 1 : 0.2;
+    p.scriptSlowWalk = !there;
+    return there ? InputState.EMPTY : InputState.of({ held: [dx > 0 ? 'right' : 'left'] });
+  }
+
+  // ------------------------------------------------------------------ what happened, save
+
+  private observe(events: readonly WorldEvent[]): void {
+    const w = this.w, p = w.player, add = (list: string[], id: string) => [...new Set([...list, id])];
+    for (const e of events) {
+      if (e.type === 'checkpoint') {
+        if (this.s.beacon !== e.id) this.persist({ beacon: e.id, beacons: add(this.s.beacons, e.id) });
+        if (e.first) this.say('체크포인트', 'checkpoint');
+      } else if (e.type === 'lever') {
+        this.persist({ levers: add(this.s.levers, e.id) });
+        this.say(`${e.label} 작동`, 'clear');
+      } else if (e.type === 'record') {
+        this.persist({ records: add(this.s.records, e.id) });
+        this.record = e.id;
+        this.go('record');
+      }
+    }
+    const down = w.gimmicks.solids.dropped;
+    if (down.size !== this.s.dropped.length) this.persist({ dropped: [...down] });
+    if (w.zone.id !== this.s.zone) this.persist({ zone: w.zone.id });
+    // a wire that brought her to a wall or a ceiling (each shot counts once, also when the next one follows at once)
+    if (p.wireArriveFrames > 0 && !w.thread.active && w.thread.fired !== this.wireSeen) {
+      this.wireSeen = w.thread.fired;
+      if (isWallMove(p.move)) { this.learned.walls++; if (p.wireFrom === 'wall') this.learned.chained++; }
+      else if (isCeilingMove(p.move)) this.learned.ceilings++;
+    }
+    this.learned.enemies = w.thread.spins;
+    if (p.swimming && this.phase === 'play') this.learned.swum += FIXED_DT;
+  }
+
+  private say(text: string, kind: Toast['kind']): void { this.toast = { text, kind, t: 0 }; }
+
+  /** Music and background noise of the area she is in; the wire event is quiet. */
+  private updateMusic(): void {
+    const z = this.w.zone, bgm = this.phase === 'event' ? '' : z.bgm ?? '', ambience = z.ambience ?? '';
+    if (bgm !== this.bgm) { this.bgm = bgm; this.sounds.push(bgm || 'bgmStop'); }
+    if (ambience !== this.ambience) { this.ambience = ambience; this.sounds.push('ambienceStop'); if (ambience) this.sounds.push(ambience); }
+  }
+
+  private persist(p: Partial<Stage02Progress>): void {
+    this.save.stage02 = { ...this.save.stage02, ...p };
+    this.cb.save(this.save);
+  }
+
+  // ------------------------------------------------------------------ lessons (명세 10)
+
+  private updateLesson(): void {
+    const dt = FIXED_DT, p = this.w.player, T = this.w.stage.tile, x = p.cx / T, y = p.cy / T;
+    const here = (l: Lesson) => x >= l.area.x0 && x < l.area.x1 && y >= l.area.y0 && y < l.area.y1;
+    const v = this.lesson;
+    if (!v) {
+      if (this.phase !== 'play' || p.dead) return;
+      const l = STAGE02_LESSONS.find((q) => !this.s.hints.includes(q.id) && (!q.wire || this.w.abilities.wire) && here(q));
+      if (l) { this.lesson = { id: l.id, hint: l.text, alpha: 0, done: false }; this.lessonOver = null; }
+      return;
+    }
+    const l = STAGE02_LESSONS.find((q) => q.id === v.id)!;
+    if (this.lessonOver === null && (l.done(this) || x >= l.area.x1)) {
+      v.done = l.done(this);
+      this.lessonOver = 0;
+      if (v.done) this.sounds.push('check');
+      this.persist({ hints: [...this.s.hints, v.id] });
+    }
+    if (this.lessonOver !== null) this.lessonOver += dt;
+    // gone back the way she came: it goes too, and is there again when she returns
+    const show = this.lessonOver === null ? here(l) : v.done && this.lessonOver < LEARNED_HOLD;
+    v.alpha = Math.max(0, Math.min(1, v.alpha + (show ? dt : -dt) / LESSON_FADE));
+    if (!show && v.alpha === 0) this.lesson = null;
+  }
+
+  // ------------------------------------------------------------------ leaving
+
+  private leave(): void {
+    this.go('leaving');
+    this.sounds.push('bgmStop', 'ambienceStop');
+    this.dialogue.play([{ type: 'fade', to: 1, seconds: 0.9 }], () => { this.persist({ active: false }); this.cb.leave(); });
+  }
+
+  // ------------------------------------------------------------------ development (debug panel; unlocks are not saved)
+
+  /** Every ability for this session only. */
+  devUnlockAll(): void { this.w.abilities = allUnlocked(); }
+
+  /** To a checkpoint; past the wire event she has the wire. */
+  devGoTo(id: string): void {
+    const w = this.w;
+    if (this.phase !== 'play' || !w.gimmicks.checkpoints.some((c) => c.id === id)) return;
+    if (this.pastWire(id)) w.abilities.wire = w.abilities.ceilingHang = true;
+    w.gimmicks.useCheckpoint(id);
+    w.respawn();
+  }
+}

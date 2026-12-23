@@ -1,8 +1,10 @@
 import type { KeyValueStorage } from '../config/Storage';
+import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { buildLabStage } from '../stages/LabStage';
 import { newGameUnlocks } from './Abilities';
 import { RAID_HINTS } from './RaidDirector';
-import { newRaidSave, newStage01, RAID_SAVE_KEY, loadRaidSave, writeRaidSave, type RaidSave } from './RaidSave';
+import { departStage02, newRaidSave, newStage01, RAID_SAVE_KEY, loadRaidSave, writeRaidSave, type RaidSave } from './RaidSave';
+import { STAGE02_LESSONS } from './Stage02Director';
 import { TERMINALS } from './Stage01Text';
 
 /**
@@ -60,6 +62,37 @@ function cleared(interlude01: RaidSave['interlude01']): RaidSave {
 /** Back from the interlude, first arrival at the hideout. */
 export const baseSave = (): RaidSave => cleared('stage02Ready');
 
+/**
+ * STAGE 02 at a checkpoint (null / unknown: from its beginning, just out of the hideout). The controls on the
+ * way there are thrown; past the closed passage the wire event is over and the wire is hers.
+ */
+export function stage02Save(id: string | null = null): RaidSave {
+  const out = departStage02({ ...baseSave(), hideout: { entered: true, arrivalSeen: true, missionTutorialDone: true, departReady: 'stage02' } });
+  const g = buildCheonhangStage().gimmicks ?? [], beacons = g.filter((s) => s.kind === 'checkpoint');
+  const at = beacons.findIndex((s) => s.id === id);
+  if (at < 0) return out;
+  const x = beacons[at].x, levers = g.filter((s) => s.kind === 'lever').filter((s) => s.x < x);
+  const event = at > beacons.findIndex((s) => s.id === 'wire');
+  Object.assign(out.stage02, {
+    beacon: id, beacons: beacons.slice(0, at + 1).map((s) => s.id),
+    levers: levers.map((l) => l.id), dropped: levers.flatMap((l) => l.drops ?? []),
+    wireEvent: event, hints: STAGE02_LESSONS.filter((l) => l.area.x1 * 16 <= x).map((l) => l.id),
+  });
+  if (event) out.abilities = { ...out.abilities, wire: true, ceilingHang: true };
+  return out;
+}
+
+/** The checkpoints worth starting from, named after the place that begins there. */
+const STAGE02_SECTIONS: readonly Section[] = [
+  { id: 's2start', group: 'STAGE 02', label: '항만 진입로', note: '밤의 항구 시작', save: () => stage02Save() },
+  ...([
+    ['gate', '컨테이너 야적장', ''], ['yard', '화물 하역 시설', ''], ['unload', '폐쇄된 하역 통로', '와이어 해금 직전'],
+    ['crane', '대형 크레인 구역', '와이어 사용 가능'], ['craneMid', '크레인 구역 중간', ''], ['craneLate', '크레인 구역 후반', ''],
+    ['waterIn', '침수된 항만 시설', ''], ['waterMid', '파손된 선박', '수중 구간 중간'], ['waterEnd', '항만 부두', '화물선 앞'],
+    ['deck', '화물선 갑판', ''], ['hold', '화물선 내부', '비밀 수용 시설 앞'], ['control', '중앙 통제 시설', '현재 스테이지의 끝'],
+  ] as const).map(([id, label, note]): Section => ({ id: `s2${id}`, group: 'STAGE 02', label, note, save: () => stage02Save(id) })),
+];
+
 export const SECTIONS: readonly Section[] = [
   { id: 'lab', group: '연구 시설', label: '상층 연구실', note: '오프닝 직후 · 튜토리얼', save: () => ({ ...newRaidSave(), openingSeen: true }) },
   { id: 'office', group: 'STAGE 01', label: '사무 구역', note: 'STAGE 01 시작', save: () => atBeacon('office') },
@@ -72,6 +105,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'detective', group: 'INTERLUDE 01', label: '특수 사건 형사팀', note: '한소율', save: () => cleared('none') },
   { id: 'informant', group: 'INTERLUDE 01', label: '정보상', note: '같은 날 저녁', save: () => cleared('informant') },
   { id: 'base', group: '아지트', label: '아지트', note: '첫 방문 · 임무 선택', save: baseSave },
+  ...STAGE02_SECTIONS,
 ];
 
 /** The player's own progress while a section save is in use. `wft.save.v1` is never touched. */

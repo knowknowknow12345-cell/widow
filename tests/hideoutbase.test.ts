@@ -237,7 +237,9 @@ describe('mission data', () => {
     expect(missionList(newRaidSave())).toEqual([]);
     expect(missionList({ ...saved(), interlude01: 'informant' }).map((e) => e.mission.id)).toEqual(['stage01']);
     const m = MISSIONS[1];
-    expect([m.target, m.ask, BASE_TEXT.notReady]).toEqual(['항구의 밀수 회사', '밤의 항구로 출발하시겠습니까?', '해당 임무는 아직 준비 중입니다.']);
+    // the company got its name with the STAGE 02 spec (명세 45); until then the target was only "항구의 밀수 회사"
+    expect([m.code, m.target, m.name, m.place, m.goal]).toEqual(['STAGE 02', '천항그룹', '밤의 항구', '천항그룹 항만 물류 시설', '아포크라파와의 거래 기록 및 관련 단서 확보']);
+    expect([m.ask, BASE_TEXT.notReady]).toEqual(['밤의 항구로 출발하시겠습니까?', '해당 임무는 아직 준비 중입니다.']);
     expect(MISSIONS).toHaveLength(2);
     const all = JSON.stringify(MISSIONS);
     for (const word of ['인신매매', '실험체', '남편', '복제', '군단', '스파이']) expect(all).not.toContain(word);

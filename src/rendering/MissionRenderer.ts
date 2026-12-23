@@ -31,7 +31,7 @@ function thread(g: G, x0: number, y0: number, x1: number, y1: number, sag: numbe
 }
 const pin = (g: G, x: number, y: number) => { R(g, '#8a1f50', x - 1, y, 4, 3); R(g, C.pink, x - 1, y - 1, 3, 3); R(g, '#ffffff', x, y - 1, 1, 1); };
 
-/** Night picture of the place, w×h. Generic views: nothing of the undecided STAGE 02 design. */
+/** Night picture of the place, w×h. */
 function photo(g: G, m: Mission, x: number, y: number, w: number, h: number, done: boolean): void {
   g.save();
   R(g, '#00000066', x - 1, y + 1, w + 6, h + 6);
@@ -101,6 +101,7 @@ function file(g: G, e: MissionEntry, wrap: (g: G, t: string, w: number) => strin
   head('습격 대상', y + 74);
   text(g, m.target, tx + 72, y + 74, C.text);
   let yy = y + 104;
+  if (m.place) { head('장소', y + 92); text(g, m.place, tx + 72, y + 92, C.text); yy = y + 118; }
   head('임무 개요', yy); yy += 18;
   g.font = FONT;
   for (const p of m.outline) for (const ln of wrap(g, p, w - 48)) { text(g, ln, tx + 8, yy, C.text); yy += 15; }

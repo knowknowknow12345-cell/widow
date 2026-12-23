@@ -12,7 +12,7 @@ import type { CameraFrame, EnemySpawn, Prop, Room, StageData, StoryPoint, Zone }
  *   centre 1562–1684.
  *
  * Fitted to the unchanged movement. Two kinds of places need the wire, both proven by a search over every
- * jump, dash, air dash, dash attack and wall kick (tests/stage02reach.test.ts):
+ * jump, dash, air dash, dash attack and wall kick (tests/stage02gates-*.test.ts):
  *
  * - WINDOW: a level passage with spikes above and below. Distance alone cannot force the wire (a wall kick
  *   with C, an air dash and its dash attack go farther than the wire does), but between tips `win` tiles
@@ -601,37 +601,34 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(1676, 78, 8, 22, 'control');
 
   // ------------------------------------------------------------------ zones (respawn: checkpoint beacons)
-  const zone = (zid: string, name: string, x0: number, x1: number, sx: number, row: number, y0?: number, y1?: number): Zone => ({
-    id: zid, name, x0: T(x0), x1: T(x1), spawn: { x: T(sx), y: T(row) }, noCheckpoint: true,
+  const zone = (zid: string, name: string, x0: number, x1: number, sx: number, row: number, bgm: string, ambience: string, y0?: number, y1?: number): Zone => ({
+    id: zid, name, x0: T(x0), x1: T(x1), spawn: { x: T(sx), y: T(row) }, noCheckpoint: true, bgm, ambience,
     ...(y0 === undefined ? {} : { y0: T(y0) }), ...(y1 === undefined ? {} : { y1: T(y1) }),
   });
   const zones: Zone[] = [
-    { ...zone('entrance', '항만 진입로', 0, 134, 8, G), noCheckpoint: false },
-    zone('yard', '컨테이너 야적장', 134, 270, 137, G),
-    zone('unload', '화물 하역 시설', 270, 408, 278, G),
-    zone('passage', '폐쇄된 하역 통로', 408, 527, 406, D),
-    zone('crane', '대형 크레인 구역', 527, 1004, 528, 37),
-    zone('flooded', '침수된 항만 시설', 1004, 1322, 1031, 98),
-    zone('deck', '화물선 갑판', 1322, 1488, 1326, 96, undefined, K + 2),
-    zone('ship', '화물선 내부', 1350, 1478, 1356, K, K + 2),
-    zone('cells', '비밀 수용 시설', 1478, 1564, 1471, 113, K + 2),
-    zone('control', '중앙 통제 시설', 1564, 1684, 1580, 100),
+    { ...zone('entrance', '항만 진입로', 0, 134, 8, G, 'bgmHarbor', 'seaAmbience'), noCheckpoint: false },
+    zone('yard', '컨테이너 야적장', 134, 270, 137, G, 'bgmHarbor', 'seaAmbience'),
+    zone('unload', '화물 하역 시설', 270, 408, 278, G, 'bgmHarbor', 'seaAmbience'),
+    zone('passage', '폐쇄된 하역 통로', 408, 527, 406, D, 'bgmPassage', 'seaAmbience'),
+    zone('crane', '대형 크레인 구역', 527, 1004, 528, 37, 'bgmCrane', 'seaAmbience'),
+    zone('flooded', '침수된 항만 시설', 1004, 1322, 1031, 98, 'bgmFlooded', 'deepAmbience'),
+    zone('cells', '비밀 수용 시설', 1478, 1564, 1471, 113, '', 'hullAmbience', 104), // no music here (명세 36)
+    zone('ship', '화물선 내부', 1350, 1488, 1356, K, 'bgmShip', 'hullAmbience', K + 3),
+    zone('deck', '화물선 갑판', 1322, 1564, 1326, 96, 'bgmHarbor', 'seaAmbience'), // and the quay in front of the ship
+    zone('control', '중앙 통제 시설', 1564, 1684, 1580, 100, 'bgmControl', 'hullAmbience'),
   ];
 
   const points: StoryPoint[] = [
     { id: 'wirePocket', x: T(423.5), y: T(94) },
+    { id: 'wireEdge', x: T(423.7), y: T(94) }, // clear of the curb at 424.5: it holds her from here on
     { id: 'wireSpikes', x: T(436), y: T(88) },
     { id: 'wireWall', x: T(446), y: T(88) },
-    { id: 'upRoom', x: T(456), y: T(80) },
-    { id: 'zigzag', x: T(477), y: T(68) },
-    { id: 'riflePost', x: T(494), y: T(37) },
-    { id: 'poolEdge', x: T(1034), y: T(98) },
     { id: 'bossDoor', x: T(1620), y: T(100) },
   ];
 
   return {
     id: 'cheonhang', width: T(CH.width), height: T(H), killY: T(H + 10), tile: TILE,
     solids, zones, enemies, interactables: [], markers: [], bossArena: { x0: T(1630), x1: T(1676), floorY: T(100) },
-    props, points, gimmicks: g, rooms, frames, gates,
+    props, points, gimmicks: g, rooms, frames, gates, enemiesReturn: true,
   };
 }

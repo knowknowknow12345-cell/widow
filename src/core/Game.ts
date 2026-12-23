@@ -16,9 +16,11 @@ import { HideoutDirector } from '../story/HideoutDirector';
 import { StoryDirector } from '../story/StoryDirector';
 import { newSave, type SaveData } from '../story/SaveData';
 import { buildLabStage } from '../stages/LabStage';
+import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { RaidDirector } from '../story/RaidDirector';
-import { hasLegacySave, loadRaidSave, newRaidSave, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, useSection } from '../story/PresetSaves';
+import { Stage02Director } from '../story/Stage02Director';
+import { departStage02, hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, stage02Save, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
@@ -50,7 +52,8 @@ function devStage01(save: RaidSave, spec: string | null): RaidSave {
  * `wft.save.v2`. `?stage=test` boots straight into the development test map with every ability
  * (automated scripts use it); `?stage=raid4` starts the raid without the menu and without saving
  * (`&from=<zone>` skips the opening; dev / e2e); `?stage=hideout` opens the old hideout tutorial
- * (development only, never saves); `?stage=base` the home base (never saves).
+ * (development only, never saves); `?stage=base` the home base (never saves); `?stage=stage02[&from=<checkpoint>]`
+ * STAGE 02 from its beginning or from one of its checkpoints (never saves).
  */
 export class Game {
   world!: GameWorld;
@@ -65,8 +68,11 @@ export class Game {
   raid: RaidDirector | null = null;
   /** The hideout as home base (after INTERLUDE 01). */
   base: HideoutDirector | null = null;
-  /** Missions that can be started from the base's case board, by id. STAGE 02 goes here once it exists. */
-  private readonly missions: Record<string, (save: RaidSave, persist: boolean) => void> = {};
+  stage02: Stage02Director | null = null;
+  /** Missions that can be started from the base's case board, by id. */
+  private readonly missions: Record<string, (save: RaidSave, persist: boolean) => void> = {
+    stage02: (save, persist) => this.startStage02(departStage02(save), persist),
+  };
   /** INTERLUDE 01 (after STAGE 01 clear); runs in its own mode, no world. */
   interlude: Interlude01Director | null = null;
   private interludeR: InterludeRenderer | null = null;
@@ -108,6 +114,7 @@ export class Game {
       // dev entry (never saved): the home base after INTERLUDE 01
       this.startBase(baseSave(), false);
     }
+    else if (stage === 'stage02') this.startStage02(stage02Save(q.get('from')), false);
     else if (stage === 'interlude01') {
       // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
       const s = newRaidSave();
@@ -136,6 +143,7 @@ export class Game {
 
   private continueNote(save: RaidSave): string {
     if (!save.stage01.stageClear) return `네 번째 습격 · ${this.zoneName(save.checkpoint)}`;
+    if (save.stage02.active) return `STAGE 02 밤의 항구 · ${buildCheonhangStage().zones.find((z) => z.id === save.stage02.zone)?.name ?? '항만 진입로'}`;
     if (interlude01Done(save.interlude01)) return 'INTERLUDE 01 완료 · 아지트';
     return 'STAGE 01 클리어 · INTERLUDE 01';
   }
@@ -153,6 +161,7 @@ export class Game {
     if (world.director !== this.raid) this.raid = null;
     if (world.director !== this.story) this.story = null;
     if (world.director !== this.base) this.base = null;
+    if (world.director !== this.stage02) this.stage02 = null;
     this.world = world;
     this.renderer = new Renderer(this.ctx, world, this.screen.ui?.getContext('2d') ?? null);
     this.debug = new DebugPanel(document.getElementById('app')!, world, this.input, this.loop, this.storage, this.canvas, this.renderer);
@@ -222,6 +231,19 @@ export class Game {
     this.createWorld(world);
   }
 
+  /** STAGE 02 (천항그룹 : 밤의 항구), from its beginning or from the checkpoint in the save. Leaving goes back to the hideout. */
+  startStage02(save: RaidSave, persist = true): void {
+    this.sfx.stopAll();
+    const tuning = createTuning();
+    loadTuning(tuning, this.storage);
+    const world = new GameWorld(tuning, buildCheonhangStage());
+    this.stage02 = new Stage02Director(world, save, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      leave: () => this.startBase(save, persist),
+    });
+    this.createWorld(world);
+  }
+
   /** The old hideout opening + tutorial: development only since the opening rework, never saved. */
   startHideout(save: SaveData): void {
     const tuning = createTuning();
@@ -246,9 +268,10 @@ export class Game {
     this.menuPage = page;
   }
 
-  /** A cleared STAGE 01 goes on with the interlude (or, once it was seen, at the home base). */
+  /** Out on STAGE 02: there. A cleared STAGE 01 goes on with the interlude (or, once it was seen, at the home base). */
   private resumeSave(s: RaidSave): void {
-    if (s.stage01.stageClear) this.afterStage01(s);
+    if (s.stage02.active) this.startStage02(s);
+    else if (s.stage01.stageClear) this.afterStage01(s);
     else this.startRaid(s);
   }
 
@@ -300,6 +323,7 @@ export class Game {
     if (this.story) while (this.story.sounds.length) this.sfx.play(this.story.sounds.shift()!);
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
     if (this.base) while (this.base.sounds.length) this.sfx.play(this.base.sounds.shift()!);
+    if (this.stage02) while (this.stage02.sounds.length) this.sfx.play(this.stage02.sounds.shift()!);
     for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
     w.sounds.length = 0;
   }

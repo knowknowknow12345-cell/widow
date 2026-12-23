@@ -25,3 +25,9 @@ export function searchGate(gate: WireGate, step = 4, cell = 9): ReachResult {
 
 export const FIRST_GATE = '04 first passage';
 export const GATES: WireGate[] = buildCheonhangStage().gates;
+
+/**
+ * Which file searches which gates (index in GATES): about the same time each, so that the four files that
+ * run side by side end together. `stage02route.test.ts` checks that none is left out.
+ */
+export const GATE_PARTS: Record<'a' | 'b' | 'c' | 'd', number[]> = { a: [3, 14, 6], b: [13, 11], c: [2, 10, 12, 8], d: [1, 5, 0, 15, 7, 4, 9] };

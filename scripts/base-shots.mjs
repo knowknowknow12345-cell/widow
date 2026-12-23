@@ -39,8 +39,8 @@ await hold('ArrowRight', 480); await sleep(400); await say('board'); await shot(
 await page.keyboard.press('KeyZ'); await sleep(90); await shot('05-opening'); await sleep(400); await say('missions'); await shot('06-mission-stage02');
 await tap('ArrowUp'); await shot('07-mission-stage01'); await tap('KeyZ'); await say('done case, Z');
 await tap('ArrowDown'); await tap('KeyZ'); await say('ask'); await shot('08-ask');
-await tap('KeyZ'); await say('not ready'); await shot('09-not-ready');
-await tap('KeyZ'); await tap('Escape'); await say('closed'); await shot('10-closed');
+await tap('ArrowDown'); await tap('KeyZ'); await say('cancelled'); await shot('09-cancelled');
+await tap('Escape'); await say('closed'); await shot('10-closed');
 await page.keyboard.press('KeyX'); await hold('ArrowRight', 2500); await sleep(500); await say('door'); await shot('11-door-prompt');
 await page.keyboard.press('KeyZ'); await line(); await say('door line'); await shot('12-door-line');
 await tap('KeyZ'); await phase('free'); await hold('ArrowLeft', 500); await page.keyboard.press('KeyZ'); await sleep(200); await say('jump'); await shot('13-jump');

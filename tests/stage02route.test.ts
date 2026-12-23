@@ -4,7 +4,7 @@ import { GameWorld } from '../src/core/GameWorld';
 import { buildCheonhangStage } from '../src/stages/CheonhangStage';
 import { newGameUnlocks } from '../src/story/Abilities';
 import { Bot, type Play } from './bot02';
-import { GATES } from './gates';
+import { GATE_PARTS, GATES } from './gates';
 
 /** A world of the stage with the abilities of the story so far (the wire only from its checkpoint on). */
 function stage02(from: string | null, enemies: boolean): GameWorld {
@@ -140,5 +140,6 @@ describe('STAGE 02 wire gates are all searched', () => {
   it('covers every gate of the stage', () => {
     expect(GATES.length).toBe(16);
     expect(new Set(GATES.map((g) => g.id)).size).toBe(16);
+    expect(Object.values(GATE_PARTS).flat().sort((a, b) => a - b)).toEqual(GATES.map((_, i) => i)); // every one of them is searched
   });
 });

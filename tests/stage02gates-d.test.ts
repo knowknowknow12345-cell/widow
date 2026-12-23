@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GATES, searchGate } from './gates';
+import { GATE_PARTS, GATES, searchGate } from './gates';
 
 // STAGE 02 명세 11, 48, 49: every wire-mandatory place is searched for a way without the wire. The searches
 // are long, so they are split over four files that run side by side (gates-a … gates-d cover all of them).
 describe('STAGE 02 wire gates (d)', () => {
-  for (const i of [7, 11, 14, 15, 4]) {
+  for (const i of GATE_PARTS.d) {
     const g = GATES[i];
     it(`${g.id}: no way through without the wire`, () => {
       const r = searchGate(g);

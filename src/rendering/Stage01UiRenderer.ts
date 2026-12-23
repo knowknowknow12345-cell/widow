@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { GameWorld } from '../core/GameWorld';
-import { DOC_TIMING, type Stage01Director } from '../story/Stage01Director';
+import { DOC_TIMING, type Stage01Director, type Toast } from '../story/Stage01Director';
 import { FINAL_REVIEW, SEARCH_CATEGORIES, SEARCH_NONE, SEARCH_TERM } from '../story/Stage01Text';
 import { FONT, FONT_BOLD } from './Fonts';
 import { SEUNGSA, SeungsaRenderer } from './SeungsaRenderer';
@@ -39,28 +39,9 @@ export class Stage01UiRenderer {
 
   /** Screen pass under the dialogue layer: toast, boss bar, document terminal. */
   drawScreen(g: CanvasRenderingContext2D, s: Stage01Director, now: number): void {
-    if (s.toast) this.drawToast(g, s);
+    if (s.toast) drawToast(g, s.toast, K.teal, K.white);
     if (s.bossBar) this.drawBossBar(g, s, now);
     if (s.doc) this.drawDoc(g, s, now);
-  }
-
-  private drawToast(g: CanvasRenderingContext2D, s: Stage01Director): void {
-    const t = s.toast!;
-    const a = Math.min(1, t.t / 0.15, (2.4 - t.t) / 0.4);
-    if (a <= 0) return;
-    const col = t.kind === 'warn' ? '#ff3a46' : t.kind === 'clear' ? K.white : K.teal;
-    g.save();
-    g.globalAlpha = a;
-    g.font = FONT_BOLD;
-    const w = Math.ceil(g.measureText(t.text).width) + 40, x = Math.round((VIEW_W - w) / 2), y = 54;
-    g.fillStyle = 'rgba(6,8,14,0.82)'; g.fillRect(x, y, w, 22);
-    g.fillStyle = col; g.fillRect(x, y, 3, 22); g.fillRect(x + w - 3, y, 3, 22);
-    if (t.kind === 'checkpoint') { g.fillRect(x + 10, y + 8, 6, 6); }
-    else if (t.kind === 'warn') { g.fillRect(x + 12, y + 6, 2, 7); g.fillRect(x + 12, y + 15, 2, 2); }
-    g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(t.text, x + w / 2 + 6, y + 12);
-    g.restore();
-    g.textBaseline = 'alphabetic';
   }
 
   /** Long bar at the bottom: black / dark purple frame, pink → red fill, damage trail, 50 % mark (명세 35). */
@@ -265,6 +246,25 @@ export class Stage01UiRenderer {
     }
     g.restore();
   }
+}
+
+/** Short message at the top centre: `main` = checkpoint colour, `light` = done / worked. */
+export function drawToast(g: CanvasRenderingContext2D, t: Toast, main: string, light: string): void {
+  const a = Math.min(1, t.t / 0.15, (2.4 - t.t) / 0.4);
+  if (a <= 0) return;
+  const col = t.kind === 'warn' ? '#ff3a46' : t.kind === 'clear' ? light : main;
+  g.save();
+  g.globalAlpha = a;
+  g.font = FONT_BOLD;
+  const w = Math.ceil(g.measureText(t.text).width) + 40, x = Math.round((VIEW_W - w) / 2), y = 54;
+  g.fillStyle = 'rgba(6,8,14,0.82)'; g.fillRect(x, y, w, 22);
+  g.fillStyle = col; g.fillRect(x, y, 3, 22); g.fillRect(x + w - 3, y, 3, 22);
+  if (t.kind === 'checkpoint') { g.fillRect(x + 10, y + 8, 6, 6); }
+  else if (t.kind === 'warn') { g.fillRect(x + 12, y + 6, 2, 7); g.fillRect(x + 12, y + 15, 2, 2); }
+  g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(t.text, x + w / 2 + 6, y + 12);
+  g.restore();
+  g.textBaseline = 'alphabetic';
 }
 
 /** Greedy wrap on spaces (Korean sentences break between words). */

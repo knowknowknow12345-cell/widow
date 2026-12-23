@@ -3,10 +3,13 @@ import { InputState } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
 import { createTuning } from '../src/config/Tuning';
 import { MemoryStorage } from '../src/config/Storage';
+import { buildCheonhangStage } from '../src/stages/CheonhangStage';
 import { buildLabStage } from '../src/stages/LabStage';
+import { newGameUnlocks } from '../src/story/Abilities';
 import { missionList } from '../src/story/Missions';
 import { canRestoreOwn, RAID_SAVE_BACKUP_KEY, restoreOwn, SECTIONS, useSection } from '../src/story/PresetSaves';
 import { RaidDirector } from '../src/story/RaidDirector';
+import { Stage02Director } from '../src/story/Stage02Director';
 import { LEGACY_SAVE_KEY, loadRaidSave, newRaidSave, RAID_SAVE_KEY, writeRaidSave } from '../src/story/RaidSave';
 
 const sec = (id: string) => SECTIONS.find((s) => s.id === id)!;
@@ -15,7 +18,7 @@ describe('section saves (구간 선택)', () => {
   it('every raid section starts in control, alive, in its own zone, with nothing extra unlocked', () => {
     // the warehouse beacon stands 2 tiles before the zone line
     const zones: Record<string, string> = { lab: 'lab', office: 'office', production: 'production', warehouse: 'production', power: 'power', postBoss: 'hangar', dataroom: 'hangar' };
-    for (const s of SECTIONS) {
+    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02')) {
       const save = s.save();
       expect(Object.values(save.abilities).some(Boolean), s.id).toBe(false);
       if (save.stage01.stageClear) continue;
@@ -27,6 +30,24 @@ describe('section saves (구간 선택)', () => {
       const x = w.player.cx;
       for (let i = 0; i < 20; i++) w.update(InputState.of({ held: ['right'] }));
       expect(w.player.cx, s.id).toBeGreaterThan(x + 20);
+    }
+  });
+
+  it('every STAGE 02 section starts in control at its checkpoint; the wire is hers only past the closed passage, nothing else is', () => {
+    const list = SECTIONS.filter((q) => q.group === 'STAGE 02');
+    expect(list.length).toBeGreaterThan(10);
+    const order = buildCheonhangStage().gimmicks!.filter((g) => g.kind === 'checkpoint').map((g) => g.id);
+    for (const s of list) {
+      const save = s.save(), at = save.stage02.beacon;
+      const past = at !== null && order.indexOf(at) > order.indexOf('wire');
+      expect([s.id, save.abilities]).toEqual([s.id, { ...newGameUnlocks(), wire: past, ceilingHang: past }]);
+      expect([s.id, save.stage02.active, save.stage02.wireEvent]).toEqual([s.id, true, past]);
+      const w = new GameWorld(createTuning(), buildCheonhangStage());
+      const d = new Stage02Director(w, save, { save: () => {}, leave: () => {} });
+      for (let i = 0; i < 180; i++) w.update(InputState.EMPTY);
+      expect([s.id, d.phase, w.deaths, w.player.dead, w.player.hp]).toEqual([s.id, 'play', 0, false, 100]);
+      const cp = buildCheonhangStage().gimmicks!.find((g) => g.kind === 'checkpoint' && g.id === at) as { x: number } | undefined;
+      expect(Math.abs(w.player.cx - (cp?.x ?? 8 * 16)), s.id).toBeLessThan(4);
     }
   });
 

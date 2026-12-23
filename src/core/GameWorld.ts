@@ -39,6 +39,8 @@ export type WorldEvent =
  */
 export interface WorldDirector {
   update(input: InputState, events: readonly WorldEvent[]): InputState;
+  /** Everything waits this tick (a document is being read): nothing moves, no air is used, nobody shoots. */
+  readonly holdsWorld?: boolean;
 }
 
 /** Test switches (debug panel, spec 20.4). */
@@ -193,6 +195,7 @@ export class GameWorld {
     this.camera.prevY = this.camera.y;
     for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; if (e.severed) snapshotSevered(e.severed); }
     this.gimmicks.solids.snapshot();
+    if (this.director?.holdsWorld) return;
     if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
     this.applyFlags();
     this.thread.preUpdate(input);
@@ -244,7 +247,7 @@ export class GameWorld {
   }
 
   /** Where the camera looks in play: her, or the frame of the place she is in. */
-  private cameraTarget(): { x: number; y: number } {
+  cameraTarget(): { x: number; y: number } {
     const p = this.player, f = this.frame, k = 1 - this.frameK * this.frameK * (3 - 2 * this.frameK);
     return { x: (f?.x ?? p.cx) + this.frameOff.x * k, y: (f?.y ?? p.cy) + this.frameOff.y * k };
   }
@@ -324,6 +327,7 @@ export class GameWorld {
       if (p.deadFrames > 110) {
         this.deaths++;
         if (this.inBossArena()) { this.enemyMgr.reset(true); this.hazards = []; }
+        if (this.stage.enemiesReturn) { this.resetEnemies(); this.enemyMgr.dropPassed(this.gimmicks.activated); }
         this.respawn();
       }
     }
@@ -361,15 +365,14 @@ export class GameWorld {
   }
 
   private updateZone(): void {
-    const p = this.player;
-    for (const z of this.stage.zones) {
-      if (p.cx >= z.x0 && p.cx < z.x1 && p.cy >= (z.y0 ?? -Infinity) && p.cy < (z.y1 ?? Infinity)) {
-        if (z !== this.zone) {
-          this.zone = z;
-          if (!z.noCheckpoint) this.checkpoint = { ...z.spawn };
-        }
-        break;
-      }
-    }
+    const p = this.player, z = this.zoneAt(p.cx, p.cy);
+    if (!z || z === this.zone) return;
+    this.zone = z;
+    if (!z.noCheckpoint) this.checkpoint = { ...z.spawn };
+  }
+
+  /** The first listed zone around this point. */
+  zoneAt(x: number, y: number): Zone | undefined {
+    return this.stage.zones.find((z) => x >= z.x0 && x < z.x1 && y >= (z.y0 ?? -Infinity) && y < (z.y1 ?? Infinity));
   }
 }
