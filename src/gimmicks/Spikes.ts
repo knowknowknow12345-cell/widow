@@ -27,6 +27,9 @@ export class Spikes {
 
   add(spec: SpikesSpec): void { this.list.push({ spec, hit: spikeHitRect(spec) }); }
 
+  /** Some row's lethal part reaches into this area (enemies keep out of it). */
+  at(r: AABB): boolean { return this.list.some((s) => overlaps(s.hit, r)); }
+
   /** The row a body moving from (x0, y0) to its box touches first, if any. */
   touched(x0: number, y0: number, b: AABB): SpikesSpec | null {
     const dx = b.x - x0, dy = b.y - y0;

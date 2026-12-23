@@ -6,6 +6,7 @@ import type { Hurtbox } from './Hurtbox';
 import { lineOfSight, raycast } from '../physics/Raycast';
 import { FIXED_DT } from '../core/GameTime';
 import { alertNearby } from '../enemies/EnemyAI';
+import { GRENADE } from '../enemies/PortAI';
 import { isBlade, sever } from '../enemies/Sever';
 import { sz } from '../config/CharacterScale';
 
@@ -42,11 +43,17 @@ export interface PlayerHitOptions {
   knockbackY?: number;
 }
 
+/** Explosion of an enemy grenade (STAGE 02 명세 24): drawn for GRENADE_BLAST_FRAMES; the damage is dealt on its first tick. */
+export interface EnemyBlast { id: number; x: number; y: number; radius: number; frame: number }
+export const GRENADE_BLAST_FRAMES = 18;
+
 /** Damage resolution between player, enemies and projectiles. */
 export class CombatSystem {
   projectiles: Projectile[] = [];
   /** Bind bombs that went off (blast + bind phase). */
   blasts: BombBlast[] = [];
+  /** Enemy grenades that went off. */
+  enemyBlasts: EnemyBlast[] = [];
   /** Stats for tests / debug. */
   bombsExploded = 0;
   readonly playerHurtbox: Hurtbox;
@@ -244,10 +251,68 @@ export class CombatSystem {
     return pr;
   }
 
+  /** Grenade of a harbour soldier: a parabola, a short fuse once it lies on the floor, then the blast. */
+  throwGrenade(owner: Enemy, x: number, y: number, vx: number, vy: number, damage: number): Projectile {
+    const pr = this.spawnEnemyProjectile(owner, 'grenade', x, y, vx, vy, damage, 4, 5);
+    pr.gravity = GRENADE.gravity;
+    // where it will come down (shown to the player): the same flight, ahead of time
+    const ghost: Projectile = { ...pr, hit: new Set() };
+    for (let i = 0; i < 180 && ghost.fuse === undefined; i++) this.flyGrenade(ghost);
+    if (ghost.fuse !== undefined) pr.mark = { x: ghost.x, y: ghost.y };
+    return pr;
+  }
+
+  /** One tick of a grenade's flight: off walls and ceilings it bounces, on a floor it stays and arms. */
+  private flyGrenade(pr: Projectile): void {
+    const dt = FIXED_DT;
+    pr.vy = Math.min(700, pr.vy + (pr.gravity ?? 0) * dt);
+    const dx = pr.vx * dt, dy = pr.vy * dt, len = Math.hypot(dx, dy);
+    const hit = len > 0 ? raycast(this.w.collision, { x: pr.x, y: pr.y }, { x: dx, y: dy }, len) : null;
+    if (!hit) { pr.x += dx; pr.y += dy; return; }
+    pr.x = hit.point.x + hit.normal.x * 2; pr.y = hit.point.y + hit.normal.y * 2;
+    if (hit.normal.y < -0.5) { pr.vx = pr.vy = 0; pr.fuse = GRENADE.fuse; } else if (hit.normal.y > 0.5) pr.vy = Math.abs(pr.vy) * 0.3;
+    else pr.vx *= -0.35;
+  }
+
+  private updateGrenade(pr: Projectile): void {
+    const w = this.w;
+    if (pr.fuse === undefined) {
+      this.flyGrenade(pr);
+      if (pr.fuse !== undefined) { pr.mark = undefined; w.sounds.push('bombLand'); w.fx.dust(pr.x, pr.y + 2, 1, 2); }
+      return;
+    }
+    if (!raycast(w.collision, { x: pr.x, y: pr.y }, { x: 0, y: 1 }, 8)) { pr.fuse = undefined; return; } // what it lay on moved away
+    if (--pr.fuse > 0) return;
+    pr.dead = true;
+    const r = GRENADE.radius, p = w.player, b = p.box;
+    this.enemyBlasts.push({ id: BLAST_ID++, x: pr.x, y: pr.y - 4, radius: r, frame: 0 });
+    w.sounds.push('bombBlast');
+    w.camera.shake(3 * w.tuning.shakeScale, 14);
+    w.fx.burst(pr.x, pr.y - 4, 22, '#ffb04a', 230, 0.45, 260, 2);
+    w.fx.burst(pr.x, pr.y - 4, 12, '#5a5f6c', 90, 0.8, -30, 3);
+    const c = { x: pr.x, y: pr.y - 4 };
+    const near = { x: Math.max(b.x, Math.min(c.x, b.x + b.w)), y: Math.max(b.y, Math.min(c.y, b.y + b.h)) };
+    if (Math.hypot(near.x - c.x, near.y - c.y) > r) return;
+    if (!lineOfSight(w.collision, c, { x: p.cx, y: p.cy }) && !lineOfSight(w.collision, c, near)) return;
+    this.hurtPlayer(pr.damage, c.x, { projectile: pr, knockbackX: 220, knockbackY: -240 });
+  }
+
   updateProjectiles(): void {
     const w = this.w, dt = FIXED_DT;
+    const water = w.gimmicks.water;
+    this.enemyBlasts = this.enemyBlasts.filter((b) => ++b.frame < GRENADE_BLAST_FRAMES);
     for (const pr of this.projectiles) {
       if (pr.dead) continue;
+      if (pr.kind === 'grenade') {
+        pr.life -= dt;
+        if (pr.life <= 0) pr.dead = true; else this.updateGrenade(pr);
+        continue;
+      }
+      // shots lose their force in water within a moment (STAGE 02: diving is cover)
+      if ((pr.kind === 'bullet' || pr.kind === 'pellet') && water.bodies.length && water.inWater(pr.x, pr.y)) {
+        if (pr.life > 0.2) { pr.life = 0.2; water.bubbles(pr.x, pr.y, 3); }
+        pr.vx *= 0.9; pr.vy *= 0.9;
+      }
       pr.life -= dt;
       if (pr.life <= 0) {
         if (pr.group === 'bomb') this.explode(pr, pr.x, pr.y); // longest flight time reached
@@ -346,7 +411,7 @@ export class CombatSystem {
     this.blasts = this.blasts.filter((b) => b.state === 'exploding' || stillBound(b));
   }
 
-  clear(): void { this.projectiles = []; this.blasts = []; }
+  clear(): void { this.projectiles = []; this.blasts = []; this.enemyBlasts = []; }
 }
 
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>

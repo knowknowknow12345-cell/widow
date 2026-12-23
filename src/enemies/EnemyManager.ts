@@ -125,7 +125,10 @@ export class EnemyManager {
       return;
     }
     const flyingActive = (e.def.flying || e.floating) && !e.down;
-    if (gravity && !flyingActive) {
+    if (gravity && !flyingActive && !e.grounded && w.gimmicks.water.bodies.length && w.gimmicks.water.inWater(e.cx, e.cy)) { // slow under water
+      e.vel.x *= 0.94;
+      e.vel.y = approach(e.vel.y, 110, 900 * dt);
+    } else if (gravity && !flyingActive) {
       e.vel.y = Math.min(e.vel.y + w.tuning.gravity * dt, 600);
     } else if (flyingActive && e.hitstun > 0) {
       e.vel.x *= 0.9; e.vel.y *= 0.9;

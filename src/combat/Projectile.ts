@@ -3,7 +3,7 @@ import type { Team } from './Hitbox';
 export interface Projectile {
   id: number;
   team: Team;
-  kind: 'needle' | 'bind' | 'bullet' | 'orb' | 'energy';
+  kind: 'needle' | 'bind' | 'bullet' | 'orb' | 'energy' | 'pellet' | 'grenade';
   x: number; y: number; vx: number; vy: number;
   radius: number;
   damage: number;
@@ -11,6 +11,9 @@ export interface Projectile {
   /** Ids already hit (no duplicate damage). */
   hit: Set<number>;
   dead: boolean;
+  /** Grenade: ticks until it goes off (undefined while it flies), and where it is going to land. */
+  fuse?: number;
+  mark?: { x: number; y: number };
   /** Owner enemy id. */
   owner?: number;
   /** Downward acceleration (px/s²): the bind bomb flies in a parabola. */

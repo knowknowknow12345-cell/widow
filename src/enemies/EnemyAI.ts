@@ -7,6 +7,7 @@ import type { Enemy, EnemyAttackState } from './Enemy';
 import { updateBoss, bossHitRects } from './BossAI';
 import { updateTurret } from './TurretAI';
 import { atBossHitRects, updateAtBoss } from './AtBossAI';
+import { updatePort } from './PortAI';
 
 /** Enemy attack table: frames + damage + hitbox (relative to centre, x mirrored by facing). */
 export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; recovery: number; damage: number; box?: { x: number; y: number; w: number; h: number } }> = {
@@ -18,6 +19,8 @@ export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; rec
   guardSwing: { windup: 34, active: 6, recovery: 30, damage: 6, box: { x: es(2), y: es(-26), w: es(30), h: es(34) } },
   guardEliteSwing: { windup: 26, active: 6, recovery: 22, damage: 9, box: { x: es(2), y: es(-30), w: es(34), h: es(40) } },
   guardShoot: { windup: 46, active: 1, recovery: 40, damage: 5 },
+  // STAGE 02 harbour soldier with a baton (명세 25)
+  portBaton: { windup: 30, active: 6, recovery: 28, damage: 16, box: { x: es(2), y: es(-26), w: es(32), h: es(34) } },
   dive: { windup: 26, active: 32, recovery: 30, damage: 10, box: { x: es(-10), y: es(-9), w: es(20), h: es(18) } },
 };
 
@@ -84,7 +87,7 @@ export function makeNoise(w: GameWorld, x: number, y: number, radius: number): n
   return n;
 }
 
-function perceive(e: Enemy, w: GameWorld): void {
+export function perceive(e: Enemy, w: GameWorld): void {
   const p = w.player, dt = FIXED_DT;
   e.canSeePlayer = canSee(w, e);
   if (e.canSeePlayer) {
@@ -106,7 +109,7 @@ function perceive(e: Enemy, w: GameWorld): void {
   }
 }
 
-function stateMachine(e: Enemy, w: GameWorld): void {
+export function stateMachine(e: Enemy, w: GameWorld): void {
   const p = w.player;
   switch (e.alert) {
     case 'calm':
@@ -135,16 +138,16 @@ function stateMachine(e: Enemy, w: GameWorld): void {
 }
 
 /** Walk toward x at speed (ground enemies). Returns true when arrived. */
-function walkTo(e: Enemy, x: number, speed: number, w: GameWorld): boolean {
+export function walkTo(e: Enemy, x: number, speed: number, w: GameWorld): boolean {
   const dx = x - e.cx;
   if (Math.abs(dx) < 6) { e.vel.x = approach(e.vel.x, 0, 1200 * FIXED_DT); return true; }
   const dir = dx > 0 ? 1 : -1;
   e.facing = dir;
-  // don't walk off ledges
+  // don't walk off ledges, nor into spikes
   const probe = { x: dir > 0 ? e.box.x + e.box.w + 2 : e.box.x - 4, y: e.box.y + e.box.h + 2, w: 2, h: 20 };
   const groundAhead = w.collision.query(probe).length > 0;
   const wallAhead = !!w.collision.touching(e.box, dir > 0 ? 'right' : 'left');
-  if (!groundAhead || wallAhead) { e.vel.x = 0; return true; }
+  if (!groundAhead || wallAhead || w.gimmicks.spikes.at({ x: dir > 0 ? probe.x : probe.x - 6, y: probe.y - 24, w: 8, h: 44 })) { e.vel.x = 0; return true; }
   e.vel.x = approach(e.vel.x, dir * speed, 1200 * FIXED_DT);
   return false;
 }
@@ -188,6 +191,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
 export function updateEnemyAI(e: Enemy, w: GameWorld): void {
   if (e.def.atBoss) { updateAtBoss(e, w); return; }
   if (e.def.turret) { updateTurret(e, w); return; }
+  if (e.def.port && e.def.port !== 'melee') { updatePort(e, w); return; }
   if (e.def.boss) { updateBoss(e, w); return; }
   e.aiTimer++;
   perceive(e, w);

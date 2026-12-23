@@ -7,7 +7,9 @@ export type EnemyKind =
   // 4th raid (lab facility): the doctor of the opening and the facility guards
   | 'doctor' | 'guard' | 'guardRanged' | 'guardElite'
   // STAGE 01 (승사전자): fixed defence turret, the AT-powered defence system (boss), the executive (story)
-  | 'turret' | 'atBoss' | 'chief';
+  | 'turret' | 'atBoss' | 'chief'
+  // STAGE 02 (천항그룹): harbour soldiers (enemies/PortAI)
+  | 'portMelee' | 'portRifle' | 'portShotgun' | 'portBomber';
 
 export interface EnemySpawn {
   kind: EnemyKind;
@@ -29,6 +31,10 @@ export interface EnemySpawn {
   contactDamage?: number;
   /** Fixed damage of this spawn's bullets (replaces `shot damage × damageMul`; STAGE 01 2차 피드백). */
   shotDamage?: number;
+  /** Never leaves its post (a soldier on a small platform). */
+  hold?: boolean;
+  /** Look only (STAGE 02): 'diver' = the harbour soldier in diving gear (flooded rooms). */
+  variant?: 'diver';
 }
 
 export interface Zone {
