@@ -146,7 +146,7 @@ export class Renderer {
     const base = w.director instanceof HideoutDirector ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'leaving' : false;
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.missionScreen : false;
     if (!hudOff) this.drawHud();
     if (this.ui) {
       const u = this.ui;

@@ -113,10 +113,11 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 ## 아지트 — 메인 스토리 거점 (기존 아지트 복원)
 - 기준 문서는 `docs/HIDEOUT_BASE_PROGRESS.md`다. 바꾸면 같이 고친다.
 - 맵은 `src/stages/HideoutBaseStage.ts`(`hideoutBase`)다. 최초 튜토리얼 은신처(`HideoutStage`)의 생활 공간(0~46칸) 데이터를 그대로 읽고, 오른쪽 훈련장(구덩이·탑·상자·더미·트리거)은 가져오지 않는다. 가구와 배경을 새로 그리거나 옮기지 않는다. 원래 데이터를 고치면 두 맵이 같이 바뀐다.
-- 진행은 `HideoutDirector`(DOM 없음): 암전 → 페이드 인 + `HIDEOUT` 자막 → 자유 행동 → 출입구. 안전 구역이다: 적·함정·튜토리얼·대사 없음, 능력 해금 없음. 대사, NPC, 상점, 강화, 가구를 임의로 추가하지 않는다.
-- 새 기능은 `BASE_SPOTS`에 지점을 더하고 `HideoutDirector.use`에 처리를 넣는다. 다음 임무는 `Game.missions`에 id로 등록한다(STAGE 02가 생기면 `stage02` 한 줄). 등록되지 않은 임무는 "개발 중" 안내만 보여 준다.
-- 상호작용 키는 데이터 보관실 단말과 같은 Enter(`confirm`)다.
-- 막간을 마친 저장은 언제나 아지트에서 이어진다(`Game.afterStage01`). `RaidSave.hideout`은 진입 여부와 출발을 확인한 임무이고, 없는 저장은 기본값으로 읽는다.
+- 진행은 `HideoutDirector`(DOM 없음): 암전 → 페이드 인 + `HIDEOUT` 자막 → (첫 방문만) 위도우 독백과 게시판 안내 → 자유 행동. 안전 구역이다: 적·함정 없음, 능력 해금 없음. 대사, NPC, 상점, 강화, 가구를 임의로 추가하지 않는다. 고정 문장은 `BASE_TEXT`와 `Missions.ts`에만 있고 고치지 않는다.
+- 두 지점(`BASE_SPOTS`)의 역할을 섞지 않는다: **사건 게시판**(`board`) = 메인 전투 임무 화면, **오른쪽 출입구**(`exit`) = 나중의 일상 탐색(지금은 독백만, `HideoutCallbacks.outing`이 연결점). 출입구로 임무에 출발하지 않는다. 새 기능은 지점을 더하고 `HideoutDirector.use`에 처리를 넣는다.
+- 임무 데이터는 `src/story/Missions.ts`다. 상태(잠김·신규·완료)는 저장에서 계산하고 따로 저장하지 않는다. 출발은 `Game.missions`에 id로 등록한다(STAGE 02가 생기면 `stage02` 한 줄). 등록되지 않은 임무는 "아직 준비 중" 안내 뒤 임무 화면으로 돌아온다. 밀수 회사 이름, 게임 시작 전의 세 조직, 비공개 설정을 넣지 않는다. 화면은 `MissionRenderer`.
+- 상호작용 키는 Z다(아지트 한정). 우선순위: 대화·메뉴 → 지점 상호작용(지상, 범위 안, 새로 누름) → 점프. 쓴 Z는 `InputState.EMPTY`로 막혀 점프로 새지 않는다. 임무 화면의 ESC는 한 단계 닫기이고 일시정지가 아니다(`ownsEscape`).
+- 막간을 마친 저장은 언제나 아지트에서 이어진다(`Game.afterStage01`). `RaidSave.hideout`은 진입 여부(`entered`), 독백 들음(`arrivalSeen`), 임무 화면 튜토리얼 완료(`missionTutorialDone`), 출발한 임무(`departReady`)이고, 없는 값은 기본값으로 읽는다.
 - 개발용 진입 `?stage=base`(저장 안 함). 이전 튜토리얼 은신처는 `?stage=hideout`에 그대로 있다(기존 테스트가 쓴다). 화면 확인: `npm run build && node scripts/base-shots.mjs [outDir]`. 테스트: `tests/hideoutbase.test.ts`.
 
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
