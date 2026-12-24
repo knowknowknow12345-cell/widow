@@ -33,9 +33,16 @@ const phase = (p) => page.waitForFunction((x) => window.__game.base?.phase === x
 const line = () => page.waitForFunction(() => window.__game.base.dialogue.view.waiting, null, { timeout: 10000 });
 await cont();
 await sleep(1300); await shot('01-caption');
+for (let i = 0; i < 40 && (await st()).phase !== 'talk'; i++) { if ((await st()).phase === 'acquire') { await sleep(1300); await shot('02-late-scanner'); await page.keyboard.press('KeyZ'); } await sleep(200); } // a save from before the parts is handed the scanner here
 await line(); await shot('02-arrival-line');
 await tap('KeyZ'); await phase('free'); await sleep(300); await say('guide'); await shot('03-guide');
-await hold('ArrowRight', 480); await sleep(400); await say('board'); await shot('04-board-prompt');
+const walk = async (x) => { const r = await page.evaluate((t) => window.__game.world.player.cx < t, x), k = r ? 'ArrowRight' : 'ArrowLeft'; await page.keyboard.down(k); await page.waitForFunction(([t, right]) => { const c = window.__game.world.player.cx; return right ? c >= t - 20 : c <= t + 20; }, [x, r]); await page.keyboard.up(k); await sleep(300); };
+if ((await st()).goal?.startsWith('소파')) { // the scanner first (AT 파츠 명세 23–30)
+  await walk(544); await tap('KeyZ'); await sleep(400); await shot('03-customize');
+  for (let i = 0; i < 12 && !(await page.evaluate(() => window.__game.world.parts.size)); i++) await tap('KeyZ');
+  await tap('KeyZ'); await tap('Escape'); await line(); await tap('KeyZ'); await phase('free');
+}
+await walk(384); await say('board'); await shot('04-board-prompt');
 await page.keyboard.press('KeyZ'); await sleep(90); await shot('05-opening'); await sleep(400); await say('missions'); await shot('06-mission-stage02');
 await tap('ArrowUp'); await shot('07-mission-stage01'); await tap('KeyZ'); await say('done case, Z');
 await tap('ArrowDown'); await tap('KeyZ'); await say('ask'); await shot('08-ask');

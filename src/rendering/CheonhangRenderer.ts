@@ -6,6 +6,8 @@ import { HarborGimmicks } from './cheonhang/HarborGimmicks';
 import { HarborTerrain } from './cheonhang/HarborTerrain';
 import { HarborWater } from './cheonhang/HarborWater';
 import { LIVE, drawLiveProp, propBounds } from './cheonhang/HarborProps';
+import { drawAlarmLamps, drawAlarmLight, drawOpeningActors, drawOpeningBox } from './cheonhang/OpeningScene';
+import { Stage02Director } from '../story/Stage02Director';
 import type { G } from './cheonhang/HarborDraw';
 
 /**
@@ -43,6 +45,8 @@ export class CheonhangRenderer {
     const t = this.t, v = { x: camX, y: camY, w: viewW, h: viewH };
     this.terrain.draw(g, camX, camY, viewW, viewH);
     for (const { p, b } of this.live) if (b.x < camX + viewW && b.x + b.w > camX && b.y < camY + viewH && b.y + b.h > camY) drawLiveProp(g, p, t);
+    const d = this.w.director;
+    if (d instanceof Stage02Director && camX < 1100) { drawOpeningBox(g, d); drawAlarmLamps(g, d); drawOpeningActors(g, d, this.alpha); }
     this.water.drawBack(g, v, t);
     this.gimmicks.alpha = this.alpha;
     this.gimmicks.draw(g, t);
@@ -64,6 +68,7 @@ export class CheonhangRenderer {
     g.globalAlpha = Math.min(1, still + this.under * 0.3);
     g.drawImage(c, 0, 0);
     g.globalAlpha = 1;
+    if (this.w.director instanceof Stage02Director) drawAlarmLight(g, this.w.director, VIEW_W, VIEW_H);
     if (this.under > 0.02) { g.fillStyle = `rgba(8,96,112,${(0.10 * this.under).toFixed(3)})`; g.fillRect(0, 0, VIEW_W, VIEW_H); }
   }
 }

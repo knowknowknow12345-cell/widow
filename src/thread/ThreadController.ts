@@ -212,7 +212,6 @@ export class ThreadController implements ThreadMovementHooks {
     this.keepHeight = !p.grounded;
     p.corner = null;
     w.movement.surface.leave();
-    if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     p.setMove('wireFire');
   }
 
@@ -269,19 +268,28 @@ export class ThreadController implements ThreadMovementHooks {
     w.fx.ring(a.x, a.y, 12, 0.18);
     if (tg.kind === 'enemy' && (tg.enemy.down || !w.enemies.includes(tg.enemy))) { this.abort('targetDown'); return; }
     this.phase = tg.kind === 'terrain' ? 'travel' : 'chase';
+    // refresh: the connection holds. Once per connection: a dash used out of this very wire is not given back
+    if (t.airDashResetOnWire && w.parts.has('refresh')) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     this.phaseFrames = 0;
     const d = Math.hypot(a.x - p.cx, a.y - p.cy);
     this.maxFrames = Math.ceil((d / Math.max(1, t.wireSpeed)) * 60 * 1.6) + 20;
     p.setMove('wire');
   }
 
-  /** Shared: jump / dash out of a wire move. Returns true when the wire ended. */
+  /**
+   * Release (AT part): Z / C out of a wire move, into a jump or an air dash that is still left. Returns true
+   * when the wire ended. The jump out of a wire is there once until she lands or holds a surface again, and
+   * never rises higher than a jump from the ground: wires and jumps in turn are no ladder.
+   */
   private exitInputs(input: InputState): boolean {
     const w = this.w, p = w.player;
+    if (!w.parts.has('release')) return false;
     if (p.jumpBuffer > 0 && !p.actionLock) {
       this.abort('cancel');
-      p.vel.y = Math.min(p.vel.y, 0) - jumpVelocity(w.tuning) * 0.75;
       p.jumpBuffer = 0;
+      if (p.releaseJumped) { p.setMove('fall'); p.vel.y = Math.max(p.vel.y, 0); return true; }
+      p.releaseJumped = true;
+      p.vel.y = Math.max(-jumpVelocity(w.tuning), Math.min(p.vel.y, 0) - jumpVelocity(w.tuning) * 0.75);
       p.jumpCutArmed = true;
       p.setMove('jump');
       return true;
@@ -344,7 +352,6 @@ export class ThreadController implements ThreadMovementHooks {
     w.movement.refreshContacts();
     p.coyote = frames(0.12); // a jump right after arrival is always allowed
     p.wireArriveFrames = 9;
-    if (t.airDashResetOnWire) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     const sf = w.movement.surface;
     if (p.grounded) p.setMove('idle');
     else if (Math.abs(a.nx) > 0.5 && p.wallDir !== 0 && sf.canClingWall(p.wallDir)) sf.enterWall(p.wallDir); // hang on the wall
@@ -442,6 +449,11 @@ export class ThreadController implements ThreadMovementHooks {
       const qy = Math.max(e.box.y, Math.min(p.cy, e.box.y + e.box.h));
       if (Math.hypot(qx - p.cx, qy - p.cy) > r) { this.spinHitbox.hit.delete(h.id); continue; }
       w.combatSys.hitEnemy(e, wireSpinAttack(t.spinDamage), Math.sign(e.cx - p.cx) || p.facing);
+      if (e.down && this.cooldown > 0 && w.parts.has('repeater')) { // repeater: the wire is ready again at once
+        this.cooldown = 0;
+        this.readyFlash = 18;
+        w.sounds.push('repeater');
+      }
     }
     if (this.phaseFrames >= total) {
       this.endSpinFx();

@@ -1,6 +1,7 @@
 import type { Solid } from '../physics/Collision';
 import { LEVER_HEIGHT, type GimmickSpec, type SpikeDir } from '../gimmicks/GimmickData';
 import { cheonhangProps } from './CheonhangProps';
+import type { AtItemId } from '../config/AtParts';
 import type { CameraFrame, EnemySpawn, Prop, Room, StageData, StoryPoint, Zone } from './StageData';
 
 /**
@@ -26,7 +27,7 @@ import type { CameraFrame, EnemySpawn, Prop, Room, StageData, StoryPoint, Zone }
  */
 export const CH = {
   quay: 96, dock: 82, sea: 102, deck: 88,
-  width: 1684, height: 160,
+  width: 1684, height: 176,
   /** WINDOW: free height between the spike tips, mouth → far wall, starting wall → mouth, plate at the mouth. */
   win: 6.5, run: 23.5, pocket: 3, lip: 0.75,
   /** Widest opening downwards at the far end of a window (the reach ends before it). */
@@ -91,8 +92,10 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   const foe = (kind: 'portMelee' | 'portRifle' | 'portShotgun' | 'portBomber', x: number, row: number, o: Partial<EnemySpawn> = {}): void => {
     enemies.push({ kind, x: T(x), y: T(row), facing: -1, ...o });
   };
+  /** `tall`: up to the roof over it, so nobody comes past without it (명세 42). */
   const beacon = (bid: string, x: number, row: number, label: string, tall = 10): void => { g.push({ id: bid, kind: 'checkpoint', x: T(x), y: T(row), label, tall: T(tall) }); };
   const heal = (pid: string, x: number, row: number, amount: number): void => { g.push({ id: pid, kind: 'recoveryPickup', x: T(x), y: T(row), amount }); };
+  const item = (what: AtItemId, x: number, row: number): void => { g.push({ id: `at_${what}`, kind: 'atItem', item: what, x: T(x), y: T(row) }); };
   const record = (rid: string, x: number, row: number): void => { g.push({ id: rid, kind: 'record', x: T(x), y: T(row) }); };
   const lever = (lid: string, x: number, row: number, label: string, does: { opens?: string[]; drops?: string[]; drains?: string[] }, look: 'lever' | 'valve' = 'lever'): void => {
     g.push({ id: lid, kind: 'lever', x: T(x), y: T(row) - LEVER_HEIGHT, label, look, ...does });
@@ -131,6 +134,38 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   /** Low steel edge of the ledge in front of a window: running on does not end in the spikes. */
   const curb = (m: number, f: number, dir: 1 | -1): void => r(dir > 0 ? m - 0.5 : m, f - 0.25, 0.5, 0.25, 'plate');
 
+  /** Cuts a hollow (tiles) out of the solids that are there: what is left of each keeps its look. Never through a stack. */
+  const carve = (x: number, y: number, w: number, h: number): void => {
+    const c = { x: T(x), y: T(y), x1: T(x + w), y1: T(y + h) };
+    for (const s of solids.splice(0)) {
+      const x1 = s.x + s.w, y1 = s.y + s.h, top = Math.max(s.y, c.y), low = Math.min(y1, c.y1);
+      if (s.oneWay || s.x >= c.x1 || x1 <= c.x || s.y >= c.y1 || y1 <= c.y) { solids.push(s); continue; }
+      const part = (px: number, py: number, pw: number, ph: number): void => { if (pw > 0 && ph > 0) solids.push({ ...s, id: id++, x: px, y: py, w: pw, h: ph }); };
+      part(s.x, s.y, s.w, c.y - s.y);
+      part(s.x, c.y1, s.w, y1 - c.y1);
+      part(s.x, top, c.x - s.x, low - top);
+      part(c.x1, top, x1 - c.x1, low - top);
+    }
+  };
+  /** A hollow with a back wall. */
+  const cave = (x: number, y: number, w: number, h: number, theme: string): void => { carve(x, y, w, h); room(x, y, w, h, theme); };
+  /** WINDOW cut into solid ground, to the right: like `passage`, tips and lip included. */
+  const tunnel = (m: number, f: number, theme: string, o: { vent?: number; open?: number } = {}): void => {
+    const root = f - WIN - 1, cl = RUN - (o.vent ?? 0), fl = RUN - (o.open ?? 0);
+    cave(m, root, RUN, WIN + 2, theme);
+    r(m, root, LIP, 1, 'plate', { noThread: true });
+    sp(m + LIP, root, cl - LIP, 1, 'down');
+    sp(m, f, fl, 1, 'up');
+    P('safeMark', m + RUN, f, { w: T(WIN), text: 'right' });
+  };
+  /**
+   * Containers packed under the upper edge of the map, down to `row` (AT 파츠 명세 42–46): one wall is enough
+   * for her to climb for ever, so wherever there is open sky the way over the top is shut by this, from the
+   * outer wall to the last roof without a gap. It hangs from far above the map: nothing leads around it. No
+   * thread holds on it: it is no way either.
+   */
+  const lid = (x0: number, x1: number, row: number): void => r(x0, -200, x1 - x0, 200 + row, 'lid', { noThread: true });
+
   // ================================================================== 01 항만 진입로
   r(-4, -200, 6, H + 200, 'warehouse', { noThread: true });
   mass(2, G, 230, 'quay');
@@ -139,11 +174,13 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(86, G - 5, 5, 5, 'cab');
   r(101, G - 2, 3, 2, 'barrier');
   stack(112, G - 8, 18, G);
-  foe('portMelee', 43, G, { patrol: [T(37), T(48)] });
+  foe('portMelee', 43.5, G, { patrol: [T(38), T(48)], post: 'opening' }); // the three who come running in the opening
+  foe('portMelee', 46.2, G, { post: 'opening' });
+  foe('portRifle', 48.8, G, { post: 'opening' });
   foe('portRifle', 107, G);
   foe('portMelee', 98, G);
   foe('portRifle', 124, G - 8, { hold: true });
-  beacon('gate', 137, G, '항만 진입로', 20);
+  beacon('gate', 137, G, '항만 진입로', 34);
 
   // ================================================================== 02 컨테이너 야적장
   stack(144, G - 8, 18, G);
@@ -171,7 +208,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   sp(249, G - 1, 5, 1, 'up');
   foe('portMelee', 227, G);
   foe('portRifle', 263, G - 24, { hold: true });
-  beacon('yard', 278, G, '컨테이너 야적장', 36);          // she comes flying off the last stack
+  beacon('yard', 278, G, '컨테이너 야적장', 58);          // she comes flying off the last stack
 
   // ================================================================== 03 화물 하역 시설
   const drop = (cid: string, x: number, w: number, floor: number, high: number, offset: number, period = 4.6): void => {
@@ -191,7 +228,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   g.push({ id: 'cargo1', kind: 'movingBlock', w: T(8), h: T(4), path: [{ x: T(360), y: T(D) }, { x: T(372), y: T(D) }], speed: 75, wait: 0.7, look: 'container', rail: T(D - 18) });
   g.push({ id: 'cargo2', kind: 'movingBlock', w: T(6), h: T(3), path: [{ x: T(383), y: T(D - 5) }, { x: T(383), y: T(D + 2) }], speed: 65, wait: 0.6, look: 'lift' });
   foe('portRifle', 402, D, { until: 'unload' });
-  beacon('unload', 406, D, '화물 하역 시설');
+  beacon('unload', 406, D, '화물 하역 시설', 26);
 
   // ================================================================== 04 폐쇄된 하역 통로
   mass(398, D, 24, 'shed');
@@ -233,7 +270,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   mass(516, 37, 18, 'girder');
   r(522, 30, 1.5, 7, 'anchor');
   foe('portRifle', 519.5, 37, { hold: true, until: 'crane' });
-  beacon('crane', 528, 37, '대형 크레인 구역');
+  beacon('crane', 528, 37, '대형 크레인 구역', 16);
 
   // ================================================================== 05 대형 크레인 구역
   // --- type A: two windows, the pillar between them is climbed over
@@ -264,7 +301,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   P('safeMark', 603, 40, { w: T(5), text: 'floor' });
   mass(654, 40, 20, 'girder');
   foe('portRifle', 663, 40, { hold: true, until: 'craneMid' });
-  beacon('craneMid', 669, 40, '크레인 구역 중간');
+  beacon('craneMid', 669, 40, '크레인 구역 중간', 26);
   frame(592.5, 16, 81, 32, null, 30.75);
   gates.push({ id: '05 D ride', start: { x: 600, row: 40 }, goal: { x: 650, y: 14, w: 24, h: 34 }, area: { x: 592, y: 14, w: 59, h: 30 } });
   // --- type B: three windows above each other, each at its own height: she climbs down to the next one
@@ -378,7 +415,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   gates.push({ id: '05 E beam', start: { x: 857.5, row: 44 }, goal: { x: xE - DOWN, y: 22, w: 6, h: 23 }, area: { x: 842, y: 12, w: 48, h: 33 } });
   // --- type F: everything together, across 50 tiles of spikes
   mass(xE - DOWN, 44, 22, 'girder');                      // island 884–906
-  beacon('craneLate', 892, 44, '크레인 구역 후반');
+  beacon('craneLate', 892, 44, '크레인 구역 후반', 30);
   foe('portMelee', 899, 44, { until: 'craneLate' });      // gone after a retry: they stand right beside the beacon
   foe('portShotgun', 903, 44, { until: 'craneLate' });
   field(906, 44, 50);
@@ -398,8 +435,8 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   foe('portBomber', 1001, 36, { hold: true, until: 'craneEnd' });
   r(998, 36, 6, 1, 'catwalk', { oneWay: true });
   heal('hpCrane', 994, 44, 30);
-  beacon('craneEnd', 998, 44, '크레인 구역 종료');
-  frame(886, 16, 118, 36, null, 34.75);
+  beacon('craneEnd', 998, 44, '크레인 구역 종료', 20);
+  frame(886, 16, 90, 29, null, 34.75);
   gates.push({ id: '05 F field', start: { x: 895, row: 44 }, goal: { x: 950, y: 14, w: 24, h: 38 }, area: { x: 884, y: 14, w: 67, h: 34 } });
 
   // ---- down to the sea
@@ -522,7 +559,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(1322, 96, 12, H - 96, 'quay');
   g.push({ id: 'pumpLift', kind: 'movingPlatform', w: T(5), path: [{ x: T(1319), y: T(124) }, { x: T(1319), y: T(96) }], speed: 110, wait: 1 });
   r(1302, 76, 10, 8, 'facility');
-  beacon('waterEnd', 1326, 96, '항만 부두');
+  beacon('waterEnd', 1326, 96, '항만 부두', 44);
 
   // ================================================================== 07 화물선 갑판
   r(1327, 76, 24, 2, 'beam');                             // derrick boom over the gap: hang from it, above the wire on the hull
@@ -530,7 +567,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   mass(1350, K, 4, 'hull');
   sp(1349, K + 1, 1, 6, 'left');
   r(1354, K, 52, 4, 'deck');
-  beacon('deck', 1356, K, '화물선 갑판');
+  beacon('deck', 1356, K, '화물선 갑판', 36);
   foe('portMelee', 1368, K, { facing: 1 });               // looks the other way: she comes over the side
   stack(1372, K - 8, 18, K);
   stack(1390, K - 16, 16, K);
@@ -580,7 +617,8 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   mass(1426, 138, 41, 'bulk');
   mass(1420, 127, 6, 'bulk');
   room(1426, 113, 41, 25, 'bilge');
-  g.push({ id: 'bilge', kind: 'water', level: T(125), rects: [{ x: T(1426), y: T(125), w: T(41), h: T(13) }] });
+  g.push({ id: 'bilge', kind: 'water', level: T(125), rects: [{ x: T(1426), y: T(125), w: T(41), h: T(13) }, 
+    { x: T(1467), y: T(130), w: T(12), h: T(8) }, { x: T(1474), y: T(138), w: T(5), h: T(27) }, { x: T(1479), y: T(156), w: T(18), h: T(9) }, { x: T(1497), y: T(130), w: T(12), h: T(35) }, { x: T(1509), y: T(130), w: T(20), h: T(8) }] });
   foe('portMelee', 1444, 138, { variant: 'diver' });
   lever('levHold', 1429.5, 138, '격벽 제어기', { opens: ['holdDoor'] });
   g.push({ id: 'pocketBilge', kind: 'airPocket', rect: { x: T(1426), y: T(127), w: T(8), h: T(2.5) } });
@@ -608,10 +646,141 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(1564, 78, 120, 4, 'control');
   r(1560, 78, 4, 26, 'control');
   room(1564, 82, 112, 18, 'control');
-  beacon('control', 1580, 100, '중앙 통제 시설');
+  beacon('control', 1580, 100, '중앙 통제 시설', 18);
   r(1628, 82, 2, 8, 'control');
   door('bossDoor', 1628, 2, 90, 100, 'bulkhead');
   r(1676, 78, 8, 22, 'control');
+
+  // ================================================================== upper edge of the map (명세 42–46)
+  lid(2, 110, 66);
+  lid(110, 150, 62);
+  lid(150, 200, 54);
+  lid(200, 282, 38);                                      // over the high stack: the way along its top stays
+  // the containers fall in shafts: riding or climbing one leads down again, not on to the next
+  lid(282, 294, 70); lid(294, 300, 87); lid(300, 310, 70); lid(310, 316, 87); lid(316, 326, 70);
+  lid(326, 334, 82.5);                                    // the hanging container shuts the rest: only the lever opens the way
+  lid(334, 346, 70);
+  lid(346, 411, 56);
+  lid(411, 468.5, 30);
+  lid(468.5, 528, 22);
+  lid(1312, 1488, 52);
+  // everything between is roofed: from the roof of each place up to the edge
+  {
+    const cuts = [...new Set([T(528), T(1312), T(1488), T(CH.width), ...solids.flatMap((q) => [q.x, q.x + q.w])])].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i], b = cuts[i + 1], mid = (a + b) / 2;
+      if (!((a >= T(528) && b <= T(1312)) || (a >= T(1488) && b <= T(CH.width)))) continue;
+      const top = Math.min(...solids.filter((q) => !q.oneWay && q.x <= a && q.x + q.w >= b).map((q) => q.y));
+      const last = solids[solids.length - 1];
+      if (last.skin === 'lid' && last.x + last.w === a && last.y + last.h === top && mid > T(528)) last.w = b - last.x;
+      else solids.push({ id: id++, x: a, y: T(-200), w: b - a, h: top - T(-200), skin: 'lid', noThread: true });
+    }
+  }
+
+  // ================================================================== hidden places (AT 파츠 명세 32–40)
+  // Every one of them can be had, and left again, with what she can do anyway: no part is needed for another.
+  // --- 디플렉터: the armoury under the unloading line. A grate at the foot of the last stack
+  cave(270, 96, 4, 16, 'shed');
+  cave(270, 100, 42, 12, 'shed');
+  r(270, 96, 4, 1, 'catwalk', { oneWay: true });
+  r(283, 110, 3, 2, 'barrier');
+  r(297, 110, 3, 2, 'barrier');
+  foe('portRifle', 292, 112);
+  foe('portShotgun', 294.2, 112);
+  foe('portRifle', 303, 112, { hold: true });
+  P('crateStack', 278, 112);
+  P('palletGoods', 288, 112);
+  P('crateStack', 306, 112);
+  item('deflector', 309, 112);
+  // --- 스틸 그립: a container on a hook over the gap, open on the side she comes from
+  r(504, 30, 11, 0.5, 'shell');
+  r(514.5, 22, 0.5, 8, 'shell');
+  room(504, 22, 10.5, 8, 'box');
+  item('steel_grip', 512, 30);
+  // --- 리프레시: under the last island. Window, up between spikes to a lit beam, window, down and back over spikes
+  cave(887, 44, 3, 34, 'truss');
+  r(887, 44, 3, 1, 'catwalk', { oneWay: true });
+  tunnel(890, 78, 'truss', { vent: 3 });
+  curb(890, 78, 1);
+  cave(910.5, 50, 14.5, 19, 'truss');
+  carve(910.5, 69, 3, 2);
+  sp(910.5, 51, 1, 13, 'right');
+  sp(910.5, 50, 6.5, 1, 'down');
+  r(917, 49, 4, 1, 'beam');
+  sp(921, 49, 4, 1, 'down');
+  P('hangMark', 919, 50, { w: T(4) });
+  carve(921, 49, 4, 1);
+  cave(925, 48.5, 3, 7.5, 'truss');
+  sp(924, 57, 1, 6.5, 'left');
+  tunnel(928, 56, 'truss', { open: DOWN });
+  carve(949.5, 57, DOWN, 3);
+  cave(930, 60, 21.5, 9, 'truss');
+  carve(934, 69, 17.5, 1);
+  sp(934, 69, 17.5, 1, 'up');
+  cave(925, 64, 5, 5, 'truss');
+  door('refDoor', 927, 2, 64, 69, 'bulkhead');
+  lever('levRef', 933, 69, '비상문 개방', { opens: ['refDoor'] });
+  item('refresh', 931.4, 69);
+  frame(886.5, 69.5, 24, 9, 900.2, 74.5);
+  frame(910.5, 49, 17.5, 22, 919, 59.5);
+  frame(928, 47, 24, 11, 939.7, 53);
+  frame(930, 58, 22, 12, 940.5, 62.5);
+  // --- 릴리스: over the container that falls on the far island: only from its raised top is it near enough
+  r(993, 24, 11, 0.5, 'plate', { noThread: true });
+  r(1003.5, 14, 0.5, 10, 'anchor');
+  room(993, 14, 10.5, 10, 'box');
+  item('release', 1000.5, 24);
+  // --- 길: through a hole in the floor of the hub, against the flow, from air to air
+  cave(1112, 138, 4, 5, 'flooded');
+  cave(1112, 143, 78, 9, 'flooded');
+  cave(1147, 139.5, 8, 3.5, 'flooded');
+  g.push({ id: 'pocketDeep', kind: 'airPocket', rect: { x: T(1147), y: T(139.5), w: T(8), h: T(2.5) } });
+  cave(1180, 139.5, 10, 3.5, 'flooded');
+  g.push({ id: 'pocketEnd', kind: 'airPocket', rect: { x: T(1180), y: T(139.5), w: T(10), h: T(2.5) } });
+  sp(1122, 143, 14, 1, 'down');
+  sp(1134, 151, 12, 1, 'up');
+  sp(1158, 151, 8, 1, 'up');
+  sp(1166, 143, 9, 1, 'down');
+  g.push({ id: 'flowDeep', kind: 'current', rect: { x: T(1118), y: T(143), w: T(60), h: T(9) }, vx: -80, vy: 0 });
+  foe('portMelee', 1151, 152, { variant: 'diver' });
+  item('gill', 1186.5, 152);
+  // --- 리코셰: down between the machines, along the pipes under the floor
+  cave(1400, 124, 4, 9, 'bilge');
+  r(1400, 124, 4, 1, 'catwalk', { oneWay: true });
+  cave(1384, 126.5, 20, 6.5, 'bilge');
+  cave(1384, 133, 4, 9, 'bilge');
+  cave(1360, 135, 28, 7, 'bilge');
+  r(1370, 140.5, 3, 1.5, 'machine');
+  foe('portMelee', 1378, 142);
+  item('ricochet', 1363, 142);
+  // --- 리피터: the guard post in the superstructure. Its store opens when the guard is down
+  cave(1488, 58, 63, 20, 'control');
+  r(1488, 70, 10, 8, 'bulk');
+  for (const [px, pw, row] of [[1508, 6, 70], [1524, 6, 68], [1540, 11, 70]] as const) r(px, row, pw, 78 - row, 'bulk');
+  foe('portRifle', 1511, 70, { hold: true, post: 'guard' });
+  foe('portShotgun', 1527, 68, { hold: true, post: 'guard' });
+  foe('portRifle', 1543, 70, { hold: true, post: 'guard' });
+  cave(1551, 62, 9, 8, 'control');
+  g.push({ id: 'guardDoor', kind: 'automaticDoor', rect: { x: T(1549), y: T(58), w: T(2), h: T(12) }, initial: 'closed', look: 'bulkhead', guard: 'guard' });
+  item('repeater', 1556, 70);
+  // --- AT 코어: out of the bilge by a gap in its wall, down, across a spiked current, up a spiked shaft
+  r(1467, 138, 11, H - 138, 'bulk');
+  cave(1467, 132, 7, 6, 'bilge');
+  cave(1474, 132, 5, 33, 'bilge');
+  cave(1479, 156.5, 18, 8.5, 'bilge');
+  sp(1479, 156.5, 18, 1, 'down');
+  sp(1479, 164, 17, 1, 'up');
+  cave(1497, 130, 12, 35, 'bilge');
+  r(1499, 158, 1.5, 7, 'anchor');
+  sp(1497, 143, 1, 9, 'right');
+  sp(1508, 143, 1, 15, 'left');
+  r(1500, 140, 6, 2, 'beam');
+  P('hangMark', 1503, 142, { w: T(6) });
+  cave(1509, 130, 20, 8, 'bilge');
+  g.push({ id: 'flowCore', kind: 'current', rect: { x: T(1480), y: T(156.5), w: T(17), h: T(8.5) }, vx: -340, vy: 0 });
+  g.push({ id: 'flowCoreUp', kind: 'current', rect: { x: T(1497), y: T(142), w: T(12), h: T(10) }, vx: 0, vy: 340 });
+  g.push({ id: 'pocketCore', kind: 'airPocket', rect: { x: T(1497), y: T(130), w: T(32), h: T(7) } });
+  item('core_cheonhang', 1523, 138);
 
   // ------------------------------------------------------------------ zones (respawn: checkpoint beacons)
   const zone = (zid: string, name: string, x0: number, x1: number, sx: number, row: number, bgm: string, ambience: string, y0?: number, y1?: number): Zone => ({
@@ -625,6 +794,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
     zone('passage', '폐쇄된 하역 통로', 408, 527, 406, D, 'bgmPassage', 'seaAmbience'),
     zone('crane', '대형 크레인 구역', 527, 1004, 528, 37, 'bgmCrane', 'seaAmbience'),
     zone('flooded', '침수된 항만 시설', 1004, 1322, 1031, 98, 'bgmFlooded', 'deepAmbience'),
+    zone('hull', '화물선 내부', 1478, 1564, 1471, 113, 'bgmShip', 'hullAmbience', 126), // the flooded hold under the cells
     zone('cells', '비밀 수용 시설', 1478, 1564, 1471, 113, '', 'hullAmbience', 104), // no music here (명세 36)
     zone('ship', '화물선 내부', 1350, 1488, 1356, K, 'bgmShip', 'hullAmbience', K + 3),
     zone('deck', '화물선 갑판', 1322, 1564, 1326, 96, 'bgmHarbor', 'seaAmbience'), // and the quay in front of the ship

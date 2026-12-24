@@ -17,6 +17,8 @@ export const BASE = {
   room: HIDEOUT.livingEnd,
   /** Centre of the original case board and desk. */
   board: 24,
+  /** Centre of the original sofa. */
+  sofa: 34,
   /** Centre of the exit door. */
   door: 48,
   /** Inner face of the right wall; the stage is 2 tiles wider. */
@@ -25,14 +27,17 @@ export const BASE = {
 
 /** Something Widow can use here (Z, standing). New base functions = a new spot + its case in `HideoutDirector.use`. */
 export interface BaseSpot {
-  id: 'board' | 'exit'; label: string; x: number; /** reach to each side, px */ half: number; y: number;
+  id: 'board' | 'sofa' | 'exit'; label: string; x: number; /** reach to each side, px */ half: number; y: number;
   /** Prompt this far above the floor. */ promptY: number;
+  /** Tip of the guide arrow above the floor. */ arrowY: number;
 }
 
 export const BASE_SPOTS: readonly BaseSpot[] = [
   // the case board on the wall, used from in front of the desk below it
-  { id: 'board', label: '임무 확인', x: T(BASE.board), half: 52, y: T(H_FLOOR), promptY: 178 },
-  { id: 'exit', label: '나가기', x: T(BASE.door), half: 34, y: T(H_FLOOR), promptY: 152 },
+  { id: 'board', label: '임무 확인', x: T(BASE.board), half: 52, y: T(H_FLOOR), promptY: 178, arrowY: 172 },
+  // Widow's own things (AT 파츠 명세 22)
+  { id: 'sofa', label: '커스터마이징', x: T(BASE.sofa), half: 40, y: T(H_FLOOR), promptY: 140, arrowY: 66 },
+  { id: 'exit', label: '나가기', x: T(BASE.door), half: 34, y: T(H_FLOOR), promptY: 152, arrowY: 172 },
 ];
 
 export function buildHideoutBaseStage(): StageData {

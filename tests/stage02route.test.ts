@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InputState, type Action } from '../src/core/Actions';
+import type { PartId } from '../src/config/AtParts';
 import { GameWorld } from '../src/core/GameWorld';
 import { buildCheonhangStage } from '../src/stages/CheonhangStage';
 import { newGameUnlocks } from '../src/story/Abilities';
@@ -89,6 +90,21 @@ describe('STAGE 02 route: played with keys only', () => {
     expect(t.reached).toEqual(ORDER);
     expect(t.events).toEqual(expect.arrayContaining(['levYard', 'levSluice', 'levDrain', 'levHold']));
     expect(t.stuck).toEqual([]);               // never inside the ground or a moving container
+  });
+
+  it('the same with every part that changes how she moves put on (AT 파츠 명세 46)', () => {
+    const w = stage02(null, false);
+    w.parts = new Set<PartId>(['refresh', 'release', 'steel_grip', 'gill', 'repeater', 'ricochet', 'deflector']);
+    const t = play(w, 'control', { deaths: 0, seconds: 400 });
+    expect([t.error, t.deaths, t.stuck]).toEqual([null, 0, []]);
+    expect(t.reached).toEqual(ORDER);
+  });
+  it('and with none of them', () => {
+    const w = stage02(null, false);
+    w.parts = new Set<PartId>();
+    const t = play(w, 'control', { deaths: 0, seconds: 400 });
+    expect([t.error, t.deaths, t.stuck]).toEqual([null, 0, []]);
+    expect(t.reached).toEqual(ORDER);
   });
 
   it('and with every soldier fighting back (deaths restart at the last checkpoint)', () => {

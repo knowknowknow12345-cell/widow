@@ -5,12 +5,13 @@ import { FONT, FONT_BOLD } from './Fonts';
 
 /** Home-base UI (read only): the key prompt at a spot, the first visit's arrow, the place name, the question / notice box. */
 
-/** World pass (camera transform on): "[Z] — 임무 확인" over a spot in reach; on the first visit an arrow over the board. */
+/** World pass (camera transform on): "[Z] — 임무 확인" over a spot in reach; on the first visit an arrow over the sofa, then the board. */
 export function drawBasePrompt(g: CanvasRenderingContext2D, d: HideoutDirector, now: number): void {
   if (d.phase !== 'free') return;
   const bob = Math.sin(now * 4), s = d.spot;
-  if (d.guiding && s?.id !== 'board') {
-    const b = BASE_SPOTS.find((x) => x.id === 'board')!, x = b.x, y = Math.round(b.y - 172 + bob * 4);
+  const goal = d.guideSpot;
+  if (goal && s?.id !== goal) {
+    const b = BASE_SPOTS.find((x) => x.id === goal)!, x = b.x, y = Math.round(b.y - b.arrowY + bob * 4);
     g.fillStyle = '#1a0a16'; g.fillRect(x - 4, y - 11, 9, 11);
     for (let i = 0; i < 9; i++) g.fillRect(x - 9 + i, y + i, 19 - i * 2, 2);
     g.fillStyle = '#ff4fa8'; g.fillRect(x - 3, y - 10, 7, 11);

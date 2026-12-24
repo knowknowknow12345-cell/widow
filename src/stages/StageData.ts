@@ -41,6 +41,8 @@ export interface EnemySpawn {
    * fire covers the respawn point, or one she would have to fight again right behind it.
    */
   until?: string;
+  /** Soldiers of one post: a door with this `guard` opens when all of them are down. */
+  post?: string;
 }
 
 export interface Zone {

@@ -1,4 +1,5 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
+import { stageTally, type AtPartsSave } from '../config/AtParts';
 import type { HideoutDirector } from '../story/HideoutDirector';
 import { MISSION_STATE, MISSION_TAG, type Mission, type MissionEntry } from '../story/Missions';
 import { FONT, FONT_BOLD } from './Fonts';
@@ -85,7 +86,7 @@ function slip(g: G, e: MissionEntry, x: number, y: number, on: boolean, blink: n
   } else { R(g, C.line, x, y, w, 1); R(g, C.line, x, y + h - 1, w, 1); R(g, C.line, x, y, 1, h); R(g, C.line, x + w - 1, y, 1, h); }
 }
 
-function file(g: G, e: MissionEntry, wrap: (g: G, t: string, w: number) => string[]): void {
+function file(g: G, e: MissionEntry, parts: AtPartsSave, wrap: (g: G, t: string, w: number) => string[]): void {
   const { x, y, w, h } = FILE, m = e.mission, done = e.status === 'done';
   R(g, '#00000080', x + 3, y + 4, w, h);
   R(g, '#1a1d38', x + 5, y - 4, w - 2, h); // sheet behind
@@ -114,6 +115,14 @@ function file(g: G, e: MissionEntry, wrap: (g: G, t: string, w: number) => strin
   R(g, C.line, tx, y + h - 34, w - 40, 1);
   head('상태', y + h - 24);
   text(g, MISSION_STATE[e.status], tx + 46, y + h - 24, done ? C.dim : C.pink, FONT_BOLD);
+  // what is hidden there and what she has of it: numbers only (AT 파츠 명세 41)
+  const n = stageTally(parts, m.id);
+  if (n) {
+    g.textAlign = 'right';
+    text(g, `AT PARTS : ${n.parts[0]} / ${n.parts[1]}`, x + w - 136, y + h - 24, n.parts[0] === n.parts[1] ? C.pinkSoft : C.text);
+    text(g, `AT CORE : ${n.cores[0]} / ${n.cores[1]}`, x + w - 20, y + h - 24, n.cores[0] === n.cores[1] ? C.pinkSoft : C.text);
+    g.textAlign = 'left';
+  }
 }
 
 export function drawMissionScreen(g: G, d: HideoutDirector, clock: number, wrap: (g: G, t: string, w: number) => string[]): void {
@@ -142,7 +151,7 @@ export function drawMissionScreen(g: G, d: HideoutDirector, clock: number, wrap:
   thread(g, px, pinY(last), 116, 240, 0); // behind the slips, down to the notes
   d.missions.forEach((e, i) => slip(g, e, LIST.x, slipY(i), i === d.selected, blink));
   const cur = d.missions[d.selected];
-  if (cur) file(g, cur, wrap);
+  if (cur) file(g, cur, d.save.atParts, wrap);
   // pins and thread: case to case, then the notes, and the open case to its file
   for (let i = 0; i < last; i++) thread(g, px, pinY(i), px, pinY(i + 1), 0);
   thread(g, 52, 228, 116, 240, 5); thread(g, 116, 240, 180, 226, 5);

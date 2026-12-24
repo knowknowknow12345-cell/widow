@@ -11,6 +11,8 @@ import { Stage02Director } from '../story/Stage02Director';
 import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
 import { drawStage02Caption, drawStage02Ui } from './Stage02UiRenderer';
+import { drawAcquireCard } from './AcquireRenderer';
+import { drawCustomize, drawCustomizeBack } from './CustomizeRenderer';
 import { drawMissionScreen } from './MissionRenderer';
 import type { DialogueView } from '../story/Dialogue';
 import { FONT, FONT_BOLD } from './Fonts';
@@ -82,10 +84,13 @@ export class StoryRenderer {
     } else if (d instanceof HideoutDirector) {
       if (d.objective) this.drawObjective(u, d.objective);
       if (d.missionScreen) drawMissionScreen(u, d, this.clock, wrap);
+      if (d.menu) drawCustomize(u, d.menu, d.w.player.hp, d.w.tuning.maxHp, wrap);
+      if (d.acquired) drawAcquireCard(u, d.acquired.id, d.save.atParts.capacity, d.acquired.t, this.clock, wrap);
       drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
     } else if (d instanceof Stage02Director) {
       if (d.lesson && d.phase === 'play') this.drawHint(u, lessonPanel(d.lesson.hint), d.lesson.alpha, d.lesson.done, d.w.abilities.wire ? 242 : 184);
       drawStage02Ui(u, d, this.clock, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
+      if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
@@ -104,6 +109,7 @@ export class StoryRenderer {
     const k = target === g ? 1 : target.canvas.width / VIEW_W;
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
+    if (d instanceof HideoutDirector && d.menu) drawCustomizeBack(target, d.menu, this.portrait.widow, this.clock, k);
     this.portrait.draw(target, v, this.clock, dt, this.portraitScale);
     this.portraitDrawn = this.portrait.drawn !== '';
     target.imageSmoothingEnabled = false;

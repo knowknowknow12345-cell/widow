@@ -26,7 +26,7 @@ await page.waitForTimeout(400);
 await page.addScriptTag({ content: bot });
 await page.locator('canvas').first().focus();
 
-const CODES = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyZ', attack: 'KeyX', dash: 'KeyC', wire: 'KeyV' };
+const CODES = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'KeyZ', attack: 'KeyX', dash: 'KeyC', wire: 'KeyV', menu: 'Escape' };
 let held = [];
 const press = async (keys) => {
   for (const k of held) if (!keys.includes(k)) await page.keyboard.up(CODES[k]);
@@ -51,7 +51,11 @@ await page.evaluate((every) => {
     if (!d) { // the hideout: words, then to the board, the mission, "출발한다"
       const b = g.base;
       if (!b) return [];
-      if (b.phase === 'free' && b.spot?.id !== 'board') return ['right'];
+      if (b.phase === 'free') { // the sofa first (the scanner), then the board
+        const goal = b.save.atParts.tutorialDone ? 'board' : 'sofa', x = goal === 'board' ? 384 : 544, dx = x - g.world.player.cx;
+        if (b.spot?.id !== goal) return [dx > 0 ? 'right' : 'left'];
+      }
+      if (b.phase === 'customize' && b.menu.guideOut) return ++s.wait % 24 === 0 ? ['menu'] : [];
       return ++s.wait % 24 === 0 ? ['jump'] : [];
     }
     if (s.world !== w) { s.world = w; s.bot = new Bot02.Bot(w); s.gen = null; s.cp = undefined; say(`STAGE 02, ${w.enemies.length} soldiers`); }

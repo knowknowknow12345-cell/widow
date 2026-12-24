@@ -2,7 +2,20 @@
  * STAGE 02 (천항그룹 : 밤의 항구) text. Widow's lines, the ability card and the wire lessons are the
  * user's, word for word: do not reword them and do not add story lines.
  */
-export const STAGE02_TITLE = { code: 'STAGE 02', name: '밤의 항구', place: '천항그룹 항만 물류 시설' } as const;
+export const STAGE02_TITLE = { code: 'STAGE 02', name: '밤의 항구', place: '천항그룹' } as const;
+
+/** 오프닝 (AT 파츠 명세 49–52), word for word. The other end of the line is never heard. */
+export const OPENING_NAMES = { clerk: '밀수 담당 직원', guard: '전투원' } as const;
+export const OPENING_LINES = {
+  clerk: [
+    '……뭐요?', '실험체는 이제 안 받겠다고?',
+    '아니, 갑자기 거래를 끊으시면 저희는 어떡합니까?', '지금까지 넘긴 실험체들에 대한 비용도 아직 전부 정산되지 않았습니다.', '오늘까지 지급하기로 한 금액은 어떻게 하실 겁니까?',
+    '그쪽에서 먼저 요구한 물량 아닙니까!', '이제 와서 필요 없어졌다고 하면……!',
+    '뭐, 뭐야……?!',
+    '침입자다! 전투원 전부 불러!', '당장 이쪽으로 오라고!!',
+  ],
+  guard: '침입자다!',
+} as const;
 
 /** 와이어 해금 이벤트 (명세 8). */
 export const WIRE_LINES = ['……뛰어넘기는 힘들겠네.', '실을 쓰면 되겠어.'] as const;

@@ -60,6 +60,7 @@ export class PortPeople {
     let turn = this.turns.get(e);
     if (!turn || turn.facing !== e.facing) this.turns.set(e, (turn = { facing: e.facing, start: turn ? tick : tick - 10 }));
     if (e.hitstun > 0 || e.flash > 0) return [Math.abs(e.vel.x) > 50 || !e.grounded ? 'knock' : 'hit', Math.max(0, 7 - e.flash)];
+    if (e.scriptPose && e.scriptPose in people[role].clips && Math.abs(e.vel.x) <= 4) return [e.scriptPose, e.scriptPoseTime * 60]; // scenes
     if (e.attack) return portAttackPose(role, e.attack, angle);
     if (tick - turn.start < 9) return ['turn', tick - turn.start];
     if (e.grounded && Math.abs(e.vel.x) > 4) return [e.alert === 'combat' ? 'run' : 'walk', tick + 7 * e.id];

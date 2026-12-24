@@ -42,8 +42,9 @@ describe('INTERLUDE 01 (막간)', () => {
     expect(d.finished).toBe(true);
     expect(finished).toBe(1);
     expect(d.linesShown).toEqual([...INTERLUDE01_ORDER_OFFICE, ...INTERLUDE01_ORDER_HALLWAY, ...INTERLUDE01_ORDER_BAR]);
-    expect(saves).toEqual(['detective', 'informant', 'complete', 'stage02Ready']);
+    expect(saves).toEqual(['detective', 'informant', 'informant' /* the scanner is hers */, 'complete', 'stage02Ready']);
     expect(save.interlude01).toBe('stage02Ready');
+    expect(save.atParts).toMatchObject({ owned: ['scanner'], equipped: [], scannerGiven: true, tutorialDone: false });
     for (const id of ['door', 'footsteps', 'paper', 'barAmbience', 'bgmBar', 'glassSet', 'envelope', 'chairStand', 'cash', 'bgmStop']) expect(sounds).toContain(id);
     // the bar music stops at 'Apocrypha' and comes back
     expect(sounds.lastIndexOf('bgmBar')).toBeGreaterThan(sounds.indexOf('bgmStop'));
@@ -57,7 +58,13 @@ describe('INTERLUDE 01 (막간)', () => {
     expect(INTERLUDE01_LINES.o13[1]).toBe('하지만 벌써 네 번째 사건입니다. 이 정도 규모의 사건을 계속 숨기는 건……');
     expect(INTERLUDE01_LINES.h02[1]).toBe('대체 언제부터 형사가 진실을 숨기는 직업이 된 거지……');
     expect(INTERLUDE01_LINES.b17[1]).toBe('그 회사가 아포크라파와 밀수 거래를 했다는 건 확실해. 구체적으로 무엇을 거래했는지는 나도 몰라.');
-    expect(Object.keys(INTERLUDE01_LINES)).toHaveLength(18 + 2 + 24);
+    expect(Object.keys(INTERLUDE01_LINES)).toHaveLength(18 + 2 + 24 + 8);
+    // the scanner (AT 파츠 명세 19): between the payment and the old ending
+    expect(INTERLUDE01_ORDER_BAR.slice(22, 30).map((id) => INTERLUDE01_LINES[id].join(': '))).toEqual([
+      'informant: 아, 잠깐. 가기 전에 받아둬.', 'widow: ……이건 뭐야?', 'informant: AT 파츠라는 물건이야. AT 에너지 사용자의 능력을 보조하는 장치지.',
+      'informant: 종류에 따라 효과도 제각각인데, 이건 주변에 있는 다른 AT 파츠를 감지할 수 있어.', 'widow: 얼마야?', 'informant: 그건 그냥 가져가. 네가 강해져서 나쁠 건 없으니까.',
+      'widow: ……별일이네.', 'informant: 나름대로 투자하는 거라고 생각해.']);
+    expect(INTERLUDE01_ORDER_BAR.slice(30)).toEqual(['b23', 'b24']);
   });
 
   it('Widow and 한소율 have a portrait; the others speak from the box alone', () => {

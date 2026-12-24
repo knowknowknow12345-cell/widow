@@ -44,6 +44,8 @@ export class Player {
   sneaking = false;
 
   airDashesLeft = 1;
+  /** The jump out of a wire (release part) was used since she last stood or held a surface. */
+  releaseJumped = false;
   /** Frames counters (fixed 60Hz). */
   coyote = 0;
   jumpBuffer = 0;
@@ -187,6 +189,7 @@ export class Player {
     this.crouching = false;
     this.sneaking = false;
     this.airDashesLeft = t.airDashCount;
+    this.releaseJumped = false;
     this.coyote = 0;
     this.jumpBuffer = 0;
     this.dashBuffer = 0;

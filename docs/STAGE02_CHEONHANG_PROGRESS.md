@@ -30,7 +30,7 @@ STAGE 02의 기준 문서다. 맵·기믹·적·연출을 바꾸면 같이 고�
 - 움직이는 구조물에 연결하면 도착 지점이 같이 움직이고, 매달린 뒤에는 구조물을 따라간다.
 - 스윙, 진자, 자유 각도, 아래 방향은 없다.
 
-## 3. 맵 (`src/stages/CheonhangStage.ts`, 1684 × 160칸)
+## 3. 맵 (`src/stages/CheonhangStage.ts`, 1684 × 176칸)
 
 | 구역 | 칸(x) | 내용 |
 |---|---|---|
@@ -81,8 +81,18 @@ STAGE 02의 기준 문서다. 맵·기믹·적·연출을 바꾸면 같이 고�
 - 접촉 피해 20. 화면 밖에서는 쏘지 않는다. 맞으면 공격이 끊긴다.
 - `EnemySpawn.until`: 그 체크포인트를 지난 뒤 다시 시작하면 나오지 않는다(긴 전투 반복 금지).
 
+## 3-1. 맵 위쪽 차단과 숨은 공간 (AT 파츠 명세)
+- 맵 위쪽 끝은 지붕(`lid`, 실이 걸리지 않음)으로 이어 막았다. 지붕 위로 올라가 구간을 건너뛰는 길이 없다. `tests/stage02seal.test.ts`가 이동 능력과 무관하게(몸이 들어갈 수 있는 빈 공간을 모두 채워 보는 방식) 확인한다: 위쪽이 닫혀 있고, 와이어 구간·함정 구간·문을 피하는 길이 없으며, 체크포인트를 건드리지 않고 지나갈 수 없다. 예외는 둘이다: `waterMid`(원래 선택 공간)와 `wire`(이벤트가 막는 구간).
+- 파츠 7개와 코어 1개의 숨은 공간을 더했다. 위치는 `docs/AT_PARTS_PROGRESS.md`. 와이어 필수 구간 16곳은 바뀐 지형으로 다시 검사했다.
+
 ## 7. 진행과 저장 (`src/story/Stage02Director.ts`)
-- 상태: enter → play ⇄ event(해금 이벤트) → card(NEW ABILITY) / record(화물 기록) / end(마지막 문) → leaving. `play`가 아니면 HUD가 물러나고 공기가 줄지 않는다. 기록과 마지막 안내는 세계 전체를 멈춘다(`holdsWorld`).
+- 상태: (처음 출발할 때만 opening → title →) enter → play ⇄ event(해금 이벤트) → card(NEW ABILITY) / record(화물 기록) / end(마지막 문) → leaving. `play`가 아니면 HUD가 물러나고 공기가 줄지 않는다. 기록과 마지막 안내는 세계 전체를 멈춘다(`holdsWorld`).
+- 오프닝(`src/story/Stage02Opening.ts`, 그림 `src/rendering/cheonhang/OpeningScene.ts`): 통화하는 밀수 담당 직원 → 컨테이너에서 충격음 → 실 검 자국 → 컨테이너가 갈라지고 위도우가 대시로 나옴 → 전투원 3명 처치 → 직원이 전화기를 떨어뜨리고 도망 → 경보 → 증원 3명이 화면 밖에서 달려와 자리를 잡음 → STAGE 02 / 밤의 항구 / 천항그룹 → 음악·HUD·조작.
+  - 대사는 명세 원문이다. 통화 상대는 이름도 목소리도 없다. 직원은 이름이 없고 어떻게 되는지 정하지 않았다.
+  - 전투원 3명은 실제 적이고 실제 공격 판정으로 쓰러진다. 이후 사망·재시작에도 돌아오지 않는다. 증원 3명은 맵의 일반 적(`post: 'opening'`)이고 조작이 돌아올 때까지 움직임이 묶여 있다.
+  - 컨테이너는 그림이고 충돌이 없다. 한 번 본 뒤에는 부서진 채로 남는다.
+  - `stage02.openingSeen`이 저장되면 다시 나오지 않는다. 컷신 중에 껐다면 처음부터 다시 나온다. 기존 게임에 건너뛰기 기능이 없어서 넣지 않았다(Z로 대사를 빨리 넘길 수 있다).
+  - 직원 그림은 `scripts/build_stage02_clerk.py`가 만든다.
 - 해금 이벤트: 갱도로 내려서는 순간 시작 → 턱 안쪽에 착지 → 가시 → 반대편 벽 → 위도우 → 대사 → 가장자리로 → 반대편 벽 → 대사 → 손끝의 분홍 실 → 카드. 와이어와 천장 매달리기가 함께 열린다(차지·폭탄은 잠금 유지).
 - 고정 문장은 `Stage02Text.ts`에만 있다. 위도우의 대사 2줄, 카드, 교육 문구 3줄은 명세 원문이다.
 - 저장(`RaidSave.stage02`): active(출격 중), zone, beacon, beacons, levers, dropped, records, wireEvent, hints, reachedEnd. 임무를 다시 출발하면 처음부터 시작하되 배운 것(와이어, 안내, 기록)은 남는다.
@@ -114,6 +124,7 @@ STAGE 02의 기준 문서다. 맵·기믹·적·연출을 바꾸면 같이 고�
 ## 9. 확인 방법
 - `npm run build && node scripts/stage02-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`: 실제 브라우저에서 아지트 게시판 → 마지막 문까지 실제 키 이벤트로 진행한다(자동 플레이어 `tests/bot02.ts`, 전투원 포함). 체크포인트·사망 위치·프레임 비용을 출력하고 화면을 저장한다. 약 70초.
 - `npm run build && node scripts/e2e.mjs stage02`(전체 e2e에 포함): 이벤트 전 V 무반응 → 이벤트 → 와이어로 건너기 → 벽에서 점프하면 천장 가시에 즉사 → 체크포인트 재시작, AIR 게이지 표시·감소·일시정지·회복, 마지막 문의 안내.
+- `npx vitest run tests/stage02opening.test.ts`, `node scripts/stage02-shots.mjs [outDir] opening`: 오프닝.
 - `npx vitest run tests/stage02story.test.ts`: 해금 이벤트, 교육, 저장·재시작, 기록, 마지막 문.
 - `npm run build && node scripts/stage02-shots.mjs [outDir] [event,ui,areas] [배율]`: 실제 브라우저, 실제 키 입력. 개발용 진입 `?stage=stage02[&from=<체크포인트>]`(저장 안 함).
 - `npx vitest run tests/stage02route.test.ts`: 자동 플레이어. 적 없이 한 번에, 적이 있을 때 사망 8회 이내.

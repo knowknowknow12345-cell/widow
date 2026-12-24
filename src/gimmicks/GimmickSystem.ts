@@ -5,7 +5,7 @@ import { ENEMY_DEFS } from '../enemies/EnemyDefs';
 import { FIXED_DT } from '../core/GameTime';
 import { overlaps, type AABB, type Solid } from '../physics/Collision';
 import {
-  cyclePhase, emitterBeam,
+  AT_ITEM, cyclePhase, emitterBeam, type AtItemSpec,
   type AutomaticDoorSpec, type CheckpointSpec, type CombatZoneSpec, type ConveyorSpec, type CrusherSpec,
   type ElectricEmitterSpec, type ElectricFloorSpec, type GimmickSpec, type HazardZoneSpec, type LeverSpec, type MovingPlatformSpec,
   type RecordSpec, type Rect, type RecoveryPickupSpec, ZONE_DROP,
@@ -103,6 +103,8 @@ export class GimmickSystem {
   readonly pickups: (RecoveryPickupSpec & { taken: boolean })[] = [];
   /** Optional records (`taken` for good, also across deaths and in the save). */
   readonly records: (RecordSpec & { taken: boolean })[] = [];
+  /** AT parts and cores of the stage (`taken` for good: the story layer sets it from the save). */
+  readonly atItems: (AtItemSpec & { taken: boolean })[] = [];
   readonly zones: ZoneState[] = [];
   readonly spikes: Spikes;
   /** Falling containers and moving blocks. */
@@ -169,6 +171,7 @@ export class GimmickSystem {
       case 'checkpoint': this.checkpoints.push(s); if (s.locked) this.lockedCheckpoints.add(s.id); break;
       case 'recoveryPickup': this.pickups.push({ ...s, taken: false }); break;
       case 'record': this.records.push({ ...s, taken: false }); break;
+      case 'atItem': this.atItems.push({ ...s, taken: false }); break;
       case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, wave: -1, drops: [], hatches: this.makeHatches(s) }); break;
       case 'spikes': this.spikes.add(s); break;
       case 'fallingContainer': this.solids.addContainer(s); break;
@@ -316,6 +319,10 @@ export class GimmickSystem {
     // doors: closing waits until nobody is in the doorway
     for (const d of this.doors.values()) {
       if (d.spec.sensor && !d.open && Math.abs(p.cx - (d.solid.x + d.solid.w / 2)) < d.spec.sensor && Math.abs(p.feetY - (d.solid.y + d.solid.h)) < 120) this.setDoor(d.spec.id, true);
+      if (d.spec.guard && !d.open) {
+        const post = w.enemies.filter((e) => e.spawn.post === d.spec.guard);
+        if (post.length && post.every((e) => e.down)) this.setDoor(d.spec.id, true);
+      }
       if (!d.open && d.solid.disabled) {
         const blocked = overlaps(d.solid, p.box) || w.enemies.some((e) => overlaps(d.solid, e.box));
         if (!blocked) d.solid.disabled = false;
@@ -441,6 +448,13 @@ export class GimmickSystem {
         w.sounds.push('pickup');
         w.fx.text(pk.x, pk.y - 24, `+${pk.amount}`, '#9fe8e2');
         w.fx.burst(pk.x, pk.y - 8, 12, '#4fd6d0', 120, 0.4, 200, 2);
+      }
+      for (const it of this.atItems) {
+        const y = it.y - AT_ITEM.lift, r = AT_ITEM.reach;
+        if (it.taken || b.x >= it.x + r || b.x + b.w <= it.x - r || b.y >= y + r || b.y + b.h <= y - r) continue;
+        it.taken = true;
+        w.events.push({ type: 'atItem', id: it.item });
+        w.sounds.push('atTouch');
       }
       for (const rc of this.records) {
         if (rc.taken || Math.abs(p.cx - rc.x) > 18 || rc.y < b.y - 4 || rc.y - 24 > b.y + b.h) continue;

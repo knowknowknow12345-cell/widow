@@ -109,6 +109,7 @@ export class SurfaceClimbController {
     p.jumpCutArmed = false;
     p.wallJumpArmed = true;
     p.forceVelX = null;
+    p.releaseJumped = false;
     if (t.airDashResetOnWall) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     this.setSurface(-dir, 0, 0, -1);
     p.setMove('wallCling');
@@ -123,6 +124,7 @@ export class SurfaceClimbController {
     p.dashJump = false;
     p.jumpCutArmed = false;
     p.forceVelX = null;
+    p.releaseJumped = false;
     if (t.airDashResetOnWall) p.airDashesLeft = Math.max(p.airDashesLeft, t.airDashCount);
     this.setSurface(0, 1, p.facing, 0);
     p.setMove('ceilingCling');

@@ -1,8 +1,9 @@
 import type { GameWorld } from '../../core/GameWorld';
 import type { SpikesSpec } from '../../gimmicks/GimmickData';
 import type { BlockState, ContainerState } from '../../gimmicks/MovingSolids';
-import { LEVER_HEIGHT } from '../../gimmicks/GimmickData';
+import { AT_ITEM, LEVER_HEIGHT } from '../../gimmicks/GimmickData';
 import { FONT, FONT_BOLD } from '../Fonts';
+import { drawAtItem } from '../PartIcons';
 import { drawChMark } from '../CheonhangMark';
 import { F, blit, glow, hasArt, hash, hazard, line, mod, type G } from './HarborDraw';
 
@@ -33,6 +34,7 @@ export class HarborGimmicks {
     for (const d of gs.doors.values()) if (d.spec.look && this.seen(d.spec.rect.x - 30, d.spec.rect.y - 40, d.spec.rect.w + 60, d.spec.rect.h + 60)) this.door(g, d.spec.id, d.spec.rect, d.spec.look, d.k, t);
     for (const l of gs.levers.list) if (this.seen(l.spec.x - 60, l.spec.y - 100, 120, 160)) this.lever(g, l.spec.x, l.spec.y, l.k, l.on, l.spec.look === 'valve', l.spec.label, t);
     for (const r of gs.records) if (!r.taken && this.seen(r.x - 20, r.y - 50, 40, 50)) this.record(g, r.x, r.y, t);
+    for (const i of gs.atItems) if (!i.taken && this.seen(i.x - 50, i.y - 90, 100, 100)) drawAtItem(g, i.item, i.x, i.y - AT_ITEM.lift, t);
   }
 
   // ------------------------------------------------------------------ spikes

@@ -25,6 +25,10 @@ const PLACES = {
   '05-first': ['crane', 534, 37], '05-second': ['crane', 604, 37], '05-tower': ['craneMid', 672, 40], '05-shaft': ['craneMid', 760, 44], '05-lift': ['craneLate', 900, 44], '05-field': ['craneEnd', 1000, 44],
   '06-in': ['waterIn', 1032, 98], '06-hall': ['waterIn', 1060, 122], '06-wreck': ['waterMid', 1210, 120.5], '06-drain': ['waterMid', 1290, 110],
   '07-quay': ['waterEnd', 1330, 96], '07-deck': ['deck', 1366, 88], '08-hold': ['deck', 1400, 113], '08-engine': ['hold', 1424, 113],
+  // hidden places and the shut upper edge (AT 파츠)
+  'at-armoury': ['yard', 290, 112], 'at-grip': ['crane', 494, 37], 'at-grip2': ['crane', 508, 30], 'at-refresh1': ['craneLate', 888.4, 78], 'at-refresh2': ['craneLate', 916, 69], 'at-refresh3': ['craneLate', 926.5, 56], 'at-refresh4': ['craneLate', 932, 69],
+  'at-release': ['craneEnd', 998, 24], 'at-gill': ['waterMid', 1186, 152], 'at-gill2': ['waterMid', 1130, 149], 'at-ricochet': ['deck', 1366, 142], 'at-pipes': ['deck', 1396, 133], 'at-guard': ['deck', 1495, 70], 'at-store': ['deck', 1546, 70], 'at-core': ['hold', 1518, 138], 'at-core2': ['hold', 1476, 164], 'at-core3': ['hold', 1503, 160],
+  'top-road': ['', 116, 88], 'top-yard': ['gate', 212, 56], 'top-drop': ['yard', 289, 88], 'top-dock': ['unload', 352, 82], 'top-deck': ['deck', 1398, 72], 'top-crane': ['crane', 490, 37],
   '09-cells': ['hold', 1500, 124], '09-cells2': ['hold', 1532, 124], '10-control': ['control', 1586, 100], '10-end': ['control', 1614, 100],
 };
 
@@ -62,6 +66,30 @@ async function open(query) {
 }
 const say = async (n, h) => console.log(n, JSON.stringify(await h.state()));
 
+/** Through the scene at the gate, Z on every line. */
+const opened = async (h, to) => { for (let i = 0; i < 400 && !(await h.page.evaluate((x) => window.__game.stage02.phase === x, to)); i++) { await h.keys([], 14); await h.tap('KeyZ', 1); } };
+
+if (groups.includes('opening')) { // the scene at the gate, one picture per beat
+  const h = await open('?stage=stage02');
+  await say('start', h);
+  let n = 0;
+  const snap = async (id) => { await say(id, h); await h.shot(`opening-${String(n++).padStart(2, '0')}-${id}`); };
+  await h.wait(150); await snap('call');
+  const lines = async (k) => { for (let i = 0; i < k; i++) { await h.until('d.dialogue.view.waiting'); await snap('line'); await h.tap('KeyZ'); } };
+  await lines(6);
+  await h.until("d.opening.thud !== null"); await h.wait(8); await snap('bang'); await h.wait(70); await snap('quiet');
+  await h.until("d.opening.box === 'cut'"); await h.wait(9); await snap('cut');
+  await h.until("d.opening.box === 'broken'"); for (const k of [4, 8, 14, 30]) { await h.wait(k); await snap('burst'); }
+  await h.until("d.dialogue.view.speakerName === '전투원'"); await h.wait(12); await snap('intruder');
+  await h.until("d.opening.guards.every((e) => !e.down) && d.dialogue.phase === 'exit' || d.dialogue.phase === 'until'"); for (let i = 0; i < 9; i++) { await h.wait(7); await snap('fight'); }
+  await h.until("d.opening.phone"); await h.wait(20); await snap('phone'); await lines(1);
+  await h.until("d.opening.clerk?.pose === 'shout'"); await h.wait(26); await snap('flight'); await h.wait(50); await snap('flight');
+  await h.until('d.opening.alarmT > 0.8'); await snap('alarm'); await h.wait(70); await snap('more'); await h.wait(60); await snap('ready');
+  await h.until("d.phase === 'title'"); await h.wait(100); await snap('title');
+  await h.until("d.phase === 'play'"); await h.wait(5); await snap('play'); await h.wait(60); await snap('play');
+  await h.page.close();
+}
+
 if (groups.includes('event')) {
   const h = await open('?stage=stage02&from=unload');
   await h.until("d.phase === 'play'"); await h.shot('event-0-before');
@@ -79,7 +107,7 @@ if (groups.includes('event')) {
 
 if (groups.includes('ui')) {
   let h = await open('?stage=stage02');
-  await h.keys([], 90); await h.shot('ui-1-caption'); await h.until("d.phase === 'play'");
+  await opened(h, 'title'); await h.keys([], 90); await h.shot('ui-1-caption'); await h.until("d.phase === 'play'");
   await h.keys(['Escape'], 1); await h.keys([], 1); await h.shot('ui-2-pause'); await h.page.close();
   h = await open('?stage=stage02&from=yard');
   await h.until("d.phase === 'play'"); await h.put(188, 96); await h.until("d.phase === 'record'", 90, ['ArrowLeft']); await h.keys([], 60); await h.shot('ui-3-paper');
@@ -94,7 +122,7 @@ if (groups.includes('ui')) {
   await h.page.evaluate(() => window.__game.menuChoose('sections')); await h.keys([], 5); await h.shot('ui-9-sections');
   for (let i = 0; i < 14; i++) await h.tap('ArrowDown', 1); await h.shot('ui-10-sections-down'); await h.page.close();
   h = await open('?stage=base');
-  await h.until('g.base.dialogue.view.waiting'); await h.tap('KeyZ'); await h.until("g.base.phase === 'free'"); await h.until("g.base.spot?.id === 'board'", 200, ['ArrowRight']);
+  await h.page.evaluate(() => { window.__game.base.save.atParts.tutorialDone = true; }); await h.until('g.base.dialogue.view.waiting'); await h.tap('KeyZ'); await h.until("g.base.phase === 'free'"); await h.until("g.base.spot?.id === 'board'", 200, ['ArrowRight']);
   await h.tap('KeyZ'); await h.until("g.base.phase === 'missions'"); await h.keys([], 30); await h.shot('ui-11-mission');
   await h.tap('KeyZ', 8); await h.shot('ui-12-ask'); await h.tap('KeyZ'); await h.until('!!g.stage02', 400); await h.keys([], 100); await say('set out', h); await h.shot('ui-13-setting-out');
   await h.page.close();
@@ -104,7 +132,7 @@ const places = groups.includes('areas') ? Object.keys(PLACES) : groups.filter((g
 await Promise.all([0, 1, 2].map(async (lane) => {
   for (const id of places.filter((_, i) => i % 3 === lane)) {
     const [from, x, row] = PLACES[id], h = await open(`?stage=stage02${from ? `&from=${from}` : ''}`);
-    await h.until("d.phase === 'play' || d.phase === 'event'"); await h.put(x, row); await h.keys([], from ? 100 : 270); // past the place name
+    if (!from) await opened(h, 'play'); await h.until("d.phase === 'play' || d.phase === 'event'"); await h.put(x, row); await h.keys([], 100);
     await say(id, h); await h.shot(`area-${id}`); await h.page.close();
   }
 }));

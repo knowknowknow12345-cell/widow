@@ -8,6 +8,8 @@
  * containers, moving blocks, levers, water) live in their own modules (Spikes, MovingSolids, Levers,
  * Water) that GimmickSystem runs; none of them knows which stage it is in.
  */
+import type { AtItemId } from '../config/AtParts';
+
 export interface Rect { x: number; y: number; w: number; h: number }
 
 /**
@@ -90,6 +92,8 @@ export interface AutomaticDoorSpec extends Base {
   sensor?: number;
   /** Renderer look (default: the sliding facility door). */
   look?: 'shutter' | 'sluice' | 'bulkhead';
+  /** Opens by itself once every enemy of this post (`EnemySpawn.post`) is down. */
+  guard?: string;
 }
 
 /** Which way the points of a spike row face (away from the surface it is bolted to). */
@@ -199,6 +203,14 @@ export interface RecoveryPickupSpec extends Base { kind: 'recoveryPickup'; x: nu
 export interface RecordSpec extends Base { kind: 'record'; x: number; y: number }
 
 /**
+ * AT part or core lying hidden in the stage (AT 파츠 명세 15, 16): touching it raises an `atItem` event once;
+ * the story layer saves it and shows the card. Feet position; it floats above it.
+ */
+export interface AtItemSpec extends Base { kind: 'atItem'; item: AtItemId; x: number; y: number }
+/** Height of its centre above the floor and half size of its touch area (px). */
+export const AT_ITEM = { lift: 30, reach: 15 } as const;
+
+/**
  * Combat lock (명세 20): entering `trigger` closes `doors`, wakes the enemies of `group` (stage enemies
  * with that `group`), and opens the doors when all of them are down. Used sparingly; ordinary stretches
  * can be run past.
@@ -234,7 +246,7 @@ export const ZONE_DROP = {
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
-  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec;
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 

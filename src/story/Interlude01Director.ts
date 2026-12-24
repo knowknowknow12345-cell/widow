@@ -1,5 +1,7 @@
+import { acquire, type AtItemId } from '../config/AtParts';
 import { FIXED_DT } from '../core/GameTime';
 import { InputState } from '../core/Actions';
+import { ACQUIRE } from './AcquireText';
 import { DialogueRunner, type DialogueLine, type SequenceStep } from './Dialogue';
 import { advanceInterlude01, type Interlude01State, type RaidSave } from './RaidSave';
 import {
@@ -62,6 +64,8 @@ export interface InterludeProps {
   envelope: 'hidden' | 'table' | 'widow';
   /** Widow's money on the table. */
   money: boolean;
+  /** The small AT part he gives her: in his coat, on the table, hers. */
+  part: 'hidden' | 'table' | 'widow';
 }
 
 /** Positions and timing (px on the 640x360 view, seconds). Data, not code (CLAUDE.md: numbers in data). */
@@ -94,11 +98,15 @@ export class Interlude01Director {
   readonly dialogue = new DialogueRunner();
   scene: InterludeScene = 'black';
   readonly actors: Record<InterludeSpeaker, InterludeActor>;
-  readonly props: InterludeProps = { file: 'chief', glass: 'hand', glassFill: 0.6, envelope: 'hidden', money: false };
+  readonly props: InterludeProps = { file: 'chief', glass: 'hand', glassFill: 0.6, envelope: 'hidden', money: false, part: 'hidden' };
   /** Scene caption on black (alpha eased toward `target`). */
   readonly caption = { lines: [] as readonly string[], alpha: 0, target: 0 };
   /** Close-up of the 'WIDOW' label on the case file. */
   readonly insert = { alpha: 0, target: 0 };
+  /** The part on the card (acquired) and seconds since. */
+  acquired: { id: AtItemId; t: number } | null = null;
+  /** Z / Enter was pressed this tick (closes the card). */
+  private ok = false;
   /** Who is speaking (the renderer moves that character's mouth while the line types). */
   speaking: InterludeSpeaker | null = null;
   /** Sound ids for the shell (plus `dialogue.sounds`). */
@@ -136,6 +144,8 @@ export class Interlude01Director {
   update(input: InputState): void {
     if (this.paused || this.finished) return;
     this.time += FIXED_DT;
+    this.ok = input.pressed('jump') || input.pressed('confirm');
+    if (this.acquired) this.acquired.t += FIXED_DT;
     this.dialogue.update(this.dialogue.running ? input : NONE);
     while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
     for (const act of Object.values(this.actors)) this.updateActor(act);
@@ -358,7 +368,7 @@ export class Interlude01Director {
         this.scene = 'bar';
         w.x = B.widow; w.facing = 1; w.pose = 'sit'; w.seated = 1; w.visible = true; w.face = 'smug';
         inf.x = B.informant; inf.facing = -1; inf.pose = 'sit'; inf.visible = true;
-        Object.assign(this.props, { glass: 'hand', glassFill: 0.6, envelope: 'hidden', money: false });
+        Object.assign(this.props, { glass: 'hand', glassFill: 0.6, envelope: 'hidden', money: false, part: 'hidden' });
       }),
       this.sound('barAmbience'),
       this.sound('bgmBar'),
@@ -431,6 +441,38 @@ export class Interlude01Director {
       this.ev(() => { this.props.money = true; }),
       this.sound('cash'),
       this.wait(0.35),
+      this.ev(() => this.pose('widow', 'sit')),
+      // one more thing, on the house (AT 파츠 명세 19)
+      this.line('s01'),
+      { type: 'close' },
+      this.ev(() => this.pose('informant', 'handEnvelope')),
+      this.wait(0.45),
+      this.ev(() => { this.props.part = 'table'; }),
+      this.sound('glassSet'),
+      this.wait(0.45),
+      this.ev(() => this.pose('informant', 'sit')),
+      this.line('s02'),
+      this.line('s03'),
+      this.line('s04'),
+      this.line('s05'),
+      this.line('s06'),
+      this.line('s07'),
+      this.line('s08'),
+      { type: 'close' },
+      this.ev(() => this.pose('widow', 'reach')),
+      this.wait(0.45),
+      // hers for good, and saved, before the card shows; nothing is put on
+      this.ev(() => {
+        this.props.part = 'widow';
+        acquire(this.save.atParts, 'scanner');
+        this.cb.save(this.save);
+        this.acquired = { id: 'scanner', t: ACQUIRE.absorb };
+      }),
+      this.sound('atPart'),
+      { type: 'until', cond: () => this.acquired!.t >= ACQUIRE.close && this.ok },
+      this.ev(() => { this.acquired = null; this.pose('widow', 'sit'); }),
+      this.sound('confirm'),
+      this.wait(0.3),
       this.ev(() => this.pose('widow', 'stand')),
       this.sound('chairStand'),
       this.wait(INTERLUDE01_LAYOUT.standUp + 0.15),

@@ -26,4 +26,6 @@ export interface Projectile {
   shot?: number;
   /** Player shots: id of the attack that fired it (tutorial / stats). */
   source?: string;
+  /** Needle that has bounced off terrain once (ricochet): the next wall ends it. */
+  bounced?: boolean;
 }
