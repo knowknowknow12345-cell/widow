@@ -1,8 +1,10 @@
+import { acquire, hasItem, type AtItemId } from '../config/AtParts';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
 import { isCeilingMove, isWallMove } from '../player/PlayerState';
 import { allUnlocked } from './Abilities';
+import { ACQUIRE } from './AcquireText';
 import { CutsceneCamera } from './CutsceneCamera';
 import { DialogueRunner } from './Dialogue';
 import type { RaidSave, Stage02Progress } from './RaidSave';
@@ -23,9 +25,10 @@ export interface Stage02Callbacks {
 
 /**
  * enter: fade in · play: free · event: the wire event · card: NEW ABILITY · record: a paper is open ·
+ * acquire: an AT part or core is taken in, then its card ·
  * end: the notice at the last door · leaving: fade out.
  */
-export type Stage02Phase = 'enter' | 'play' | 'event' | 'card' | 'record' | 'end' | 'leaving';
+export type Stage02Phase = 'enter' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'end' | 'leaving';
 
 export const STAGE02_CAPTION_SECONDS = 4.2;
 /** The card and a paper cannot be closed before they were seen (seconds). */
@@ -80,6 +83,8 @@ export class Stage02Director implements WorldDirector {
   threadT: number | null = null;
   /** The open paper. */
   record: string | null = null;
+  /** The AT part or core of phase 'acquire'. */
+  acquired: AtItemId | null = null;
   /** Selected answer at the last door. */
   choice = 0;
   /** What she has done since the stage was opened: wall / ceiling wires, wall-to-wall wires, wires to an enemy, seconds swum. */
@@ -102,6 +107,8 @@ export class Stage02Director implements WorldDirector {
     this.showCaption = s.beacon === null;
     w.abilities = { ...save.abilities };
     if (s.wireEvent || this.pastWire(s.beacon)) w.abilities.wire = w.abilities.ceilingHang = true; // opened for good
+    w.parts = new Set(save.atParts.equipped);
+    for (const it of w.gimmicks.atItems) it.taken = hasItem(save.atParts, it.item); // hers for good, on every visit
     w.combat.ensureWeaponUnlocked();
     w.gimmicks.restore(s.beacons, [], s.levers, s.dropped, s.records);
     if (s.beacon) w.gimmicks.useCheckpoint(s.beacon);
@@ -116,7 +123,7 @@ export class Stage02Director implements WorldDirector {
   get s(): Stage02Progress { return this.save.stage02; }
   /** She is not in control: the HUD steps aside. */
   get cutscene(): boolean { return this.phase !== 'play'; }
-  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'end'; }
+  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'acquire' || this.phase === 'end'; }
 
   /** Place name: alpha 0..1. */
   get captionAlpha(): number {
@@ -156,6 +163,7 @@ export class Stage02Director implements WorldDirector {
     this.updateMusic();
     this.updateLesson();
     const out = this.step(input);
+    w.scanner.hold = this.phase !== 'play';
     w.gimmicks.water.hold = this.phase !== 'play'; // no air is used while she cannot act (명세 29)
     return was === 'play' || this.phase !== 'play' ? out : InputState.EMPTY; // the press that closed something never reaches the game
   }
@@ -173,6 +181,15 @@ export class Stage02Director implements WorldDirector {
         break;
       case 'record':
         if (ok && this.phaseTime >= RECORD_MIN) { this.sounds.push('docClose'); this.record = null; this.go('play'); }
+        break;
+      case 'acquire':
+        if (this.phaseTime >= ACQUIRE.absorb && this.phaseTime - FIXED_DT < ACQUIRE.absorb) this.sounds.push(this.acquired!.startsWith('core_') ? 'atCore' : 'atPart');
+        if (ok && this.phaseTime >= ACQUIRE.close) {
+          this.sounds.push('confirm');
+          this.acquired = null;
+          this.w.player.invuln = Math.max(this.w.player.invuln, Math.round(ACQUIRE.safe / FIXED_DT)); // the world stood still: no hit out of nowhere
+          this.go('play');
+        }
         break;
       case 'end':
         if (input.pressed('down') || input.pressed('up')) { this.choice = 1 - this.choice; this.sounds.push('menu'); }
@@ -276,6 +293,13 @@ export class Stage02Director implements WorldDirector {
         this.persist({ records: add(this.s.records, e.id) });
         this.record = e.id;
         this.go('record');
+      } else if (e.type === 'atItem') {
+        // hers, and saved, on the tick she touches it: whatever happens next
+        if (!acquire(this.save.atParts, e.id)) continue;
+        this.cb.save(this.save);
+        if (this.phase !== 'play' || p.dead) continue;
+        this.acquired = e.id;
+        this.go('acquire');
       }
     }
     const down = w.gimmicks.solids.dropped;

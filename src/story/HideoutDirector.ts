@@ -1,7 +1,10 @@
+import { acquire, type AtItemId } from '../config/AtParts';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
 import { BASE_SPOTS, type BaseSpot } from '../stages/HideoutBaseStage';
+import { ACQUIRE } from './AcquireText';
+import { CustomizeMenu } from './CustomizeMenu';
 import { DialogueRunner } from './Dialogue';
 import { missionList, type MissionEntry } from './Missions';
 import type { HideoutProgress, RaidSave } from './RaidSave';
@@ -10,7 +13,9 @@ import { lineFromData } from './Speakers';
 /** Fixed text of the base (아지트 명세). Do not reword or add lines. */
 export const BASE_TEXT = {
   caption: 'HIDEOUT',
-  arrive: '가져온 정보로 습격해볼까.',
+  arrive: '아까 받은 물건이나 장착해 볼까.',
+  sofaGuide: '소파로 이동하여 AT 파츠를 장착하세요.',
+  ready: '그럼... 준비도 마쳤으니 슬슬 가볼까.',
   guide: '사건 게시판으로 이동하세요.',
   notOut: '지금은 나갈 필요 없다.',
   options: ['출발한다.', '취소한다.'],
@@ -34,8 +39,8 @@ export interface HideoutCallbacks {
   outing?(save: RaidSave): (() => void) | null;
 }
 
-/** enter: fade in · talk: a line of Widow's · missions: mission screen · ask / notice: box over it. */
-export type HideoutPhase = 'enter' | 'free' | 'talk' | 'missions' | 'ask' | 'notice' | 'leaving';
+/** enter: fade in · acquire: a part handed in late · talk: a line of Widow's · customize: the sofa · missions: mission screen · ask / notice: box over it. */
+export type HideoutPhase = 'enter' | 'free' | 'acquire' | 'talk' | 'customize' | 'missions' | 'ask' | 'notice' | 'leaving';
 
 /**
  * The hideout as home base: a safe room between missions. The case board opens the mission screen (raids),
@@ -54,29 +59,52 @@ export class HideoutDirector implements WorldDirector {
   readonly missions: readonly MissionEntry[];
   selected = 0;
   choice = 0;
+  /** The customising screen while it is open. */
+  menu: CustomizeMenu | null = null;
+  /** The part on the card (phase 'acquire') and seconds since. */
+  acquired: { id: AtItemId; t: number } | null = null;
   /** 0..1, the board coming closer. */
   missionOpen = 0;
 
   constructor(readonly w: GameWorld, readonly save: RaidSave, private cb: HideoutCallbacks) {
     w.director = this;
     w.abilities = { ...save.abilities };
+    w.parts = new Set(save.atParts.equipped);
     w.combat.ensureWeaponUnlocked();
     this.missions = missionList(save);
     this.mark({ entered: true });
-    const free = () => { this.phase = 'free'; };
     this.dialogue.setFade(1);
     this.dialogue.play([
       { type: 'sound', id: 'ambience' },
       { type: 'wait', seconds: 0.5 },
       { type: 'fade', to: 0, seconds: 1.2 },
     ], () => {
-      if (save.hideout.arrivalSeen || save.hideout.missionTutorialDone) { free(); return; }
-      this.phase = 'talk';
-      this.dialogue.play([
-        { type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.7 }, // the place name goes first
-        { type: 'line', line: lineFromData({ speaker: 'widow', text: BASE_TEXT.arrive }) },
-      ], () => { this.mark({ arrivalSeen: true }); free(); });
+      // a save from after the bar that never got the scanner (older than the parts): it is handed in here (명세 58)
+      const late = !save.atParts.scannerGiven && acquire(save.atParts, 'scanner');
+      if (late) { this.cb.save(this.save); this.acquired = { id: 'scanner', t: ACQUIRE.absorb }; this.phase = 'acquire'; this.sounds.push('atPart'); return; }
+      this.arrive(false);
     });
+  }
+
+  /** First visit since the parts: she looks at the thing she was given. */
+  private arrive(late: boolean): void {
+    const h = this.save.hideout;
+    if (this.save.atParts.tutorialDone) { if (h.readySeen) this.phase = 'free'; else this.ready(); return; }
+    if (h.arrivalSeen && !late) { this.phase = 'free'; return; }
+    this.phase = 'talk';
+    this.dialogue.play([
+      { type: 'wait', seconds: late ? 0.3 : BASE_CAPTION_SECONDS - 1.7 }, // the place name goes first
+      { type: 'line', line: lineFromData({ speaker: 'widow', text: BASE_TEXT.arrive }) },
+    ], () => { this.mark({ arrivalSeen: true }); this.phase = 'free'; });
+  }
+
+  /** The part is on: ready to go, and on to the case board (명세 31). */
+  private ready(): void {
+    this.phase = 'talk';
+    this.dialogue.play([
+      { type: 'wait', seconds: 0.25 },
+      { type: 'line', line: lineFromData({ speaker: 'widow', text: BASE_TEXT.ready }) },
+    ], () => { this.mark({ readySeen: true }); this.phase = 'free'; });
   }
 
   /** Place name: alpha 0..1. */
@@ -85,20 +113,25 @@ export class HideoutDirector implements WorldDirector {
     return Math.max(0, Math.min(1, (t - 0.2) / 0.4, (T - t) / 0.6));
   }
 
-  /** First visit: the board is still to be opened. */
-  get guiding(): boolean { return this.phase === 'free' && !this.save.hideout.missionTutorialDone; }
+  /** Spot the guide points at: the sofa until a part was put on, then the board until it was opened. */
+  get guideSpot(): 'sofa' | 'board' | null {
+    if (this.phase !== 'free') return null;
+    return !this.save.atParts.tutorialDone ? 'sofa' : !this.save.hideout.missionTutorialDone ? 'board' : null;
+  }
+  get guiding(): boolean { return this.guideSpot !== null; }
 
   /** Top-centre guide text of the first visit. */
   get objective(): string | null {
-    if (!this.guiding) return null;
-    return this.spot?.id === 'board' ? `Z — ${this.spot.label}` : BASE_TEXT.guide;
+    const g = this.guideSpot;
+    if (!g) return null;
+    return this.spot?.id === g ? `Z — ${this.spot.label}` : g === 'sofa' ? BASE_TEXT.sofaGuide : BASE_TEXT.guide;
   }
 
   /** The mission screen (with its boxes) covers the game. */
   get missionScreen(): boolean { return this.phase === 'missions' || this.phase === 'ask' || this.phase === 'notice'; }
 
-  /** ESC belongs to the mission screen while it is open, not to the pause. */
-  get ownsEscape(): boolean { return this.missionScreen; }
+  /** ESC belongs to a screen while it is open, not to the pause. */
+  get ownsEscape(): boolean { return this.missionScreen || this.phase === 'customize'; }
 
   update(input: InputState, _events: readonly WorldEvent[]): InputState {
     this.time += FIXED_DT;
@@ -116,6 +149,20 @@ export class HideoutDirector implements WorldDirector {
         // interaction before the jump: this Z goes no further
         if (this.spot && input.pressed('jump')) { this.use(this.spot); return InputState.EMPTY; }
         return input;
+      case 'acquire': {
+        const a = this.acquired!;
+        a.t += FIXED_DT;
+        if (ok && a.t >= ACQUIRE.close) { this.sounds.push('confirm'); this.acquired = null; this.arrive(true); }
+        break;
+      }
+      case 'customize': {
+        const m = this.menu!, open = m.update(input);
+        while (m.sounds.length) this.sounds.push(m.sounds.shift()!);
+        if (open) break;
+        this.menu = null;
+        if (this.save.atParts.tutorialDone && !this.save.hideout.readySeen) this.ready(); else this.phase = 'free';
+        break;
+      }
       case 'missions': {
         const e = this.missions[this.selected];
         if (back) { this.sounds.push('menu'); this.phase = 'free'; break; }
@@ -146,6 +193,16 @@ export class HideoutDirector implements WorldDirector {
         this.missionOpen = 0;
         this.phase = 'missions';
         if (!this.save.hideout.missionTutorialDone) this.mark({ missionTutorialDone: true });
+        break;
+      case 'sofa':
+        this.w.combat.cancel();
+        this.sounds.push('paper');
+        this.menu = new CustomizeMenu(this.save.atParts, !this.save.atParts.tutorialDone, (on) => {
+          if (on === 'scanner') this.save.atParts.tutorialDone = true;
+          this.w.parts = new Set(this.save.atParts.equipped);
+          this.cb.save(this.save);
+        });
+        this.phase = 'customize';
         break;
       case 'exit': {
         const go = this.cb.outing?.(this.save);

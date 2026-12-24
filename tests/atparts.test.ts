@@ -110,7 +110,7 @@ describe('AT parts: effects', () => {
   });
 
   it('ricochet: once off a fixed wall, same needle, same damage; the second wall ends it', () => {
-    const walls = [{ id: 50, x: 420, y: 200, w: 20, h: 200 }, { id: 51, x: 60, y: 200, w: 20, h: 200 }];
+    const walls = [{ x: 420, y: 200, w: 20, h: 200 }, { x: 60, y: 200, w: 20, h: 200 }];
     for (const has of [true, false]) {
       const w = on(makeWorld(walls), ...(has ? ['ricochet' as const] : []));
       run(w, 5);
@@ -143,7 +143,7 @@ describe('AT parts: effects', () => {
 
   /** In the air with the air dash used, a wall 300 px to the right. */
   const airborne = (...ids: PartId[]): GameWorld => {
-    const w = on(makeWorld([{ id: 60, x: 560, y: 0, w: 20, h: 400 }]), ...ids);
+    const w = on(makeWorld([{ x: 560, y: 0, w: 20, h: 400 }]), ...ids);
     run(w, 5);
     step(w, ['jump'], ['jump']); run(w, 14, ['jump']);
     w.player.airDashesLeft = 0;
@@ -185,7 +185,7 @@ describe('AT parts: effects', () => {
   });
 
   it('release: jumps out of wires are no ladder', () => {
-    const w = on(makeWorld([{ id: 60, x: 420, y: -3000, w: 20, h: 3400, }, { id: 61, x: 0, y: -3000, w: 20, h: 3400 }]), 'release', 'refresh');
+    const w = on(makeWorld([{ x: 420, y: -3000, w: 20, h: 3400, }, { x: 0, y: -3000, w: 20, h: 3400 }]), 'release', 'refresh');
     run(w, 5);
     step(w, ['jump'], ['jump']); run(w, 12, ['jump']);
     let top = w.player.cy;
@@ -223,7 +223,7 @@ describe('AT parts: effects', () => {
 
   it('steel grip: a hit does not tear her off the wall she holds still on; climbing and kicks are the same', () => {
     for (const has of [true, false]) {
-      const w = on(makeWorld([{ id: 60, x: 300, y: 0, w: 20, h: 400 }]), ...(has ? ['steel_grip' as const] : []));
+      const w = on(makeWorld([{ x: 300, y: 0, w: 20, h: 400 }]), ...(has ? ['steel_grip' as const] : []));
       run(w, 5);
       step(w, ['right', 'jump'], ['jump']);
       run(w, 20, ['right', 'jump']);

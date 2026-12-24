@@ -66,6 +66,15 @@ export const INTERLUDE01_LINES = {
   b20: ['informant', '우리 사이에 새삼스럽게 왜 그래?'],
   b21: ['informant', '나 대신 그놈들을 찾아주는 거잖아.'],
   b22: ['widow', '그래. 그랬지.'],
+  // the scanner (AT 파츠 명세 19), right after she paid
+  s01: ['informant', '아, 잠깐. 가기 전에 받아둬.'],
+  s02: ['widow', '……이건 뭐야?'],
+  s03: ['informant', 'AT 파츠라는 물건이야. AT 에너지 사용자의 능력을 보조하는 장치지.'],
+  s04: ['informant', '종류에 따라 효과도 제각각인데, 이건 주변에 있는 다른 AT 파츠를 감지할 수 있어.'],
+  s05: ['widow', '얼마야?'],
+  s06: ['informant', '그건 그냥 가져가. 네가 강해져서 나쁠 건 없으니까.'],
+  s07: ['widow', '……별일이네.'],
+  s08: ['informant', '나름대로 투자하는 거라고 생각해.'],
   b23: ['informant', '이번에는 원하는 걸 찾았으면 좋겠군.'],
   b24: ['widow', '그러게.'],
 } as const satisfies Record<string, readonly [InterludeSpeaker, string]>;
@@ -75,7 +84,7 @@ export type Interlude01LineId = keyof typeof INTERLUDE01_LINES;
 /** Line order per scene (the spec's order). */
 export const INTERLUDE01_ORDER_OFFICE: Interlude01LineId[] = ['o01', 'o02', 'o03', 'o04', 'o05', 'o06', 'o07', 'o08', 'o09', 'o10', 'o11', 'o12', 'o13', 'o14', 'o15', 'o16', 'o17', 'o18'];
 export const INTERLUDE01_ORDER_HALLWAY: Interlude01LineId[] = ['h01', 'h02'];
-export const INTERLUDE01_ORDER_BAR: Interlude01LineId[] = ['b01', 'b02', 'b03', 'b04', 'b05', 'b06', 'b07', 'b08', 'b09', 'b10', 'b11', 'b12', 'b13', 'b14', 'b15', 'b16', 'b17', 'b18', 'b19', 'b20', 'b21', 'b22', 'b23', 'b24'];
+export const INTERLUDE01_ORDER_BAR: Interlude01LineId[] = ['b01', 'b02', 'b03', 'b04', 'b05', 'b06', 'b07', 'b08', 'b09', 'b10', 'b11', 'b12', 'b13', 'b14', 'b15', 'b16', 'b17', 'b18', 'b19', 'b20', 'b21', 'b22', 's01', 's02', 's03', 's04', 's05', 's06', 's07', 's08', 'b23', 'b24'];
 
 /** The label on the case file (the only writing shown on it). */
 export const INTERLUDE01_FILE_LABEL = 'WIDOW';

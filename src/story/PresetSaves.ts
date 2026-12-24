@@ -1,3 +1,4 @@
+import { acquire, togglePart } from '../config/AtParts';
 import type { KeyValueStorage } from '../config/Storage';
 import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { buildLabStage } from '../stages/LabStage';
@@ -59,8 +60,8 @@ function cleared(interlude01: RaidSave['interlude01']): RaidSave {
   return { ...s, interlude01 };
 }
 
-/** Back from the interlude, first arrival at the hideout. */
-export const baseSave = (): RaidSave => cleared('stage02Ready');
+/** Back from the interlude with the informant's scanner, first arrival at the hideout. */
+export const baseSave = (): RaidSave => { const s = cleared('stage02Ready'); acquire(s.atParts, 'scanner'); return s; };
 
 /**
  * STAGE 02 at a checkpoint (null / unknown: from its beginning, just out of the hideout). The controls on the
@@ -68,12 +69,15 @@ export const baseSave = (): RaidSave => cleared('stage02Ready');
  */
 export function stage02Save(id: string | null = null): RaidSave {
   const out = departStage02({ ...baseSave(), hideout: { entered: true, arrivalSeen: true, readySeen: true, missionTutorialDone: true, departReady: 'stage02' } });
+  togglePart(out.atParts, 'scanner'); // put on at the sofa
+  out.atParts.tutorialDone = true;
   const g = buildCheonhangStage().gimmicks ?? [], beacons = g.filter((s) => s.kind === 'checkpoint');
   const at = beacons.findIndex((s) => s.id === id);
   if (at < 0) return out;
   const x = beacons[at].x, levers = g.filter((s) => s.kind === 'lever').filter((s) => s.x < x);
   const event = at > beacons.findIndex((s) => s.id === 'wire');
   Object.assign(out.stage02, {
+    openingSeen: true,
     beacon: id, beacons: beacons.slice(0, at + 1).map((s) => s.id),
     levers: levers.map((l) => l.id), dropped: levers.flatMap((l) => l.drops ?? []),
     wireEvent: event, hints: STAGE02_LESSONS.filter((l) => l.area.x1 * 16 <= x).map((l) => l.id),

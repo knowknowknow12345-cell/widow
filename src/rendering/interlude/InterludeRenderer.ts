@@ -1,7 +1,9 @@
 import { VIEW_H, VIEW_W } from '../../camera/Camera';
 import { AnimationController, type AnimInput } from '../../animation/AnimationController';
 import { CharacterRenderer } from '../CharacterRenderer';
-import { StoryRenderer } from '../StoryRenderer';
+import { drawAcquireCard } from '../AcquireRenderer';
+import { drawPartIcon } from '../PartIcons';
+import { StoryRenderer, wrap } from '../StoryRenderer';
 import { FONT, FONT_BOLD } from '../Fonts';
 import { INTERLUDE01_LAYOUT, type Interlude01Director, type InterludeActor } from '../../story/Interlude01Director';
 import { INTERLUDE01_FILE_LABEL } from '../../story/Interlude01Text';
@@ -128,6 +130,7 @@ export class InterludeRenderer {
     else if (inf) glassAt(Math.round(inf.nearHand.x), Math.round(inf.nearHand.y + 4));
     if (p.envelope === 'table') { const ex = d.actors.widow.x + INTERLUDE01_LAYOUT.bar.envelopeDx - 8; R(g, ex, top - 2, 16, 3, '#b8925a'); R(g, ex, top - 2, 16, 1, '#d6b078'); }
     if (p.money) { const mx = INTERLUDE01_LAYOUT.bar.widow + 26; R(g, mx, top - 2, 12, 3, '#7d9a7a'); R(g, mx, top - 2, 12, 1, '#a6c2a2'); }
+    if (p.part === 'table') drawPartIcon(g, 'scanner', d.actors.widow.x + 54, top - 5 + Math.sin(this.clock * 2) * 0.6, 0.36);
     if (p.envelope === 'widow') {
       const w = d.actors.widow;
       if (!w.visible) return;
@@ -151,6 +154,7 @@ export class InterludeRenderer {
     this.story.drawDialogue(u, v);
     if (v.fade > 0) { u.fillStyle = `rgba(0,0,0,${v.fade})`; u.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (d.caption.alpha > 0) this.drawCaption(u, d.caption.lines, d.caption.alpha);
+    if (d.acquired) drawAcquireCard(u, d.acquired.id, d.save.atParts.capacity, d.acquired.t, this.clock, wrap);
     if (d.paused) {
       u.fillStyle = 'rgba(0,0,0,0.5)'; u.fillRect(0, 0, VIEW_W, VIEW_H);
       u.textAlign = 'center'; u.fillStyle = '#fff';

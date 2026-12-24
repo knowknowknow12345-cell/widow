@@ -16,6 +16,10 @@ import { CombatRenderer, preloadSlashFx } from './CombatRenderer';
 import { ThreadSwordRenderer, preloadThreadSword } from './ThreadSwordRenderer';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
+import { SCANNER } from '../config/AtParts';
+import { AT_ITEM } from '../gimmicks/GimmickData';
+import { ACQUIRE } from '../story/AcquireText';
+import { drawAbsorb, drawPartIcon } from './PartIcons';
 import { HideoutRenderer } from './HideoutRenderer';
 import { HideoutDirector } from '../story/HideoutDirector';
 import { drawBasePrompt } from './HideoutUiRenderer';
@@ -144,6 +148,10 @@ export class Renderer {
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
     if (w.director instanceof HideoutDirector) drawBasePrompt(g, w.director, performance.now() / 1000);
     if (w.director instanceof Stage02Director) drawHandThread(g, w.director, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
+    if (w.director instanceof Stage02Director && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
+      const it = w.gimmicks.atItems.find((q) => q.item === (w.director as Stage02Director).acquired);
+      if (it) drawAbsorb(g, it.item, it.x, it.y - AT_ITEM.lift, pos.x, pos.y, w.director.phaseTime / ACQUIRE.absorb);
+    }
     this.debugR.draw(g);
     if (w.flags.showSlashFx) this.combatR.drawSpriteFxDebug(g, pos.x, feetY);
     this.drawWireHint();
@@ -157,7 +165,7 @@ export class Renderer {
     const s2 = w.director instanceof Stage02Director ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.missionScreen
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
       : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
     if (w.time.paused) this.drawPaused();
@@ -365,6 +373,14 @@ export class Renderer {
       const on = w.flags.infiniteAirDash || i < p.airDashesLeft;
       g.fillStyle = on ? '#80e0ff' : '#303048';
       g.fillRect(ax + i * 8, wy + 12, 6, 4);
+    }
+    // scanner: blinks with its ping, dark while nothing is near
+    if (w.parts.has('scanner')) {
+      const sx = 126, near = w.scanner.distance !== null, on = w.scanner.sincePing < SCANNER.blink;
+      g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(sx, 32, 26, 26);
+      if (on) { g.fillStyle = 'rgba(79,214,232,0.45)'; g.fillRect(sx, 32, 26, 26); }
+      drawPartIcon(g, 'scanner', sx + 13, 45, 0.6, on ? 1 : near ? 0.7 : 0.35);
+      if (on) { g.strokeStyle = '#c8fbff'; g.lineWidth = 1; g.strokeRect(sx + 0.5, 32.5, 25, 25); }
     }
     this.air.draw(g, w, performance.now() / 1000);
     // zone + flags
