@@ -107,13 +107,15 @@ export class Water {
       return;
     }
     if (w.flags.god) return;
-    p.air = Math.max(0, p.air - t.airDrain * dt);
+    const gill = w.parts.has('gill'); // no air is used: no alarm, no drowning (the rest of the water stays as it is)
+    if (!gill) p.air = Math.max(0, p.air - t.airDrain * dt);
     this.bubbleT -= dt;
     if (this.bubbleT <= 0) {
       this.bubbleT = 0.7 + w.fx.rand() * 0.9;
       this.bubbles(p.cx + p.facing * 6, p.box.y + MOUTH - 2, 2 + Math.floor(w.fx.rand() * 3));
       w.sounds.push('bubble');
     }
+    if (gill) { this.drownT = 0; this.alarmT = 0; return; }
     const part = p.air / t.airMax;
     if (part <= 0.15) {
       this.alarmT -= dt;

@@ -46,6 +46,22 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
   bombThrow: (k) => { k.band(0.2, 900, 1, 0.12, 0, 0.06); k.sweep(280, 520, 0, 0.16, 0.025, 'triangle'); },
   bombLand: (k) => { k.noise(0.05, 900, 0.24); k.tone(310, 0, 0.06, 0.05); k.tone(233, 0.09, 0.05, 0.03); },
   bombBlast: (k) => { k.noise(0.9, 420, 0.65); k.sweep(110, 27, 0, 0.85, 0.34, 'sine'); k.noise(0.16, 5200, 0.18); k.noise(1.3, 160, 0.4, 0.05); },
+  // ---- AT parts
+  scanPing: (k) => { k.tone(1480, 0, 0.07, 0.045, 'sine'); k.tone(2217, 0.012, 0.05, 0.016, 'sine'); },
+  deflect: (k) => { k.band(0.09, 4200, 5, 0.3); k.tone(2093, 0, 0.12, 0.045, 'triangle'); k.tone(3136, 0.01, 0.09, 0.02, 'triangle'); },
+  ricochet: (k) => { k.sweep(2600, 1250, 0, 0.11, 0.035, 'triangle'); k.noise(0.03, 5200, 0.1); },
+  repeater: (k) => { k.tone(988, 0, 0.07, 0.035, 'triangle'); k.tone(1480, 0.05, 0.12, 0.035, 'triangle'); },
+  atTouch: (k) => { k.sweep(420, 1680, 0, 0.6, 0.035, 'sine'); k.sweep(210, 840, 0.05, 0.55, 0.03, 'triangle'); k.band(0.6, 3800, 2, 0.05, 0, 0.45); },
+  atPart: (k) => { [523, 784, 1047, 1568].forEach((f, i) => k.tone(f, i * 0.07, 0.6, 0.045, 'triangle')); k.sweep(98, 131, 0, 0.5, 0.08, 'sine'); },
+  atCore: (k) => { [262, 392, 523, 784, 1047, 1568, 2093].forEach((f, i) => k.tone(f, i * 0.085, 1.5, 0.045, 'triangle')); k.sweep(65, 196, 0, 1.2, 0.14, 'sine'); k.band(1.4, 5200, 1.2, 0.05, 0.4, 0.4); },
+  atEquip: (k) => { k.noise(0.04, 2400, 0.16); k.tone(587, 0.03, 0.09, 0.04, 'triangle'); k.tone(1175, 0.09, 0.2, 0.04, 'triangle'); },
+  atUnequip: (k) => { k.tone(784, 0, 0.08, 0.035, 'triangle'); k.tone(440, 0.06, 0.16, 0.035, 'triangle'); k.noise(0.04, 1500, 0.12, 0.05); },
+  atFull: (k) => { k.tone(196, 0, 0.1, 0.05, 'square'); k.tone(185, 0.12, 0.16, 0.05, 'square'); },
+  // ---- the opening on the quay
+  steelBlow: (k) => { k.noise(0.7, 210, 0.8); k.sweep(120, 38, 0, 0.7, 0.34, 'sine'); k.band(0.9, 520, 9, 0.4); k.tone(174, 0, 1.2, 0.04, 'triangle'); },
+  steelCut: (k) => { k.band(0.35, 5200, 2, 0.4); k.sweep(3200, 700, 0, 0.28, 0.05, 'sawtooth'); k.noise(0.9, 900, 0.55, 0.05); k.sweep(150, 34, 0.05, 0.9, 0.34, 'sine'); k.band(0.8, 1500, 6, 0.3, 0.1); },
+  steelFall: (k) => { k.noise(0.4, 320, 0.5); k.band(0.5, 860, 7, 0.28); k.tone(208, 0, 0.6, 0.03, 'triangle'); },
+  harborAlarm: (k) => { for (let i = 0; i < 4; i++) { k.sweep(392, 740, i * 1.1, 0.55, 0.035, 'sawtooth'); k.sweep(740, 392, i * 1.1 + 0.55, 0.5, 0.035, 'sawtooth'); } },
   // ---- story
   record: (k) => { k.noise(0.14, 3400, 0.06); k.tone(587, 0.06, 0.2, 0.03, 'triangle'); },
   threadShow: (k) => { k.sweep(880, 1760, 0, 0.55, 0.024, 'sine'); k.tone(1319, 0.14, 0.55, 0.02, 'triangle'); k.tone(1976, 0.3, 0.7, 0.016, 'triangle'); },

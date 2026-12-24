@@ -1,3 +1,4 @@
+import { newAtParts, parseAtParts, type AtPartsSave } from '../config/AtParts';
 import type { KeyValueStorage } from '../config/Storage';
 import { newGameUnlocks, parseUnlocks, type AbilityUnlocks } from './Abilities';
 
@@ -28,6 +29,8 @@ export interface RaidSave {
   hideout: HideoutProgress;
   /** STAGE 02 (천항그룹) progress. Missing in older saves: the defaults (not started). */
   stage02: Stage02Progress;
+  /** AT parts and cores (missing in older saves: none; the scanner is handed in at the next visit to the hideout). */
+  atParts: AtPartsSave;
   /** Started from this section of the menu (null: the player's own progress). */
   section: string | null;
 }
@@ -35,19 +38,21 @@ export interface RaidSave {
 export interface HideoutProgress {
   /** Widow has been back at the base since the interlude. */
   entered: boolean;
-  /** Widow's line on the first arrival was heard. */
+  /** Widow's line on the first arrival was heard (since the AT parts: the one about the thing she was given). */
   arrivalSeen: boolean;
+  /** Her line after the first visit to the sofa was heard: ready to go. */
+  readySeen: boolean;
   /** The mission screen was opened once (the guide to the case board never comes back). */
   missionTutorialDone: boolean;
   /** Mission last started from the case board (null: none yet). What can be started is derived: `missionList`. */
   departReady: string | null;
 }
 
-export const newHideout = (): HideoutProgress => ({ entered: false, arrivalSeen: false, missionTutorialDone: false, departReady: null });
+export const newHideout = (): HideoutProgress => ({ entered: false, arrivalSeen: false, readySeen: false, missionTutorialDone: false, departReady: null });
 
 export function parseHideout(v: unknown): HideoutProgress {
   const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  return { entered: d.entered === true, arrivalSeen: d.arrivalSeen === true, missionTutorialDone: d.missionTutorialDone === true, departReady: typeof d.departReady === 'string' ? d.departReady : null };
+  return { entered: d.entered === true, arrivalSeen: d.arrivalSeen === true, readySeen: d.readySeen === true, missionTutorialDone: d.missionTutorialDone === true, departReady: typeof d.departReady === 'string' ? d.departReady : null };
 }
 
 /** STAGE 02 progress (명세 42, 43). The wire itself is an ability (`RaidSave.abilities`), kept for every later stage. */
@@ -70,9 +75,11 @@ export interface Stage02Progress {
   hints: string[];
   /** She stood at the last door. Not a clear: the boss and the end of the stage do not exist yet (명세 37). */
   reachedEnd: boolean;
+  /** The opening on the quay was played (or she was past it before there was one): it never plays again. */
+  openingSeen: boolean;
 }
 
-export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false });
+export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false, openingSeen: false });
 
 /** Missing / wrong fields read as the defaults. */
 export function parseStage02(v: unknown): Stage02Progress {
@@ -85,13 +92,15 @@ export function parseStage02(v: unknown): Stage02Progress {
     wireEvent: d.wireEvent === true,
     hints: strings(d.hints),
     reachedEnd: d.reachedEnd === true,
+    // out on the mission before there was an opening: nothing is played in the middle of it
+    openingSeen: d.openingSeen === true || (d.openingSeen === undefined && (d.active === true)),
   };
 }
 
 /** Setting out from the hideout: the stage from its beginning. What she learned and read stays with her. */
 export function departStage02(s: RaidSave): RaidSave {
-  const { records, wireEvent, hints, reachedEnd } = s.stage02;
-  return { ...s, stage02: { ...newStage02(), active: true, records, wireEvent, hints, reachedEnd } };
+  const { records, wireEvent, hints, reachedEnd, openingSeen } = s.stage02;
+  return { ...s, stage02: { ...newStage02(), active: true, records, wireEvent, hints, reachedEnd, openingSeen } };
 }
 
 /**
@@ -163,7 +172,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout(), stage02: newStage02(), section: null };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), section: null };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -183,6 +192,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
       hideout: parseHideout(d.hideout), // absent before the home base
       stage02: parseStage02(d.stage02), // absent before STAGE 02
+      atParts: parseAtParts(d.atParts), // absent before the AT parts
       section: typeof d.section === 'string' ? d.section : null,
     };
   } catch {

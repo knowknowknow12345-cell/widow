@@ -67,7 +67,7 @@ export const baseSave = (): RaidSave => cleared('stage02Ready');
  * way there are thrown; past the closed passage the wire event is over and the wire is hers.
  */
 export function stage02Save(id: string | null = null): RaidSave {
-  const out = departStage02({ ...baseSave(), hideout: { entered: true, arrivalSeen: true, missionTutorialDone: true, departReady: 'stage02' } });
+  const out = departStage02({ ...baseSave(), hideout: { entered: true, arrivalSeen: true, readySeen: true, missionTutorialDone: true, departReady: 'stage02' } });
   const g = buildCheonhangStage().gimmicks ?? [], beacons = g.filter((s) => s.kind === 'checkpoint');
   const at = beacons.findIndex((s) => s.id === id);
   if (at < 0) return out;

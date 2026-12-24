@@ -18,6 +18,8 @@ import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
 import { allUnlocked, type AbilityUnlocks } from '../story/Abilities';
+import { SANDBOX_PARTS, type AtItemId, type Loadout } from '../config/AtParts';
+import { Scanner } from '../gimmicks/Scanner';
 import { GimmickSystem } from '../gimmicks/GimmickSystem';
 
 /** Things that happened during a tick (read by the story director / tutorial). */
@@ -28,6 +30,7 @@ export type WorldEvent =
   | { type: 'pickup'; id: string }
   | { type: 'lever'; id: string; label: string }
   | { type: 'record'; id: string }
+  | { type: 'atItem'; id: AtItemId }
   | { type: 'zoneLock'; id: string; label: string }
   | { type: 'zoneClear'; id: string }
   | { type: 'bossPhase'; phase: number };
@@ -99,6 +102,9 @@ export class GameWorld {
   private afterImageTimer = 0;
   /** Ability unlocks (all by default: test map and unit tests). */
   abilities: AbilityUnlocks = allUnlocked();
+  /** AT parts that work right now (the stage directors set the loadout of the save). */
+  parts: Loadout = SANDBOX_PARTS;
+  readonly scanner: Scanner;
   /** Events of the last tick (cleared when the next tick starts). */
   events: WorldEvent[] = [];
   /** Sound ids raised by world systems this tick (gimmicks); the app drains them into Sfx. */
@@ -134,6 +140,7 @@ export class GameWorld {
     this.enemyMgr = new EnemyManager(this);
     this.skills = new ThreadSkills(this);
     this.gimmicks = new GimmickSystem(this, this.stage.gimmicks);
+    this.scanner = new Scanner(this);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.snapCamera();
   }
@@ -207,6 +214,7 @@ export class GameWorld {
     this.enemyMgr.update(this.flags.aiStop);
     this.combatSys.updateProjectiles();
     this.gimmicks.postUpdate();
+    this.scanner.update();
     this.updatePlayerStatus();
     this.spawnAfterImages();
     this.updateZone();

@@ -136,6 +136,7 @@ export class MovementController {
   private onLand(): void {
     const p = this.p, t = this.t;
     p.airDashesLeft = t.airDashCount;
+    p.releaseJumped = false;
     p.dashJump = false;
     p.jumpCutArmed = false;
     p.coyote = 0;

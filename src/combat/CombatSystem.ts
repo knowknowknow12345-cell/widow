@@ -156,9 +156,12 @@ export class CombatSystem {
     w.thread.abort('hurt');
     w.combat.cancel();
     const dir = Math.sign(p.cx - srcX) || -p.facing;
+    // steel grip: holding still on a wall she keeps her hold (the damage is the same)
+    const grip = p.move === 'wallCling' && w.parts.has('steel_grip');
     p.vel.x = dir * (opt.knockbackX ?? 180);
     p.vel.y = opt.knockbackY ?? -200;
     p.dashJump = false;
+    if (grip) p.vel.set(0, 0);
     if (p.crouching) w.movement.standUp();
     if (w.collision.overlapsSolid(p.box)) w.collision.depenetrate(p.box);
     if (p.hp <= 0) {
@@ -167,8 +170,7 @@ export class CombatSystem {
       p.deadFrames = 0;
       w.fx.burst(p.cx, p.cy, 30, '#ff4fa8', 200, 0.8, 200, 2);
     } else {
-      p.setMove('hurt');
-      p.hurtFrames = 16;
+      if (!grip) { p.setMove('hurt'); p.hurtFrames = 16; }
       p.invuln = Math.round(t.invulnTime * 60);
     }
     void opt.attacker;
@@ -297,6 +299,33 @@ export class CombatSystem {
     this.hurtPlayer(pr.damage, c.x, { projectile: pr, knockbackX: 220, knockbackY: -240 });
   }
 
+  /**
+   * Deflector: a common shot whose path of this tick crosses a live sword hit area is gone (basic slashes,
+   * combo, dash slash, both spins). Only the hit area, only while it is live; grenades and the energy shots
+   * of machines are not common shots.
+   */
+  private deflect(pr: Projectile, dx: number, dy: number): boolean {
+    const w = this.w;
+    if (!w.parts.has('deflector') || !DEFLECTABLE.has(pr.kind)) return false;
+    const c = w.combat, p = w.player, spin = w.thread.spinHitbox.rects.length > 0;
+    const sword = c.state === 'attack' && c.attack?.weapon === 'sword' && c.hitbox.rects.length > 0;
+    if (!spin && !sword) return false;
+    const round = spin || !!c.attack?.spin, r = w.tuning.spinRadius + pr.radius;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 6));
+    for (let i = 0; i <= n; i++) {
+      const x = pr.x + (dx * i) / n, y = pr.y + (dy * i) / n;
+      const cut = round ? Math.hypot(x - p.cx, y - p.cy) <= r
+        : c.hitbox.rects.some((b) => x > b.x - pr.radius && x < b.x + b.w + pr.radius && y > b.y - pr.radius && y < b.y + b.h + pr.radius);
+      if (!cut) continue;
+      pr.dead = true;
+      w.sounds.push('deflect');
+      w.fx.burst(x, y, 7, '#ff8cc6', 170, 0.22, 60, 1);
+      w.fx.burst(x, y, 3, '#ffffff', 90, 0.12, 0, 1);
+      return true;
+    }
+    return false;
+  }
+
   updateProjectiles(): void {
     const w = this.w, dt = FIXED_DT;
     const water = w.gimmicks.water;
@@ -323,11 +352,22 @@ export class CombatSystem {
       if (pr.gravity) pr.vy += pr.gravity * dt;
       const dx = pr.vx * dt, dy = pr.vy * dt;
       const len = Math.hypot(dx, dy);
+      if (pr.team === 'enemy' && this.deflect(pr, dx, dy)) continue;
       const hit = len > 0 ? raycast(w.collision, { x: pr.x, y: pr.y }, { x: dx, y: dy }, len) : null;
       if (hit) {
         if (pr.group === 'bomb') {
           // floor / wall / ceiling: the blast centre sits just off the surface (so it sees past it)
           this.explode(pr, hit.point.x + hit.normal.x * 3, hit.point.y + hit.normal.y * 3);
+          continue;
+        }
+        if (pr.kind === 'needle' && !pr.bounced && !hit.solid.dynamic && w.parts.has('ricochet')) {
+          // the same needle goes on, mirrored at the face it hit
+          const n = hit.normal, d = 2 * (pr.vx * n.x + pr.vy * n.y);
+          pr.vx -= d * n.x; pr.vy -= d * n.y;
+          pr.x = hit.point.x + n.x; pr.y = hit.point.y + n.y;
+          pr.bounced = true;
+          w.sounds.push('ricochet');
+          w.fx.burst(pr.x, pr.y, 5, '#ffd0ea', 120, 0.16, 0, 1);
           continue;
         }
         pr.x = hit.point.x; pr.y = hit.point.y; pr.dead = true;
@@ -416,6 +456,9 @@ export class CombatSystem {
 
 const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+/** Shots a blade can cut out of the air. */
+const DEFLECTABLE: ReadonlySet<Projectile['kind']> = new Set(['bullet', 'pellet', 'orb'] as const);
 
 const BOMB_HIT: AttackData = {
   id: 'bombBlast', weapon: 'bind', kind: 'ground', clip: 'bind', startup: 0, active: 1, recovery: 0, damage: 0, hitboxes: [],

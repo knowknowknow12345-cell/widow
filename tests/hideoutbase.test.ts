@@ -12,7 +12,7 @@ import { LEGACY_SAVE_KEY, loadRaidSave, newHideout, newRaidSave, RAID_SAVE_KEY, 
 const END = HIDEOUT.livingEnd * H_TILE, WALL = BASE.wall * H_TILE, FLOOR = H_FLOOR * H_TILE;
 /** Just back from the interlude: first arrival. */
 const saved = (): RaidSave => { const s = newRaidSave(); return { ...s, openingSeen: true, checkpoint: 'hangar', stage01: { ...s.stage01, stageClear: true }, interlude01: 'stage02Ready' }; };
-const visited = (): RaidSave => ({ ...saved(), hideout: { entered: true, arrivalSeen: true, missionTutorialDone: true, departReady: null } });
+const visited = (): RaidSave => ({ ...saved(), hideout: { entered: true, arrivalSeen: true, readySeen: true, missionTutorialDone: true, departReady: null } });
 
 function base(over: Partial<HideoutCallbacks> = {}, save = visited()) {
   const w = new GameWorld(createTuning(), buildHideoutBaseStage());
@@ -120,7 +120,7 @@ describe('home base play', () => {
     expect(b.d.objective).toBe('사건 게시판으로 이동하세요.');
     walkTo(b, 'board');
     expect(b.d.objective).toBe('Z — 임무 확인');
-    expect(b.saves.at(-1)!.hideout).toMatchObject({ arrivalSeen: true, missionTutorialDone: false });
+    expect(b.saves.at(-1)!.hideout).toMatchObject({ arrivalSeen: true, readySeen: true, missionTutorialDone: false });
     b.tap('jump');
     expect(b.saves.at(-1)!.hideout.missionTutorialDone).toBe(true);
     b.tap('pause');

@@ -1,0 +1,161 @@
+/**
+ * AT 파츠와 AT 코어 (AT 파츠 명세 2–14): data only. A part is owned for good, never used up, never owned
+ * twice; what limits a loadout is its total cost against the AT capacity. Parts are put on and taken off at
+ * the hideout's sofa only (`story/Customize`), the effects live where the action they change lives and ask
+ * `GameWorld.parts`. A new part = one entry here + its effect.
+ */
+export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'steel_grip', 'release', 'gill'] as const;
+export type PartId = (typeof PART_IDS)[number];
+/** Parts whose effect works right now. */
+export type Loadout = ReadonlySet<PartId>;
+
+export interface PartInfo {
+  id: PartId;
+  /** 'DEFLECTOR' */
+  code: string;
+  name: string;
+  cost: number;
+  /** One sentence: the acquired card and the menu. */
+  effect: string;
+  /** When it works. */
+  condition: string;
+  /** What it does not do. */
+  caution: string;
+}
+
+export const PARTS: Readonly<Record<PartId, PartInfo>> = {
+  scanner: {
+    id: 'scanner', code: 'SCANNER', name: '스캐너', cost: 1,
+    effect: '주변에 미획득 AT 파츠 또는 AT 코어가 존재하면 탐지 신호음을 발생시킨다.',
+    condition: '가까워질수록 신호음 간격이 짧아진다. 벽 너머에 있는 것도 감지한다.',
+    caution: '정확한 위치는 알려 주지 않는다.',
+  },
+  deflector: {
+    id: 'deflector', code: 'DEFLECTOR', name: '디플렉터', cost: 3,
+    effect: '검격으로 일반 적 탄환을 제거할 수 있다.',
+    condition: '검의 공격 판정이 탄환에 닿았을 때. 와이어 회전 베기에도 적용된다.',
+    caution: '폭탄의 폭발과 특수 공격은 제거할 수 없다.',
+  },
+  ricochet: {
+    id: 'ricochet', code: 'RICOCHET', name: '리코셰', cost: 2,
+    effect: '실 바늘이 벽에 닿으면 한 번 반사된다.',
+    condition: '고정된 지형에 닿았을 때. 피해량은 그대로다.',
+    caution: '두 번째로 지형에 닿으면 사라진다.',
+  },
+  refresh: {
+    id: 'refresh', code: 'REFRESH', name: '리프레시', cost: 3,
+    effect: '와이어 연결에 성공하면 공중 대시 횟수가 초기화된다.',
+    condition: '벽, 천장, 컨테이너, 적에게 와이어가 연결된 순간.',
+    caution: '와이어 쿨타임은 초기화하지 않는다.',
+  },
+  repeater: {
+    id: 'repeater', code: 'REPEATER', name: '리피터', cost: 2,
+    effect: '와이어 공격으로 적을 처치하면 와이어 쿨타임이 즉시 초기화된다.',
+    condition: '적에게 와이어로 접근한 뒤의 회전 베기로 처치했을 때.',
+    caution: '일반 검격이나 실 바늘로 처치하면 발동하지 않는다.',
+  },
+  steel_grip: {
+    id: 'steel_grip', code: 'STEEL GRIP', name: '스틸 그립', cost: 1,
+    effect: '벽에 부착한 상태에서 별도의 이동 입력이 없다면 아래로 미끄러지지 않는다.',
+    condition: '벽에 멈춰 있는 동안. 공격을 받아도 벽에서 떨어지지 않는다.',
+    caution: '피해는 그대로 받는다. 가시 벽에는 붙을 수 없다.',
+  },
+  release: {
+    id: 'release', code: 'RELEASE', name: '릴리스', cost: 2,
+    effect: '와이어로 이동하는 도중 Z 점프 또는 C 대시로 연결을 해제할 수 있다.',
+    condition: '와이어로 이동하는 동안. 점프 해제는 착지하거나 벽에 붙기 전까지 한 번.',
+    caution: '공중 대시가 남아 있지 않으면 대시로 해제할 수 없다.',
+  },
+  gill: {
+    id: 'gill', code: 'GILL', name: '길', cost: 3,
+    effect: '수중에서 공기량이 감소하지 않는다.',
+    condition: '머리가 물에 잠겨 있는 동안.',
+    caution: '해류, 수중 가시, 압사는 막아 주지 않는다. 이동 속도도 그대로다.',
+  },
+};
+
+export const isPartId = (v: unknown): v is PartId => typeof v === 'string' && (PART_IDS as readonly string[]).includes(v);
+
+/** AT capacity before any core, and what one core adds for good. */
+export const AT_CAPACITY_START = 6;
+export const AT_CORE_ID = /^core_[a-z0-9_]+$/;
+/** A thing lying in a stage: a part, or a core (`core_<stage>`). */
+export type AtItemId = PartId | `core_${string}`;
+export const isCoreId = (v: unknown): v is `core_${string}` => typeof v === 'string' && AT_CORE_ID.test(v);
+
+/** What is hidden in a stage (명세 41). The scanner is a story reward: it belongs to no stage. */
+export const STAGE_AT_ITEMS: Readonly<Record<string, readonly AtItemId[]>> = {
+  stage02: ['steel_grip', 'deflector', 'refresh', 'release', 'gill', 'repeater', 'ricochet', 'core_cheonhang'],
+};
+const CORES: ReadonlySet<string> = new Set(Object.values(STAGE_AT_ITEMS).flat().filter(isCoreId));
+
+/** Save data of the parts (명세 57). */
+export interface AtPartsSave {
+  owned: PartId[];
+  equipped: PartId[];
+  /** Cores picked up; each counts once. */
+  cores: string[];
+  /** Maximum capacity: always start + cores (recomputed when a save is read, so it can never run away). */
+  capacity: number;
+  /** The informant gave her the scanner (or it was handed in later, to a save from before the parts). */
+  scannerGiven: boolean;
+  /** The first visit to the sofa was played through. */
+  tutorialDone: boolean;
+}
+
+export const newAtParts = (): AtPartsSave => ({ owned: [], equipped: [], cores: [], capacity: AT_CAPACITY_START, scannerGiven: false, tutorialDone: false });
+
+export const partsCost = (ids: Iterable<PartId>): number => { let n = 0; for (const id of ids) n += PARTS[id].cost; return n; };
+
+/** Reads the parts of a save leniently: unknown ids go, nothing is there twice, a loadout never exceeds the capacity. */
+export function parseAtParts(v: unknown): AtPartsSave {
+  const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const list = (x: unknown): unknown[] => (Array.isArray(x) ? [...new Set(x)] : []);
+  const owned = list(d.owned).filter(isPartId), cores = list(d.cores).filter((c): c is string => typeof c === 'string' && CORES.has(c));
+  const capacity = AT_CAPACITY_START + cores.length, equipped: PartId[] = [];
+  for (const id of list(d.equipped).filter(isPartId)) if (owned.includes(id) && partsCost([...equipped, id]) <= capacity) equipped.push(id);
+  return { owned, equipped, cores, capacity, scannerGiven: d.scannerGiven === true || owned.includes('scanner'), tutorialDone: d.tutorialDone === true };
+}
+
+/** Takes an item for good. False: it was hers already. Never puts a part on. */
+export function acquire(s: AtPartsSave, id: AtItemId): boolean {
+  if (isCoreId(id)) {
+    if (s.cores.includes(id)) return false;
+    s.cores = [...s.cores, id];
+    s.capacity = AT_CAPACITY_START + s.cores.length;
+    return true;
+  }
+  if (s.owned.includes(id)) return false;
+  s.owned = [...s.owned, id];
+  if (id === 'scanner') s.scannerGiven = true;
+  return true;
+}
+
+export const hasItem = (s: AtPartsSave, id: AtItemId): boolean => (isCoreId(id) ? s.cores.includes(id) : s.owned.includes(id));
+
+/** Puts an owned part on, or takes it off. 'full': the capacity does not allow it (nothing changes). */
+export function togglePart(s: AtPartsSave, id: PartId): 'on' | 'off' | 'full' | 'none' {
+  if (!s.owned.includes(id)) return 'none';
+  if (s.equipped.includes(id)) { s.equipped = s.equipped.filter((q) => q !== id); return 'off'; }
+  if (partsCost(s.equipped) + PARTS[id].cost > s.capacity) return 'full';
+  s.equipped = [...s.equipped, id];
+  return 'on';
+}
+
+/** Found so far in a stage (the mission's details). */
+export function stageTally(s: AtPartsSave, stage: string): { parts: [number, number]; cores: [number, number] } | null {
+  const all = STAGE_AT_ITEMS[stage];
+  if (!all) return null;
+  const parts = all.filter((i) => !isCoreId(i)), cores = all.filter(isCoreId);
+  return { parts: [parts.filter((i) => hasItem(s, i)).length, parts.length], cores: [cores.filter((i) => hasItem(s, i)).length, cores.length] };
+}
+
+/**
+ * The development map and the unit tests work without a save: there the wire keeps both of the things it
+ * always did in the sandbox (give the air dash back, let go with Z / C). The real stages set the loadout of
+ * the save.
+ */
+export const SANDBOX_PARTS: Loadout = new Set<PartId>(['refresh', 'release']);
+
+/** Scanner (명세 6): range in px, and seconds between two pings right at the item / at the edge of the range. */
+export const SCANNER = { range: 620, near: 0.16, far: 1.5, blink: 0.18 } as const;
