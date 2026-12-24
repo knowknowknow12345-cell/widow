@@ -25,6 +25,10 @@ const PLACES = {
   '05-first': ['crane', 534, 37], '05-second': ['crane', 604, 37], '05-tower': ['craneMid', 672, 40], '05-shaft': ['craneMid', 760, 44], '05-lift': ['craneLate', 900, 44], '05-field': ['craneEnd', 1000, 44],
   '06-in': ['waterIn', 1032, 98], '06-hall': ['waterIn', 1060, 122], '06-wreck': ['waterMid', 1210, 120.5], '06-drain': ['waterMid', 1290, 110],
   '07-quay': ['waterEnd', 1330, 96], '07-deck': ['deck', 1366, 88], '08-hold': ['deck', 1400, 113], '08-engine': ['hold', 1424, 113],
+  // hidden places and the shut upper edge (AT 파츠)
+  'at-armoury': ['yard', 290, 112], 'at-grip': ['crane', 494, 37], 'at-grip2': ['crane', 508, 30], 'at-refresh1': ['craneLate', 888.4, 78], 'at-refresh2': ['craneLate', 916, 69], 'at-refresh3': ['craneLate', 926.5, 56], 'at-refresh4': ['craneLate', 932, 69],
+  'at-release': ['craneEnd', 998, 24], 'at-gill': ['waterMid', 1186, 152], 'at-gill2': ['waterMid', 1130, 149], 'at-ricochet': ['deck', 1366, 142], 'at-pipes': ['deck', 1396, 133], 'at-guard': ['deck', 1495, 70], 'at-store': ['deck', 1546, 70], 'at-core': ['hold', 1518, 138], 'at-core2': ['hold', 1476, 164], 'at-core3': ['hold', 1503, 160],
+  'top-road': ['', 116, 88], 'top-yard': ['gate', 212, 56], 'top-drop': ['yard', 289, 88], 'top-dock': ['unload', 352, 82], 'top-deck': ['deck', 1398, 72], 'top-crane': ['crane', 490, 37],
   '09-cells': ['hold', 1500, 124], '09-cells2': ['hold', 1532, 124], '10-control': ['control', 1586, 100], '10-end': ['control', 1614, 100],
 };
 

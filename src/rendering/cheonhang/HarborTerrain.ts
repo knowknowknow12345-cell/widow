@@ -35,6 +35,8 @@ const LOOKS: Record<string, Look> = {
   bulk: { mat: 'bulk', top: ['#c0cfd9', '#8094a5', '#304252'], side: ['#74899b', '#253544'], under: ['#637a8e', '#1d2b39'], joint: 64 },
   machine: { mat: 'machine', top: ['#ccd8df', '#8fa1ae', '#3a4854'], side: ['#8496a3', '#2c3944'], under: ['#6a7d8a', '#232e38'] },
   cell: { mat: 'cell', top: ['#a2adb5', '#6b7780', '#2b343c'], side: ['#616e78', '#222a31'], under: ['#525f69', '#1b2228'] },
+  /** The containers that shut the upper edge of the map (AT 파츠 명세 43): pictures of their own, edges and depth like any solid. */
+  lid: { top: ['#c4d2dc', '#8496a5', '#2b3a4c'], side: ['#72869a', '#22303f'], under: ['#5f7488', '#1b2632'] },
   control: { mat: 'control', top: ['#c6e4ea', '#7d9ab3', '#25405f'], side: ['#6f92b0', '#1c3250'], under: ['#5f82a0', '#182b45'], joint: 64 },
 };
 /** What no thread holds on (명세 9): dull red weave instead of a clean steel edge. */
@@ -201,6 +203,19 @@ export class HarborTerrain {
           if (y < ay + CHUNK && y + 128 > ay) blit(g, `box_${s.w}x128_${paint}`, s.x, y, 0, 0, s.w, Math.min(128, y1 - y));
         }
         break;
+      case 'lid': { // rows of containers, each row shifted, from the lower edge up
+        const wide = [288, 256, 160], span = wide[0] + wide[1] + wide[2];
+        g.save(); g.beginPath(); g.rect(Math.max(s.x, ax), s.y, Math.min(x1, ax + CHUNK) - Math.max(s.x, ax), s.h); g.clip();
+        for (let n = Math.max(0, Math.floor((y1 - ay - CHUNK) / 128)); y1 - n * 128 > ay; n++) {
+          const y = y1 - (n + 1) * 128;
+          for (let x = Math.floor((ax + n * 216) / span) * span - n * 216, i = 0; x < ax + CHUNK; x += wide[i % 3], i++) {
+            const w = wide[i % 3], list = PAINTS[w];
+            if (x + w > ax) blit(g, `box_${w}x128_${list[Math.floor(hash(x, y) * list.length)]}`, x, y);
+          }
+        }
+        g.restore();
+        break;
+      }
       case 'hung': {
         const cx = s.x + s.w / 2, hy = s.y - 132;
         for (const x of [s.x + 5, x1 - 6]) line(g, '#0a0f18', x, s.y, cx + Math.sign(x - cx) * 6, hy + 34, 3);

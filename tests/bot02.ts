@@ -275,6 +275,173 @@ export class Bot {
     yield* (legs[from ?? 'start'] ?? legs.start)();
   }
 
+  // ------------------------------------------------------------------ the hidden places (AT 파츠 명세 32–40)
+
+  /** From a spot near its entrance to the item and out again, with what she can do anyway. */
+  *hidden(item: string): Play {
+    const p = this.p;
+    yield* this.until(() => p.grounded || p.swimming, [], 300);
+    switch (item) {
+      case 'deflector':
+        yield* this.sink(272.4);
+        yield* this.go(309);
+        yield* this.go(272);
+        yield* this.jump(270);
+        yield* this.climb(99.5);
+        yield* this.jump(275);
+        yield* this.shaft(276, 95);
+        break;
+      case 'steel_grip':
+        yield* this.go(496.5);
+        yield ['right', 'jump'];
+        for (let i = 0; i < 40 && p.vel.y < -60; i++) yield ['jump'];
+        yield* this.wire('right');
+        yield* this.down();
+        yield* this.go(505);
+        yield* this.leap(494);
+        break;
+      case 'refresh': {
+        yield* this.sink(888.3);
+        yield* this.wire('right');
+        yield* this.mount();
+        yield* this.go(918.6);
+        yield* this.wire('up');
+        yield* this.crawl(920.3, false);
+        yield ['down'];
+        yield* this.wait(6, ['right']);
+        for (let i = 0; i < 12; i++) yield ['right', 'dash'];
+        yield* this.until(() => p.grounded || isWallMove(p.move), ['right'], 100);
+        if (isWallMove(p.move)) yield* this.mount();
+        yield* this.go(926.3);
+        yield* this.wire('right');
+        yield* this.climb(66);
+        yield* this.wire('left');
+        yield* this.down();
+        yield* this.throwLever('levRef', 931.8);
+        yield* this.go(931.3);
+        yield* this.go(915);
+        yield* this.dropAt2(911.6, 77);
+        yield* this.climb(77.4);
+        yield* this.wire('left');
+        yield* this.mount();
+        break;
+      }
+      case 'release': {
+        const c = this.solids.container('fall7')!;
+        yield* this.until(() => c.phase === 'rest', [], 900);
+        yield* this.jump(988, 26);
+        yield* this.mount();
+        yield* this.go(984);
+        yield* this.until(() => c.phase !== 'rest' && c.phase !== 'lift', [], 400);
+        yield* this.leap(996);
+        yield* this.go(1000);
+        yield* this.go(994);
+        yield* this.go(990);
+        break;
+      }
+      case 'gill':
+        yield* this.swim(1114, 147.5);
+        yield* this.swim(1147, 147.5);
+        yield* this.swim(1151, 143.2);
+        yield* this.wait(90);
+        yield* this.swim(1153, 147.5);
+        yield* this.swim(1183, 147.5);
+        yield* this.swim(1186.5, 149.4);
+        yield* this.swim(1185, 143.2);
+        yield* this.wait(90);
+        yield* this.swim(1181, 147.5);
+        yield* this.swim(1153, 147.5);
+        yield* this.swim(1151, 143.2);
+        yield* this.wait(90);
+        yield* this.swim(1148, 147.5);
+        yield* this.swim(1114, 147.5);
+        yield* this.swim(1108, 108);
+        break;
+      case 'ricochet':
+        yield* this.sink(1402);
+        yield* this.dropAt(1386);
+        yield* this.go(1363);
+        yield* this.go(1386);
+        yield* this.shaft(1390, 132);
+        yield* this.go(1402);
+        yield* this.shaft(1406, 123);
+        break;
+      case 'repeater':
+        yield* this.go(1465);
+        yield* this.go(1467);
+        yield ['right', 'jump'];
+        for (let i = 0; i < 40 && p.vel.y < -60; i++) yield ['jump'];
+        yield* this.wire('right');
+        yield* this.mount();
+        yield* this.go(1496.5);
+        for (const [x, floor] of [[1510, 70], [1526, 68], [1542, 70]]) {
+          for (let k = 0; k < 5 && this.row > floor + 0.5 || this.x < x - 4; k++) {
+            if (k > 9) throw new Error(`no way to the post at ${x}`);
+            yield* this.leap(x);
+            if (isWallMove(p.move)) yield* this.mount();
+          }
+          for (const e of this.w.enemies) if (!e.down && Math.abs(e.cx - p.cx) < T(6)) yield* this.fight(e);
+        }
+        yield* this.until(() => this.w.gimmicks.door('guardDoor')!.open, [], 200);
+        yield* this.go(1556);
+        yield* this.go(1545);
+        break;
+      case 'core_cheonhang':
+        yield* this.swim(1463, 135.2);
+        yield* this.swim(1472, 135.2);
+        yield* this.swim(1476.5, 137);
+        yield* this.swim(1475.2, 160.5, { near: 8 });
+        yield* this.wire('right');
+        yield* this.mount();
+        yield* this.swim(1503, 161);
+        yield* this.wire('up');
+        yield* this.until(() => !isCeilingMove(p.move) && p.move !== 'corner' && this.row < 146, ['right', 'up'], 400);
+        yield* this.swim(1507.5, 138.3);
+        yield* this.climbOut(1511);
+        yield* this.go(1523);
+        yield* this.go(1508.5);
+        yield* this.until(() => p.swimming, ['left'], 100);
+        yield* this.swim(1507.6, 150);
+        yield* this.swim(1502, 154.5, { near: 6 });
+        yield* this.until(() => this.x < 1497.9, ['left'], 200);
+        yield* this.until(() => this.row > 163, ['down'], 300);
+        yield* this.swim(1476, 160.5, { dash: true });
+        yield* this.swim(1476.5, 136);
+        yield* this.swim(1464, 135);
+        yield* this.swim(1464, 126);
+        break;
+    }
+  }
+
+  /** Down through a grate. */
+  private *sink(x: number): Play {
+    const p = this.p, row = this.row;
+    for (let i = 0; i < 300 && Math.abs(p.cx - T(x)) > 4; i++) yield this.toward(x);
+    yield ['down'];
+    yield ['down', 'jump'];
+    yield* this.until(() => p.grounded && this.row > row + 2, [], 300);
+    yield* this.wait(4);
+  }
+
+  /** Up a shaft by its wall towards tile x, out at the top. */
+  private *shaft(x: number, row: number): Play {
+    const p = this.p, k: Action = T(x) > p.cx ? 'right' : 'left';
+    for (let n = 0; n < 40 && !(p.grounded && this.row <= row + 1.5); n++) {
+      if (isWallMove(p.move)) { yield* this.until(() => !isWallMove(p.move), ['up'], 400); continue; }
+      if (p.move === 'corner') { yield []; continue; }
+      if (p.grounded) { yield* this.jump(x, 26); continue; }
+      yield [k];
+    }
+    if (this.row > row + 1.5) throw new Error(`no way up at ${this.x.toFixed(1)}, ${this.row.toFixed(1)}`);
+  }
+
+  /** Off an edge down a shaft, holding on to its wall at this row. */
+  private *dropAt2(x: number, row: number): Play {
+    const p = this.p;
+    yield* this.until(() => !p.grounded, this.toward(x), 200);
+    for (let i = 0; i < 300 && this.row < row && !p.grounded; i++) yield isWallMove(p.move) ? ['down'] : this.row < row - 4 ? this.toward(x) : ['right'];
+  }
+
   /** Walks off an edge and lets herself fall straight down at tile x. */
   private *dropAt(x: number): Play {
     const p = this.p;
