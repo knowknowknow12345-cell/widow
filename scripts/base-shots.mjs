@@ -33,6 +33,7 @@ const phase = (p) => page.waitForFunction((x) => window.__game.base?.phase === x
 const line = () => page.waitForFunction(() => window.__game.base.dialogue.view.waiting, null, { timeout: 10000 });
 await cont();
 await sleep(1300); await shot('01-caption');
+for (let i = 0; i < 40 && (await st()).phase !== 'talk'; i++) { if ((await st()).phase === 'acquire') { await sleep(1300); await shot('02-late-scanner'); await page.keyboard.press('KeyZ'); } await sleep(200); } // a save from before the parts is handed the scanner here
 await line(); await shot('02-arrival-line');
 await tap('KeyZ'); await phase('free'); await sleep(300); await say('guide'); await shot('03-guide');
 const walk = async (x) => { const r = await page.evaluate((t) => window.__game.world.player.cx < t, x), k = r ? 'ArrowRight' : 'ArrowLeft'; await page.keyboard.down(k); await page.waitForFunction(([t, right]) => { const c = window.__game.world.player.cx; return right ? c >= t - 20 : c <= t + 20; }, [x, r]); await page.keyboard.up(k); await sleep(300); };

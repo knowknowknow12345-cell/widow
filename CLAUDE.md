@@ -187,6 +187,15 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 소리: `src/audio/HarborSounds.ts`(효과음·환경음), 배경음은 `Sfx`. 게임 로직은 `world.sounds`에 id만 넣는다. 머리가 잠기면 전체 출력에 저역 필터가 걸린다.
 - 개발용 진입 `?stage=stage02[&from=<체크포인트>]`(저장 안 함). 화면 확인: `npm run build && node scripts/stage02-shots.mjs [outDir] [event,ui,areas | 장소 id] [배율]`. 실제 브라우저 전체 플레이: `node scripts/stage02-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(아지트 게시판에서 출발, 실제 키 이벤트, 적 전투 포함, 프레임 비용 출력). 테스트: `tests/stage02*.test.ts`, `harborgimmicks`, `water`, `portsoldiers`.
 
+## AT 파츠 (AT PARTS SYSTEM)
+- 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.
+- 효과는 장착한 동안에만 작동한다. 효과 코드는 반드시 `GameWorld.parts`를 확인한다. 리프레시(와이어 연결 때 공중 대시 회복)와 릴리스(와이어 이동 중 Z·C 해제)를 항상 되는 동작으로 되돌리지 않는다.
+- 장착·해제는 아지트 소파에서만 한다. 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티는 만들지 않는다(사용자가 따로 지시).
+- 파츠는 진행에 필수가 아니다. STAGE 02는 파츠 없이 끝까지 갈 수 있어야 하고(`stage02route`), 숨은 아이템도 파츠 없이 얻을 수 있어야 한다(`stage02items`).
+- STAGE 02 지형을 바꾸면 위쪽 차단 검사 `tests/stage02seal.test.ts`도 돌린다.
+- STAGE 02 오프닝은 `Stage02Opening`이다. 대사는 명세 원문이고 고치지 않는다. 처음 출발할 때 한 번만 나온다(`stage02.openingSeen`). 상대의 정체와 거래가 끊긴 이유, 직원의 이름과 결말을 넣지 않는다.
+- 화면 확인: `npm run build && node scripts/parts-shots.mjs [outDir] [bar,base,menu,items]`, `node scripts/stage02-shots.mjs [outDir] opening`.
+
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
 - 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.
 - 표정 추가 = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
