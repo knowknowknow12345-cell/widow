@@ -1,12 +1,13 @@
 // End-to-end check in a real Chromium, keyboard only: build -> vite preview -> drive the game with real key events.
 // Usage: npm run build && npm run e2e            all parts side by side, each with its own server and browser
-//        node scripts/e2e.mjs play|raid|home     one part (controls + zones | opening, tutorial, sections | interlude, home base, STAGE 02)
+//        node scripts/e2e.mjs <part>             one part: play (controls, zones), raid (opening, tutorial, sections),
+//                                                home (interlude, home base, setting out), stage02 (wire, spikes, water, last door)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = ['play', 'raid', 'home'], part = process.argv[2];
+const PARTS = ['play', 'raid', 'home', 'stage02'], part = process.argv[2];
 if (!part) {
   const runs = await Promise.all(PARTS.map((name) => new Promise((ok) => {
     const c = spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'pipe' });
@@ -777,8 +778,80 @@ async function home() {
   check('STAGE 02: continue from the menu comes back at its last checkpoint', s2note.startsWith('STAGE 02 밤의 항구 · 화물 하역 시설') && o3.stage === 'cheonhang' && Math.abs(o3.x - 278 * 16) < 4 && o3.hp === 100, JSON.stringify({ s2note, x: o3.x }));
 }
 
+/** STAGE 02 from its checkpoints (dev entry, never saved): the wire event, spikes, the wire, the air gauge, the last door. */
+async function stage02() {
+  const p = await openPage();
+  const st = () => p.evaluate(() => {
+    const g = window.__game, w = g.world, d = g.stage02, q = w.player, px = document.querySelector('#game').getContext('2d').getImageData(40, 69, 1, 1).data;
+    return {
+      stage: w.stage.id, phase: d?.phase, x: Math.round(q.cx / 1.6) / 10, move: q.move, hp: q.hp, deaths: w.deaths, air: q.air, under: q.submerged, paused: w.time.paused, fired: w.thread.fired,
+      open: Object.keys(w.abilities).filter((k) => w.abilities[k]).sort().join(), beacon: w.gimmicks.current, gauge: px[0] < 190 && px[1] > 190 && px[2] > 200, save: localStorage.getItem('wft.save.v2'),
+    };
+  });
+  const until = (f, arg) => p.waitForFunction(f, arg, { timeout: 15000 });
+  const phase = (name) => until((x) => window.__game.stage02?.phase === x, name);
+  const enter = async (from) => { await p.goto(`${base}?stage=stage02&from=${from}`); await until(() => !!window.__game?.loop.running); await phase('play'); await p.locator('canvas').first().focus(); };
+  const holding = async (key, done) => { await p.keyboard.down(key); try { await done(); } finally { await p.keyboard.up(key); } };
+
+  await enter('unload');
+  await p.keyboard.press('KeyV'); await p.waitForTimeout(80);
+  const w0 = await st();
+  await holding('ArrowRight', () => phase('event'));
+  const w1 = await st(), lines = [];
+  for (let i = 0; i < 2; i++) {
+    await until((n) => { const v = window.__game.stage02.dialogue.view; return v.waiting && v.text !== n; }, lines[0] ?? '');
+    lines.push(await p.evaluate(() => window.__game.stage02.dialogue.view.text));
+    await p.keyboard.press('KeyZ');
+  }
+  await phase('card'); await p.waitForTimeout(1000);
+  await p.screenshot({ path: 'screenshots/e2e-stage02-wire.png' });
+  await p.keyboard.press('KeyZ'); await phase('play');
+  const w2 = await st();
+  check('STAGE 02: V does nothing before the closed passage; stepping down into it plays the event (no death needed); then the wire is hers, nothing else new',
+    w0.fired === 0 && w0.open === '' && w1.deaths === 0 && w1.hp === 100 && lines.join('|') === '……뛰어넘기는 힘들겠네.|실을 쓰면 되겠어.' && w2.open === 'ceilingHang,wire' && w2.deaths === 0, JSON.stringify({ lines, open: w2.open }));
+  await p.keyboard.press('KeyV'); await until(() => window.__game.world.player.move === 'wallCling');
+  const s1 = await st();
+  check('STAGE 02: V carries her over the spikes to the far wall, where she holds on', s1.x > w2.x + 15 && s1.deaths === 0 && s1.hp === 100, JSON.stringify({ from: w2.x, to: s1.x }));
+  await p.keyboard.press('KeyZ', { delay: 200 }); await until(() => window.__game.world.player.dead);
+  const s2 = await st();
+  await until(() => window.__game.world.deaths === 1 && !window.__game.world.player.dead); await p.waitForTimeout(300);
+  const s3 = await st();
+  check('STAGE 02: a jump off that wall ends in the ceiling spikes, at full HP; back at the checkpoint with full HP, no event again, the wire stays', s2.hp === 0 && s2.x < s1.x && s3.hp === 100 && s3.beacon === 'wire' && s3.phase === 'play' && s3.open === 'ceilingHang,wire', JSON.stringify({ died: s2.x, back: s3.x, hp: s3.hp, beacon: s3.beacon }));
+
+  await enter('waterIn');
+  const a0 = await st();
+  await holding('ArrowRight', () => until(() => window.__game.world.player.swimming));
+  await holding('ArrowDown', () => until(() => window.__game.world.player.air < 98));
+  await p.waitForTimeout(250);
+  const a1 = await st();
+  await p.screenshot({ path: 'screenshots/e2e-stage02-water.png' });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  const a2 = await st(); await p.waitForTimeout(700); const a3 = await st();
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  const a4 = await st();
+  check('STAGE 02: under water the AIR gauge appears and runs down; paused, it stands still', !a0.gauge && a0.air === 100 && a1.under && a1.gauge && a1.air < 98 && a2.paused && a3.air === a2.air && !a4.paused && a4.air < a3.air - 1, JSON.stringify([a0, a1, a2, a3, a4].map((a) => +a.air.toFixed(1))));
+  await holding('KeyZ', () => until(() => !window.__game.world.player.submerged && window.__game.world.player.air === 100));
+  await p.waitForTimeout(900);
+  const a5 = await st();
+  check('STAGE 02: head out of the water: the air comes back and the gauge goes away', a5.air === 100 && !a5.under && !a5.gauge && a5.hp === 100, JSON.stringify({ air: a5.air, gauge: a5.gauge }));
+
+  await enter('control');
+  await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(200);
+  const e1 = await st();
+  await holding('ArrowLeft', () => p.waitForTimeout(300));
+  const e2 = await st();
+  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(80); await p.keyboard.press('KeyZ'); await phase('play');
+  await holding('ArrowLeft', () => p.waitForTimeout(700));
+  const e3 = await st();
+  await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(700); // a Z right after it opened is ignored (jump key)
+  await p.keyboard.press('KeyZ');
+  await until(() => window.__game.world?.stage.id === 'hideoutBase');
+  const e4 = await st();
+  check('STAGE 02: the last door only shows the development notice: stay = free again, go back = the hideout; a dev entry saves nothing', e1.phase === 'end' && e2.x === e1.x && e3.x < e1.x - 5 && e4.stage === 'hideoutBase' && e4.save === null, JSON.stringify({ x: [e1.x, e2.x, e3.x], stage: e4.stage }));
+}
+
 try {
-  await { play, raid, home }[part]();
+  await { play, raid, home, stage02 }[part]();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('e2e run', false, String(e && e.stack || e));

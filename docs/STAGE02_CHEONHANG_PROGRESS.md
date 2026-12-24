@@ -113,6 +113,7 @@ STAGE 02의 기준 문서다. 맵·기믹·적·연출을 바꾸면 같이 고�
 
 ## 9. 확인 방법
 - `npm run build && node scripts/stage02-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`: 실제 브라우저에서 아지트 게시판 → 마지막 문까지 실제 키 이벤트로 진행한다(자동 플레이어 `tests/bot02.ts`, 전투원 포함). 체크포인트·사망 위치·프레임 비용을 출력하고 화면을 저장한다. 약 70초.
+- `npm run build && node scripts/e2e.mjs stage02`(전체 e2e에 포함): 이벤트 전 V 무반응 → 이벤트 → 와이어로 건너기 → 벽에서 점프하면 천장 가시에 즉사 → 체크포인트 재시작, AIR 게이지 표시·감소·일시정지·회복, 마지막 문의 안내.
 - `npx vitest run tests/stage02story.test.ts`: 해금 이벤트, 교육, 저장·재시작, 기록, 마지막 문.
 - `npm run build && node scripts/stage02-shots.mjs [outDir] [event,ui,areas] [배율]`: 실제 브라우저, 실제 키 입력. 개발용 진입 `?stage=stage02[&from=<체크포인트>]`(저장 안 함).
 - `npx vitest run tests/stage02route.test.ts`: 자동 플레이어. 적 없이 한 번에, 적이 있을 때 사망 8회 이내.

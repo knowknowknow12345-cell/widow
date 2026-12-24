@@ -43,10 +43,10 @@ export interface WorldDirector {
   readonly holdsWorld?: boolean;
 }
 
-/** Test switches (debug panel, spec 20.4). */
 /** Seconds the camera takes to go over to a camera frame (StageData.frames) and back. */
 const FRAME_EASE = 0.6;
 
+/** Test switches (debug panel, spec 20.4). */
 export interface WorldFlags {
   god: boolean;
   infiniteHp: boolean;

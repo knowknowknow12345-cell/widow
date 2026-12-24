@@ -21,7 +21,7 @@ npm install
 npm run dev          # 개발 서버 http://localhost:5173
 npm run build        # tsc 타입 체크 + vite 빌드 → dist/
 npm run test         # Vitest. 변경 후 항상 실행한다
-npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E, 세 부분이 동시에 돈다. dist/를 쓰므로 build가 먼저다
+npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E, 네 부분이 동시에 돈다. dist/를 쓰므로 build가 먼저다
 npx tsc --noEmit     # 타입 체크만
 ```
 
