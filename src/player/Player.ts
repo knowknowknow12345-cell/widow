@@ -81,6 +81,8 @@ export class Player {
   rushHover = false;
   /** Set by the combat layer: an air charge attack holds the height (no gravity) while it winds up and hits. */
   attackHover = false;
+  /** An attack is running: on a wall she holds still until it ends (no attacking while climbing). */
+  attackHold = false;
   /** Wall side while clinging to a wall (-1 left, 1 right). */
   clingDir: -1 | 1 = 1;
   /** Contact surface (SurfaceClimbController): outward normal and move tangent. Zero in the air. */
@@ -173,6 +175,7 @@ export class Player {
     this.forceVelX = null;
     this.rushHover = false;
     this.attackHover = false;
+    this.attackHold = false;
     this.corner = null;
     this.wireFrom = null;
     this.surfaceNormal.set(0, 0);

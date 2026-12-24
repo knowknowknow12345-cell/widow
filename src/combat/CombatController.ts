@@ -105,6 +105,7 @@ export class CombatController {
   cancel(): void {
     this.world.player.forceVelX = null;
     this.world.player.attackHover = false;
+    this.world.player.attackHold = false;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -201,7 +202,10 @@ export class CombatController {
     // sword: the next attack only after the whole recovery (reserved presses wait); others: their cancel frame
     const canChain = this.lockout <= 0 && (!a || this.state !== 'attack' || (a.stiff === undefined && this.frame >= a.cancelFrom));
     const blocked = p.move === 'wireSpin' || p.move === 'wireFire';
-    if (!blocked && canChain) {
+    // climbing a wall (or rounding its corner): no attacks; the press is dropped, so none fires on stopping
+    const climbing = p.move === 'wallClimb' || p.move === 'corner';
+    if (climbing) this.attackBuffer = this.chargeRelease = 0;
+    if (!blocked && !climbing && canChain) {
       if (this.chargeRelease > 0) {
         // ground charge on the floor; in the air only the sword has one (none on a
         // wall / ceiling / wire, none for the bind bomb)
@@ -233,6 +237,7 @@ export class CombatController {
     }
     // air charge attacks hold the height through the wind-up and the hit, then she falls normally
     p.attackHover = !!atk && atk.kind === 'charge' && !!atk.hover && !p.grounded && this.frame < atk.startup + atk.active;
+    p.attackHold = !!atk;
     w.thread.handsBusy = !!atk;
   }
 
