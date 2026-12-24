@@ -31,7 +31,7 @@ export class HarborGimmicks {
     for (const c of gs.solids.containers) this.container(g, c, t);
     for (const b of gs.solids.blocks) this.block(g, b, t);
     for (const d of gs.doors.values()) if (d.spec.look && this.seen(d.spec.rect.x - 30, d.spec.rect.y - 40, d.spec.rect.w + 60, d.spec.rect.h + 60)) this.door(g, d.spec.id, d.spec.rect, d.spec.look, d.k, t);
-    for (const l of gs.levers.list) if (this.seen(l.spec.x - 60, l.spec.y - 60, 120, 120)) this.lever(g, l.spec.x, l.spec.y, l.k, l.on, l.spec.look === 'valve', l.spec.label, t);
+    for (const l of gs.levers.list) if (this.seen(l.spec.x - 60, l.spec.y - 100, 120, 160)) this.lever(g, l.spec.x, l.spec.y, l.k, l.on, l.spec.look === 'valve', l.spec.label, t);
     for (const r of gs.records) if (!r.taken && this.seen(r.x - 20, r.y - 50, 40, 50)) this.record(g, r.x, r.y, t);
   }
 
@@ -145,7 +145,7 @@ export class HarborGimmicks {
     const p = this.w.player, near = Math.abs(p.cx - x) < 130 && Math.abs(p.cy - y) < 110;
     if (on || !near) return;
     g.font = FONT; g.textBaseline = 'top'; g.textAlign = 'left';
-    const tw = Math.ceil(g.measureText(label).width), W = tw + 34, bx = Math.round(x - W / 2), by = y - 50;
+    const tw = Math.ceil(g.measureText(label).width), W = tw + 34, bx = Math.round(x - W / 2), by = floor - 128; // over her head when she stands at it
     F(g, 'rgba(6,10,18,0.86)', bx, by, W, 20); F(g, '#ffb765', bx, by, W, 1);
     F(g, '#0a0812', bx + 5, by + 3, 16, 15); F(g, '#e9e3f5', bx + 5, by + 3, 16, 13); F(g, '#b9b0cc', bx + 5, by + 14, 16, 2);
     g.font = FONT_BOLD; g.fillStyle = '#1a1424'; g.textAlign = 'center'; g.fillText('X', bx + 13, by + 3);

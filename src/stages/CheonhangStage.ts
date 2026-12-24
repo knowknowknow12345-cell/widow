@@ -597,7 +597,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(1490, 122, 4, H - 122, 'cell');
   mass(1494, 124, 70, 'cell');
   room(1478, 108, 86, 16, 'cells');
-  foe('portMelee', 1548, 124);
+  foe('portMelee', 1557, 124); // past the last scratched wall
   record('recCells', 1530, 124);
 
   // ================================================================== 10 중앙 통제 시설

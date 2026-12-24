@@ -1,7 +1,7 @@
 # WIDOW, FORGOTTEN THREAD — 웹 기반 2D 하이스피드 액션 프로토타입 (개정 2)
 
 브라우저에서 바로 실행되는 2D 하이스피드 액션 테스트 샌드박스입니다.
-TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 전신 픽셀 레퍼런스를 파츠로 나눠 관절 애니메이션으로 움직이고, 승사전자 인물과 시설은 픽셀 제작 스크립트로 만든 PNG 시트와 Canvas 연출을 함께 씁니다. 외부 유료 에셋은 쓰지 않습니다.
+TypeScript + HTML5 Canvas 2D + Vite로 만들었습니다. 주인공은 사용자가 제공한 전신 픽셀 레퍼런스를 파츠로 나눠 관절 애니메이션으로 움직이고, 승사전자와 천항그룹의 인물과 시설은 픽셀 제작 스크립트로 만든 PNG 시트와 Canvas 연출을 함께 씁니다. 외부 유료 에셋은 쓰지 않습니다.
 **조작은 키보드만 씁니다.** 마우스는 게임플레이에 쓰이지 않고, 캔버스를 클릭하면 키보드 포커스만 가져옵니다.
 
 ## 실행
@@ -36,23 +36,28 @@ node scripts/stage01-playthrough.mjs http://localhost:5173
   - 그 뒤 시설을 지나가며 상황형 튜토리얼 힌트(01~13)가 나오고, 14는 자유 전투입니다.
   - 튜토리얼 끝의 격벽이 열리면 STAGE 01 승사전자입니다: 사무 구역 → 생산 라인 → 부품 창고 → 전력 설비 → AT 연구 구역 → 격납고(보스 'AT 구동 방어 시스템') → 임원실 → 데이터 보관실 → STAGE CLEAR.
   - 데이터 보관실 단말은 가까이에서 **Enter**로 조사합니다(임시 조사 키).
-  - 클리어 뒤 막간(INTERLUDE 01)을 보고 아지트로 돌아옵니다. 아지트는 자유롭게 움직이는 안전한 거점이고, 중앙 사건 게시판 앞에서 **Z**로 임무 화면을 열어 다음 임무로 출발합니다(STAGE 02는 아직 없어서 안내만 나옵니다). 오른쪽 출입구는 나중의 일상 탐색용입니다.
+  - 클리어 뒤 막간(INTERLUDE 01)을 보고 아지트로 돌아옵니다. 아지트는 자유롭게 움직이는 안전한 거점이고, 중앙 사건 게시판 앞에서 **Z**로 임무 화면을 열어 다음 임무로 출발합니다. 오른쪽 출입구는 나중의 일상 탐색용입니다.
+  - **STAGE 02 천항그룹 : 밤의 항구**: 항만 진입로 → 컨테이너 야적장 → 화물 하역 시설 → 폐쇄된 하역 통로(**와이어 해금**) → 대형 크레인 구역 → 침수된 항만 시설(수중) → 화물선 갑판 → 화물선 내부 → 비밀 수용 시설 → 중앙 통제 시설. 마지막 문은 닫혀 있고 보스와 결말은 아직 없습니다(개발 중 안내 뒤 아지트로 돌아갈 수 있습니다).
 - **이어하기**: 저장된 체크포인트부터 시작합니다(LocalStorage `wft.save.v2`). 이전 은신처 저장 `wft.save.v1`은 지우지 않습니다.
 - **개발용 진입**(주소 뒤에 붙임):
   - `?stage=test`: 기존 A~I 테스트 맵. 모든 능력이 해금되고, 저장하지 않습니다.
   - `?stage=raid4[&from=<구역>][&s1=...]`: 연구 시설·STAGE 01. 저장하지 않습니다. `s1`은 `beacon=<id>,bossDefeated,chiefDead,terminals=t1+t2,investigationDone`.
   - `?stage=base`: 아지트(거점). 저장하지 않습니다.
+  - `?stage=stage02[&from=<체크포인트>]`: STAGE 02. 저장하지 않습니다. 체크포인트: gate, yard, unload, wire, crane, craneMid, craneLate, craneEnd, waterIn, waterMid, waterEnd, deck, hold, control.
   - `?stage=hideout`: 이전 은신처 튜토리얼.
 
 대화는 Z 또는 Enter로 넘깁니다(타이핑 중이면 전체 표시). 대화 중에는 게임 조작이 멈춥니다.
 
-새 게임에서는 와이어, 차지 공격, 구속 폭탄, 천장 매달리기가 잠겨 있습니다.
+새 게임에서는 와이어, 차지 공격, 구속 폭탄, 천장 매달리기가 잠겨 있습니다. 와이어와 천장 매달리기는 STAGE 02 중간에서 열리고 그 뒤로 계속 쓸 수 있습니다.
 
 전투 규칙:
 - 적에게 닿기만 해도 피해를 입습니다.
 - 연구 시설의 두 틈은 한 번 건넌 뒤에 떨어지면 즉사합니다. 처음 건너기 전에는 가장자리로 돌아옵니다.
+- STAGE 02의 밝은 금속 가시와 떨어지는 컨테이너는 닿거나 깔리면 즉사합니다. 떨어질 자리는 붉은 표시로 먼저 보여 줍니다.
+- 물속에서는 방향키로 헤엄치고 Z로 떠오르며 C로 짧게 돌진합니다. 머리가 잠기면 AIR가 줄고(가득 차면 20초), 바닥나면 1초마다 HP가 줄어듭니다. 물 밖으로 머리를 내밀거나 공기 주머니에 들어가면 회복합니다.
+- 제어기와 밸브는 공격하면 작동합니다.
 
-진행 상황은 `docs/RAID4_OPENING_PROGRESS.md`(오프닝·튜토리얼)와 `docs/STAGE01_SEUNGSA_PROGRESS.md`(STAGE 01)에 있습니다. 이전 은신처 튜토리얼은 `docs/OPENING_TUTORIAL_PROGRESS.md`입니다.
+진행 상황은 `docs/RAID4_OPENING_PROGRESS.md`(오프닝·튜토리얼), `docs/STAGE01_SEUNGSA_PROGRESS.md`(STAGE 01), `docs/STAGE02_CHEONHANG_PROGRESS.md`(STAGE 02)에 있습니다. 이전 은신처 튜토리얼은 `docs/OPENING_TUTORIAL_PROGRESS.md`입니다.
 
 ## 저장소 · 개발 지침
 
@@ -197,7 +202,8 @@ src/
   player/     Player(상태 데이터), MovementController(이동 상태 머신), SurfaceClimbController(벽·천장·모서리)
   thread/     ThreadController(와이어: 조준·추적·회전 베기·쿨타임), ThreadSkills(테스트 암살·유인, 구속 적용)
   combat/     AttackData(무기 3종 데이터), CombatController(X/차지/무기 순환), CombatSystem, Hitbox, Projectile
-  enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI(패턴 표)
+  enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI(패턴 표), AtBossAI(STAGE 01), PortAI(STAGE 02), Sever(절단)
+  gimmicks/   GimmickData, GimmickSystem(문·함정), Spikes, MovingSolids(컨테이너), Levers, Water(수중·공기·해류)
   animation/  Bone, CharacterRig(rig.json), Clips(animations.json), SpringPhysics(physics.json),
               FaceController(expressions.json), CharacterSettings(디버그 저장), AnimationController
   rendering/  Renderer(HUD 포함) 및 Stage/Character/Thread/Enemy/Combat/Stealth/Debug 렌더러, Screen,
@@ -206,7 +212,7 @@ src/
               StoryDirector·Tutorial(이전 은신처), Abilities(능력 잠금), SaveData
   audio/      Sfx(WebAudio 합성 효과음)
   camera/     Camera
-  stages/     StageData, TestStage(A~I), LabStage(연구 시설), HideoutStage(은신처)
+  stages/     StageData, TestStage(A~I), LabStage(연구 시설), SeungsaStage(STAGE 01), HideoutBaseStage(아지트), CheonhangStage(STAGE 02), HideoutStage(은신처)
   config/     Tuning(값 + 메타데이터), CharacterScale(96px 기준 크기·충돌체·적 배율), Storage
   ui/         DebugPanel(키보드 탐색형)
 tests/        Vitest (GameWorld를 node에서 직접 구동)

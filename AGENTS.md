@@ -21,7 +21,7 @@ npm install
 npm run dev          # 개발 서버 http://localhost:5173
 npm run build        # tsc 타입 체크 + vite 빌드 → dist/
 npm run test         # Vitest. 변경 후 항상 실행한다
-npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E. dist/를 쓰므로 build가 먼저다
+npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E, 세 부분이 동시에 돈다. dist/를 쓰므로 build가 먼저다
 npx tsc --noEmit     # 타입 체크만
 ```
 
@@ -38,18 +38,19 @@ src/
   player/     Player, MovementController, SurfaceClimbController(벽·천장)
   thread/     ThreadController(와이어), ThreadSkills
   combat/     AttackData(공격 데이터), CombatController, CombatSystem, Hitbox, Projectile
-  enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI
+  enemies/    EnemyDefs, Enemy, EnemyAI, EnemyManager, BossAI, AtBossAI(STAGE 01), PortAI(STAGE 02), Sever(절단)
+  gimmicks/   데이터로 배치하는 장치(문, 함정, 가시, 컨테이너, 제어기, 물)
   animation/  리그·클립·2차 물리·표정 (데이터: assets/characters/protagonist/*.json)
   rendering/  렌더러(상태를 읽기만 함), Screen, StoryRenderer(대화창·힌트·스탠딩 일러스트)
   story/      Dialogue, RaidDirector(새 게임: 네 번째 습격), RaidSave(wft.save.v2), Abilities, StoryDirector(이전 은신처)
-  stages/     TestStage(A~I, ?stage=test), LabStage(연구 시설, 새 게임), HideoutStage(?stage=hideout)
+  stages/     TestStage(A~I, ?stage=test), LabStage(연구 시설, 새 게임), SeungsaStage(STAGE 01), HideoutBaseStage(아지트), CheonhangStage(STAGE 02), HideoutStage(?stage=hideout)
   config/     Tuning(모든 조정 수치 + 메타), CharacterScale, CombatBalance, SlashFx, SpinFx
   audio/      Sfx (WebAudio 합성, 사운드 파일 없음)
   ui/         DebugPanel (F1 또는 `)
 tests/        Vitest. GameWorld를 node에서 직접 구동한다
 assets/       사용자가 준 원본(source/)과 그 원본에서 만든 파츠·프레임·글꼴(Galmuri11, SIL OFL)
 scripts/      e2e, 화면 확인, 에셋 생성 스크립트
-docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼, STAGE01_SEUNGSA_PROGRESS.md = STAGE 01, INTERLUDE01_PROGRESS.md = 막간)
+docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼, STAGE01_SEUNGSA_PROGRESS.md = STAGE 01, INTERLUDE01_PROGRESS.md = 막간, HIDEOUT_BASE_PROGRESS.md = 아지트, STAGE02_CHEONHANG_PROGRESS.md = STAGE 02)
 docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md, 게임에 넣지 않는다)
 ```
 
@@ -65,7 +66,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - STAGE 01 1차 플레이 피드백(사용자 요청): 승사전자 일반 적 피해 ×2(스폰별 `damageMul`, 튜토리얼·AT 보스 제외), 환경 함정 40(작동 1회당 한 번), 최대 체력 100 그대로. 전투 구역 적은 천장 해치로 등장한다(`ZONE_DROP`, `EnemySpawn.wave`). 자세한 내용은 CLAUDE.md "피해량"·"STAGE 01" 절.
   - STAGE 01 2차 플레이 피드백(사용자 요청): 일반 적 접촉 20·탄 30, AT 보스 접촉 40·패턴 50, 프레스는 고체(넘을 수 없음, 닿아도 피해 없음, 깔리면 즉사, 주기 2.05초), 창고 구덩이 바닥 상시 전기(40), 봉쇄 구역 2차 웨이브 4명 + 천장 투입 통로. 3차: 프레스 구간 천장을 빔 높이까지 내려 위로 넘어가는 길 차단.
   - STAGE 01 심문(사용자 요청): 최고 책임자에게 가는 걸음만 느린 걷기 클립 `walkSlow`(`player.scriptSlowWalk`), 데이터 보관실로 가는 걸음은 평소 이동 모션, 엔딩에 걸어 나가는 장면 없음, 멱살은 위도우의 가까운 팔 IK(`player.scriptUpper`, `grabCollar`/`grabSnap`). 클립 값의 출처는 `scripts/author_anim_v7.py`.
-  - 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. `wft.save.v1`은 건드리지 않는다. 튜토리얼 적 피해는 그대로(사용자 확인).
+  - 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트, STAGE 02 체크포인트들). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. `wft.save.v1`은 건드리지 않는다. 튜토리얼 적 피해는 그대로(사용자 확인).
   - 크기 때문에 일괄 1.5배 하지 않는다.
   - 캐릭터 크기 때문에 카메라를 자동으로 축소하지 않는다.
 - **에셋 규칙**
@@ -77,7 +78,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 표정을 새로 그려 넣지 않는다.
 - 저장 키 `wft.save.v1`(이전 은신처 저장)은 지우거나 덮어쓰지 않는다. 현재 저장은 `wft.save.v2`다.
 - 네 번째 조직은 STAGE 01 명세로 승사전자(陞巳電子)로 정해졌다(전기세 절감용 AT 에너지 발전 연구, 위도우가 찾는 것과 무관). 고정 문장은 `src/story/Stage01Text.ts`에만 있고 고치지 않는다.
-- 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
+- 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), STAGE 02 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
 - INTERLUDE 01(STAGE 01 클리어 뒤 막간): 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 그림은 `src/rendering/interlude/`(인물 3명·배경은 임시 그림, 정식 디자인 아님). 저장 `RaidSave.interlude01`. 기준 문서 `docs/INTERLUDE01_PROGRESS.md`.
 - **비공개 스토리 설정**은 `docs/dev/STORY_SETTINGS_DEV.md`에만 둔다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다(`tests/interlude01.test.ts`가 검사). 그 문서에 '미정'인 것은 정하지 않는다.
 - 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
@@ -104,7 +105,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 수치: `src/config/Tuning.ts`. 디버그 패널에 노출하려면 `TUNING_META`에 넣고 min ≤ 기본값 ≤ max를 지킨다.
   - 공격: `AttackData.ts`
   - 애니메이션: `animations.json`
-  - 레벨: `TestStage.ts`, `LabStage.ts`
+  - 레벨: `TestStage.ts`, `LabStage.ts`, `SeungsaStage.ts`, `CheonhangStage.ts`
 - 새 게임의 능력 잠금은 `world.abilities`다. 잠긴 기능의 코드를 지우지 말고 입구에서 막는다.
 
 ## 멱살 연출
@@ -115,10 +116,19 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 맵은 `src/stages/HideoutBaseStage.ts`(`hideoutBase`)다. 최초 튜토리얼 은신처(`HideoutStage`)의 생활 공간(0~46칸) 데이터를 그대로 읽고, 오른쪽 훈련장(구덩이·탑·상자·더미·트리거)은 가져오지 않는다. 가구와 배경을 새로 그리거나 옮기지 않는다. 원래 데이터를 고치면 두 맵이 같이 바뀐다.
 - 진행은 `HideoutDirector`(DOM 없음): 암전 → 페이드 인 + `HIDEOUT` 자막 → (첫 방문만) 위도우 독백과 게시판 안내 → 자유 행동. 안전 구역이다: 적·함정 없음, 능력 해금 없음. 대사, NPC, 상점, 강화, 가구를 임의로 추가하지 않는다. 고정 문장은 `BASE_TEXT`와 `Missions.ts`에만 있고 고치지 않는다.
 - 두 지점(`BASE_SPOTS`)의 역할을 섞지 않는다: **사건 게시판**(`board`) = 메인 전투 임무 화면, **오른쪽 출입구**(`exit`) = 나중의 일상 탐색(지금은 독백만, `HideoutCallbacks.outing`이 연결점). 출입구로 임무에 출발하지 않는다. 새 기능은 지점을 더하고 `HideoutDirector.use`에 처리를 넣는다.
-- 임무 데이터는 `src/story/Missions.ts`다. 상태(잠김·신규·완료)는 저장에서 계산하고 따로 저장하지 않는다. 출발은 `Game.missions`에 id로 등록한다(STAGE 02가 생기면 `stage02` 한 줄). 등록되지 않은 임무는 "아직 준비 중" 안내 뒤 임무 화면으로 돌아온다. 밀수 회사 이름, 게임 시작 전의 세 조직, 비공개 설정을 넣지 않는다. 화면은 `MissionRenderer`.
+- 임무 데이터는 `src/story/Missions.ts`다. 상태(잠김·신규·완료)는 저장에서 계산하고 따로 저장하지 않는다. 출발은 `Game.missions`에 id로 등록한다(`stage02` → `Game.startStage02`). 등록되지 않은 임무는 "아직 준비 중" 안내 뒤 임무 화면으로 돌아온다. STAGE 02의 정보는 명세 45의 값이다. 게임 시작 전의 세 조직과 비공개 설정을 넣지 않는다. 화면은 `MissionRenderer`.
 - 상호작용 키는 Z다(아지트 한정). 우선순위: 대화·메뉴 → 지점 상호작용(지상, 범위 안, 새로 누름) → 점프. 쓴 Z는 `InputState.EMPTY`로 막혀 점프로 새지 않는다. 임무 화면의 ESC는 한 단계 닫기이고 일시정지가 아니다(`ownsEscape`).
-- 막간을 마친 저장은 언제나 아지트에서 이어진다(`Game.afterStage01`). `RaidSave.hideout`은 진입 여부(`entered`), 독백 들음(`arrivalSeen`), 임무 화면 튜토리얼 완료(`missionTutorialDone`), 출발한 임무(`departReady`)이고, 없는 값은 기본값으로 읽는다.
+- 막간을 마친 저장은 아지트에서 이어진다(`Game.afterStage01`). 예외: STAGE 02에 출격 중(`stage02.active`)이면 그 스테이지의 마지막 체크포인트에서 이어진다. `RaidSave.hideout`은 진입 여부(`entered`), 독백 들음(`arrivalSeen`), 임무 화면 튜토리얼 완료(`missionTutorialDone`), 출발한 임무(`departReady`)이고, 없는 값은 기본값으로 읽는다.
 - 개발용 진입 `?stage=base`(저장 안 함). 이전 튜토리얼 은신처는 `?stage=hideout`에 그대로 있다(기존 테스트가 쓴다). 화면 확인: `npm run build && node scripts/base-shots.mjs [outDir]`. 테스트: `tests/hideoutbase.test.ts`.
+
+## STAGE 02 — 천항그룹 : 밤의 항구 (STAGE 02 구현)
+- 기준 문서는 `docs/STAGE02_CHEONHANG_PROGRESS.md`, 자세한 규칙은 CLAUDE.md의 같은 절이다. 고치기 전에 둘 다 읽는다.
+- 보스, 결말, 클리어, 다음 해금은 만들지 않는다(사용자가 따로 지시). 마지막 문은 닫혀 있다. 새 스토리 대사는 사용자 승인 없이 쓰지 않는다. 고정 문장은 `src/story/Stage02Text.ts`에만 있다.
+- 천항그룹의 비공개 설정은 말·문서·표지판·주석으로 드러내지 않는다. 시설과 물건의 흔적만 보여 준다.
+- 맵 `src/stages/CheonhangStage.ts`, 소품 `CheonhangProps.ts`, 기믹 `src/gimmicks/`(가시, 컨테이너, 제어기, 물), 적 `src/enemies/PortAI.ts`, 진행 `src/story/Stage02Director.ts`, 저장 `RaidSave.stage02`, 그림 `src/rendering/cheonhang/`, 소리 `src/audio/HarborSounds.ts`.
+- 예고 그림 = 실제 판정. 화면 밖 공격·낙하 금지. 가시와 압사는 즉사, 환경 함정 40, 최대 체력 100.
+- 지형을 바꾸면 `tests/stage02map`, `stage02route`(자동 플레이어), `stage02gates-a~d`(와이어 없이 가는 길이 없는지 탐색)를 모두 돌린다.
+- 시트는 `scripts/build_stage02_*.py`로만 만든다. 확인: `node scripts/stage02-shots.mjs`, `node scripts/stage02-play.mjs`(브라우저 전체 플레이), 개발용 진입 `?stage=stage02[&from=<체크포인트>]`.
 
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
 - 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.
@@ -132,7 +142,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 칼날 처치(검 공격 전부 + 와이어 회전 베기, `isBlade`)만 `src/enemies/Sever.ts`로 머리·몸통·두 팔·두 다리로 나뉜다. 실 바늘·폭탄·낙사는 기존 쓰러짐 그대로다.
 - 오프닝의 박사는 목만 떨어진다(사용자 요청): 몸은 기존 쓰러짐 컷을 머리 없이 재생하고(`doctorCut`, 컷별 목선 `NECKS`), 이어하기에서는 `restSevered`로 머리가 바닥에 놓여 있다.
 - 보스, 포탑, 훈련 표적, 최고 책임자는 나누지 않는다(`severLayout`). 조각은 시각 전용이다: 지형에만 부딪히고(`moveX/moveY`), 전투·AI·구역 클리어는 `e.severed`를 읽지 않는다.
-- 경비원 조각은 기존 시트의 'hit' 컷을 실행 중에 잘라 쓴다(`rendering/SeveredSprites.ts`, 원본 PNG 수정 금지). 시트의 'hit' 컷이 바뀌면 절단선(`PLANS`)과 `SEVER_PARTS`를 같이 고친다.
+- 경비원 조각은 기존 시트의 'hit' 컷을 실행 중에 잘라 쓴다(`rendering/SeveredSprites.ts`, 원본 PNG 수정 금지). 시트의 'hit' 컷이 바뀌면 절단선(`PLANS`)과 `SEVER_PARTS`를 같이 고친다. 항만 전투원(STAGE 02)은 시트에 여섯 조각의 컷이 따로 있다(`people.json`의 `parts`).
 - 화면 확인: `npm run build && node scripts/sever-shots.mjs [outDir]`. 테스트: `tests/sever.test.ts`.
 
 ## 테스트

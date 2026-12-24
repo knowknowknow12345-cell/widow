@@ -13,32 +13,34 @@ import { drawToast } from './Stage01UiRenderer';
 type G = CanvasRenderingContext2D;
 const BIG = '24px Galmuri11Bold, Galmuri11, monospace';
 
-/** World pass (camera transform on): a few strands of pink thread out of her hand, held for a moment (명세 8). */
+/** World pass (camera transform on): strands of pink thread fan out of her hand and sway there for a moment (명세 8). */
 export function drawHandThread(g: G, d: Stage02Director, hand: { x: number; y: number }): void {
   const t = d.threadT;
   if (t === null) return;
-  const f = d.w.player.facing, k = Math.min(1, t / 0.35), out = Math.min(1, Math.max(0, (THREAD_SHOW - t) / 0.35));
+  const f = d.w.player.facing, k = 1 - (1 - Math.min(1, t / 0.4)) ** 2, out = Math.min(1, Math.max(0, (THREAD_SHOW - t) / 0.35));
+  const at = (i: number, s: number): [number, number] => {
+    const u = s / 44; // spread and sway grow with the distance from the hand
+    return [Math.round(hand.x + f * s), Math.round(hand.y - (i - 2) * 7 * u + Math.sin(u * 4 - t * 7 + i * 1.9) * (1 + 5 * u) * u)];
+  };
   g.save();
-  for (let i = 0; i < 3; i++) {
-    const len = (34 + i * 9) * k;
-    g.fillStyle = i === 1 ? '#ffd6ec' : '#ff4fa8';
-    g.globalAlpha = out * (i === 1 ? 0.95 : 0.8);
+  for (const pass of [0, 1]) for (let i = 0; i < 5; i++) { // the glow of all of them, then the threads
+    const mid = i === 2, len = (44 + ((i * 23) % 17)) * k;
     for (let s = 0; s < len; s++) {
-      const u = s / 40, sway = Math.sin(u * 4.2 - t * 7 + i * 1.9) * (3 + i * 2.5) * u;
-      g.fillRect(Math.round(hand.x + f * (s * 0.94)), Math.round(hand.y - s * 0.16 * (i - 1) + sway), 1, 1);
+      const [x, y] = at(i, s), end = Math.min(1, (len - s) / 14);
+      g.globalAlpha = out * end * (pass ? 1 : 0.16);
+      g.fillStyle = pass && mid ? '#ffe3f1' : pass && i % 2 ? '#ff8cc6' : '#ff4fa8';
+      if (pass) g.fillRect(x, y, 1, mid || s < 18 ? 2 : 1); else g.fillRect(x, y - 2, 1, 6);
     }
   }
-  // sparks along it
-  g.fillStyle = '#ffffff';
-  for (let i = 0; i < 5; i++) {
-    const p = (t * 1.6 + i * 0.21) % 1;
-    g.globalAlpha = out * (1 - p) * 0.9;
-    g.fillRect(Math.round(hand.x + f * (6 + p * 34)), Math.round(hand.y + Math.sin(i * 2.4 + t * 5) * 7 * p), 1, 1);
+  g.fillStyle = '#ffffff'; // sparks along them
+  for (let i = 0; i < 9; i++) {
+    const p = (t * 1.5 + i * 0.137) % 1, [x, y] = at(i % 5, 6 + p * 46 * k);
+    g.globalAlpha = out * (1 - p);
+    g.fillRect(x, y - (i % 3) + 1, i % 2 ? 1 : 2, i % 2 ? 1 : 2);
   }
-  // the glow in her palm
-  g.globalAlpha = out * (0.35 + 0.2 * Math.sin(t * 16));
+  const palm = out * (0.42 + 0.2 * Math.sin(t * 16)), x = Math.round(hand.x), y = Math.round(hand.y); // the light in her palm
   g.fillStyle = '#ff4fa8';
-  g.fillRect(Math.round(hand.x) - 3, Math.round(hand.y) - 2, 7, 5); g.fillRect(Math.round(hand.x) - 2, Math.round(hand.y) - 3, 5, 7);
+  for (const [r, a] of [[9, 0.3], [6, 0.5], [3, 1]]) { g.globalAlpha = palm * a; g.fillRect(x - r, y - r + 2, r * 2 + 1, r * 2 - 3); g.fillRect(x - r + 2, y - r, r * 2 - 3, r * 2 + 1); }
   g.restore();
 }
 
@@ -159,14 +161,14 @@ function drawPaper(g: G, id: string, t: number, clock: number): void {
   g.restore();
 }
 
-/** Place name over the fade in: number, name, place. */
+/** Place name over the fade in: number, name, place. On the dark ground, below the lit sign of the gate. */
 export function drawStage02Caption(g: G, d: Stage02Director): void {
   const a = d.captionAlpha;
   if (a <= 0) return;
   g.save();
   g.globalAlpha = a;
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  const cx = VIEW_W / 2, y = 132, grow = Math.min(1, Math.max(0, (d.time - 0.5) / 0.9));
+  const cx = VIEW_W / 2, y = 298, grow = Math.min(1, Math.max(0, (d.time - 0.5) / 0.9));
   const put = (s: string, yy: number, font: string, color: string) => { g.font = font; g.fillStyle = '#000000'; g.fillText(s, cx + 1, yy + 1); g.fillStyle = color; g.fillText(s, cx, yy); };
   put(STAGE02_TITLE.code, y - 30, FONT_BOLD, '#ff8cc6');
   put(STAGE02_TITLE.name, y, BIG, '#ffffff');

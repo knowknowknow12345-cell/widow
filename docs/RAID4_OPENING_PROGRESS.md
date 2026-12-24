@@ -182,7 +182,7 @@
   - 열림: 나머지 전부.
 - 잠긴 기능의 코드는 남아 있다.
   - V는 아무 일도 하지 않는다(쿨다운, HUD 없음). 차지 이펙트·소리 없음. 폭탄은 무기 순환과 HUD에서 빠진다.
-- 확장점: `RaidDirector.unlock(id)`가 저장까지 한다. 해금 시점은 정하지 않았다.
+- 확장점: `RaidDirector.unlock(id)`가 저장까지 한다. 와이어(와 천장 매달리기)는 STAGE 02의 이벤트에서 열린다(`docs/STAGE02_CHEONHANG_PROGRESS.md`). 차지 공격과 구속 폭탄의 해금 시점은 정하지 않았다.
 - 디버그 패널의 "모든 능력 해금"은 이번 실행에만 적용되고 저장하지 않는다.
 
 ## 7. PART 6 — 경비원과 시설 상태 ✅ (밸런스 🟡)
@@ -252,7 +252,7 @@
 ## 10. 다음 스테이지 확장 방법
 - 지형: `LabStage.ts`의 격벽(`LAB.bulkhead`) 뒤로 `L_WIDTH`를 늘리고 `zones`에 구역을 추가한다. 격벽 고체와 `blastDoor` 소품을 옮기거나 열림 연출을 `RaidDirector`에 추가한다.
 - 진행 저장은 구역 id(`checkpoint`)다. 새 구역 id만 `ZONE_ORDER`에 추가하면 된다.
-- 해금은 `unlock('wire')` 같이 부르는 곳(보스 처치, 아이템 등)을 정하면 된다. 지금은 아무 곳도 부르지 않는다.
+- 해금은 `unlock('wire')` 같이 부르는 곳(보스 처치, 아이템 등)을 정하면 된다. 습격과 STAGE 01은 아무 곳도 부르지 않는다.
 - 새 컷신은 `dialogue.play([...steps])`에 `line`/`event`/`until`/`fade`/`sound`를 조합한다.
 
 ## 11. 명세와 다른 점 / 남은 문제

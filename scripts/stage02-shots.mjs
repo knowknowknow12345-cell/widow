@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = require('playwright')); }
-const PORT = 4821, OUT = process.argv[2] || 'screenshots/stage02', groups = (process.argv[3] || 'event,ui,areas').split(','), SCALE = Number(process.argv[4] || 1);
+const PORT = Number(process.env.PORT || 4821), OUT = process.argv[2] || 'screenshots/stage02', groups = (process.argv[3] || 'event,ui,areas').split(','), SCALE = Number(process.argv[4] || 1);
 mkdirSync(OUT, { recursive: true });
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
 await new Promise((r) => server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) r(); }));
@@ -19,12 +19,12 @@ const errors = [];
 /** Checkpoint to start from, tile x, floor row, ticks to let the place come alive. */
 const PLACES = {
   '01-gate': ['', 20, 96], '01-road': ['', 62, 96], '01-shed': ['', 104, 96],
-  '02-yard': ['gate', 150, 96], '02-stacks': ['gate', 188, 96], '02-drop': ['gate', 236, 96],
-  '03-unload': ['yard', 292, 96], '03-lever': ['yard', 334, 96], '03-crane': ['yard', 372, 96],
+  '02-yard': ['gate', 150, 96], '02-stacks': ['gate', 188, 96], '02-drop': ['gate', 240, 96],
+  '03-unload': ['yard', 298, 96], '03-lever': ['yard', 334, 96], '03-crane': ['yard', 356, 82],
   '04-passage': ['unload', 418, 82], '04-pocket': ['wire', 423.4, 94], '04-up': ['crane', 456, 80], '04-zigzag': ['crane', 476, 68], '04-rifle': ['crane', 492, 37],
   '05-first': ['crane', 534, 37], '05-second': ['crane', 604, 37], '05-tower': ['craneMid', 672, 40], '05-shaft': ['craneMid', 760, 44], '05-lift': ['craneLate', 900, 44], '05-field': ['craneEnd', 1000, 44],
   '06-in': ['waterIn', 1032, 98], '06-hall': ['waterIn', 1060, 122], '06-wreck': ['waterMid', 1210, 120.5], '06-drain': ['waterMid', 1290, 110],
-  '07-quay': ['waterEnd', 1330, 96], '07-deck': ['deck', 1372, 88], '08-hold': ['deck', 1400, 113], '08-engine': ['hold', 1440, 113],
+  '07-quay': ['waterEnd', 1330, 96], '07-deck': ['deck', 1366, 88], '08-hold': ['deck', 1400, 113], '08-engine': ['hold', 1424, 113],
   '09-cells': ['hold', 1500, 124], '09-cells2': ['hold', 1532, 124], '10-control': ['control', 1586, 100], '10-end': ['control', 1614, 100],
 };
 
@@ -104,7 +104,7 @@ const places = groups.includes('areas') ? Object.keys(PLACES) : groups.filter((g
 await Promise.all([0, 1, 2].map(async (lane) => {
   for (const id of places.filter((_, i) => i % 3 === lane)) {
     const [from, x, row] = PLACES[id], h = await open(`?stage=stage02${from ? `&from=${from}` : ''}`);
-    await h.until("d.phase === 'play'"); await h.put(x, row); await h.keys([], 100);
+    await h.until("d.phase === 'play' || d.phase === 'event'"); await h.put(x, row); await h.keys([], from ? 100 : 270); // past the place name
     await say(id, h); await h.shot(`area-${id}`); await h.page.close();
   }
 }));

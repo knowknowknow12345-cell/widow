@@ -156,7 +156,7 @@ export function drawStaticProp(g: G, p: Prop): void {
       break;
     }
     case 'scrawl':
-      if (p.w) behindBars(g, x, y, () => scrawl(g, x + 3, y - 104, Number(p.text ?? 0), 2)); // on the wall of a cell
+      if (p.w) behindBars(g, x, y, () => scrawl(g, x - (p.text === '1' ? 2 : 0), y - 104, Number(p.text ?? 0), 2)); // on the wall of a cell, no upright of a letter behind a bar
       else scrawl(g, x, y, Number(p.text ?? 0));
       break;
     case 'stoppedLog':
