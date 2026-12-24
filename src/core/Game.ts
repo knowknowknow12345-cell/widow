@@ -324,6 +324,7 @@ export class Game {
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
     if (this.base) while (this.base.sounds.length) this.sfx.play(this.base.sounds.shift()!);
     if (this.stage02) while (this.stage02.sounds.length) this.sfx.play(this.stage02.sounds.shift()!);
+    this.sfx.underwater(w.player.submerged);
     for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
     w.sounds.length = 0;
   }

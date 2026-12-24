@@ -1,3 +1,4 @@
+import { drawEnemyBlasts, drawGrenade, drawPellet } from './PortShots';
 import type { GameWorld } from '../core/GameWorld';
 import type { AnimationController } from '../animation/AnimationController';
 import { PAL } from './Palette';
@@ -284,7 +285,9 @@ export class CombatRenderer {
         g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(pr.x - ux * pr.radius * 4, pr.y - uy * pr.radius * 4); g.stroke();
         g.fillStyle = frame % 4 < 2 ? '#ffffff' : '#ffd0d4';
         g.beginPath(); g.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2); g.fill();
-      } else if (pr.kind === 'orb') {
+      } else if (pr.kind === 'pellet') drawPellet(g, pr);
+      else if (pr.kind === 'grenade') drawGrenade(g, pr, this.w.time.elapsed);
+      else if (pr.kind === 'orb') {
         g.fillStyle = '#2a1a4a'; g.beginPath(); g.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2); g.fill();
         g.strokeStyle = frame % 6 < 3 ? '#b49bff' : '#e0d0ff'; g.beginPath(); g.arc(pr.x, pr.y, pr.radius + 1, 0, Math.PI * 2); g.stroke();
       } else {
@@ -306,6 +309,7 @@ export class CombatRenderer {
    * fading thread scraps are particles spawned by CombatSystem.explode.
    */
   drawBlasts(g: CanvasRenderingContext2D): void {
+    drawEnemyBlasts(g, this.w.combatSys.enemyBlasts);
     const px = (x: number, y: number, s = 1) => g.fillRect(Math.round(x), Math.round(y), s, s);
     const line = (x0: number, y0: number, x1: number, y1: number) => {
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
