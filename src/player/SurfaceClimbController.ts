@@ -26,6 +26,7 @@ export const clingable = (s: Solid | null): s is Solid => !!s && !s.noThread;
  *
  *   wall:    ↑ climb, ↓ climb down, no arrow or a side arrow = hold still (a side arrow never lets go,
  *            request "벽에 붙은 상태에서 옆 방향키를 눌러도 벽에서 떨어지지 않게"),
+ *            attacks only while holding still: none start while climbing, and a running one holds her in place,
  *            Z = wall jump (the existing kick, faster than climbing), C = dash away
  *   ceiling: ←/→ move, no arrow = hold still, ↓ or Z = drop
  *
@@ -148,7 +149,7 @@ export class SurfaceClimbController {
     const dir = p.clingDir;
     const solid = this.wallSolid(p.box, dir);
     if (!clingable(solid)) { this.fall(); mv.stepNormal(input); return; }
-    const ay = input.axisY(); // ←/→ do nothing here: the away arrow no longer lets go
+    const ay = p.attackHold ? 0 : input.axisY(); // no climbing during an attack; ←/→ do nothing here: the away arrow no longer lets go
     p.facing = dir > 0 ? -1 : 1;
     p.wallNear = dir;
 

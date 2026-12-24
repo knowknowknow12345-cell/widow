@@ -383,14 +383,14 @@ export class Renderer {
       // only what is unlocked; no test / debug keys in normal play
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.5)';
       const m = w.player.move, v = w.abilities.wire;
-      g.fillText(isWallMove(m) ? `벽: ↑ 오르기  ↓ 내려가기  Z 벽차기  X 공격${v ? '  V 와이어  ↑+V 위로 와이어' : ''}`
+      g.fillText(isWallMove(m) ? `벽: ↑ 오르기  ↓ 내려가기  Z 벽차기  X 공격(멈췄을 때)${v ? '  V 와이어  ↑+V 위로 와이어' : ''}`
         : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 내려오기  X 공격  C 대시  V 와이어'
         : w.player.swimming ? `물속: ←→↑↓ 헤엄  C 돌진  X 공격${v ? '  V 와이어' : ''}  A/S 무기  ESC 일시정지`
         : `←→ 이동  Z 점프  X 공격  C 대시${v ? '  V 와이어  ↑+V 위로 와이어' : ''}  A/S 무기  ESC 일시정지`, 6, VIEW_H - 5);
     } else if (this.showKeyGuide) {
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
       const m = w.player.move;
-      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·앞)'
+      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격(멈췄을 때)  V 와이어(↑·앞)'
         : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 떨어지기  X 공격  V 와이어  (끝에서 모서리를 돌아 벽으로)'
         : '←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지  ·  점프 중 천장 ↑ / 벽 방향 → 매달리기';
       g.fillText(guide, 6, VIEW_H - 5);

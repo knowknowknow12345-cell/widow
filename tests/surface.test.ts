@@ -159,6 +159,42 @@ describe('wall cling (replaces the wall slide)', () => {
     expect(v.thread.dir).toEqual({ x: 0, y: -1 });
   });
 
+  it('no attack while climbing up or down; the press is dropped, not kept for the stop', () => {
+    for (const key of ['up', 'down'] as const) for (const weapon of [0, 1]) {
+      const w = onWall();
+      w.combat.weaponIndex = weapon;
+      go(w, 10, [key]);
+      const y = w.player.box.y;
+      go(w, 1, [key], ['attack']);
+      go(w, 5, [key]);
+      expect(w.player.move).toBe('wallClimb');
+      expect(w.player.box.y).not.toBe(y); // climbing goes on
+      go(w, 12); // stops: still nothing
+      expect(w.player.move).toBe('wallCling');
+      expect(w.combat.attacksStarted).toBe(0);
+      go(w, 1, [], ['attack']); // holding still: attacks
+      expect(w.combat.state).toBe('attack');
+    }
+  });
+
+  it('an attack from the wall holds her still until it ends, then climbing works again', () => {
+    for (const key of ['up', 'down'] as const) {
+      const w = onWall();
+      go(w, 1, [], ['attack']);
+      const y = w.player.box.y;
+      let n = 0;
+      while (w.combat.state === 'attack' && n++ < 120) { go(w, 1, [key]); expect(w.player.box.y).toBe(y); }
+      expect(n).toBeLessThan(60);
+      go(w, 2, [key]);
+      expect(w.player.move).toBe('wallClimb');
+      expect(w.player.box.y).not.toBe(y);
+    }
+    const j = onWall(); // the wall kick is not held back
+    go(j, 1, [], ['attack']);
+    go(j, 2, ['jump'], ['jump']);
+    expect(j.player.move).toBe('jump');
+  });
+
   it('repeated wall kicks climb faster than wall climbing', () => {
     const kick = onWall();
     const y0 = kick.player.box.y;
