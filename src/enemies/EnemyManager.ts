@@ -76,6 +76,11 @@ export class EnemyManager {
     for (const e of this.groupMembers(group)) this.list.splice(this.list.indexOf(e), 1);
   }
 
+  /** Soldiers that guarded the way to a checkpoint she has reached are gone (`EnemySpawn.until`). */
+  dropPassed(checkpoints: ReadonlySet<string>): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (checkpoints.has(this.list[i].spawn.until ?? '')) this.list.splice(i, 1);
+  }
+
   /** Waiting group (tests). */
   reserved(group: string): Enemy[] { return this.reserve.get(group) ?? []; }
 
@@ -125,7 +130,10 @@ export class EnemyManager {
       return;
     }
     const flyingActive = (e.def.flying || e.floating) && !e.down;
-    if (gravity && !flyingActive) {
+    if (gravity && !flyingActive && !e.grounded && w.gimmicks.water.bodies.length && w.gimmicks.water.inWater(e.cx, e.cy)) { // slow under water
+      e.vel.x *= 0.94;
+      e.vel.y = approach(e.vel.y, 110, 900 * dt);
+    } else if (gravity && !flyingActive) {
       e.vel.y = Math.min(e.vel.y + w.tuning.gravity * dt, 600);
     } else if (flyingActive && e.hitstun > 0) {
       e.vel.x *= 0.9; e.vel.y *= 0.9;

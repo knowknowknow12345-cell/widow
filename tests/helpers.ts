@@ -1,6 +1,7 @@
 import { InputState, type Action } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
 import type { Solid } from '../src/physics/Collision';
+import type { GimmickSpec } from '../src/gimmicks/GimmickData';
 import type { EnemySpawn, StageData } from '../src/stages/StageData';
 
 /** Minimal flat test stage with optional extra solids. */
@@ -50,4 +51,11 @@ export function until(w: GameWorld, cond: () => boolean, max = 600, held: Action
 /** Checks that the player box does not overlap any solid terrain. */
 export function playerInsideTerrain(w: GameWorld): boolean {
   return w.collision.overlapsSolid(w.player.box);
+}
+
+/** Flat test world (floor y = 400, player x = 200) with environment gimmicks. */
+export function gimmickWorld(gimmicks: GimmickSpec[], extra: Omit<Solid, 'id'>[] = [], enemies: EnemySpawn[] = [], settleFrames = 5): GameWorld {
+  const w = new GameWorld(undefined, { ...flatStage(extra, enemies), gimmicks });
+  settle(w, settleFrames);
+  return w;
 }

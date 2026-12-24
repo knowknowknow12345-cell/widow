@@ -57,6 +57,9 @@ export interface AnimInput {
 
 /** Ground speed (px/s) the `walkSlow` clip is authored for at rate 1 (feet do not slide). */
 export const WALK_CLIP_SPEED = 78;
+/** Ground speed (px/s) of the swimming stroke at rate 1, and how far a climb / dive pitches the swimming body (deg). */
+export const SWIM_CLIP_SPEED = 165;
+const SWIM_PITCH = 20;
 
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
 const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
@@ -173,6 +176,10 @@ export class AnimationController {
         if (s.move === 'jump' && s.moveFrames < 4 && s.vy < -300) return { clip: 'jumpStart', rate: 1 };
         if (Math.abs(s.vy) < 160) return { clip: 'apex', rate: 1 };
         return { clip: s.vy < 0 ? 'jump' : 'fall', rate: 1 };
+      case 'swim':
+        if (s.wireArriveFrames > 0) return { clip: 'wireArrive', rate: 1 };
+        if (moving) return { clip: 'swim', rate: Math.min(1.5, Math.max(0.6, Math.abs(s.vx) / SWIM_CLIP_SPEED)) };
+        return { clip: s.vy < -50 ? 'swimUp' : s.vy > 130 ? 'swimDown' : 'swimIdle', rate: 1 };
       // ground and air dash share one motion ("지상/공중 대시 모션 동일")
       case 'dash':
       case 'airDash': return { clip: 'dash', rate: 1 };
@@ -191,7 +198,7 @@ export class AnimationController {
       case 'wireFire':
         if (s.wireFrom === 'wall') return { clip: 'wallWire', rate: 1 };
         if (s.wireFrom === 'ceiling') return { clip: 'ceilingWire', rate: 1 };
-        // forward (← →) and upward (↑ ↖ ↗) shots have their own poses
+        // forward (← →) and upward (↑) shots have their own poses
         return { clip: s.wireDir && s.wireDir.y < -0.3 ? 'wireFireUp' : 'wireFire', rate: 1 };
       case 'wire': return { clip: 'wire', rate: 1 };
       case 'wireSpin': return { clip: 'wireSpin', rate: 1 };
@@ -287,6 +294,7 @@ export class AnimationController {
 
     // whole-body orientation for the wire: the body lies along the travel line, head toward the anchor
     let targetBody = (pose.body ?? 0) * D;
+    if (s.move === 'swim' && Math.abs(s.vx) > 8) targetBody += Math.max(-1, Math.min(1, s.vy / 190)) * SWIM_PITCH * D;
     if (s.anchor && s.move === 'wire') {
       const pelvisY = s.feetY - CharacterRig.PELVIS_HEIGHT;
       const dx = (s.anchor.x - s.feetX) * this.facing, dy = s.anchor.y - pelvisY;

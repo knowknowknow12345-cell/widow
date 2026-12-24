@@ -1,8 +1,11 @@
 // Fixed-tick playthrough with unmodified AI and damage. Use only with a local Vite dev server.
 // Run: node scripts/stage01-playthrough.mjs [viteURL]. No player save is shared with Playwright.
 // The bot may die or exhaust the retry budget. This is a visual smoke test, not a deterministic CI gate.
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
 import { writeFileSync, mkdirSync } from 'node:fs';
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = require('playwright')); }
 mkdirSync('screenshots/run', { recursive: true });
 const b = await chromium.launch();
 try {

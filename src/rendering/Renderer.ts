@@ -7,7 +7,7 @@ import { CharacterRig } from '../animation/CharacterRig';
 import { WEAPON_LABELS } from '../combat/AttackData';
 import { ACTION_LABELS } from '../core/Actions';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
-import { wireDirection } from '../thread/ThreadController';
+import { WIRE_ORIGIN_UP, wireDirection } from '../thread/ThreadController';
 import { MotionInspector } from './MotionInspector';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
 import { CharacterRenderer } from './CharacterRenderer';
@@ -23,12 +23,16 @@ import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
 import { LabRenderer } from './LabRenderer';
+import { CheonhangRenderer } from './CheonhangRenderer';
 import { GimmickRenderer } from './GimmickRenderer';
 import { Stage01UiRenderer } from './Stage01UiRenderer';
+import { AirGauge } from './AirGauge';
+import { Stage02Director } from '../story/Stage02Director';
+import { drawHandThread } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: StageRenderer | HideoutRenderer | LabRenderer;
+  private stageR: StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -48,6 +52,7 @@ export class Renderer {
   private stealthR: StealthRenderer;
   private gimmickR: GimmickRenderer;
   private s1Ui: Stage01UiRenderer;
+  private air = new AirGauge();
   private frame = 0;
   /** Bottom-line key guide (toggled from the debug panel). */
   showKeyGuide = true;
@@ -60,7 +65,8 @@ export class Renderer {
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld, private ui: CanvasRenderingContext2D | null = null) {
     g.imageSmoothingEnabled = false;
     this.stageR = world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
-      : world.stage.id === 'lab' ? new LabRenderer(world.stage, world) : new StageRenderer(world.stage);
+      : world.stage.id === 'lab' ? new LabRenderer(world.stage, world)
+      : world.stage.id === 'cheonhang' ? new CheonhangRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
     this.s1Ui = new Stage01UiRenderer(world);
     this.threadR = new ThreadRenderer(world);
@@ -88,6 +94,8 @@ export class Renderer {
     const view = snapView(camAt.x, camAt.y, raw.x, raw.y);
     const cx = view.cx, cy = view.cy;
     this.enemyR.alpha = alpha;
+    const harbor = this.stageR instanceof CheonhangRenderer ? this.stageR : null;
+    if (harbor) harbor.alpha = alpha;
     this.stageR.drawBackground(g, cx, cy);
     g.save();
     if (cam.zoom !== 1) g.scale(cam.zoom, cam.zoom);
@@ -124,6 +132,7 @@ export class Renderer {
     }
     if (spinTicks !== null) this.swordR.update(this.anim, alpha); // hidden in the spin (no sword drawn)
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
+    harbor?.drawFront(g, cx, cy, cam.viewW, cam.viewH);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawBlasts(g);
@@ -134,6 +143,7 @@ export class Renderer {
     this.combatR.drawTexts(g);
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
     if (w.director instanceof HideoutDirector) drawBasePrompt(g, w.director, performance.now() / 1000);
+    if (w.director instanceof Stage02Director) drawHandThread(g, w.director, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.debugR.draw(g);
     if (w.flags.showSlashFx) this.combatR.drawSpriteFxDebug(g, pos.x, feetY);
     this.drawWireHint();
@@ -144,17 +154,20 @@ export class Renderer {
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
     const base = w.director instanceof HideoutDirector ? w.director : null;
+    const s2 = w.director instanceof Stage02Director ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.missionScreen : false;
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.missionScreen
+      : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
+    if (w.time.paused) this.drawPaused();
     if (this.ui) {
       const u = this.ui;
       u.setTransform(1, 0, 0, 1, 0, 0);
       u.clearRect(0, 0, u.canvas.width, u.canvas.height);
     }
     if (raid) this.s1Ui.drawScreen(g, raid.s1, performance.now() / 1000); // toast, boss bar, document terminal
-    if (dir || raid || base) this.storyR.draw(g, (dir ?? raid ?? base)!, performance.now(), this.ui);
+    if (dir || raid || base || s2) this.storyR.draw(g, (dir ?? raid ?? base ?? s2)!, performance.now(), this.ui);
     if (raid) this.s1Ui.drawClear(g, raid.s1, performance.now() / 1000);
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
@@ -167,12 +180,13 @@ export class Renderer {
     };
   }
 
-  /** Where a wire fired now would go (5 directions: forward / up diagonals / up; never down). */
+  /** Where a wire fired now would go (forward or straight up; never diagonal or down). */
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
-    if (th.active || p.move === 'dead') return;
+    if (!w.abilities.wire || th.active || p.move === 'dead') return;
+    if (w.director instanceof Stage02Director && w.director.cutscene) return;
     const dir = wireDirection(w.lastInput, p);
-    const origin = { x: p.cx, y: p.cy - 6 };
+    const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);
     const g = this.g;
     const ready = th.cooldown <= 0;
@@ -352,6 +366,7 @@ export class Renderer {
       g.fillStyle = on ? '#80e0ff' : '#303048';
       g.fillRect(ax + i * 8, wy + 12, 6, 4);
     }
+    this.air.draw(g, w, performance.now() / 1000);
     // zone + flags
     g.textAlign = 'right'; g.fillStyle = PAL.ui;
     g.fillText(w.zone.name, VIEW_W - 6, 12);
@@ -360,20 +375,22 @@ export class Renderer {
       .filter(Boolean).join(' ');
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
-    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector;
+    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector || w.director instanceof Stage02Director;
     const bossBar = w.director instanceof RaidDirector && !!w.director.s1.bossBar;
     if (bossBar) {
       // the STAGE 01 boss bar takes the bottom line: no key guide under it
     } else if (this.showKeyGuide && story) {
-      // hideout: only what is unlocked; no test / debug keys in normal play
+      // only what is unlocked; no test / debug keys in normal play
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.5)';
-      const m = w.player.move;
-      g.fillText(isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  Z 벽차기  X 공격'
-        : '←→ 이동  Z 점프  X 공격  C 대시  A/S 무기  ESC 일시정지', 6, VIEW_H - 5);
+      const m = w.player.move, v = w.abilities.wire;
+      g.fillText(isWallMove(m) ? `벽: ↑ 오르기  ↓ 내려가기  Z 벽차기  X 공격${v ? '  V 와이어  ↑+V 위로 와이어' : ''}`
+        : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 내려오기  X 공격  C 대시  V 와이어'
+        : w.player.swimming ? `물속: ←→↑↓ 헤엄  C 돌진  X 공격${v ? '  V 와이어' : ''}  A/S 무기  ESC 일시정지`
+        : `←→ 이동  Z 점프  X 공격  C 대시${v ? '  V 와이어  ↑+V 위로 와이어' : ''}  A/S 무기  ESC 일시정지`, 6, VIEW_H - 5);
     } else if (this.showKeyGuide) {
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
       const m = w.player.move;
-      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·↖·↗·앞)'
+      const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격  V 와이어(↑·앞)'
         : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 떨어지기  X 공격  V 와이어  (끝에서 모서리를 돌아 벽으로)'
         : '←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지  ·  점프 중 천장 ↑ / 벽 방향 → 매달리기';
       g.fillText(guide, 6, VIEW_H - 5);
@@ -381,15 +398,18 @@ export class Renderer {
       g.fillText(`[테스트] ${ACTION_LABELS.testSneak.replace('[테스트] ', '')} D · ${ACTION_LABELS.testAssassinate.replace('[테스트] ', '')} F · ↓ 웅크리기 · F1 디버그`, 6, VIEW_H - 15);
     }
     this.drawBossBar(g);
-    if (w.time.paused) {
-      g.fillStyle = 'rgba(0,0,0,0.5)';
-      g.fillRect(0, 0, VIEW_W, VIEW_H);
-      g.textAlign = 'center';
-      g.fillStyle = '#fff';
-      g.font = '16px monospace';
-      g.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2);
-      g.font = '8px monospace';
-      g.fillText('ESC 재개', VIEW_W / 2, VIEW_H / 2 + 14);
-    }
+  }
+
+  /** Also over a cutscene, where the HUD is away. */
+  private drawPaused(): void {
+    const g = this.g;
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.textAlign = 'center';
+    g.fillStyle = '#fff';
+    g.font = '16px monospace';
+    g.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2);
+    g.font = '8px monospace';
+    g.fillText('ESC 재개', VIEW_W / 2, VIEW_H / 2 + 14);
   }
 }

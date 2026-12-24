@@ -3,6 +3,8 @@ export interface Particle {
   x: number; y: number; vx: number; vy: number;
   life: number; maxLife: number;
   color: string; size: number; gravity: number;
+  /** Air bubble (STAGE 02): drawn as a small ring, gone where the water ends (gimmicks/Water). */
+  bubble?: boolean;
 }
 export interface FloatText { x: number; y: number; vy: number; life: number; text: string; color: string }
 /** Pose snapshot of the player (no collision, no hurtbox: pure visuals). */

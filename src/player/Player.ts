@@ -93,6 +93,17 @@ export class Player {
   /** Frames of the wire-arrival pose (animation). */
   wireArriveFrames = 0;
 
+  /** Water (set by gimmicks/Water before she moves): body centre / mouth under water, the surface above her (y). */
+  swimming = false;
+  submerged = false;
+  waterSurface: number | null = null;
+  /** Frames of the jump out of the water (land physics although still partly in it). */
+  waterExit = 0;
+  /** Frames until the next dash under water. */
+  waterDashWait = 0;
+  /** Air gauge (0..Tuning.airMax). */
+  air = 100;
+
   hp = 100;
   mp = 100;
   /** Frames of post-hit invulnerability. */
@@ -187,6 +198,12 @@ export class Player {
     this.wallKickFrames = 99;
     this.ceilingDropFrames = 99;
     this.dashEndFrames = 0;
+    this.swimming = false;
+    this.submerged = false;
+    this.waterSurface = null;
+    this.waterExit = 0;
+    this.waterDashWait = 0;
+    this.air = t.airMax;
     this.hp = t.maxHp;
     this.mp = t.maxMp;
     this.invuln = 0;

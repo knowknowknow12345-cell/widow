@@ -125,6 +125,36 @@ export const DEFAULT_TUNING = {
   swordDissolveMs: 65,
   /** Pink mark left on the floor by the charged sword (s). */
   groundMarkLife: 0.5,
+  // --- Water (STAGE 02 명세 27–29). Used only while `player.swimming`; the land values are untouched. ---
+  /** Horizontal speed in open water / walking on the bottom (px/s). */
+  waterSwimSpeed: 165,
+  waterWalkSpeed: 140,
+  /** Z held: rising speed and how fast it is reached (px/s, px/s²). */
+  waterRiseSpeed: 190,
+  waterRiseAccel: 1500,
+  /** Sinking speed without a key / with ↓ held, and the pull toward it (reduced gravity). */
+  waterSinkSpeed: 90,
+  waterDiveSpeed: 220,
+  waterGravity: 500,
+  /** Slows whatever is faster than the water allows (plunges, kicks off a wall) (px/s²). */
+  waterDrag: 2600,
+  /** C under water: a short burst (px/s, s) and the pause before the next one (s). */
+  waterDashSpeed: 360,
+  waterDashDuration: 0.2,
+  waterDashCooldown: 0.5,
+  /** Z at the surface: jump out of the water (height in px, like a normal jump). */
+  waterJumpHeight: 140,
+  /** Floating at the surface: the head is this far out (px). */
+  waterFloat: 22,
+  /** Climbing / ceiling moves under water (share of the land speed). */
+  waterSurfaceMul: 0.5,
+  /** Air gauge: maximum, loss per second under water (100 / 5 = 20 s), recovery per second in the air. */
+  airMax: 100,
+  airDrain: 5,
+  airRefill: 90,
+  /** Out of air: damage per hit and seconds between hits (ignores the hurt invulnerability). */
+  drownDamage: 20,
+  drownInterval: 1,
   // --- Camera ---
   cameraLookAhead: 72,
   cameraSmoothing: 10,
@@ -143,7 +173,7 @@ export const DEFAULT_TUNING = {
 export type TuningKey = keyof typeof DEFAULT_TUNING;
 export type Tuning = { [K in TuningKey]: number };
 
-export type TuningGroup = 'Movement' | 'Dash' | 'Wall' | 'Surface' | 'Wire' | 'Combat' | 'Effects' | 'Camera' | 'Scale';
+export type TuningGroup = 'Movement' | 'Dash' | 'Wall' | 'Surface' | 'Wire' | 'Water' | 'Combat' | 'Effects' | 'Camera' | 'Scale';
 
 export interface TuningMeta {
   key: TuningKey;
@@ -159,7 +189,7 @@ const m = (key: TuningKey, label: string, group: TuningGroup, min: number, max: 
   ({ key, label, group, min, max, step, bool });
 
 export const GROUP_LABELS: Record<TuningGroup, string> = {
-  Movement: '이동', Dash: '대시', Wall: '벽차기', Surface: '벽·천장', Wire: '와이어', Combat: '전투', Effects: '연출', Camera: '카메라', Scale: '크기·판정',
+  Movement: '이동', Dash: '대시', Wall: '벽차기', Surface: '벽·천장', Wire: '와이어', Water: '수중', Combat: '전투', Effects: '연출', Camera: '카메라', Scale: '크기·판정',
 };
 
 /** Metadata used by the debug panel to build sliders. */
@@ -202,6 +232,25 @@ export const TUNING_META: TuningMeta[] = [
   m('spinFxSizeMul', '회전 검격 최대 지름(캐릭터 키 배수)', 'Wire', 0.5, 3, 0.05),
   m('spinHitStartFrame', '회전 베기 판정 시작 프레임', 'Wire', 1, 10, 1),
   m('spinHitEndFrame', '회전 베기 판정 끝 프레임', 'Wire', 1, 10, 1),
+  m('waterSwimSpeed', '수중 이동 속도', 'Water', 40, 500, 5),
+  m('waterWalkSpeed', '물 바닥 걷기 속도', 'Water', 40, 500, 5),
+  m('waterRiseSpeed', '수중 상승 속도 (Z)', 'Water', 40, 600, 5),
+  m('waterRiseAccel', '수중 상승 가속', 'Water', 200, 6000, 50),
+  m('waterSinkSpeed', '수중 자연 하강 속도', 'Water', 0, 400, 5),
+  m('waterDiveSpeed', '수중 빠른 하강 속도 (↓)', 'Water', 40, 600, 5),
+  m('waterGravity', '수중 중력', 'Water', 50, 3000, 10),
+  m('waterDrag', '물의 저항', 'Water', 200, 8000, 50),
+  m('waterDashSpeed', '수중 대시 속도', 'Water', 80, 900, 10),
+  m('waterDashDuration', '수중 대시 최대 시간(s)', 'Water', 0.05, 0.6, 0.01),
+  m('waterDashCooldown', '수중 대시 간격(s)', 'Water', 0, 3, 0.05),
+  m('waterJumpHeight', '수면 탈출 점프 높이', 'Water', 32, 320, 2),
+  m('waterFloat', '수면에 떠 있을 때 머리 높이', 'Water', 8, 40, 1),
+  m('waterSurfaceMul', '수중 벽·천장 이동 배율', 'Water', 0.1, 1, 0.05),
+  m('airMax', '공기 최대치', 'Water', 10, 300, 5),
+  m('airDrain', '공기 초당 감소', 'Water', 0, 50, 0.5),
+  m('airRefill', '공기 초당 회복', 'Water', 5, 500, 5),
+  m('drownDamage', '익사 피해(1회)', 'Water', 0, 100, 1),
+  m('drownInterval', '익사 피해 간격(s)', 'Water', 0.2, 5, 0.1),
   m('attackSpeed', '공격 속도', 'Combat', 0.25, 3, 0.05),
   m('chargeTime', '차지 시간(s)', 'Combat', 0.1, 3, 0.05),
   m('damageMultiplier', '피해량 배율', 'Combat', 0, 5, 0.1),

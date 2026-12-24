@@ -47,6 +47,8 @@ export interface EnemyDef {
   turret?: boolean;
   /** STAGE 01: the AT-powered defence system (AtBossAI, its own renderer and boss bar). */
   atBoss?: boolean;
+  /** STAGE 02: harbour soldier and his weapon (PortAI; 'melee' uses the ordinary melee AI). */
+  port?: 'melee' | 'rifle' | 'shotgun' | 'bomber';
 }
 
 const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
@@ -76,6 +78,11 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   atBoss: { kind: 'atBoss', name: 'AT 구동 방어 시스템', w: 96, h: 176, hp: 900, boss: true, atBoss: true, speed: 0, bindResist: 0, assassinate: 'none', weight: 0, sightRange: 4000, sightAngle: 180, contactDamage: 10, color: '#dfe6ee', ai: true },
   // The executive (story actor of the interrogation; never fights, cannot be hit).
   chief: { kind: 'chief', name: '최고 책임자', w: 16, h: 50, hp: 1, story: true, untargetable: true, stationary: true, speed: 0, bindResist: 1, assassinate: 'none', weight: 0.8, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#2a2f3a', ai: false },
+  // STAGE 02 (천항그룹) harbour soldiers (명세 21–26). HP and damage on STAGE 01's scale: contact 20, a single shot 30.
+  portMelee: { kind: 'portMelee', name: '항만 전투원 (근접)', w: 16, h: 50, hp: 30, port: 'melee', swing: 'portBaton', attackCooldown: 60, speed: 95, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 300, sightAngle: 65, contactDamage: 20, color: '#1d2a44', ai: true },
+  portRifle: { kind: 'portRifle', name: '항만 전투원 (연발 사격)', w: 16, h: 50, hp: 24, port: 'rifle', speed: 60, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 380, sightAngle: 75, contactDamage: 20, color: '#1d2a44', ai: true },
+  portShotgun: { kind: 'portShotgun', name: '항만 전투원 (샷건)', w: 17, h: 51, hp: 40, port: 'shotgun', speed: 80, bindResist: 1, assassinate: 'kill', weight: 0.9, sightRange: 280, sightAngle: 70, contactDamage: 20, color: '#1d2a44', ai: true },
+  portBomber: { kind: 'portBomber', name: '항만 전투원 (폭탄)', w: 16, h: 50, hp: 24, port: 'bomber', speed: 55, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 340, sightAngle: 80, contactDamage: 20, color: '#1d2a44', ai: true },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };
 

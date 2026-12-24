@@ -1,6 +1,7 @@
 import { STANDING_SETTINGS } from '../config/Standings';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
+import { Stage02Director } from '../story/Stage02Director';
 import { RIG_DATA } from '../animation/CharacterRig';
 import MANIFEST from '../../assets/characters/protagonist/parts/manifest.json';
 import type { InputManager } from '../core/InputManager';
@@ -128,6 +129,16 @@ export class DebugPanel {
           { kind: 'button', label: '이전 단계로', run: () => story.devSkipTo(story.stepIndex - 1) },
           { kind: 'button', label: '튜토리얼 끝으로 (엔딩)', run: () => story.devSkipTo(15) },
           { kind: 'num', label: '초상화 배율', get: () => this.renderer?.storyR.portraitScale ?? 1, set: (v) => { if (this.renderer) this.renderer.storyR.portraitScale = v; }, min: 0.7, max: 1.3, step: 0.05, def: 1 },
+        ],
+      });
+    }
+    const s2 = w.director instanceof Stage02Director ? w.director : null;
+    if (s2) {
+      groups.push({
+        title: '개발용 · STAGE 02 밤의 항구',
+        items: [
+          { kind: 'button', label: '모든 능력 해금 (이번 실행만, 저장 안 함)', run: () => { s2.devUnlockAll(); this.flash('모두 해금 (저장 안 함)'); } },
+          ...w.gimmicks.checkpoints.map((c): Item => ({ kind: 'button', label: `체크포인트 · ${c.label}`, run: () => s2.devGoTo(c.id) })),
         ],
       });
     }

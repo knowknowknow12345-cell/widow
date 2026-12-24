@@ -7,6 +7,7 @@ import { AtBossRenderer } from './AtBossRenderer';
 import type { Severed } from '../enemies/Sever';
 import { GUARD_ANCHOR, doctorCut, severedSprite } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
+import { PortPeople, paintPort, portPart, type PortRole } from './PortPeople';
 
 /** Shared interpolation, stage-specific actor rigs and original training figures. */
 export class EnemyRenderer {
@@ -21,7 +22,8 @@ export class EnemyRenderer {
   readonly atR: AtBossRenderer;
 
   private people: FacilityPeople;
-  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.atR = new AtBossRenderer(w); }
+  private port: PortPeople;
+  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
@@ -36,7 +38,7 @@ export class EnemyRenderer {
       this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
       const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
-      if ((e.def.guard || e.def.atBoss || e.def.turret) && e.hitSway > 15) {
+      if ((e.def.guard || e.def.port || e.def.atBoss || e.def.turret) && e.hitSway > 15) {
         const k = 24-e.hitSway;
         for (let j=0; j<7; j++) {
           const a = j*2.4, r = (k+1)*(j%3+1);
@@ -55,6 +57,12 @@ export class EnemyRenderer {
           this.drawStatus(g, e, frame);
           if (e.bound) this.drawBind(g, e, frame);
         }
+        continue;
+      }
+      if (e.def.port) {
+        this.port.draw(g, e);
+        g.restore();
+        if (!e.down) { this.drawStatus(g, e, frame); if (e.bound) this.drawBind(g, e, frame); }
         continue;
       }
       if (e.def.turret) { this.drawTurret(g, e, frame); g.restore(); if (!e.down) this.drawStatus(g, e, frame); continue; }
@@ -106,6 +114,9 @@ export class EnemyRenderer {
         const role = e.def.kind as 'guard' | 'guardRanged' | 'guardElite';
         g.scale(s.scale, s.scale);
         g.drawImage(severedSprite(role, s.layout, q.name), -GUARD_ANCHOR[0] - mx, -GUARD_ANCHOR[1] - my);
+      } else if (e.def.port) {
+        g.scale(s.scale, s.scale);
+        paintPort(g, s.layout as PortRole, portPart(s.layout as PortRole, q.name), -mx, -my);
       } else {
         g.translate(Math.round(-mx * s.scale), Math.round(-my * s.scale));
         this.drawFigurePart(g, e, s, q);

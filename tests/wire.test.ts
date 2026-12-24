@@ -13,10 +13,10 @@ describe('wire: direction and targeting', () => {
     expect(w.thread.dir).toEqual({ x: 1, y: 0 });
   });
 
-  it('5 directions only (←, →, ↑, ↖, ↗); ↓ is ignored, never fires downward', () => {
+  it('3 directions only (←, →, ↑): no diagonal wire (↑ wins over a side arrow); ↓ is ignored, never fires downward', () => {
     const cases: [Action[], number, number][] = [
       [['up'], 0, -1], [['left'], -1, 0], [['right'], 1, 0],
-      [['up', 'right'], Math.SQRT1_2, -Math.SQRT1_2], [['up', 'left'], -Math.SQRT1_2, -Math.SQRT1_2],
+      [['up', 'right'], 0, -1], [['up', 'left'], 0, -1],
       // ↓ is dropped from the direction: ↓ alone = forward (facing right), ↘ = →, ↙ = ←
       [['down'], 1, 0], [['down', 'right'], 1, 0], [['down', 'left'], -1, 0],
     ];
@@ -288,5 +288,23 @@ describe('wire: cooldown', () => {
     until(w, () => w.thread.phase === 'idle', 120);
     fire(w, ['left']);
     expect(w.thread.fired).toBe(2);
+  });
+});
+
+describe('wire: straight line (STAGE 02 명세 9)', () => {
+  it('wall to wall, back and forth: every horizontal wire keeps the height it was fired from', () => {
+    const w = makeWorld([{ x: 100, y: -200, w: 40, h: 560 }, { x: 440, y: -200, w: 40, h: 560 }]);
+    const p = w.player;
+    p.placeAt(151, 200);
+    p.vel.set(0, 1);
+    run(w, 4, ['left']);
+    expect(p.move).toBe('wallCling');
+    const y = p.box.y;
+    for (let i = 0; i < 6; i++) {
+      const from = p.clingDir;
+      step(w, [], ['wire']);
+      expect(until(w, () => p.move === 'wallCling' && p.clingDir === -from, 60), `hop ${i}`).toBeGreaterThan(0);
+      expect(p.box.y, `hop ${i}`).toBeCloseTo(y, 6);
+    }
   });
 });

@@ -1,9 +1,9 @@
 import { interlude01Done, type RaidSave } from './RaidSave';
 
 /**
- * Missions on the hideout's case board (아지트 임무 선택). Text is fixed by the spec: only what Widow knows now.
- * The smuggling company has no name yet, and the three organisations raided before the game are undecided:
- * do not add either. A new mission = one entry here + its start function in `Game.missions`.
+ * Missions on the hideout's case board (아지트 임무 선택, STAGE 02 명세 45). Text is fixed by the specs: only
+ * what Widow knows now, from what the informant sold her. The three organisations raided before the game are
+ * undecided: do not add them. A new mission = one entry here + its start function in `Game.missions`.
  */
 export type MissionStatus = 'locked' | 'available' | 'done';
 
@@ -13,6 +13,8 @@ export interface Mission {
   code: string;
   name: string;
   target: string;
+  /** Where (a case still open). */
+  place?: string;
   outline: readonly string[];
   /** Empty for a closed case. */
   goal: string;
@@ -31,13 +33,13 @@ export const MISSIONS: readonly Mission[] = [
     status: (s) => (s.stage01.stageClear ? 'done' : 'locked'),
   },
   {
-    id: 'stage02', code: 'STAGE 02', name: '밤의 항구', target: '항구의 밀수 회사',
+    id: 'stage02', code: 'STAGE 02', name: '밤의 항구', target: '천항그룹', place: '천항그룹 항만 물류 시설',
     outline: [
       '해외 화물을 취급하는 물류 회사.',
       '표면적으로는 정상적인 해상 운송 사업을 운영하고 있지만, 불법 밀수 거래에 관여하고 있다.',
       '정보상에게서 아포크라파와 거래한 기록이 있다는 정보를 입수했다.',
     ],
-    goal: '밀수 회사의 시설에 침입하여 아포크라파에 관한 단서를 확보한다.',
+    goal: '아포크라파와의 거래 기록 및 관련 단서 확보',
     ask: '밤의 항구로 출발하시겠습니까?', photo: 'harbor',
     status: (s) => (interlude01Done(s.interlude01) ? 'available' : 'locked'),
   },

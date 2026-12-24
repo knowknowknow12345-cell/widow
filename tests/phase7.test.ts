@@ -117,7 +117,7 @@ describe('physics stability', () => {
     }
   });
 
-  it('wire with no cooldown, spammed in all 8 directions, never tunnels', () => {
+  it('wire with no cooldown, spammed with all 8 arrow combinations, never tunnels', () => {
     const w = new GameWorld();
     w.flags.god = true;
     w.flags.noWireCooldown = true;

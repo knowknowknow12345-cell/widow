@@ -4,6 +4,7 @@ import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
 import { L_FLOOR, L_TILE, L_UPPER, LAB } from '../stages/LabStage';
+import { CutsceneCamera } from './CutsceneCamera';
 import { DialogueRunner, type DialogueLine, type SequenceStep } from './Dialogue';
 import { allUnlocked, type AbilityId } from './Abilities';
 import type { RaidSave } from './RaidSave';
@@ -167,7 +168,7 @@ export class RaidDirector implements WorldDirector {
   scriptFn: (() => ScriptTick | null) | null = null;
   /** STAGE 01 (승사전자): everything behind the bulkhead. */
   readonly s1: Stage01Director;
-  private focus: { x: number; y: number } | null = null;
+  private readonly view: CutsceneCamera;
   private lastZone = '';
   devUnlocked = false;
   /** Gap falls caught (tests). */
@@ -177,6 +178,7 @@ export class RaidDirector implements WorldDirector {
 
   constructor(readonly w: GameWorld, readonly save: RaidSave, private cb: RaidCallbacks) {
     this.tracker = new RaidTracker(w);
+    this.view = new CutsceneCamera(w);
     w.director = this;
     w.abilities = { ...save.abilities };
     w.combat.ensureWeaponUnlocked();
@@ -213,7 +215,7 @@ export class RaidDirector implements WorldDirector {
     d.scriptPose = 'phone';
     d.facing = 1;
     const view = { ...this.point('openingView') };
-    this.focus = { ...view };
+    this.view.cut(view);
     this.openingView = view;
     w.cameraFocus = { ...view };
     w.camera.snapTo(view.x, view.y);
@@ -378,7 +380,7 @@ export class RaidDirector implements WorldDirector {
     this.hidePlayer = false;
     w.flags.aiStop = false;
     w.cameraFocus = null;
-    this.focus = null;
+    this.view.cut(null);
     this.openingView = null;
     this.sounds.push('doorOpen', 'bgmStart');
     this.s1.noteMusic('bgmStart');
@@ -586,20 +588,10 @@ export class RaidDirector implements WorldDirector {
   /** Fixed opening shot (on the doctor) until Widow's entrance is over. */
   private openingView: { x: number; y: number } | null = null;
 
-  /** Cutscene camera: ease toward the requested point, then back to the player. */
+  /** Cutscene camera: the opening's fixed shot, then what the running dialogue asks for. */
   private updateCamera(): void {
-    const w = this.w, p = w.player;
     const released = this.doctor?.down === true && this.script.length === 0;
-    const want = this.phase !== 'play' && this.openingView && !released ? this.openingView : this.dialogue.camera;
-    if (!want && !this.focus) return;
-    const cur = this.focus ?? { x: p.cx, y: p.cy };
-    const tgt = want ?? { x: p.cx, y: p.cy };
-    const k = 1 - Math.exp((want ? -3.2 : -4) * FIXED_DT);
-    cur.x += (tgt.x - cur.x) * k;
-    cur.y += (tgt.y - cur.y) * k;
-    this.focus = cur;
-    if (!want && Math.hypot(tgt.x - cur.x, tgt.y - cur.y) < 4) { this.focus = null; w.cameraFocus = null; return; }
-    w.cameraFocus = { x: cur.x, y: cur.y };
+    this.view.update(this.phase !== 'play' && this.openingView && !released ? this.openingView : this.dialogue.camera);
   }
 
   persist(): void {

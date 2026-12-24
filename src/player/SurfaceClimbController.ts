@@ -49,6 +49,8 @@ export class SurfaceClimbController {
   constructor(private p: Player, private world: CollisionWorld, private t: Tuning, private mv: MovementController, private fx?: Effects) {}
 
   private get dt(): number { return FIXED_DT; }
+  /** Slower under water. */
+  private get mul(): number { return this.p.swimming ? this.t.waterSurfaceMul : 1; }
 
   /** High-level state for debugging and the spec's state list. */
   state(threadPhase: string): SurfaceState {
@@ -164,7 +166,7 @@ export class SurfaceClimbController {
       if (gripY <= span.top + 1e-3) {
         if (this.tryWallToRoof(dir, span.top)) return;
       } else {
-        const step = Math.max(-t.wallClimbUpSpeed * this.dt, span.top - gripY);
+        const step = Math.max(-t.wallClimbUpSpeed * this.mul * this.dt, span.top - gripY);
         const r = w.moveY(p.box, step);
         movedY = r.moved;
         if (r.hit && this.tryInnerWallToCeiling(dir)) return;
@@ -177,7 +179,7 @@ export class SurfaceClimbController {
         mv.refreshContacts();
         return;
       }
-      const r = w.moveY(p.box, Math.min(t.wallClimbDownSpeed * this.dt, limit - gripY));
+      const r = w.moveY(p.box, Math.min(t.wallClimbDownSpeed * this.mul * this.dt, limit - gripY));
       movedY = r.moved;
       if (w.touching(p.box, 'down')) w.moveY(p.box, 1.5); // feet reached the floor: settle on it
     }

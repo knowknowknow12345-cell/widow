@@ -1,0 +1,75 @@
+{
+ "rooms": {
+  "box": {
+   "src": "room_box.png",
+   "w": 512,
+   "h": 128
+  },
+  "shed": {
+   "src": "room_shed.png",
+   "w": 512,
+   "h": 288
+  },
+  "truss": {
+   "src": "room_truss.png",
+   "w": 512,
+   "h": 288
+  },
+  "flooded": {
+   "src": "room_flooded.png",
+   "w": 512,
+   "h": 288
+  },
+  "pipe": {
+   "src": "room_pipe.png",
+   "w": 512,
+   "h": 176
+  },
+  "hold": {
+   "src": "room_hold.png",
+   "w": 512,
+   "h": 160
+  },
+  "engine": {
+   "src": "room_engine.png",
+   "w": 512,
+   "h": 352
+  },
+  "bilge": {
+   "src": "room_bilge.png",
+   "w": 512,
+   "h": 288
+  },
+  "cells": {
+   "src": "room_cells.png",
+   "w": 512,
+   "h": 256
+  },
+  "control": {
+   "src": "room_control.png",
+   "w": 512,
+   "h": 288
+  }
+ },
+ "materials": {
+  "quay": 0,
+  "girder": 1,
+  "shed": 2,
+  "facility": 3,
+  "pipe": 4,
+  "hull": 5,
+  "deck": 6,
+  "bulk": 7,
+  "machine": 8,
+  "cell": 9,
+  "control": 10,
+  "warehouse": 11
+ },
+ "mat": {
+  "src": "materials.png",
+  "w": 1024,
+  "h": 768,
+  "cols": 4,
+  "size": 256
+ }
+}

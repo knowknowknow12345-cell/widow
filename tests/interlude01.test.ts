@@ -153,8 +153,8 @@ describe('INTERLUDE 01 keeps the undisclosed story out of the game', () => {
         else if (/\.(ts|json)$/.test(e.name)) files.push(p);
       }
     };
-    walk('src/story');
-    walk('src/rendering/interlude');
+    walk('src'); // all of it: STAGE 02 tells its part through the place (stage, renderer and papers included)
+    expect(files.length).toBeGreaterThan(100);
     for (const f of files) {
       const text = readFileSync(f, 'utf8');
       for (const b of banned) expect(text.includes(b) ? `${f}: ${b}` : '').toBe('');

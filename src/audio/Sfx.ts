@@ -1,3 +1,5 @@
+import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './HarborSounds';
+
 /**
  * Small WebAudio synth for the opening / tutorial (오프닝·튜토리얼 명세 3, 7, 10).
  * The project had no sound system before this; every sound here is generated
@@ -15,12 +17,26 @@ const BGM_STYLES: Record<string, BgmStyle> = {
   /** INTERLUDE 01 underground bar: a slow, quiet walking bass (no hats, no lead; not ominous). */
   bar: { bass: [55, 65.4, 73.4, 82.4, 73.4, 65.4, 61.7, 49], step: 0.36, cutoff: 340, gain: 0.55, hats: false, kick: 64 },
   data: { bass: [36.7, 0.01, 0.01, 0.01, 41.2, 0.01, 0.01, 0.01], step: 0.3, cutoff: 260, gain: 0.7, hats: false, kick: 64 },
+  // ---- STAGE 02 (밤의 항구): open and cold outside, driving on the cranes, almost nothing under water
+  harbor: { bass: [41.2, 41.2, 61.7, 41.2, 49, 41.2, 55, 61.7], step: 0.17, cutoff: 480, gain: 0.9, hats: true, kick: 8, lead: [329.6, 0.01, 0.01, 392, 0.01, 0.01, 370, 0.01] },
+  passage: { bass: [41.2, 0.01, 0.01, 49, 0.01, 0.01, 38.9, 0.01], step: 0.28, cutoff: 300, gain: 0.7, hats: false, kick: 64 },
+  crane: { bass: [55, 55, 82.4, 55, 65.4, 55, 73.4, 82.4], step: 0.14, cutoff: 720, gain: 1, hats: true, kick: 4, lead: [440, 0.01, 523.3, 0.01, 493.9, 0.01, 392, 0.01] },
+  flooded: { bass: [36.7, 0.01, 43.7, 0.01, 41.2, 0.01, 32.7, 0.01], step: 0.3, cutoff: 240, gain: 0.9, hats: false, kick: 64, lead: [293.7, 0.01, 0.01, 0.01, 349.2, 0.01, 0.01, 0.01] },
+  ship: { bass: [43.7, 43.7, 43.7, 51.9, 43.7, 43.7, 58.3, 49], step: 0.155, cutoff: 560, gain: 0.95, hats: true, kick: 4 },
+  control: { bass: [38.9, 0.01, 38.9, 0.01, 46.2, 0.01, 36.7, 0.01], step: 0.22, cutoff: 380, gain: 0.9, hats: false, kick: 64, lead: [311.1, 0.01, 0.01, 0.01, 293.7, 0.01, 0.01, 0.01] },
 };
+
+/** Low-pass corner of the output, in the air and with her head under water. */
+const OPEN_HZ = 20000, UNDER_WATER_HZ = 620;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private ambience: AudioNode[] = [];
+  private ambienceRun = 0;
+  /** Everything goes through this low-pass filter: open in the air, nearly closed under water (STAGE 02 명세 41). */
+  private filter: BiquadFilterNode | null = null;
+  private under = false;
   volume = 0.5;
 
   /** Must be called from a key handler (user gesture). */
@@ -31,8 +47,38 @@ export class Sfx {
     this.ctx = new AC() as AudioContext;
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
-    this.master.connect(this.ctx.destination);
+    this.filter = this.ctx.createBiquadFilter();
+    this.filter.type = 'lowpass';
+    this.filter.frequency.value = this.under ? UNDER_WATER_HZ : OPEN_HZ;
+    this.master.connect(this.filter);
+    this.filter.connect(this.ctx.destination);
   }
+
+  /** Her head is under water: every sound and the music get dull, within a moment. */
+  underwater(on: boolean): void {
+    if (on === this.under) return;
+    this.under = on;
+    if (this.ctx && this.filter) this.filter.frequency.setTargetAtTime(on ? UNDER_WATER_HZ : OPEN_HZ, this.ctx.currentTime, on ? 0.06 : 0.12);
+  }
+
+  private readonly kit: SoundKit = {
+    tone: (freq, t0, dur, gain, type = 'square') => this.kit.sweep(freq, freq, t0, dur, gain, type),
+    sweep: (a, b, t0, dur, gain, type = 'square') => {
+      const c = this.ctx!, now = c.currentTime + t0, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(a, now);
+      if (b !== a) o.frequency.exponentialRampToValueAtTime(Math.max(1, b), now + dur);
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(gain, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g); g.connect(this.master!); o.start(now); o.stop(now + dur + 0.02);
+    },
+    noise: (dur, cutoff, gain, delay = 0) => this.noise(dur, cutoff, gain, delay),
+    band: (dur, freq, q, gain, delay = 0, rise = 0) => {
+      const c = this.ctx!, n = Math.ceil(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), up = Math.max(1, rise * c.sampleRate);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.min(1, i / up) * (1 - i / n);
+      const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain * Math.sqrt(q + 1);
+      src.connect(f); f.connect(g); g.connect(this.master!); src.start(c.currentTime + delay);
+    },
+  };
 
   play(id: string): void {
     const c = this.ctx, m = this.master;
@@ -139,7 +185,17 @@ export class Sfx {
       case 'sigh': this.noise(0.7, 900, 0.035); break;
       case 'barAmbience': this.startAmbience(); break;
       case 'bgmBar': this.startBgm('bar'); break;
-      default: break;
+      // ---- STAGE 02 (밤의 항구)
+      case 'bgmHarbor': this.startBgm('harbor'); break;
+      case 'bgmPassage': this.startBgm('passage'); break;
+      case 'bgmCrane': this.startBgm('crane'); break;
+      case 'bgmFlooded': this.startBgm('flooded'); break;
+      case 'bgmShip': this.startBgm('ship'); break;
+      case 'bgmControl': this.startBgm('control'); break;
+      case 'seaAmbience': this.startAmbience('sea'); break;
+      case 'deepAmbience': this.startAmbience('deep'); break;
+      case 'hullAmbience': this.startAmbience('hull'); break;
+      default: HARBOR_SOUNDS[id]?.(this.kit); break;
     }
   }
 
@@ -263,18 +319,26 @@ export class Sfx {
     this.stopAlarm();
     this.stopBgm();
     this.stopHum();
+    this.underwater(false);
   }
 
-  /** Warehouse / city ambience: low filtered noise (traffic, wind) and a faint fluorescent hum. */
-  private startAmbience(): void {
+  /** Noise, 4 s, looped: a low rumble, or an even hiss. */
+  private rumble(hiss = false): AudioBufferSourceNode {
+    const c = this.ctx!, len = c.sampleRate * 4, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { const v = Math.random() * 2 - 1; last = last * 0.985 + v * 0.015; d[i] = hiss ? v : last * 4; }
+    const src = c.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    return src;
+  }
+
+  /** What a place sounds like. 'city' (warehouse, office, bar): low filtered noise and a faint fluorescent hum;
+   * the harbour's beds are data (HarborSounds.ts). One at a time. */
+  private startAmbience(kind: AmbienceKind = 'city'): void {
     const c = this.ctx!, m = this.master!;
     if (this.ambience.length) return;
-    const len = c.sampleRate * 4;
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const d = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < len; i++) { last = last * 0.985 + (Math.random() * 2 - 1) * 0.015; d[i] = last * 4; }
-    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    if (kind !== 'city') { this.startBed(kind); return; }
+    const src = this.rumble();
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
     const g = c.createGain(); g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.22, c.currentTime + 2);
     src.connect(f); f.connect(g); g.connect(m); src.start();
@@ -284,7 +348,34 @@ export class Sfx {
     this.ambience = [src, g, hum, hg];
   }
 
+  private startBed(kind: Exclude<AmbienceKind, 'city'>): void {
+    const c = this.ctx!, m = this.master!, bed = AMBIENCES[kind], run = ++this.ambienceRun;
+    const out = c.createGain();
+    out.gain.setValueAtTime(0, c.currentTime); out.gain.linearRampToValueAtTime(1, c.currentTime + 1.5);
+    out.connect(m);
+    this.ambience = [out];
+    for (const n of bed.noise) {
+      const src = this.rumble(n.type === 'highpass'), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), deep = c.createGain();
+      f.type = n.type; f.frequency.value = n.freq; g.gain.value = n.gain;
+      lfo.frequency.value = n.swell; deep.gain.value = n.gain * n.depth;
+      src.connect(f); f.connect(g); g.connect(out); lfo.connect(deep); deep.connect(g.gain);
+      src.start(); lfo.start();
+      this.ambience.push(src, f, g, lfo, deep);
+    }
+    for (const [hz, gain] of bed.hum) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = hz; g.gain.value = gain;
+      o.connect(g); g.connect(out); o.start();
+      this.ambience.push(o, g);
+    }
+    for (const e of bed.now) { // now and then, as long as this bed is the one playing
+      const wait = (): void => { window.setTimeout(() => { if (run !== this.ambienceRun) return; if (!document.hidden) e.play(this.kit); wait(); }, (e.min + Math.random() * (e.max - e.min)) * 1000); };
+      wait();
+    }
+  }
+
   private stopAmbience(): void {
+    this.ambienceRun++;
     for (const n of this.ambience) { try { (n as AudioScheduledSourceNode).stop?.(); } catch { /* not a source */ } n.disconnect(); }
     this.ambience = [];
   }

@@ -1,5 +1,6 @@
 import type { Solid } from '../physics/Collision';
 import type { GimmickSpec } from '../gimmicks/GimmickData';
+import type { CheonhangPropKind } from './CheonhangStage';
 import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
@@ -7,7 +8,9 @@ export type EnemyKind =
   // 4th raid (lab facility): the doctor of the opening and the facility guards
   | 'doctor' | 'guard' | 'guardRanged' | 'guardElite'
   // STAGE 01 (승사전자): fixed defence turret, the AT-powered defence system (boss), the executive (story)
-  | 'turret' | 'atBoss' | 'chief';
+  | 'turret' | 'atBoss' | 'chief'
+  // STAGE 02 (천항그룹): harbour soldiers (enemies/PortAI)
+  | 'portMelee' | 'portRifle' | 'portShotgun' | 'portBomber';
 
 export interface EnemySpawn {
   kind: EnemyKind;
@@ -29,6 +32,15 @@ export interface EnemySpawn {
   contactDamage?: number;
   /** Fixed damage of this spawn's bullets (replaces `shot damage × damageMul`; STAGE 01 2차 피드백). */
   shotDamage?: number;
+  /** Never leaves its post (a soldier on a small platform). */
+  hold?: boolean;
+  /** Look only (STAGE 02): 'diver' = the harbour soldier in diving gear (flooded rooms). */
+  variant?: 'diver';
+  /**
+   * Does not come back once this checkpoint was touched (STAGE 02 명세 42·43): a soldier whose line of
+   * fire covers the respawn point, or one she would have to fight again right behind it.
+   */
+  until?: string;
 }
 
 export interface Zone {
@@ -40,7 +52,23 @@ export interface Zone {
   spawn: { x: number; y: number };
   /** Entering does not move the respawn point (STAGE 01: checkpoint beacons do). */
   noCheckpoint?: boolean;
+  /** Height range (px), for areas that lie above each other (STAGE 02: deck and hold). Default: any height. */
+  y0?: number;
+  y1?: number;
+  /** Music and background noise of the area (Sfx ids; the stage's director plays them). Default: silence. */
+  bgm?: string;
+  ambience?: string;
 }
+
+/**
+ * Camera framing (STAGE 02): while the player is in `rect` the camera eases to a fixed look-at point
+ * instead of following her, on the axes that are given. For places she must see as a whole before she
+ * moves (the far wall of a spiked passage, the ceiling of a shaft). `rect` must fit the screen.
+ */
+export interface CameraFrame { rect: { x: number; y: number; w: number; h: number }; x?: number; y?: number }
+
+/** Inside of a building (renderer): its back wall is drawn over the outdoor background. */
+export interface Room { x: number; y: number; w: number; h: number; theme: string }
 
 export interface Interactable {
   id: number;
@@ -58,7 +86,9 @@ export interface Prop {
     | 'labDesk' | 'monitors' | 'tank' | 'cabinet' | 'server' | 'alarm' | 'labLight' | 'console' | 'labDoor' | 'blastDoor'
     | 'research' | 'cables' | 'vent' | 'debris' | 'warning' | 'equipment' | 'emergencyLight' | 'stairs'
     // STAGE 01 (SeungsaRenderer)
-    | SeungsaPropKind;
+    | SeungsaPropKind
+    // STAGE 02 (CheonhangRenderer)
+    | CheonhangPropKind;
   /** Optional width in px (stairs, debris). */
   w?: number;
   x: number;
@@ -87,4 +117,8 @@ export interface StageData {
   points?: StoryPoint[];
   /** Environment gimmicks (GimmickSystem). */
   gimmicks?: GimmickSpec[];
+  frames?: CameraFrame[];
+  rooms?: Room[];
+  /** After a death everyone stands at their post again (STAGE 02), except who `EnemySpawn.until` lets go. */
+  enemiesReturn?: boolean;
 }

@@ -1,0 +1,98 @@
+/**
+ * Sounds of STAGE 02 (명세 41), all generated. One entry per id, written with the few tools of `SoundKit`;
+ * Sfx plays them through its own output (so the under-water filter reaches them too).
+ */
+export interface SoundKit {
+  /** A note of `freq` Hz from `t0`, dying away over `dur` seconds. */
+  tone(freq: number, t0: number, dur: number, gain: number, type?: OscillatorType): void;
+  /** The same, gliding from `a` to `b` Hz. */
+  sweep(a: number, b: number, t0: number, dur: number, gain: number, type?: OscillatorType): void;
+  /** Noise under `cutoff` Hz, loudest at its start. */
+  noise(dur: number, cutoff: number, gain: number, delay?: number): void;
+  /** Noise around `freq` Hz (`q`: how narrow), swelling for `rise` seconds first. */
+  band(dur: number, freq: number, q: number, gain: number, delay?: number, rise?: number): void;
+}
+
+const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
+const blips = (k: SoundKit, n: number, t0: number, span: number, gain: number): void => {
+  for (let i = 0; i < n; i++) { const f = rnd(260, 620); k.sweep(f, f * 1.9, t0 + rnd(0, span), 0.07, gain * rnd(0.6, 1), 'sine'); }
+};
+
+export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
+  // ---- hazards and machinery
+  spikeDeath: (k) => { k.band(0.14, 3200, 3, 0.4); k.noise(0.22, 520, 0.4, 0.02); k.tone(1760, 0, 0.07, 0.04, 'triangle'); k.sweep(220, 55, 0.03, 0.5, 0.11, 'sawtooth'); },
+  crushDeath: (k) => { k.noise(0.35, 260, 0.55); k.sweep(74, 34, 0, 0.5, 0.24, 'sine'); k.band(0.16, 1700, 2, 0.2); },
+  lever: (k) => { k.noise(0.05, 1700, 0.22); k.tone(180, 0, 0.06, 0.06); k.noise(0.07, 900, 0.3, 0.09); k.tone(118, 0.09, 0.12, 0.07); },
+  craneMove: (k) => { k.sweep(64, 88, 0, 0.55, 0.045, 'sawtooth'); k.noise(0.45, 260, 0.08); k.band(0.2, 1900, 8, 0.05, 0.08); },
+  containerWarn: (k) => { k.tone(466, 0, 0.17, 0.06, 'sawtooth'); k.tone(622, 0.17, 0.2, 0.06, 'sawtooth'); },
+  containerFall: (k) => { k.noise(0.08, 1500, 0.26); k.tone(150, 0, 0.09, 0.07); k.sweep(980, 240, 0.03, 0.5, 0.035, 'triangle'); },
+  containerHit: (k) => {
+    k.noise(0.8, 170, 0.75); k.sweep(92, 30, 0, 0.75, 0.32, 'sine'); k.band(0.55, 640, 4, 0.34); k.noise(0.22, 3200, 0.1);
+    k.tone(233, 0, 0.8, 0.035, 'triangle'); k.tone(352, 0.01, 0.55, 0.025, 'triangle');
+  },
+  drain: (k) => { k.band(2.6, 620, 0.6, 0.34, 0, 0.5); k.noise(2.2, 240, 0.3, 0.15); k.sweep(58, 40, 0, 2.2, 0.08, 'sawtooth'); k.band(0.3, 1500, 9, 0.12, 0.05); blips(k, 9, 0.5, 1.6, 0.03); },
+  // ---- water
+  waterIn: (k) => { k.band(0.4, 1300, 0.7, 0.4); k.noise(0.5, 460, 0.34, 0.03); k.sweep(400, 100, 0, 0.26, 0.08, 'sine'); blips(k, 5, 0.12, 0.35, 0.03); },
+  waterOut: (k) => { k.band(0.32, 1900, 0.8, 0.24); k.sweep(170, 430, 0, 0.15, 0.045, 'sine'); for (let i = 0; i < 4; i++) k.sweep(rnd(1300, 1900), rnd(800, 1100), 0.18 + i * 0.09, 0.05, 0.012, 'sine'); },
+  bubble: (k) => blips(k, 3, 0, 0.16, 0.045),
+  airAlarm: (k) => { k.tone(988, 0, 0.07, 0.05); k.tone(988, 0.12, 0.07, 0.05); k.sweep(84, 44, 0, 0.18, 0.16, 'sine'); },
+  drown: (k) => { k.sweep(280, 90, 0, 0.32, 0.08, 'sine'); k.noise(0.2, 420, 0.22); blips(k, 5, 0.04, 0.3, 0.04); },
+  // ---- soldiers
+  gunReady: (k) => { k.noise(0.04, 2600, 0.16); k.noise(0.05, 1800, 0.18, 0.09); k.tone(640, 0.09, 0.04, 0.02); },
+  pinPull: (k) => { k.tone(2349, 0, 0.07, 0.03, 'triangle'); k.noise(0.03, 5200, 0.12, 0.05); },
+  rifleShot: (k) => { k.noise(0.09, 3600, 0.24); k.sweep(340, 85, 0, 0.1, 0.08); k.noise(0.24, 640, 0.12, 0.01); },
+  shotgunShot: (k) => { k.noise(0.34, 1500, 0.5); k.sweep(150, 40, 0, 0.34, 0.24, 'sine'); k.noise(0.12, 4400, 0.16); },
+  reload: (k) => { k.noise(0.05, 1500, 0.14, 0.24); k.noise(0.06, 1100, 0.16, 0.42); k.tone(420, 0.42, 0.04, 0.02); },
+  bombThrow: (k) => { k.band(0.2, 900, 1, 0.12, 0, 0.06); k.sweep(280, 520, 0, 0.16, 0.025, 'triangle'); },
+  bombLand: (k) => { k.noise(0.05, 900, 0.24); k.tone(310, 0, 0.06, 0.05); k.tone(233, 0.09, 0.05, 0.03); },
+  bombBlast: (k) => { k.noise(0.9, 420, 0.65); k.sweep(110, 27, 0, 0.85, 0.34, 'sine'); k.noise(0.16, 5200, 0.18); k.noise(1.3, 160, 0.4, 0.05); },
+  // ---- story
+  record: (k) => { k.noise(0.14, 3400, 0.06); k.tone(587, 0.06, 0.2, 0.03, 'triangle'); },
+  threadShow: (k) => { k.sweep(880, 1760, 0, 0.55, 0.024, 'sine'); k.tone(1319, 0.14, 0.55, 0.02, 'triangle'); k.tone(1976, 0.3, 0.7, 0.016, 'triangle'); },
+  wireUnlock: (k) => {
+    [330, 494, 659, 988, 1319].forEach((f, i) => k.tone(f, i * 0.09, 1.1 + i * 0.15, 0.05 - i * 0.005, 'triangle'));
+    k.sweep(660, 2640, 0.1, 0.6, 0.014, 'sine'); k.band(0.9, 5200, 1.5, 0.03, 0.3, 0.3); k.sweep(82, 164, 0, 0.9, 0.08, 'sine');
+  },
+};
+
+/** Beds of sound under a place, and what is heard in them now and then. */
+export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull';
+export interface AmbienceBed {
+  /** Looping noise (hissing if it is `highpass`): filter, loudness, and how slowly / deeply it swells (Hz, 0–1). */
+  noise: { type: BiquadFilterType; freq: number; gain: number; swell: number; depth: number }[];
+  /** Steady tones [Hz, gain]. */
+  hum: [number, number][];
+  /** Every `min`–`max` seconds. */
+  now: { min: number; max: number; play: (k: SoundKit) => void }[];
+}
+export const AMBIENCES: Record<Exclude<AmbienceKind, 'city'>, AmbienceBed> = {
+  /** Harbour at night: waves against the quay, thin rain, a buoy bell and a ship's horn far off. */
+  sea: {
+    noise: [{ type: 'lowpass', freq: 380, gain: 0.19, swell: 0.12, depth: 0.55 }, { type: 'highpass', freq: 5200, gain: 0.006, swell: 0.05, depth: 0.3 }],
+    hum: [[58, 0.008]],
+    now: [
+      { min: 7, max: 15, play: (k) => { k.tone(1175, 0, 1.6, 0.007, 'sine'); k.tone(1568, 0, 1.1, 0.004, 'sine'); } },
+      { min: 24, max: 45, play: (k) => { k.band(2.6, 110, 6, 0.3, 0, 0.7); k.tone(98, 0.1, 2.6, 0.02, 'sawtooth'); } },
+      { min: 11, max: 22, play: (k) => k.band(0.9, 520, 9, 0.05, 0, 0.05) },
+    ],
+  },
+  /** Under water: pressure, and air finding its way up. */
+  deep: {
+    noise: [{ type: 'lowpass', freq: 190, gain: 0.2, swell: 0.08, depth: 0.4 }],
+    hum: [[41, 0.03], [61.5, 0.012]],
+    now: [
+      { min: 1.5, max: 5, play: (k) => blips(k, 3, 0, 0.4, 0.022) },
+      { min: 9, max: 19, play: (k) => { k.sweep(66, 48, 0, 2.4, 0.06, 'sine'); k.band(1.6, 210, 12, 0.14, 0.2, 0.5); } },
+    ],
+  },
+  /** Inside the ship (명세 36): a machine two decks away, plates working in the swell, water dripping. */
+  hull: {
+    noise: [{ type: 'lowpass', freq: 130, gain: 0.2, swell: 0.07, depth: 0.45 }],
+    hum: [[43, 0.024], [43.7, 0.02], [86, 0.007]],
+    now: [
+      { min: 1.6, max: 5.5, play: (k) => { const f = rnd(1050, 1700); for (let i = 0; i < 4; i++) k.sweep(f, f * 0.55, i * 0.17, 0.06, 0.03 / (1 + i * 1.4), 'sine'); } },
+      { min: 8, max: 17, play: (k) => { const f = rnd(58, 82); k.sweep(f, f * 0.72, 0, 2.6, 0.05, 'sawtooth'); k.band(2.2, f * 5, 14, 0.2, 0.1, 0.8); } },
+      { min: 5, max: 12, play: (k) => { k.noise(0.25, 240, 0.16); k.band(0.5, rnd(330, 520), 12, 0.09); k.band(0.4, rnd(330, 520), 12, 0.04, 0.42); } },
+    ],
+  },
+};

@@ -1,3 +1,4 @@
+import port from '../../assets/characters/stage02/people.json';
 import type { GameWorld } from '../core/GameWorld';
 import type { AttackData } from '../combat/AttackData';
 import type { AABB } from '../physics/Collision';
@@ -12,7 +13,9 @@ import type { EnemyDef } from './EnemyDefs';
  * nothing in combat, AI or zone clearing reads them (the enemy itself stays `down` as before).
  * No DOM here; EnemyRenderer draws the pieces.
  */
-export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer';
+/** The harbour soldiers' parts are cels of their own (scripts/build_stage02_people.py), one layout per role. */
+type PortLayout = keyof typeof port;
+export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer' | PortLayout;
 export type PartName = 'head' | 'torso' | 'armB' | 'armF' | 'legB' | 'legF';
 
 export interface PartShape {
@@ -47,6 +50,9 @@ export interface Severed {
 const part = (name: PartName, x0: number, y0: number, x1: number, y1: number, rest: PartShape['rest'] = 'side'): PartShape =>
   ({ name, x0, y0, x1, y1, rest });
 
+const portParts = (role: PortLayout): PartShape[] =>
+  (Object.entries(port[role].parts) as [PartName, { box: number[] }][]).map(([name, { box: [x0, y0, x1, y1] }]) => part(name, x0, y0, x1, y1, name === 'head' ? 'roll' : 'side'));
+
 /** Part bounds. The guard layouts are the opaque bounds of each cut of the 'hit' cel (rendering/SeveredSprites). */
 export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
   // beheaded only: the body keeps its own collapse animation, without the head (FacilityPeople)
@@ -66,6 +72,7 @@ export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
   flyer: [
     part('armF', 4, -12, 12, -8, 'flat'), part('torso', -7, -10, 7, -4, 'flat'), part('head', -7, -16, 7, -10, 'flat'), part('armB', -12, -12, -4, -8, 'flat'),
   ],
+  portMelee: portParts('portMelee'), portRifle: portParts('portRifle'), portShotgun: portParts('portShotgun'), portBomber: portParts('portBomber'), portDiver: portParts('portDiver'),
 };
 
 /** Launch of each part: forward (along the blow) and vertical speed px/s, spin rad/s. */
@@ -94,6 +101,7 @@ export function severLayout(d: EnemyDef): SeverLayout | null {
   if (d.kind === 'doctor') return 'doctor';
   if (d.kind === 'guardElite') return 'guardElite';
   if (d.guard) return 'guard';
+  if (d.port) return d.kind as PortLayout;
   if (!d.ai || d.boss || d.turret || d.story || d.stationary) return null;
   return d.flying ? 'flyer' : 'figure';
 }
@@ -103,7 +111,7 @@ export const isBlade = (a: AttackData): boolean => a.weapon === 'sword' || a.id 
 
 /** Cuts a freshly defeated enemy apart; the parts start exactly where the body had them. */
 export function sever(e: Enemy, w: GameWorld, a: AttackData, dir: number): void {
-  const layout = severLayout(e.def);
+  const layout = e.spawn.variant === 'diver' ? 'portDiver' : severLayout(e.def);
   if (!layout) return;
   const scale = e.sizeScale * (layout === 'figure' ? ENEMY_SCALE * (e.def.elite ? 1.2 : 1) : layout === 'flyer' ? ENEMY_SCALE : 1);
   const force = a.kind === 'charge' || a.kind === 'dash' ? HEAVY : 1;

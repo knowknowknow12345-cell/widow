@@ -5,7 +5,7 @@ import { Camera } from '../camera/Camera';
 import { createTuning, type Tuning } from '../config/Tuning';
 import { CollisionWorld } from '../physics/Collision';
 import { buildTestStage } from '../stages/TestStage';
-import type { StageData, Zone } from '../stages/StageData';
+import type { CameraFrame, StageData, Zone } from '../stages/StageData';
 import { Player } from '../player/Player';
 import { MovementController } from '../player/MovementController';
 import { ThreadController } from '../thread/ThreadController';
@@ -26,6 +26,8 @@ export type WorldEvent =
   | { type: 'safeReturn' }
   | { type: 'checkpoint'; id: string; label: string; first: boolean }
   | { type: 'pickup'; id: string }
+  | { type: 'lever'; id: string; label: string }
+  | { type: 'record'; id: string }
   | { type: 'zoneLock'; id: string; label: string }
   | { type: 'zoneClear'; id: string }
   | { type: 'bossPhase'; phase: number };
@@ -37,7 +39,12 @@ export type WorldEvent =
  */
 export interface WorldDirector {
   update(input: InputState, events: readonly WorldEvent[]): InputState;
+  /** Everything waits this tick (a document is being read): nothing moves, no air is used, nobody shoots. */
+  readonly holdsWorld?: boolean;
 }
+
+/** Seconds the camera takes to go over to a camera frame (StageData.frames) and back. */
+const FRAME_EASE = 0.6;
 
 /** Test switches (debug panel, spec 20.4). */
 export interface WorldFlags {
@@ -128,9 +135,7 @@ export class GameWorld {
     this.skills = new ThreadSkills(this);
     this.gimmicks = new GimmickSystem(this, this.stage.gimmicks);
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
-    this.camera.setZoom(this.tuning.cameraZoom);
-    this.camera.framingY = this.tuning.cameraFramingY;
-    this.camera.snapTo(this.player.cx, this.player.cy);
+    this.snapCamera();
   }
 
   get enemies(): Enemy[] { return this.enemyMgr.list; }
@@ -151,9 +156,7 @@ export class GameWorld {
     this.fx.clear();
     this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
-    this.camera.setZoom(this.tuning.cameraZoom);
-    this.camera.framingY = this.tuning.cameraFramingY;
-    this.camera.snapTo(this.player.cx, this.player.cy);
+    this.snapCamera();
   }
 
   teleport(zoneId: string): void {
@@ -191,6 +194,8 @@ export class GameWorld {
     this.camera.prevX = this.camera.x;
     this.camera.prevY = this.camera.y;
     for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; if (e.severed) snapshotSevered(e.severed); }
+    this.gimmicks.solids.snapshot();
+    if (this.director?.holdsWorld) return;
     if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
     this.applyFlags();
     this.thread.preUpdate(input);
@@ -210,9 +215,51 @@ export class GameWorld {
     this.fx.followX = p.cx;
     this.fx.followY = p.box.y + p.box.h;
     this.fx.update(FIXED_DT);
+    this.updateFrame();
     const f = this.cameraFocus;
     if (f) { this.camera.update(f.x, f.y, 0, 0, this.tuning, FIXED_DT, false); return; }
-    this.camera.update(p.cx, p.cy, p.vel.x, p.vel.y, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'airDash');
+    const c = this.cameraTarget();
+    // no look-ahead along an axis a frame holds
+    this.camera.update(c.x, c.y, this.frame?.x === undefined ? p.vel.x : 0, this.frame?.y === undefined ? p.vel.y : 0, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'airDash');
+  }
+
+  /** Camera frame she is in, the way still to go to the current look-at point, and the ease (0..1, 1 = there). */
+  private frame: CameraFrame | null = null;
+  private frameOff = { x: 0, y: 0 };
+  private frameK = 1;
+
+  private frameAt(): CameraFrame | null {
+    const p = this.player;
+    return this.stage.frames?.find((f) => p.cx >= f.rect.x && p.cx < f.rect.x + f.rect.w && p.cy >= f.rect.y && p.cy < f.rect.y + f.rect.h) ?? null;
+  }
+
+  private updateFrame(): void {
+    const at = this.frameAt();
+    if (at !== this.frame) { // into a frame, out of it, or from one into the next: go over from where the camera looks now
+      const from = this.cameraTarget();
+      this.frame = at;
+      this.frameK = 1;
+      const to = this.cameraTarget();
+      this.frameOff = { x: from.x - to.x, y: from.y - to.y };
+      this.frameK = 0;
+    }
+    this.frameK = Math.min(1, this.frameK + FIXED_DT / FRAME_EASE);
+  }
+
+  /** Where the camera looks in play: her, or the frame of the place she is in. */
+  cameraTarget(): { x: number; y: number } {
+    const p = this.player, f = this.frame, k = 1 - this.frameK * this.frameK * (3 - 2 * this.frameK);
+    return { x: (f?.x ?? p.cx) + this.frameOff.x * k, y: (f?.y ?? p.cy) + this.frameOff.y * k };
+  }
+
+  /** Cut to the player (or to the frame she is in): respawn, teleport. */
+  private snapCamera(): void {
+    this.camera.setZoom(this.tuning.cameraZoom);
+    this.camera.framingY = this.tuning.cameraFramingY;
+    this.frame = this.frameAt();
+    this.frameK = 1;
+    const c = this.cameraTarget();
+    this.camera.snapTo(c.x, c.y);
   }
 
   /**
@@ -280,6 +327,7 @@ export class GameWorld {
       if (p.deadFrames > 110) {
         this.deaths++;
         if (this.inBossArena()) { this.enemyMgr.reset(true); this.hazards = []; }
+        if (this.stage.enemiesReturn) { this.resetEnemies(); this.enemyMgr.dropPassed(this.gimmicks.activated); }
         this.respawn();
       }
     }
@@ -317,15 +365,14 @@ export class GameWorld {
   }
 
   private updateZone(): void {
-    const p = this.player;
-    for (const z of this.stage.zones) {
-      if (p.cx >= z.x0 && p.cx < z.x1) {
-        if (z !== this.zone) {
-          this.zone = z;
-          if (!z.noCheckpoint) this.checkpoint = { ...z.spawn };
-        }
-        break;
-      }
-    }
+    const p = this.player, z = this.zoneAt(p.cx, p.cy);
+    if (!z || z === this.zone) return;
+    this.zone = z;
+    if (!z.noCheckpoint) this.checkpoint = { ...z.spawn };
+  }
+
+  /** The first listed zone around this point. */
+  zoneAt(x: number, y: number): Zone | undefined {
+    return this.stage.zones.find((z) => x >= z.x0 && x < z.x1 && y >= (z.y0 ?? -Infinity) && y < (z.y1 ?? Infinity));
   }
 }

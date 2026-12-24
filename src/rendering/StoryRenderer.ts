@@ -7,7 +7,10 @@ import type { GameWorld } from '../core/GameWorld';
 import { StoryDirector, TITLE_SECONDS } from '../story/StoryDirector';
 import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
 import { HideoutDirector } from '../story/HideoutDirector';
+import { Stage02Director } from '../story/Stage02Director';
+import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
+import { drawStage02Caption, drawStage02Ui } from './Stage02UiRenderer';
 import { drawMissionScreen } from './MissionRenderer';
 import type { DialogueView } from '../story/Dialogue';
 import { FONT, FONT_BOLD } from './Fonts';
@@ -28,6 +31,15 @@ export const DIALOGUE_LAYOUT = {
 };
 
 const ease = (k: number) => 1 - (1 - k) * (1 - k);
+
+/** One hint: key caps before (`lead`) and after the text (`keys`). */
+interface HintPanel { lead?: readonly string[]; text: string; keys: readonly string[]; sub?: string }
+
+/** "↑ + V — 위쪽으로…": the keys in front of the dash become key caps. */
+function lessonPanel(l: LessonText): HintPanel {
+  const cut = l.text.indexOf(' — ');
+  return cut < 0 ? { text: l.text, keys: [], sub: l.sub } : { lead: [...l.text.slice(0, cut).split(' '), '—'], text: l.text.slice(cut + 3), keys: [], sub: l.sub };
+}
 
 export class StoryRenderer {
   private frame = load(FRAME_URL);
@@ -52,7 +64,7 @@ export class StoryRenderer {
    * resolution, then the pixel UI buffer is scaled over it (nearest), so the box covers the waist and the
    * world canvas stays pixel art. Without one, everything goes on `g`.
    */
-  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
+  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director, now: number, hi: CanvasRenderingContext2D | null = null): void {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.clock += dt;
@@ -71,8 +83,11 @@ export class StoryRenderer {
       if (d.objective) this.drawObjective(u, d.objective);
       if (d.missionScreen) drawMissionScreen(u, d, this.clock, wrap);
       drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
+    } else if (d instanceof Stage02Director) {
+      if (d.lesson && d.phase === 'play') this.drawHint(u, lessonPanel(d.lesson.hint), d.lesson.alpha, d.lesson.done, d.w.abilities.wire ? 242 : 184);
+      drawStage02Ui(u, d, this.clock, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
     } else {
-      if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d);
+      if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
     }
     this.drawDialogue(u, v);
@@ -81,6 +96,7 @@ export class StoryRenderer {
     if (d instanceof StoryDirector) {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
+    else if (d instanceof Stage02Director) drawStage02Caption(u, d);
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 
     // composite: portrait (smooth, hi-res) under the pixel UI
@@ -230,49 +246,57 @@ export class StoryRenderer {
     }
   }
 
-  /** Raid tutorial hint (명세 18): top centre, one at a time, fades, never blocks the view of the player. */
-  private drawHint(g: CanvasRenderingContext2D, d: RaidDirector): void {
-    const v = d.hintView!;
-    const h = v.hint;
+  /**
+   * Hint panel (raid tutorial 명세 18, STAGE 02 lessons): top centre, one at a time, fades, never blocks the
+   * view of the player. `minX`: where the HUD's top-left panels (HP, weapons, wire, dash) end.
+   */
+  private drawHint(g: CanvasRenderingContext2D, h: HintPanel, alpha: number, done: boolean, minX = 184): void {
     g.save();
-    g.globalAlpha = v.alpha;
+    g.globalAlpha = alpha;
     g.font = FONT;
     const textW = Math.ceil(g.measureText(h.text).width);
-    g.font = '8px monospace';
-    const caps = h.keys.map((k) => {
-      const sep = k === '+' || k === '→' || k === '/';
-      g.font = sep ? '8px monospace' : (/^[A-Z←→]$/.test(k) ? '8px monospace' : FONT);
+    const measure = (keys: readonly string[]) => keys.map((k) => {
+      const sep = k === '+' || k === '→' || k === '/' || k === '—';
+      g.font = sep || /^[A-Z←→↑↓]$/.test(k) ? '8px monospace' : FONT;
       return { k, sep, w: sep ? Math.ceil(g.measureText(k).width) + 2 : Math.max(13, Math.ceil(g.measureText(k).width) + 8) };
     });
-    const capsW = caps.reduce((a, c) => a + c.w + 3, 0);
+    const lead = measure(h.lead ?? []), caps = measure(h.keys);
+    const width = (c: typeof caps) => c.reduce((a, q) => a + q.w + 3, 0);
+    const leadW = lead.length ? width(lead) + 3 : 0;
     g.font = FONT;
     const subW = h.sub ? Math.ceil(g.measureText(h.sub).width) : 0;
-    const W = Math.max(textW + capsW + 34, subW + 20), H = h.sub ? 36 : 22;
-    // centred, but never over the HUD's top-left panel (HP, dash, weapons)
-    const x = Math.min(VIEW_W - W - 4, Math.max(Math.round((VIEW_W - W) / 2), 184)), y = 6;
+    const W = Math.max(leadW + textW + width(caps) + 34, subW + 20), H = h.sub ? 36 : 22;
+    // centred, but never over the HUD
+    const x = Math.min(VIEW_W - W - 4, Math.max(Math.round((VIEW_W - W) / 2), minX));
+    const y = x + W > VIEW_W - 78 ? 18 : 6; // a long one leaves the zone name in the corner readable
     g.fillStyle = 'rgba(14,10,24,0.8)'; g.fillRect(x, y, W, H);
-    g.fillStyle = v.done ? '#ffb3dc' : '#ff4fa8'; g.fillRect(x, y, 2, H);
+    g.fillStyle = done ? '#ffb3dc' : '#ff4fa8'; g.fillRect(x, y, 2, H);
     g.fillStyle = 'rgba(255,79,168,0.35)'; g.fillRect(x, y + H - 1, W, 1);
     g.textBaseline = 'top'; g.textAlign = 'left';
-    g.fillStyle = v.done ? '#ffd6ec' : '#f3e6cf';
-    g.fillText(h.text, x + 10, y + 5);
-    let kx = x + 10 + textW + 8;
-    for (const c of caps) {
-      if (c.sep) {
-        g.font = '8px monospace'; g.fillStyle = '#c9b8d8';
-        g.fillText(c.k, kx + 1, y + 7);
-      } else {
-        g.fillStyle = '#2a2236'; g.fillRect(kx, y + 4, c.w, 13);
-        g.fillStyle = '#8a7aa0'; g.fillRect(kx, y + 16, c.w, 1);
-        g.font = /^[A-Z←→]$/.test(c.k) ? '8px monospace' : FONT;
-        g.fillStyle = '#e9e3f5'; g.textAlign = 'center';
-        g.fillText(c.k, kx + c.w / 2, /^[A-Z←→]$/.test(c.k) ? y + 7 : y + 5);
-        g.textAlign = 'left';
+    const draw = (list: typeof caps, from: number) => {
+      let kx = from;
+      for (const c of list) {
+        const small = /^[A-Z←→↑↓]$/.test(c.k);
+        if (c.sep) {
+          g.font = '8px monospace'; g.fillStyle = '#c9b8d8';
+          g.fillText(c.k, kx + 1, y + 7);
+        } else {
+          g.fillStyle = '#2a2236'; g.fillRect(kx, y + 4, c.w, 13);
+          g.fillStyle = '#8a7aa0'; g.fillRect(kx, y + 16, c.w, 1);
+          g.font = small ? '8px monospace' : FONT;
+          g.fillStyle = '#e9e3f5'; g.textAlign = 'center';
+          g.fillText(c.k, kx + c.w / 2, small ? y + 7 : y + 5);
+          g.textAlign = 'left';
+        }
+        kx += c.w + 3;
       }
-      kx += c.w + 3;
-    }
+    };
+    draw(lead, x + 10);
+    g.font = FONT; g.fillStyle = done ? '#ffd6ec' : '#f3e6cf';
+    g.fillText(h.text, x + 10 + leadW, y + 5);
+    draw(caps, x + 10 + leadW + textW + 8);
     if (h.sub) { g.font = FONT; g.fillStyle = 'rgba(233,227,245,0.62)'; g.fillText(h.sub, x + 10, y + 20); }
-    if (v.done) {
+    if (done) {
       const cx = x + W - 12, cy = y + 11;
       g.fillStyle = '#ff4fa8';
       for (let i = 0; i < 3; i++) g.fillRect(cx - 5 + i, cy + i - 1, 2, 2);

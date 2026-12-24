@@ -1,15 +1,37 @@
 // End-to-end check in a real Chromium, keyboard only: build -> vite preview -> drive the game with real key events.
-// Usage: npm run build && npm run e2e
+// Usage: npm run build && npm run e2e            all parts side by side, each with its own server and browser
+//        node scripts/e2e.mjs <part>             one part: play (controls, zones), raid (opening, tutorial, sections),
+//                                                home (interlude, home base, setting out), stage02 (wire, spikes, water, last door)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const PARTS = ['play', 'raid', 'home', 'stage02'], part = process.argv[2];
+if (!part) {
+  const runs = await Promise.all(PARTS.map((name) => new Promise((ok) => {
+    const c = spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'pipe' });
+    let out = '';
+    c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+    c.on('exit', (code) => ok({ name, code, out }));
+  })));
+  let good = 0, all = 0;
+  for (const r of runs) {
+    console.log(`--- ${r.name}\n${r.out.trim()}`);
+    const n = /(\d+)\/(\d+) checks passed/.exec(r.out);
+    if (n) { good += Number(n[1]); all += Number(n[2]); }
+  }
+  console.log(`\n${good}/${all} checks passed in ${runs.length} parts`);
+  process.exit(runs.every((r) => r.code === 0) && all > 0 ? 0 : 1);
+}
+if (!PARTS.includes(part)) { console.error(`unknown part "${part}": ${PARTS.join(', ')}`); process.exit(2); }
 
 const require = createRequire(import.meta.url);
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = require('playwright')); }
 
 mkdirSync('screenshots', { recursive: true });
-const PORT = 4179;
+const PORT = 4179 + PARTS.indexOf(part);
 const base = `http://127.0.0.1:${PORT}/`;
 const url = `${base}?stage=test`;
 const results = [];
@@ -24,11 +46,17 @@ await new Promise((res, rej) => {
 process.on('exit', () => { try { server.kill('SIGKILL'); } catch {} });
 
 const browser = await chromium.launch();
-try {
+const errors = [];
+const openPage = async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  return page;
+};
+
+/** Controls, combat, wire, surfaces, debug panel and every zone of the test map. */
+async function play() {
+  const page = await openPage();
   await page.goto(url);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -296,7 +324,7 @@ try {
   await page.screenshot({ path: 'screenshots/e2e-wire-up.png' });
   await wait(1500);
 
-  // diagonal ↗
+  // ↗ held: no diagonal wire (STAGE 02 명세 9), it goes straight up
   await goto('D', 308 * 16, 70 * 16);
   await wait(200);
   await page.keyboard.down('ArrowUp'); await page.keyboard.down('ArrowRight');
@@ -305,7 +333,7 @@ try {
   await wait(60);
   await page.keyboard.up('ArrowUp'); await page.keyboard.up('ArrowRight');
   const diag = await page.evaluate(() => window.__game.world.thread.dir);
-  check('↗+V direction is normalised', Math.abs(Math.hypot(diag.x, diag.y) - 1) < 1e-6 && diag.x > 0 && diag.y < 0, JSON.stringify(diag));
+  check('↗+V: no diagonal wire, fires straight up', diag.x === 0 && diag.y === -1, JSON.stringify(diag));
 
   // enemy wire → automatic spin slash
   await page.evaluate(() => { window.__game.world.flags.aiStop = true; });
@@ -528,11 +556,12 @@ try {
   check('hidden tab pauses simulation and resumes', h1 - h0 <= 1 && h2 > h1 + 5, `hidden Δ=${h1 - h0} resumed Δ=${h2 - h1}`);
 
   await page.screenshot({ path: 'screenshots/e2e-final.png' });
+}
 
+/** Main menu, opening, tutorial, continue, section list. */
+async function raid() {
   // ---------- opening / tutorial (main menu → new game), real keyboard ----------
-  const p2 = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  p2.on('pageerror', (e) => errors.push(String(e)));
-  p2.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const p2 = await openPage();
   await p2.goto(base);
   await p2.evaluate(() => localStorage.clear());
   await p2.reload();
@@ -634,6 +663,18 @@ try {
   check('구간 선택: 아지트 starts at the hideout; the own progress survives two sections and is put back', bs.stage === 'hideoutBase' && bs.missions.join() === 'done,available' && bs.sec === 'base' && bs.backup === pb_before && rs.save === pb_before && rs.page === 'main' && rs.sel === 'continue' && rs.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}', JSON.stringify({ stage: bs.stage, sec: bs.sec, page: rs.page, sel: rs.sel }));
   await p2.evaluate((s) => localStorage.setItem('wft.save.v2', s), pbSave);
   }
+}
+
+/** Interlude, home base, mission board, setting out on STAGE 02. */
+async function home() {
+  // a save made by the hideout section, over one from the hideout era (which must survive everything)
+  const p2 = await openPage();
+  await p2.goto(base);
+  await p2.evaluate(() => { localStorage.clear(); localStorage.setItem('wft.save.v1', '{"version":1,"stage":"hideout","tutorialStep":3}'); });
+  await p2.reload();
+  await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+  await p2.evaluate(() => window.__game.menuChoose('section:base'));
+  await p2.waitForFunction(() => window.__game.base?.phase === 'talk' && window.__game.base.dialogue.view.waiting, null, { timeout: 10000 });
   // INTERLUDE 01 (막간): a cleared STAGE 01 continues with the interlude; once seen, the home base
   const cleared = (state) => p2.evaluate((st) => {
     const s = JSON.parse(localStorage.getItem('wft.save.v2'));
@@ -701,10 +742,9 @@ try {
   await p2.screenshot({ path: 'screenshots/e2e-missions.png' });
   await p2.keyboard.up('KeyZ');
   await tapKey('KeyZ'); const m2 = await hb();
-  await tapKey('KeyZ'); const m3 = await hb();
-  await tapKey('KeyZ'); const m4 = await hb();
-  await tapKey('Escape'); const m5 = await hb();
-  check('case board: held Z opens the mission screen once, no jump; STAGE 02 asks, not built → notice → back; ESC closes without pausing', m1.phase === 'missions' && m1.y === 544 && m2.phase === 'ask' && m3.phase === 'notice' && m4.phase === 'missions' && m5.phase === 'free' && !m5.paused && m5.x === g1.x && m5.goal === null && m5.save.hideout.missionTutorialDone, JSON.stringify([m1, m2, m3, m4, m5].map((m) => m.phase)));
+  await tapKey('ArrowDown'); await tapKey('KeyZ'); const m3 = await hb();
+  await tapKey('Escape'); const m4 = await hb();
+  check('case board: held Z opens the mission screen once, no jump; STAGE 02 asks first, 취소한다 goes back; ESC closes without pausing', m1.phase === 'missions' && m1.y === 544 && m2.phase === 'ask' && m3.phase === 'missions' && m3.stage === 'hideoutBase' && !m3.save.stage02.active && m4.phase === 'free' && !m4.paused && m4.x === g1.x && m4.goal === null && m4.save.hideout.missionTutorialDone, JSON.stringify([m1, m2, m3, m4].map((m) => m.phase)));
   await p2.keyboard.down('ArrowRight'); await p2.waitForTimeout(3000); await p2.keyboard.up('ArrowRight'); await p2.waitForTimeout(100);
   const x1 = await hb();
   await tapKey('KeyZ');
@@ -718,7 +758,100 @@ try {
   await continueFromMenu(); await basePhase('free');
   const rl = await hb();
   check('home base: after a restart neither the line nor the guide comes back', rl.goal === null && rl.text === '' && rl.save.hideout.arrivalSeen, JSON.stringify(rl.save.hideout));
-  await p2.close();
+  // out on STAGE 02 from the case board (명세 45), and back to it from the menu
+  await walkBase(384); await tapKey('KeyZ'); await p2.waitForTimeout(600); await tapKey('KeyZ'); await tapKey('KeyZ');
+  const s2 = () => p2.evaluate(() => { const g = window.__game, w = g.world, d = g.stage02; return { mode: g.mode, stage: w?.stage.id, zone: w?.zone.name, phase: d?.phase, x: w && Math.round(w.player.cx), hp: w?.player.hp, unlocked: w && Object.values(w.abilities).some(Boolean), save: JSON.parse(localStorage.getItem('wft.save.v2')), legacy: localStorage.getItem('wft.save.v1') }; });
+  await p2.waitForFunction(() => window.__game.stage02?.phase === 'play', null, { timeout: 12000 });
+  const o1 = await s2();
+  await p2.keyboard.press('KeyV'); await p2.waitForTimeout(80);
+  const noWire = await p2.evaluate(() => window.__game.world.thread.fired);
+  await p2.keyboard.down('ArrowRight'); await p2.waitForTimeout(500); await p2.keyboard.up('ArrowRight');
+  const o2 = await s2();
+  await p2.screenshot({ path: 'screenshots/e2e-stage02.png' });
+  check('STAGE 02: 출발한다 starts it at the gate, nothing unlocked, V does nothing yet, she runs by hand; saved as under way, v1 untouched', o1.stage === 'cheonhang' && o1.zone === '항만 진입로' && !o1.unlocked && noWire === 0 && o2.x > o1.x + 80 && o1.save.stage02.active && o1.save.hideout.departReady === 'stage02' && o1.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}', JSON.stringify({ x: [o1.x, o2.x], zone: o1.zone, noWire }));
+  await p2.evaluate(() => { const s = JSON.parse(localStorage.getItem('wft.save.v2')); Object.assign(s.stage02, { beacon: 'yard', beacons: ['gate', 'yard'], zone: 'unload' }); localStorage.setItem('wft.save.v2', JSON.stringify(s)); });
+  await p2.reload(); await p2.waitForFunction(() => window.__game && window.__game.loop.running, null, { timeout: 10000 });
+  const s2note = await p2.evaluate(() => window.__game.menuItems[1].note);
+  await p2.locator('canvas').first().focus(); await p2.keyboard.press('ArrowDown'); await p2.waitForTimeout(60); await p2.keyboard.press('Enter');
+  await p2.waitForFunction(() => window.__game.stage02?.phase === 'play', null, { timeout: 12000 });
+  const o3 = await s2();
+  check('STAGE 02: continue from the menu comes back at its last checkpoint', s2note.startsWith('STAGE 02 밤의 항구 · 화물 하역 시설') && o3.stage === 'cheonhang' && Math.abs(o3.x - 278 * 16) < 4 && o3.hp === 100, JSON.stringify({ s2note, x: o3.x }));
+}
+
+/** STAGE 02 from its checkpoints (dev entry, never saved): the wire event, spikes, the wire, the air gauge, the last door. */
+async function stage02() {
+  const p = await openPage();
+  const st = () => p.evaluate(() => {
+    const g = window.__game, w = g.world, d = g.stage02, q = w.player, px = document.querySelector('#game').getContext('2d').getImageData(40, 69, 1, 1).data;
+    return {
+      stage: w.stage.id, phase: d?.phase, x: Math.round(q.cx / 1.6) / 10, move: q.move, hp: q.hp, deaths: w.deaths, air: q.air, under: q.submerged, paused: w.time.paused, fired: w.thread.fired,
+      open: Object.keys(w.abilities).filter((k) => w.abilities[k]).sort().join(), beacon: w.gimmicks.current, gauge: px[0] < 190 && px[1] > 190 && px[2] > 200, save: localStorage.getItem('wft.save.v2'),
+    };
+  });
+  const until = (f, arg) => p.waitForFunction(f, arg, { timeout: 15000 });
+  const phase = (name) => until((x) => window.__game.stage02?.phase === x, name);
+  const enter = async (from) => { await p.goto(`${base}?stage=stage02&from=${from}`); await until(() => !!window.__game?.loop.running); await phase('play'); await p.locator('canvas').first().focus(); };
+  const holding = async (key, done) => { await p.keyboard.down(key); try { await done(); } finally { await p.keyboard.up(key); } };
+
+  await enter('unload');
+  await p.keyboard.press('KeyV'); await p.waitForTimeout(80);
+  const w0 = await st();
+  await holding('ArrowRight', () => phase('event'));
+  const w1 = await st(), lines = [];
+  for (let i = 0; i < 2; i++) {
+    await until((n) => { const v = window.__game.stage02.dialogue.view; return v.waiting && v.text !== n; }, lines[0] ?? '');
+    lines.push(await p.evaluate(() => window.__game.stage02.dialogue.view.text));
+    await p.keyboard.press('KeyZ');
+  }
+  await phase('card'); await p.waitForTimeout(1000);
+  await p.screenshot({ path: 'screenshots/e2e-stage02-wire.png' });
+  await p.keyboard.press('KeyZ'); await phase('play');
+  const w2 = await st();
+  check('STAGE 02: V does nothing before the closed passage; stepping down into it plays the event (no death needed); then the wire is hers, nothing else new',
+    w0.fired === 0 && w0.open === '' && w1.deaths === 0 && w1.hp === 100 && lines.join('|') === '……뛰어넘기는 힘들겠네.|실을 쓰면 되겠어.' && w2.open === 'ceilingHang,wire' && w2.deaths === 0, JSON.stringify({ lines, open: w2.open }));
+  await p.keyboard.press('KeyV'); await until(() => window.__game.world.player.move === 'wallCling');
+  const s1 = await st();
+  check('STAGE 02: V carries her over the spikes to the far wall, where she holds on', s1.x > w2.x + 15 && s1.deaths === 0 && s1.hp === 100, JSON.stringify({ from: w2.x, to: s1.x }));
+  await p.keyboard.press('KeyZ', { delay: 200 }); await until(() => window.__game.world.player.dead);
+  const s2 = await st();
+  await until(() => window.__game.world.deaths === 1 && !window.__game.world.player.dead); await p.waitForTimeout(300);
+  const s3 = await st();
+  check('STAGE 02: a jump off that wall ends in the ceiling spikes, at full HP; back at the checkpoint with full HP, no event again, the wire stays', s2.hp === 0 && s2.x < s1.x && s3.hp === 100 && s3.beacon === 'wire' && s3.phase === 'play' && s3.open === 'ceilingHang,wire', JSON.stringify({ died: s2.x, back: s3.x, hp: s3.hp, beacon: s3.beacon }));
+
+  await enter('waterIn');
+  const a0 = await st();
+  await holding('ArrowRight', () => until(() => window.__game.world.player.swimming));
+  await holding('ArrowDown', () => until(() => window.__game.world.player.air < 98));
+  await p.waitForTimeout(250);
+  const a1 = await st();
+  await p.screenshot({ path: 'screenshots/e2e-stage02-water.png' });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  const a2 = await st(); await p.waitForTimeout(700); const a3 = await st();
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  const a4 = await st();
+  check('STAGE 02: under water the AIR gauge appears and runs down; paused, it stands still', !a0.gauge && a0.air === 100 && a1.under && a1.gauge && a1.air < 98 && a2.paused && a3.air === a2.air && !a4.paused && a4.air < a3.air - 1, JSON.stringify([a0, a1, a2, a3, a4].map((a) => +a.air.toFixed(1))));
+  await holding('KeyZ', () => until(() => !window.__game.world.player.submerged && window.__game.world.player.air === 100));
+  await p.waitForTimeout(900);
+  const a5 = await st();
+  check('STAGE 02: head out of the water: the air comes back and the gauge goes away', a5.air === 100 && !a5.under && !a5.gauge && a5.hp === 100, JSON.stringify({ air: a5.air, gauge: a5.gauge }));
+
+  await enter('control');
+  await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(200);
+  const e1 = await st();
+  await holding('ArrowLeft', () => p.waitForTimeout(300));
+  const e2 = await st();
+  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(80); await p.keyboard.press('KeyZ'); await phase('play');
+  await holding('ArrowLeft', () => p.waitForTimeout(700));
+  const e3 = await st();
+  await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(700); // a Z right after it opened is ignored (jump key)
+  await p.keyboard.press('KeyZ');
+  await until(() => window.__game.world?.stage.id === 'hideoutBase');
+  const e4 = await st();
+  check('STAGE 02: the last door only shows the development notice: stay = free again, go back = the hideout; a dev entry saves nothing', e1.phase === 'end' && e2.x === e1.x && e3.x < e1.x - 5 && e4.stage === 'hideoutBase' && e4.save === null, JSON.stringify({ x: [e1.x, e2.x, e3.x], stage: e4.stage }));
+}
+
+try {
+  await { play, raid, home, stage02 }[part]();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('e2e run', false, String(e && e.stack || e));

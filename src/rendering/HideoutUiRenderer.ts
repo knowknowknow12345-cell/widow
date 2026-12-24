@@ -47,27 +47,38 @@ export function drawBaseCaption(g: CanvasRenderingContext2D, d: HideoutDirector)
   g.restore();
 }
 
-/** Question / notice over the mission screen, in the shared dialogue frame (`frame` draws it at x, y, w, h). */
-export function drawBaseBox(g: CanvasRenderingContext2D, d: HideoutDirector, frame: (x: number, y: number, w: number, h: number) => void): void {
-  if (d.phase !== 'ask' && d.phase !== 'notice') return;
+/** Draws the shared dialogue frame at x, y, w, h. */
+export type FrameFn = (x: number, y: number, w: number, h: number) => void;
+
+/** A question with its answers in the middle of the darkened screen. */
+export function drawChoiceBox(g: CanvasRenderingContext2D, frame: FrameFn, ask: string, options: readonly string[], choice: number): void {
+  const { y, cx } = openBox(g, frame);
+  g.fillText(ask, cx, y + 14);
+  options.forEach((t, i) => {
+    const sel = i === choice, oy = y + 36 + i * 17;
+    g.font = sel ? FONT_BOLD : FONT;
+    g.fillStyle = sel ? '#ffffff' : '#9a8eae';
+    g.fillText(t, cx, oy);
+    if (sel) { const w = Math.max(44, Math.ceil(g.measureText(t).width / 2) + 8); g.fillStyle = '#ff4fa8'; g.fillRect(cx - w - 4, oy + 4, 4, 4); g.fillRect(cx + w, oy + 4, 4, 4); }
+  });
+  g.restore();
+}
+
+function openBox(g: CanvasRenderingContext2D, frame: FrameFn): { y: number; cx: number } {
   g.fillStyle = 'rgba(4,4,12,0.6)'; g.fillRect(0, 0, VIEW_W, VIEW_H);
-  const w = 320, h = 84, x = (VIEW_W - w) / 2, y = (VIEW_H - h) / 2 - 10;
-  frame(x, y, w, h);
+  const w = 320, h = 84, y = (VIEW_H - h) / 2 - 10;
+  frame((VIEW_W - w) / 2, y, w, h);
   g.save();
   g.font = FONT; g.textBaseline = 'top'; g.textAlign = 'center'; g.fillStyle = '#f3e6cf';
-  const cx = VIEW_W / 2;
-  if (d.phase === 'notice') {
-    g.fillText(BASE_TEXT.notReady, cx, y + 25);
-    g.fillStyle = '#ff8cc6'; g.fillText('Z', cx, y + 52);
-  } else {
-    g.fillText(d.missions[d.selected].mission.ask, cx, y + 14);
-    BASE_TEXT.options.forEach((t, i) => {
-      const sel = i === d.choice, oy = y + 36 + i * 17;
-      g.font = sel ? FONT_BOLD : FONT;
-      g.fillStyle = sel ? '#ffffff' : '#9a8eae';
-      g.fillText(t, cx, oy);
-      if (sel) { g.fillStyle = '#ff4fa8'; g.fillRect(cx - 48, oy + 4, 4, 4); g.fillRect(cx + 44, oy + 4, 4, 4); }
-    });
-  }
+  return { y, cx: VIEW_W / 2 };
+}
+
+/** Question / notice over the mission screen. */
+export function drawBaseBox(g: CanvasRenderingContext2D, d: HideoutDirector, frame: FrameFn): void {
+  if (d.phase === 'ask') drawChoiceBox(g, frame, d.missions[d.selected].mission.ask, BASE_TEXT.options, d.choice);
+  if (d.phase !== 'notice') return;
+  const { y, cx } = openBox(g, frame);
+  g.fillText(BASE_TEXT.notReady, cx, y + 25);
+  g.fillStyle = '#ff8cc6'; g.fillText('Z', cx, y + 52);
   g.restore();
 }
