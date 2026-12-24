@@ -174,7 +174,9 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(86, G - 5, 5, 5, 'cab');
   r(101, G - 2, 3, 2, 'barrier');
   stack(112, G - 8, 18, G);
-  foe('portMelee', 43, G, { patrol: [T(37), T(48)] });
+  foe('portMelee', 43.5, G, { patrol: [T(38), T(48)], post: 'opening' }); // the three who come running in the opening
+  foe('portMelee', 46.2, G, { post: 'opening' });
+  foe('portRifle', 48.8, G, { post: 'opening' });
   foe('portRifle', 107, G);
   foe('portMelee', 98, G);
   foe('portRifle', 124, G - 8, { hold: true });

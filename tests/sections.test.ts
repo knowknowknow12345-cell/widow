@@ -44,10 +44,13 @@ describe('section saves (구간 선택)', () => {
       expect([s.id, save.stage02.active, save.stage02.wireEvent]).toEqual([s.id, true, past]);
       const w = new GameWorld(createTuning(), buildCheonhangStage());
       const d = new Stage02Director(w, save, { save: () => {}, leave: () => {} });
-      for (let i = 0; i < 180; i++) w.update(InputState.EMPTY);
+      // the start of the stage opens with its scene (AT 파츠 명세 47); every checkpoint starts at once
+      if (at === null) for (let i = 0; i < 5400 && d.phase !== 'play'; i++) w.update(InputState.of({ held: [], pressed: i % 20 === 19 ? ['jump'] : [] }));
+      else for (let i = 0; i < 180; i++) w.update(InputState.EMPTY);
       expect([s.id, d.phase, w.deaths, w.player.dead, w.player.hp]).toEqual([s.id, 'play', 0, false, 100]);
+      if (at === null) { expect(w.zone.id).toBe('entrance'); continue; }
       const cp = buildCheonhangStage().gimmicks!.find((g) => g.kind === 'checkpoint' && g.id === at) as { x: number } | undefined;
-      expect(Math.abs(w.player.cx - (cp?.x ?? 8 * 16)), s.id).toBeLessThan(4);
+      expect(Math.abs(w.player.cx - cp!.x), s.id).toBeLessThan(4);
     }
   });
 

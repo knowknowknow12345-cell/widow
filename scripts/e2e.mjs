@@ -733,10 +733,26 @@ async function home() {
   const ilD = await hb();
   check('INTERLUDE 01: once seen, continue goes to the home base (no black screen, no replay)', ilNote === null && ilD.mode === 'play' && ilD.stage === 'hideoutBase' && ilD.fade === 0 && ilD.enemies === 0 && !ilD.unlocked && ilD.save.hideout.entered && ilD.legacy === '{"version":1,"stage":"hideout","tutorialStep":3}' && /INTERLUDE 01 완료/.test(note), JSON.stringify({ mode: ilD.mode, stage: ilD.stage, note }));
   await tapKey('KeyZ'); await basePhase('free'); await p2.waitForTimeout(250);
+  const a0 = await hb();
+  // AT parts (AT 파츠 명세 23–30): to the sofa, the lesson, the scanner on, out; then the line and the way to the board
+  await walkBase(544);
+  const a1 = await hb();
+  await tapKey('KeyZ'); await basePhase('customize'); await p2.waitForTimeout(500);
+  const at = () => p2.evaluate(() => { const g = window.__game; return { lesson: g.base.menu?.lesson ?? null, on: [...g.world.parts], save: JSON.parse(localStorage.getItem('wft.save.v2')).atParts }; });
+  const c0 = await at();
+  for (let i = 0; i < 12 && !(await at()).on.length; i++) await tapKey('KeyZ');
+  const c1 = await at();
+  for (let i = 0; i < 6; i++) { const l = (await at()).lesson; if (!l || !l.done || l.step > 0) break; await tapKey('KeyZ'); }
+  await p2.screenshot({ path: 'screenshots/e2e-customize.png' });
+  await tapKey('Escape');
+  await p2.waitForFunction(() => window.__game.base.dialogue.view.waiting, null, { timeout: 5000 });
+  const a2 = await hb(), c2 = await at();
+  check('AT parts: the sofa opens the customise screen; nothing is on before, the scanner goes on by hand and is saved; ESC leaves without pausing', a1.spot === 'sofa' && c0.on.length === 0 && c1.on.join() === 'scanner' && c2.save.equipped.join() === 'scanner' && c2.save.tutorialDone && !a2.paused, JSON.stringify({ spot: a1.spot, c0: c0.on, c1: c1.on, saved: c2.save }));
+  await tapKey('KeyZ'); await basePhase('free'); await p2.waitForTimeout(250);
   const g0 = await hb();
   await walkBase(384);
   const g1 = await hb();
-  check('home base, first arrival: line, no jump on the closing Z, guide to the board, walked by hand', ilD.text === '가져온 정보로 습격해볼까.' && g0.y === 544 && g0.x === ilD.x && g0.goal === '사건 게시판으로 이동하세요.' && g1.spot === 'board' && g1.goal === 'Z — 임무 확인' && !g1.save.hideout.missionTutorialDone, JSON.stringify({ text: ilD.text, g0: g0.goal, g1: g1.goal }));
+  check('home base, first arrival: line, no jump on the closing Z, guide to the sofa, then to the board, walked by hand', ilD.text === '아까 받은 물건이나 장착해 볼까.' && a0.y === 544 && a0.x === ilD.x && a0.goal === '소파로 이동하여 AT 파츠를 장착하세요.' && a2.text === '그럼... 준비도 마쳤으니 슬슬 가볼까.' && g0.goal === '사건 게시판으로 이동하세요.' && g1.spot === 'board' && g1.goal === 'Z — 임무 확인' && !g1.save.hideout.missionTutorialDone, JSON.stringify({ text: ilD.text, a0: a0.goal, ready: a2.text, g0: g0.goal, g1: g1.goal }));
   await p2.keyboard.down('KeyZ'); await p2.waitForTimeout(700);
   const m1 = await hb();
   await p2.screenshot({ path: 'screenshots/e2e-missions.png' });
@@ -761,7 +777,22 @@ async function home() {
   // out on STAGE 02 from the case board (명세 45), and back to it from the menu
   await walkBase(384); await tapKey('KeyZ'); await p2.waitForTimeout(600); await tapKey('KeyZ'); await tapKey('KeyZ');
   const s2 = () => p2.evaluate(() => { const g = window.__game, w = g.world, d = g.stage02; return { mode: g.mode, stage: w?.stage.id, zone: w?.zone.name, phase: d?.phase, x: w && Math.round(w.player.cx), hp: w?.player.hp, unlocked: w && Object.values(w.abilities).some(Boolean), save: JSON.parse(localStorage.getItem('wft.save.v2')), legacy: localStorage.getItem('wft.save.v1') }; });
-  await p2.waitForFunction(() => window.__game.stage02?.phase === 'play', null, { timeout: 12000 });
+  // the opening (AT 파츠 명세 47–54) in real time, Z on every line; other keys do nothing
+  await p2.waitForFunction(() => window.__game.stage02?.dialogue.view.waiting, null, { timeout: 12000 });
+  await p2.keyboard.down('ArrowRight'); await p2.waitForTimeout(400); await p2.keyboard.up('ArrowRight');
+  const op = [], opState = () => p2.evaluate(() => { const g = window.__game, d = g.stage02, o = d.opening, w = g.world; return { phase: d.phase, wait: d.dialogue.view.waiting, box: o.box, down: o.guards.filter((e) => e.down).length, cut: o.guards.filter((e) => e.severed).length, clerk: !!o.clerk, alarm: o.alarmT !== null, hp: w.player.hp, seen: JSON.parse(localStorage.getItem('wft.save.v2')).stage02.openingSeen, attacks: o.backup.filter((e) => e.attack).length, x: Math.round(w.player.cx) }; });
+  op.push(await opState());
+  let opShot = false;
+  for (const t0 = Date.now(); Date.now() - t0 < 75000;) {
+    const o = await opState();
+    op.push(o);
+    if (o.phase === 'play') break;
+    if (o.wait) await p2.keyboard.press('KeyZ');
+    if (o.box === 'broken' && !opShot) { opShot = true; await p2.screenshot({ path: 'screenshots/e2e-opening.png' }); }
+    await p2.waitForTimeout(60);
+  }
+  const oz = op.at(-1), before = op.slice(0, -1);
+  check('STAGE 02 opening: keys held do nothing, the container breaks, three guards cut down, the clerk gone, the alarm on, she is unhurt, nobody attacks before control; saved as seen', op[0].x === 17 * 16 && op[0].box === 'whole' && !op[0].seen && oz.phase === 'play' && oz.box === 'broken' && oz.cut === 3 && !oz.clerk && oz.alarm && oz.hp === 100 && oz.seen && before.every((o) => o.attacks === 0) && before.some((o) => o.phase === 'title'), JSON.stringify(oz));
   const o1 = await s2();
   await p2.keyboard.press('KeyV'); await p2.waitForTimeout(80);
   const noWire = await p2.evaluate(() => window.__game.world.thread.fired);

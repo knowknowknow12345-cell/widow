@@ -59,6 +59,7 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
   atFull: (k) => { k.tone(196, 0, 0.1, 0.05, 'square'); k.tone(185, 0.12, 0.16, 0.05, 'square'); },
   // ---- the opening on the quay
   steelBlow: (k) => { k.noise(0.7, 210, 0.8); k.sweep(120, 38, 0, 0.7, 0.34, 'sine'); k.band(0.9, 520, 9, 0.4); k.tone(174, 0, 1.2, 0.04, 'triangle'); },
+  threadCut: (k) => { for (const t of [0, 0.09, 0.19]) { k.sweep(4200, 1200, t, 0.16, 0.045, 'sawtooth'); k.band(0.16, 6400, 3, 0.22, t); } },
   steelCut: (k) => { k.band(0.35, 5200, 2, 0.4); k.sweep(3200, 700, 0, 0.28, 0.05, 'sawtooth'); k.noise(0.9, 900, 0.55, 0.05); k.sweep(150, 34, 0.05, 0.9, 0.34, 'sine'); k.band(0.8, 1500, 6, 0.3, 0.1); },
   steelFall: (k) => { k.noise(0.4, 320, 0.5); k.band(0.5, 860, 7, 0.28); k.tone(208, 0, 0.6, 0.03, 'triangle'); },
   harborAlarm: (k) => { for (let i = 0; i < 4; i++) { k.sweep(392, 740, i * 1.1, 0.55, 0.035, 'sawtooth'); k.sweep(740, 392, i * 1.1 + 0.55, 0.5, 0.035, 'sawtooth'); } },

@@ -1,4 +1,4 @@
-import { acquire, hasItem, type AtItemId } from '../config/AtParts';
+import { acquire, isCoreId, hasItem, type AtItemId } from '../config/AtParts';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
@@ -7,6 +7,7 @@ import { allUnlocked } from './Abilities';
 import { ACQUIRE } from './AcquireText';
 import { CutsceneCamera } from './CutsceneCamera';
 import { DialogueRunner } from './Dialogue';
+import { Stage02Opening } from './Stage02Opening';
 import type { RaidSave, Stage02Progress } from './RaidSave';
 import { lineFromData } from './Speakers';
 import type { Toast } from './Stage01Director';
@@ -24,11 +25,11 @@ export interface Stage02Callbacks {
 }
 
 /**
- * enter: fade in · play: free · event: the wire event · card: NEW ABILITY · record: a paper is open ·
+ * enter: fade in · opening: the scene at the gate (first time only) · title: its place name · play: free · event: the wire event · card: NEW ABILITY · record: a paper is open ·
  * acquire: an AT part or core is taken in, then its card ·
  * end: the notice at the last door · leaving: fade out.
  */
-export type Stage02Phase = 'enter' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'end' | 'leaving';
+export type Stage02Phase = 'enter' | 'opening' | 'title' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'end' | 'leaving';
 
 export const STAGE02_CAPTION_SECONDS = 4.2;
 /** The card and a paper cannot be closed before they were seen (seconds). */
@@ -89,6 +90,12 @@ export class Stage02Director implements WorldDirector {
   choice = 0;
   /** What she has done since the stage was opened: wall / ceiling wires, wall-to-wall wires, wires to an enemy, seconds swum. */
   readonly learned = { walls: 0, ceilings: 0, chained: 0, enemies: 0, swum: 0 };
+  /** The opening scene, and what it leaves behind (null: seen on an earlier visit). */
+  opening: Stage02Opening | null = null;
+  /** The gate as the opening leaves it: the container is cut open. */
+  get gateBroken(): boolean { return this.s.openingSeen; }
+  /** `time` at which the place name begins. */
+  private captionAt = 0;
   private readonly view: CutsceneCamera;
   /** Cutscene walk: she goes on to this x. */
   private walkX: number | null = null;
@@ -117,6 +124,7 @@ export class Stage02Director implements WorldDirector {
     w.zone = w.zoneAt(w.player.cx, w.player.cy) ?? w.zone;
     this.persist({ active: true });
     this.dialogue.setFade(1);
+    if (!s.openingSeen && s.beacon === null) { this.startOpening(); return; }
     this.dialogue.play([{ type: 'wait', seconds: 0.4 }, { type: 'fade', to: 0, seconds: this.showCaption ? 1.4 : 0.7 }], () => this.go('play'));
   }
 
@@ -125,10 +133,32 @@ export class Stage02Director implements WorldDirector {
   get cutscene(): boolean { return this.phase !== 'play'; }
   get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'acquire' || this.phase === 'end'; }
 
+  /** The scene, then the place name, then music, HUD and controls (AT 파츠 명세 47–54). */
+  private startOpening(): void {
+    const o = (this.opening = new Stage02Opening(this.w, this.sounds));
+    this.captionAt = Infinity;
+    this.go('opening');
+    this.dialogue.camera = o.view;
+    this.view.cut(o.view);
+    this.w.cameraFocus = o.view;
+    this.w.camera.snapTo(o.view.x, o.view.y);
+    this.dialogue.play([{ type: 'wait', seconds: 0.5 }, ...o.steps()], () => {
+      this.go('title');
+      this.captionAt = this.time;
+      this.sounds.push('title');
+      this.dialogue.play([{ type: 'wait', seconds: STAGE02_CAPTION_SECONDS }], () => { o.end(); this.persist({ openingSeen: true }); this.go('play'); });
+    });
+  }
+
+  /** She is not on stage yet. */
+  get hidePlayer(): boolean { return this.opening?.hidePlayer ?? false; }
+
+  /** Seconds since the place name began. */
+  get captionTime(): number { return this.time - this.captionAt; }
   /** Place name: alpha 0..1. */
   get captionAlpha(): number {
     if (!this.showCaption) return 0;
-    const t = this.time, T = STAGE02_CAPTION_SECONDS;
+    const t = this.captionTime, T = STAGE02_CAPTION_SECONDS;
     return Math.max(0, Math.min(1, (t - 0.4) / 0.5, (T - t) / 0.7));
   }
 
@@ -156,9 +186,10 @@ export class Stage02Director implements WorldDirector {
     this.phaseTime += dt;
     if (this.threadT !== null && (this.threadT += dt) > THREAD_SHOW) { this.threadT = null; w.player.scriptUpper = null; }
     if (this.toast && (this.toast.t += dt) > 2.4) this.toast = null;
-    this.dialogue.update(was === 'event' ? input : InputState.EMPTY);
+    this.dialogue.update(was === 'event' || was === 'opening' ? input : InputState.EMPTY);
     while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
     this.view.update(this.dialogue.camera);
+    if (was === 'opening' || was === 'title') this.opening!.update(); else this.opening?.after();
     this.observe(events);
     this.updateMusic();
     this.updateLesson();
@@ -175,6 +206,7 @@ export class Stage02Director implements WorldDirector {
       case 'play':
         this.triggers();
         return this.cutscene ? InputState.EMPTY : input;
+      case 'opening': return this.opening!.input();
       case 'event': return this.script();
       case 'card':
         if (ok && this.phaseTime >= CARD_MIN) { this.sounds.push('confirm'); this.go('play'); }
@@ -183,7 +215,7 @@ export class Stage02Director implements WorldDirector {
         if (ok && this.phaseTime >= RECORD_MIN) { this.sounds.push('docClose'); this.record = null; this.go('play'); }
         break;
       case 'acquire':
-        if (this.phaseTime >= ACQUIRE.absorb && this.phaseTime - FIXED_DT < ACQUIRE.absorb) this.sounds.push(this.acquired!.startsWith('core_') ? 'atCore' : 'atPart');
+        if (this.phaseTime >= ACQUIRE.absorb && this.phaseTime - FIXED_DT < ACQUIRE.absorb) { if (isCoreId(this.acquired)) this.sounds.push('atCore'); else this.sounds.push('atPart'); }
         if (ok && this.phaseTime >= ACQUIRE.close) {
           this.sounds.push('confirm');
           this.acquired = null;
@@ -319,7 +351,7 @@ export class Stage02Director implements WorldDirector {
 
   /** Music and background noise of the area she is in; the wire event is quiet. */
   private updateMusic(): void {
-    const z = this.w.zone, bgm = this.phase === 'event' ? '' : z.bgm ?? '', ambience = z.ambience ?? '';
+    const z = this.w.zone, bgm = this.phase === 'event' || this.phase === 'opening' || this.phase === 'title' ? '' : z.bgm ?? '', ambience = z.ambience ?? '';
     if (bgm !== this.bgm) { this.bgm = bgm; this.sounds.push(bgm || 'bgmStop'); }
     if (ambience !== this.ambience) { this.ambience = ambience; this.sounds.push('ambienceStop'); if (ambience) this.sounds.push(ambience); }
   }

@@ -86,7 +86,7 @@ export class CustomizeMenu {
     if (r === 'full') { this.refused = 0; this.sounds.push('atFull'); return; }
     this.refused = null;
     this.changed = 0;
-    this.sounds.push(r === 'on' ? 'atEquip' : 'atUnequip');
+    if (r === 'on') this.sounds.push('atEquip'); else this.sounds.push('atUnequip');
     if (r === 'on' && id === 'scanner' && this.lesson && !this.lesson.done) this.lesson = { step: 0, done: true };
     this.onChange(r === 'on' ? id : null);
   }

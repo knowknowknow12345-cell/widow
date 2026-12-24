@@ -168,13 +168,13 @@ export function drawStage02Caption(g: G, d: Stage02Director): void {
   g.save();
   g.globalAlpha = a;
   g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  const cx = VIEW_W / 2, y = 298, grow = Math.min(1, Math.max(0, (d.time - 0.5) / 0.9));
+  const cx = VIEW_W / 2, y = 298, grow = Math.min(1, Math.max(0, (d.captionTime - 0.5) / 0.9));
   const put = (s: string, yy: number, font: string, color: string) => { g.font = font; g.fillStyle = '#000000'; g.fillText(s, cx + 1, yy + 1); g.fillStyle = color; g.fillText(s, cx, yy); };
   put(STAGE02_TITLE.code, y - 30, FONT_BOLD, '#ff8cc6');
   put(STAGE02_TITLE.name, y, BIG, '#ffffff');
   put(STAGE02_TITLE.place, y + 30, FONT, '#c8d6de');
   g.fillStyle = '#ff4fa8';
   const w = Math.round(104 * grow);
-  for (let i = -w; i <= w; i++) g.fillRect(cx + i, y + 11 + Math.round(Math.sin(i * 0.05 + d.time * 2) * 1.4), 1, 1);
+  for (let i = -w; i <= w; i++) g.fillRect(cx + i, y + 11 + Math.round(Math.sin(i * 0.05 + d.captionTime * 2) * 1.4), 1, 1);
   g.restore();
 }

@@ -118,7 +118,7 @@ export class Renderer {
     this.drawAfterImages();
     // wire spin: the jointed rig (and its weapon) is replaced by the spinning body image
     const spinTicks = w.thread.phase === 'spin' ? w.thread.phaseFrames : w.combat.spinAttackFrames;
-    const hidden = w.director instanceof RaidDirector && w.director.hidePlayer;
+    const hidden = (w.director instanceof RaidDirector || w.director instanceof Stage02Director) && w.director.hidePlayer;
     if (hidden) {
       // opening: Widow is outside, not on stage yet
     } else if (spinTicks !== null) {
@@ -305,7 +305,8 @@ export class Renderer {
     const feetY = pos.y + p.box.h / 2;
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
     this.charR.paint(this.anim, pos.x, feetY, this.anim.facing, { flash });
-    const blink = p.spinInvuln <= 0 && p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
+    const dir = this.world.director, staged = dir instanceof Stage02Director && dir.cutscene; // unhurtable in a scene: that is not shown
+    const blink = !staged && p.spinInvuln <= 0 && p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
     const sc = this.anim.display.scale;
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1, sc);
     if (this.anim.display.showReference) this.charR.drawReference(this.g, pos.x, feetY, sc);
