@@ -8,9 +8,9 @@ import type { AtItemId } from '../config/AtParts';
 type G = CanvasRenderingContext2D;
 const SIZE = 34;
 
-interface Look { shape: 'oct' | 'dia' | 'hex' | 'square' | 'round'; color: string; light: string; dark: string; mark: string[] }
+interface Look { shape: 'oct' | 'dia' | 'hex' | 'square' | 'round' | 'waist'; color: string; light: string; accent?: string; dark: string; mark: string[] }
 
-// 13×13 marks: # colour of the light, + white, . nothing
+// 13×13 marks: # colour of the light, o the accent, + white, . nothing
 const LOOK: Record<string, Look> = {
   scanner: { shape: 'round', color: '#4fd6e8', light: '#c8fbff', dark: '#0e3a4a', mark: [
     '....#####....', '..##.....##..', '.#....+....#.', '.#..##+##..#.', '#..#..+..#..#', '#.#...+...#.#', '#.#..+++..#.#', '#.#...+...#.#', '#..#.....#..#', '.#..#####..#.', '.#.........#.', '..##.....##..', '....#####....'] },
@@ -22,8 +22,8 @@ const LOOK: Record<string, Look> = {
     '.......+.....', '....####+....', '..##...+++...', '.##.....+....', '.#...........', '#...........#', '#...........#', '...........#.', '....+.....##.', '...+++...##..', '....+####....', '.....+.......', '.............'] },
   repeater: { shape: 'oct', color: '#ff4fa8', light: '#ffd0e8', dark: '#5a1238', mark: [
     '..##.....##..', '.#..#...#..#.', '#....#.#....#', '......+......', '#....#.#....#', '.#..#...#..#.', '..##.....##..', '.#..#...#..#.', '#....#.#....#', '......+......', '#....#.#....#', '.#..#...#..#.', '..##.....##..'] },
-  steel_grip: { shape: 'square', color: '#b8c8d8', light: '#ffffff', dark: '#2a3a4a', mark: [
-    '.....+++.....', '....+...+....', '....+...+....', '.....+++.....', '..#########..', '.##.......##.', '.#.........#.', '.#.........#.', '.##.......##.', '..##.....##..', '...#.....#...', '..##.....##..', '..#.......#..'] },
+  reverse: { shape: 'waist', color: '#2fd0c4', light: '#ff8cca', accent: '#7ff5ea', dark: '#0c3a40', mark: [
+    '........#....', '........##...', '..########+..', '.##########+.', '.#......##...', '.#......#....', '......+......', '....o......o.', '...oo......o.', '.+oooooooooo.', '..+oooooooo..', '...oo........', '....o........'] },
   release: { shape: 'dia', color: '#ff8a5a', light: '#ffe0d0', dark: '#5a2410', mark: [
     '.......####..', '......#....#.', '.....#......#', '...+..#.....#', '.+..+......#.', '......+...#..', '..+.....+.#..', '..#...+......', '.#......+..+.', '#.....#..+...', '#......#.....', '.#....#......', '..####.......'] },
   gill: { shape: 'hex', color: '#5a9cff', light: '#d8e8ff', dark: '#12285a', mark: [
@@ -41,6 +41,7 @@ function half(shape: Look['shape'], y: number): number {
     case 'round': return Math.sqrt(Math.max(0, 15.5 * 15.5 - y * y));
     case 'dia': return a > 15 ? 0 : Math.min(15, 19 - a);
     case 'hex': return a > 14 ? 0 : Math.min(15, 22 - a);
+    case 'waist': return a > 14 ? 0 : a > 12 ? 12 : Math.min(15, 11 + a * 0.4);
     case 'square': return a > 14 ? 0 : a > 12 ? 11 : 14;
     default: return a > 14 ? 0 : Math.min(14, 21 - a);
   }
@@ -83,7 +84,7 @@ function picture(id: string): HTMLCanvasElement {
   // contacts of the circuit on the casing
   for (const [x, y, w, h] of [[-3, -14, 2, 2], [2, -14, 2, 2], [-3, 12, 2, 2], [2, 12, 2, 2]] as const) P(L.color, m + x, m + y, w, h);
   L.mark.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { P('#06070d', m - 6 + i, m - 5 + j); } }));
-  L.mark.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') P(ch === '+' ? '#ffffff' : L.light, m - 6 + i, m - 6 + j); }));
+  L.mark.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') P(ch === '+' ? '#ffffff' : ch === 'o' ? L.accent ?? L.light : L.light, m - 6 + i, m - 6 + j); }));
   cache.set(key, c);
   return c;
 }

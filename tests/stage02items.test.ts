@@ -36,7 +36,7 @@ function fetch(item: string, x: number, row: number, parts: PartId[] = [], enemi
 /** Where each trip starts and where it has to end (tiles). */
 const TRIPS: [string, number, number, (x: number, row: number) => boolean][] = [
   ['deflector', 278, 96, (_x, row) => row <= 96.1],
-  ['steel_grip', 492, 37, (x, row) => x < 500 && row <= 37.1],
+  ['reverse', 492, 37, (x, row) => x < 500 && row <= 37.1],
   ['refresh', 892, 44, (_x, row) => row <= 44.1],
   ['release', 993, 44, (_x, row) => row <= 44.1],
   ['gill', 1113, 112, (_x, row) => row < 115],

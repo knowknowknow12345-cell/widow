@@ -291,7 +291,7 @@ export class Bot {
         yield* this.jump(275);
         yield* this.shaft(276, 95);
         break;
-      case 'steel_grip':
+      case 'reverse':
         yield* this.go(496.5);
         yield ['right', 'jump'];
         for (let i = 0; i < 40 && p.vel.y < -60; i++) yield ['jump'];

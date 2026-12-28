@@ -94,7 +94,7 @@ describe('STAGE 02 route: played with keys only', () => {
 
   it('the same with every part that changes how she moves put on (AT 파츠 명세 46)', () => {
     const w = stage02(null, false);
-    w.parts = new Set<PartId>(['refresh', 'release', 'steel_grip', 'gill', 'repeater', 'ricochet', 'deflector']);
+    w.parts = new Set<PartId>(['refresh', 'release', 'reverse', 'gill', 'repeater', 'ricochet', 'deflector']);
     const t = play(w, 'control', { deaths: 0, seconds: 400 });
     expect([t.error, t.deaths, t.stuck]).toEqual([null, 0, []]);
     expect(t.reached).toEqual(ORDER);

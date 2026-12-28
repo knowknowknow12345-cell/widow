@@ -774,6 +774,25 @@ async function home() {
   await continueFromMenu(); await basePhase('free');
   const rl = await hb();
   check('home base: after a restart neither the line nor the guide comes back', rl.goal === null && rl.text === '' && rl.save.hideout.arrivalSeen, JSON.stringify(rl.save.hideout));
+  // AT part REVERSE: a save that still has the part it replaced; then real keys, C held, arrows to and fro
+  const kept = await p2.evaluate(() => { const s = JSON.parse(localStorage.getItem('wft.save.v2')), k = JSON.stringify(s.atParts); Object.assign(s.atParts, { owned: [...s.atParts.owned, 'steel_grip'], equipped: ['scanner', 'steel_grip'] }); localStorage.setItem('wft.save.v2', JSON.stringify(s)); return k; });
+  await continueFromMenu(); await basePhase('free');
+  const rv = async (parts) => {
+    await p2.evaluate((on) => {
+      const w = window.__game.world, up = w.update.bind(w), q = w.player; window.__rv = [];
+      if (!on) w.parts = new Set();
+      w.update = (i) => { const x = q.box.x; up(i); window.__rv.push({ m: q.move, d: q.dashDir, f: q.facing, v: q.vel.x, dx: Math.abs(q.box.x - x) }); };
+    }, parts);
+    await p2.keyboard.down('ArrowRight'); await p2.keyboard.down('KeyC'); await p2.waitForTimeout(90);
+    await p2.keyboard.down('ArrowLeft'); await p2.keyboard.up('ArrowRight'); await p2.waitForTimeout(90);
+    await p2.keyboard.down('ArrowRight'); await p2.keyboard.up('ArrowLeft'); await p2.waitForTimeout(400);
+    await p2.keyboard.up('ArrowRight'); await p2.keyboard.up('KeyC'); await p2.waitForTimeout(120);
+    return p2.evaluate(() => { const w = window.__game.world, l = window.__rv.filter((r) => r.m === 'dash').slice(1); /* the tick of the press itself has no dash speed yet */ delete w.update; return { on: [...w.parts], n: l.length, path: Math.round(l.reduce((s, r) => s + r.dx, 0)), dirs: l.map((r) => r.d).filter((d, i, a) => d !== a[i - 1]).join(), full: l.every((r) => Math.abs(r.v) === w.tuning.dashSpeed && r.f === r.d), max: Math.round(w.tuning.dashDuration * 60), reach: Math.round((Math.round(w.tuning.dashDuration * 60) * w.tuning.dashSpeed) / 60) }; });
+  };
+  const r1 = await rv(true), r2 = await rv(false);
+  check('REVERSE: the old part of a save became it, still worn; a held dash turns left and right again at full speed within the same length; without it the opposite arrow ends the dash', r1.on.join() === 'scanner,reverse' && r1.dirs === '1,-1,1' && r1.full && r1.n === r1.max && r1.path === r1.reach && r2.dirs === '1' && r2.n < r1.n, JSON.stringify([r1, r2]));
+  await p2.evaluate((k) => { const s = JSON.parse(localStorage.getItem('wft.save.v2')); s.atParts = JSON.parse(k); localStorage.setItem('wft.save.v2', JSON.stringify(s)); }, kept);
+  await continueFromMenu(); await basePhase('free');
   // out on STAGE 02 from the case board (명세 45), and back to it from the menu
   await walkBase(384); await tapKey('KeyZ'); await p2.waitForTimeout(600); await tapKey('KeyZ'); await tapKey('KeyZ');
   const s2 = () => p2.evaluate(() => { const g = window.__game, w = g.world, d = g.stage02; return { mode: g.mode, stage: w?.stage.id, zone: w?.zone.name, phase: d?.phase, x: w && Math.round(w.player.cx), hp: w?.player.hp, unlocked: w && Object.values(w.abilities).some(Boolean), save: JSON.parse(localStorage.getItem('wft.save.v2')), legacy: localStorage.getItem('wft.save.v1') }; });
