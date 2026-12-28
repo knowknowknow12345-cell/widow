@@ -106,6 +106,7 @@ export class CombatController {
     this.world.player.forceVelX = null;
     this.world.player.attackHover = false;
     this.world.player.attackHold = false;
+    this.world.player.swordOpen = false;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -238,6 +239,7 @@ export class CombatController {
     // air charge attacks hold the height through the wind-up and the hit, then she falls normally
     p.attackHover = !!atk && atk.kind === 'charge' && !!atk.hover && !p.grounded && this.frame < atk.startup + atk.active;
     p.attackHold = !!atk;
+    p.swordOpen = atk?.weapon === 'sword'; // no invulnerability while she cuts (the wire's spin is no weapon attack)
     w.thread.handsBusy = !!atk;
   }
 
@@ -263,7 +265,7 @@ export class CombatController {
     const moves = WEAPON_MOVES[this.weapon];
     const a = this.state === 'attack' ? this.attack : null;
     // dash attack: X during a ground or air dash, once per dash (a dash jump is jump/fall: air attack)
-    if ((p.move === 'dash' || p.move === 'airDash') && !p.dashAttackUsed) return this.dashAttack();
+    if ((p.move === 'dash' || p.move === 'airDash' || p.move === 'ceilingDash') && !p.dashAttackUsed) return this.dashAttack();
     if (!p.grounded || p.move === 'wire') {
       // free air (also on the wire): the sword spins like the wire spin; walls / ceilings keep the plain air slash
       if (moves.airSpin && !SURFACE_STATES.has(p.move) && p.move !== 'corner') return this.spinAirAttack(ATTACKS[moves.airSpin]);

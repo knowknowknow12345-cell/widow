@@ -127,9 +127,9 @@ export function reach(stage: ReachStage, starts: { x: number; feet: number }[], 
       p.actionLock = rush < rushTotal;
       if (rush >= rushTotal) { rush = 0; p.actionLock = false; }
     }
-    if (rush === 0 && pressed.includes('attack') && (p.move === 'dash' || p.move === 'airDash') && !p.dashAttackUsed) {
+    if (rush === 0 && pressed.includes('attack') && (p.move === 'dash' || p.move === 'airDash' || p.move === 'ceilingDash') && !p.dashAttackUsed) {
       rushDir = p.dashDir;
-      rushSpeed = p.move === 'airDash' ? (p.swimming ? t.waterDashSpeed : t.airDashSpeed) : (atkGround.lunge ?? t.dashSpeed);
+      rushSpeed = p.move !== 'dash' ? (p.swimming ? t.waterDashSpeed : t.airDashSpeed) : (atkGround.lunge ?? t.dashSpeed);
       p.dashAttackUsed = true;
       mv.endDashForAttack();
       rush = 1;
@@ -173,6 +173,12 @@ export function reach(stage: ReachStage, starts: { x: number; feet: number }[], 
       add(['up']); add(['down']);
       const away: Action = p.clingDir > 0 ? 'left' : 'right';
       for (const d of [[away], [p.clingDir > 0 ? 'right' : 'left'], []] as Action[][]) { add(d, ['jump']); add([...d, 'dash'], ['jump']); }
+      return out;
+    }
+    if (p.move === 'ceilingDash') {
+      for (const d of [['right'], ['left'], []] as Action[][]) { add([...d, 'dash']); add(d); }
+      add([], ['down']);
+      if (!p.dashAttackUsed) add([p.dashDir > 0 ? 'right' : 'left', 'dash'], ['attack']);
       return out;
     }
     if (isCeilingMove(p.move)) { add(['left']); add(['right']); add([], ['down']); add(['left'], ['dash']); add(['right'], ['dash']); return out; }

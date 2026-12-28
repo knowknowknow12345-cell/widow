@@ -23,7 +23,7 @@ await page.evaluate(async () => {
     ['fall', { move: 'fall', vy: 500 }], ['dash', { move: 'dash', vx: 620 }], ['dashJump', { move: 'jump', vy: -400, dashJump: true }],
     ['airDash', { move: 'airDash' }], ['wallCling', { move: 'wallCling' }], ['wallKick', { move: 'jump', vy: -800, wallKickFrames: 2 }],
     ['wallClimbUp', { move: 'wallClimb', vy: -180 }], ['wallClimbDown', { move: 'wallClimb', vy: 220 }],
-    ['ceilingCling', { move: 'ceilingCling' }], ['ceilingMove', { move: 'ceilingMove', vx: 240 }],
+    ['ceilingCling', { move: 'ceilingCling' }], ['ceilingMove', { move: 'ceilingMove', vx: 240 }], ['ceilingDash', { move: 'ceilingDash', vx: 650 }],
     ['ceil→wall', { move: 'corner', corner: { kind: 'ceilingToWall', t: 0.5 } }], ['wall→ceil', { move: 'corner', corner: { kind: 'wallToCeiling', t: 0.5 } }],
     ['mantle', { move: 'corner', corner: { kind: 'wallToRoof', t: 0.6 } }],
     ['wallSlash', { move: 'wallCling' }, 'wallSlash'], ['ceilingSlash', { move: 'ceilingCling' }, 'ceilingSlash'],

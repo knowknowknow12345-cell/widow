@@ -321,6 +321,11 @@
    [0, {"Spine": 3, "Head": 8, "UpperArmNear": -134, "ForearmNear": -30, "UpperArmFar": 118, "ForearmFar": 18, "ThighNear": -22, "ShinNear": 24, "FootNear": 30, "ThighFar": 8, "ShinFar": 14, "FootFar": 30, "PonytailRoot": 78, "PonytailMiddle": 26, "PonytailTip": 16, "JacketTailNear": 34, "JacketTailFar": 31}],
    [0.5, {"Spine": 3, "Head": 8, "UpperArmNear": -142, "ForearmNear": -26, "UpperArmFar": 126, "ForearmFar": 14, "ThighNear": -18, "ShinNear": 20, "FootNear": 32, "ThighFar": 4, "ShinFar": 18, "FootFar": 28, "PonytailRoot": 84, "PonytailMiddle": 30, "PonytailTip": 24, "JacketTailNear": 38, "JacketTailFar": 35}],
    [1, {"Spine": 3, "Head": 8, "UpperArmNear": -134, "ForearmNear": -30, "UpperArmFar": 118, "ForearmFar": 18, "ThighNear": -22, "ShinNear": 24, "FootNear": 30, "ThighFar": 8, "ShinFar": 14, "FootFar": 30, "PonytailRoot": 78, "PonytailMiddle": 26, "PonytailTip": 16, "JacketTailNear": 34, "JacketTailFar": 31}]
+  ]},
+  "ceilingDash": {"duration": 0.24, "loop": true, "keys": [
+   [0, {"Spine": 36, "Head": -32, "body": 186, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [0.5, {"Spine": 36, "Head": -32, "body": 186, "UpperArmNear": 66, "ForearmNear": -46, "UpperArmFar": 78, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 10, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 18, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}],
+   [1, {"Spine": 36, "Head": -32, "body": 186, "UpperArmNear": 62, "ForearmNear": -46, "UpperArmFar": 74, "ForearmFar": -30, "Pelvis": 0, "ThighNear": -74, "ShinNear": 100, "FootNear": -14, "ThighFar": 58, "ShinFar": 34, "FootFar": 34, "rootY": 9, "PonytailRoot": 46, "PonytailMiddle": 18, "PonytailTip": 12, "JacketTailNear": 34, "JacketTailFar": 30, "JacketNear": 6}]
   ]}
  }
 }

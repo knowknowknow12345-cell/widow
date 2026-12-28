@@ -62,13 +62,13 @@ export const SWIM_CLIP_SPEED = 165;
 const SWIM_PITCH = 20;
 
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
-const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
+const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'ceilingDash', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
 
 /** Cross-fade between movement clips (s): short, so state changes read at once (no long interpolation). */
 export const CLIP_BLEND = 0.05;
 
 /** Clips drawn upside down (head toward the floor): ceiling hang / move / ceiling attacks. */
-export const INVERTED_CLIPS: ReadonlySet<string> = new Set(['ceilingCling', 'ceilingMove', 'ceilingWire', 'cornerWallToCeil']);
+export const INVERTED_CLIPS: ReadonlySet<string> = new Set(['ceilingCling', 'ceilingMove', 'ceilingDash', 'ceilingWire', 'cornerWallToCeil']);
 
 /**
  * The rig is authored facing +x. An upside-down pose is the upright pose
@@ -187,6 +187,7 @@ export class AnimationController {
       case 'wallClimb': return { clip: s.vy > 0 ? 'wallClimbDown' : 'wallClimbUp', rate: 1 };
       case 'ceilingCling': return { clip: 'ceilingCling', rate: 1 };
       case 'ceilingMove': return { clip: moving ? 'ceilingMove' : 'ceilingCling', rate: 1 };
+      case 'ceilingDash': return { clip: 'ceilingDash', rate: 1 }; // the floor dash, upside down
       case 'corner': {
         const k = s.corner?.kind;
         if (k === 'wallToRoof') return { clip: 'mantle', rate: 1 };
@@ -315,6 +316,14 @@ export class AnimationController {
     if (s.grounded && !LEGS_BUSY.has(s.move) && s.move !== 'dead' && s.move !== 'hurt' && !pv.clip) {
       const sink = this.lowestFoot() - this.restSole;
       if (sink > 0) { rig.rootOffsetY -= sink; rig.update(); }
+    }
+
+    // a dash along the ceiling: the figure is moved until the running foot touches it (the other leg trails free)
+    if (s.move === 'ceilingDash' && !pv.clip) {
+      let top = Infinity;
+      for (const n of ['FootNear', 'FootFar'] as const) { const f = rig.bone(n); top = Math.min(top, f.worldY - this.ankleHeight, f.pointAt(f.length).y); }
+      rig.rootOffsetY += -STAND_H - top;
+      rig.update();
     }
 
     // arm IK: near hand follows the thread unless the hands are busy attacking

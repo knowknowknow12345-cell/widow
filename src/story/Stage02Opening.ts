@@ -121,7 +121,7 @@ export class Stage02Opening {
     if (this.thud !== null) this.thud += dt;
     if (this.alarmT !== null) this.alarmT += dt;
     if (this.phone) this.phone.t += dt;
-    w.player.invuln = Math.max(w.player.invuln, 2); // nothing in the scene can hurt her
+    w.player.sceneSafe = !this.over; // nothing in the scene can hurt her
     const c = this.clerk;
     if (c) {
       c.t++;
@@ -221,13 +221,17 @@ export class Stage02Opening {
     this.sounds.push('phoneBreak');
   }
 
+  private over = false;
+
   /** The scene is over: the reinforcements are free to fight. */
   end(): void {
+    this.over = true;
     this.finishGuards();
     this.hidePlayer = false;
     this.clerk = null;
     for (const e of this.backup) { e.dropping = false; e.scriptPose = null; e.alert = 'combat'; e.awareness = 1.5; e.cooldown = Math.max(e.cooldown, 50); }
     this.w.player.invuln = 0;
+    this.w.player.sceneSafe = false;
   }
 
   /** Every tick after it: a reset of the enemies (she died) must not bring the three back. */

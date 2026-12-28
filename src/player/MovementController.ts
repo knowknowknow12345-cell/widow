@@ -99,6 +99,7 @@ export class MovementController {
       case 'airDash': this.stepAirDash(input); break;
       case 'wallCling': case 'wallClimb': this.surface.stepWall(input); break;
       case 'ceilingCling': case 'ceilingMove': this.surface.stepCeiling(input); break;
+      case 'ceilingDash': this.surface.stepCeilingDash(input); break;
       case 'corner': this.surface.stepCorner(); break;
       default: if (p.swimming && p.waterExit <= 0) this.stepSwim(input); else this.stepNormal(input); break;
     }
@@ -488,7 +489,7 @@ export class MovementController {
    * in all, back and forth added up), the air dashes left and the one dash attack are not touched, and
    * it moves through the same collision step. The last arrow pressed counts, also over one still held.
    */
-  private turnDash(input: InputState): void {
+  turnDash(input: InputState): void {
     const p = this.p, back = p.dashDir > 0 ? -1 : 1, ax = input.axisX();
     if (p.dashFrames <= 0 || !input.held('dash') || !this.canTurnDash()) return;
     if (ax !== back && !(ax === 0 && input.pressed(back > 0 ? 'right' : 'left') && !input.pressed(back > 0 ? 'left' : 'right'))) return;
@@ -535,7 +536,8 @@ export class MovementController {
 
   endDashForAttack(): void {
     const p = this.p;
-    if (p.move !== 'dash' && p.move !== 'airDash') return;
+    if (p.move === 'ceilingDash') this.surface.leave(); // she cuts out of it upright, in the air
+    else if (p.move !== 'dash' && p.move !== 'airDash') return;
     p.dashJump = false;
     p.airDashFromDashJump = false;
     p.dashFrames = 0;

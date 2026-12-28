@@ -229,7 +229,7 @@ export class GameWorld {
     if (f) { this.camera.update(f.x, f.y, 0, 0, this.tuning, FIXED_DT, false); return; }
     const c = this.cameraTarget();
     // no look-ahead along an axis a frame holds
-    this.camera.update(c.x, c.y, this.frame?.x === undefined ? p.vel.x : 0, this.frame?.y === undefined ? p.vel.y : 0, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'airDash');
+    this.camera.update(c.x, c.y, this.frame?.x === undefined ? p.vel.x : 0, this.frame?.y === undefined ? p.vel.y : 0, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'ceilingDash' || p.move === 'airDash');
   }
 
   /** Camera frame she is in, the way still to go to the current look-at point, and the ease (0..1, 1 = there). */
@@ -357,7 +357,7 @@ export class GameWorld {
   /** True in the states that leave afterimages (spec 9.4). Not the wire spin: the rig is hidden then (body ball). */
   leavesAfterImages(): boolean {
     const p = this.player;
-    return p.move === 'dash' || p.move === 'airDash' || (p.dashJump && !p.grounded)
+    return p.move === 'dash' || p.move === 'airDash' || p.move === 'ceilingDash' || (p.dashJump && !p.grounded)
       || this.thread.phase === 'travel' || this.thread.phase === 'chase'
       || (this.combat.state === 'attack' && this.combat.attack?.kind === 'dash');
   }

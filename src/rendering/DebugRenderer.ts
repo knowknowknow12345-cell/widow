@@ -46,7 +46,7 @@ export class DebugRenderer {
     }
     if (!w.flags.showHitboxes) return;
     // player hurtbox (green; white during spin invulnerability, grey while invulnerable)
-    g.strokeStyle = p.spinInvuln > 0 ? '#ffffff' : p.invuln > 0 ? '#888' : '#40ff60';
+    g.strokeStyle = p.spinInvuln > 0 ? '#ffffff' : p.invulnerable ? '#888' : '#40ff60';
     const hb = w.combatSys.playerHurtbox.rect;
     g.strokeRect(Math.round(hb.x) - 1.5, Math.round(hb.y) - 1.5, hb.w + 3, hb.h + 3);
     // attack hitboxes (red)

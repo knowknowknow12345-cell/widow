@@ -14,7 +14,7 @@ export type MoveState =
   | 'jump' | 'fall'
   | 'dash' | 'airDash'
   | 'wallCling' | 'wallClimb' // wall: hold still / climb (SurfaceClimbController)
-  | 'ceilingCling' | 'ceilingMove' // ceiling: hang / move along it
+  | 'ceilingCling' | 'ceilingMove' | 'ceilingDash' // ceiling: hang / move / dash along it
   | 'corner' // corner transition between connected surfaces
   | 'swim' // in open water (STAGE 02); standing on the bottom is idle / run
   | 'crouch' | 'sneak' // test-only inputs (controls not final)
@@ -30,9 +30,9 @@ export const STAND_H = PLAYER_COLLIDER.h;
 export const CROUCH_H = PLAYER_COLLIDER.crouchH;
 
 export const WALL_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb']);
-export const CEILING_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['ceilingCling', 'ceilingMove']);
+export const CEILING_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['ceilingCling', 'ceilingMove', 'ceilingDash']);
 /** Every surface-attached state (no gravity while in one). */
-export const SURFACE_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner']);
+export const SURFACE_STATES: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'ceilingDash', 'corner']);
 export const isWallMove = (m: MoveState): boolean => WALL_STATES.has(m);
 export const isCeilingMove = (m: MoveState): boolean => CEILING_STATES.has(m);
 /** Pixels from the box top to the hands (the wall grip point). */

@@ -9,7 +9,7 @@ import type { MovementController } from './MovementController';
 
 /** Recommended high-level surface states (spec "표면 이동 시스템"), derived from `player.move`. */
 export type SurfaceState =
-  | 'Grounded' | 'Airborne' | 'WallCling' | 'WallClimb' | 'CeilingCling' | 'CeilingMove'
+  | 'Grounded' | 'Airborne' | 'WallCling' | 'WallClimb' | 'CeilingCling' | 'CeilingMove' | 'CeilingDash'
   | 'CornerTransition' | 'WallJump' | 'WireTravel';
 
 /** Closest the grip may come to the bottom of a wall while climbing down (stays in contact). */
@@ -28,7 +28,7 @@ export const clingable = (s: Solid | null): s is Solid => !!s && !s.noThread;
  *            request "벽에 붙은 상태에서 옆 방향키를 눌러도 벽에서 떨어지지 않게"),
  *            attacks only while holding still: none start while climbing, and a running one holds her in place,
  *            Z = wall jump (the existing kick, faster than climbing), C = dash away
- *   ceiling: ←/→ move, no arrow = hold still, ↓ or Z = drop
+ *   ceiling: ←/→ move, no arrow = hold still, ↓ or Z = drop, C = dash along it, feet on the ceiling
  *
  * Connected surfaces are followed around corners. Each corner is a short
  * transition (`cornerTime`) in which the collider follows two axis-aligned
@@ -62,6 +62,7 @@ export class SurfaceClimbController {
       case 'wallClimb': return 'WallClimb';
       case 'ceilingCling': return 'CeilingCling';
       case 'ceilingMove': return 'CeilingMove';
+      case 'ceilingDash': return 'CeilingDash';
       case 'corner': return 'CornerTransition';
       default:
         if (p.grounded) return 'Grounded';
@@ -233,16 +234,12 @@ export class SurfaceClimbController {
   stepCeiling(input: InputState): void {
     const p = this.p, t = this.t, w = this.world, mv = this.mv;
     const ax = input.axisX();
-    if (p.jumpBuffer > 0 || input.pressed('down')) { // drop
-      p.jumpBuffer = 0;
-      this.setSurface(0, 0, 0, 0);
-      p.vel.set(0, 30);
-      p.setMove('fall');
-      p.ceilingDropFrames = 0; // CeilingDrop pose (arms spread), then the normal fall
-      mv.integrate();
+    if (p.jumpBuffer > 0 || input.pressed('down')) { this.drop(); return; }
+    if (mv.startDash(input)) { // the air dash (its speed, length and count), run with the feet on the ceiling
+      this.setSurface(0, 1, p.dashDir, 0);
+      p.setMove('ceilingDash');
       return;
     }
-    if (mv.startDash(input)) { this.setSurface(0, 0, 0, 0); return; }
     const solid = w.touching(p.box, 'up');
     if (!clingable(solid)) { this.fall(); mv.stepNormal(input); return; }
     if (ax !== 0) p.facing = ax > 0 ? 1 : -1;
@@ -269,6 +266,66 @@ export class SurfaceClimbController {
     this.setSurface(0, 1, p.facing, 0);
     p.setMove(r.moved !== 0 ? 'ceilingMove' : 'ceilingCling');
     if (r.moved !== 0 && p.moveFrames % 8 === 0) this.fx?.burst(p.cx, p.box.y, 1, '#ffb3dc', 20, 0.15, 0, 1);
+  }
+
+  /** ↓ or Z: let go of the ceiling. */
+  private drop(): void {
+    const p = this.p;
+    p.jumpBuffer = 0;
+    p.dashFrames = 0;
+    this.setSurface(0, 0, 0, 0);
+    p.vel.set(0, 30);
+    p.setMove('fall');
+    p.ceilingDropFrames = 0; // CeilingDrop pose (arms spread), then the normal fall
+    this.mv.integrate();
+  }
+
+  /**
+   * C on a ceiling (request "발을 천장에 대고 일반 지상 대쉬하는 모션"): the floor dash upside down. It moves
+   * exactly like the air dash it was before, but she stays on the ceiling; when it is over (C released /
+   * maximum / wall) she hangs there. Where the ceiling ends, the rest of it goes on as an air dash.
+   */
+  stepCeilingDash(input: InputState): void {
+    const p = this.p, t = this.t, w = this.world, mv = this.mv;
+    if (p.jumpBuffer > 0 || input.pressed('down')) { this.drop(); return; }
+    if (p.dashFrames <= 0 || !input.held('dash')) {
+      this.hang();
+      this.stepCeiling(input); // this tick is normal control again
+      return;
+    }
+    if (!clingable(w.touching(p.box, 'up'))) { this.dashOff(); return; }
+    mv.turnDash(input);
+    p.dashFrames--;
+    w.moveY(p.box, -1.5); // stay flush with the ceiling
+    const dir = p.dashDir, r = w.moveX(p.box, dir * (p.swimming ? t.waterDashSpeed : t.airDashSpeed) * this.dt);
+    p.vel.set(r.moved / this.dt, 0);
+    mv.refreshContacts();
+    if (r.hit) {
+      this.hang();
+      if (input.axisX() === dir) this.tryInnerCeilingToWall(dir);
+      return;
+    }
+    if (!clingable(w.solidAt(p.cx, p.box.y - 0.5))) { this.dashOff(); return; }
+    this.setSurface(0, 1, dir, 0);
+    if (p.moveFrames % 4 === 0) this.fx?.burst(p.cx - dir * 6, p.box.y + 1, 2, '#ffb3dc', 50, 0.18, 0, 1);
+  }
+
+  /** A ceiling dash is over: she hangs where she is. */
+  private hang(): void {
+    const p = this.p;
+    p.dashFrames = 0;
+    p.vel.set(0, 0);
+    if (this.t.airDashResetOnWall) p.airDashesLeft = Math.max(p.airDashesLeft, this.t.airDashCount);
+    this.setSurface(0, 1, p.facing, 0);
+    p.setMove('ceilingCling');
+  }
+
+  /** The ceiling ended under a dash: what is left of it is an air dash. */
+  private dashOff(): void {
+    const p = this.p, n = p.moveFrames;
+    this.setSurface(0, 0, 0, 0);
+    p.setMove('airDash');
+    p.moveFrames = n;
   }
 
   /** Ceiling ends at `edgeX` while moving `dir`: wrap around onto the block's outer wall. */
