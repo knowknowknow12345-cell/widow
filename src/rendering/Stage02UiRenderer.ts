@@ -118,9 +118,9 @@ function drawBossCard(g: G, t: number): void {
   g.fillStyle = '#6d3fd0'; g.beginPath(); g.moveTo(gx + 6, gy); g.lineTo(gx + gw + 6, gy); g.lineTo(gx + gw, gy + 20); g.lineTo(gx, gy + 20); g.closePath(); g.fill();
   g.fillStyle = '#ffffff'; g.fillText(BOSS_CARD.grade, gx + 13, gy + 15);
   g.font = BIG; g.fillStyle = '#ffffff'; g.fillText(BOSS_CARD.korean, cx - 210 - (1 - late) * 30, cy + 42);
-  g.textAlign = 'right'; g.font = FONT_BOLD; g.fillStyle = '#b48cff';
-  g.fillText(BOSS_CARD.power.split('').join('\u200a'), cx + 236 + (1 - late) * 30, cy + 66);
-  g.fillStyle = '#7a4fd8'; g.fillRect(cx + 40 + (1 - late) * 30, cy + 72, 196, 1);
+  g.font = FONT_BOLD; g.fillStyle = '#c9adff'; // under the name, clear of the lower bands
+  g.fillText(BOSS_CARD.power.split('').join('\u200a'), cx - 210 - (1 - late) * 30, cy + 64);
+  g.fillStyle = '#7a4fd8'; g.fillRect(cx - 210 - (1 - late) * 30, cy + 70, 164, 1);
   // bands of the finished picture slip sideways, strongest when the name lands
   const pull = open * (t < 1 ? (1 - t) * 13 : 1.6 + out * 22);
   g.globalAlpha = 1;
