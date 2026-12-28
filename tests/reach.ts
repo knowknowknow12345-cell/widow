@@ -72,6 +72,8 @@ export function cropStage(solids: Solid[], gimmicks: GimmickSpec[], area: Rect):
 export interface ReachOptions {
   /** Ceiling hanging unlocked (it comes with the wire). */
   ceiling?: boolean;
+  /** AT part REVERSE worn: a running dash can be turned (default on: the most she can do). */
+  reverse?: boolean;
   /** Ticks per input. */
   step?: number;
   maxNodes?: number;
@@ -90,6 +92,8 @@ export function reach(stage: ReachStage, starts: { x: number; feet: number }[], 
   const p = new Player(), world = new CollisionWorld(stage.solids);
   const mv = new MovementController(p, world, t);
   mv.flags = { infiniteAirDash: false, ceilingCling: !!o.ceiling };
+  const turns = o.reverse ?? true;
+  mv.canTurnDash = () => turns;
   const hits = stage.spikes.map((s) => spikeHitRect(s));
   const water = stage.water ?? [], currents = stage.currents ?? [];
   const surfaceAt = (x: number, y: number): number | null => { for (const w of water) if (y >= w.level && inside(w.rect, x, y)) return Math.max(w.level, w.rect.y); return null; };
@@ -175,6 +179,8 @@ export function reach(stage: ReachStage, starts: { x: number; feet: number }[], 
     if (p.move === 'dash' || p.move === 'airDash') {
       const d: Action[] = [p.dashDir > 0 ? 'right' : 'left'];
       add([...d, 'dash']); add(d); add([]); add(p.dashDir > 0 ? ['left'] : ['right']);
+      const back: Action = p.dashDir > 0 ? 'left' : 'right';
+      if (turns) { add([back, 'dash']); if (p.move === 'dash') add([back, 'dash'], ['jump']); if (!p.dashAttackUsed) add([back, 'dash'], ['attack']); }
       if (p.move === 'dash') { add([...d, 'dash'], ['jump']); add([...d], ['jump']); }
       else if (p.wallNear !== 0) { add([...d], ['jump']); add([...d, 'dash'], ['jump']); }
       if (!p.dashAttackUsed) add([...d, 'dash'], ['attack']);

@@ -14,7 +14,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이동은 즉각 조작이다(미끄러짐 제거 요구사항, 기존 가속/감속 설정보다 우선한다).
   - 수평 속도는 `방향키 × 속도`로 매 틱 직접 대입한다. 지상과 공중 모두 가속, 감속, 마찰, 관성을 넣지 않는다.
   - 예외는 대시, 공중 대시, 대시 점프(대시 속도 유지), 벽차기 잠금 0.04초, 와이어, 공격 돌진과 검 공격 후 이동 경직(`player.forceVelX`), 피격 넉백뿐이다. 끝나면 다음 틱에 바로 조작권을 돌려준다.
-  - 대시는 가변 길이다("대시 입력 및 지속 시간 개선"). 지상·공중 대시 모두 C를 누르고 있는 동안만 이어지고, 떼는 틱에 `endDash`로 끝나서 그 틱부터 일반 조작(방향키 × 달리기 속도, 없으면 0)이다. `dashDuration`/`airDashDuration`은 최대 시간이다. 재발동은 새 누름(`dashBuffer`)만 한다. 대시 점프는 C를 떼도 유지되고, 대시 점프 중 쓴 공중 대시가 끝나면 대시 점프 속도로 돌아간다. 대시 점프는 일반 점프 클립(jump/apex/fall)을 쓴다. 테스트에서 대시를 이어 가려면 `held`에 `'dash'`를 넣는다.
+  - 대시는 가변 길이다("대시 입력 및 지속 시간 개선"). 지상·공중 대시 모두 C를 누르고 있는 동안만 이어지고, 떼는 틱에 `endDash`로 끝나서 그 틱부터 일반 조작(방향키 × 달리기 속도, 없으면 0)이다. `dashDuration`/`airDashDuration`은 최대 시간이다. 재발동은 새 누름(`dashBuffer`)만 한다. 반대 방향키는 지상 대시를 끝낸다(리버스 장착 중에만 같은 대시가 방향을 바꿔 이어진다). 대시 점프는 C를 떼도 유지되고, 대시 점프 중 쓴 공중 대시가 끝나면 대시 점프 속도로 돌아간다. 대시 점프는 일반 점프 클립(jump/apex/fall)을 쓴다. 테스트에서 대시를 이어 가려면 `held`에 `'dash'`를 넣는다.
   - 시각적 관성(포니테일, 잔상)은 허용하지만 좌표와 충돌체에는 영향이 없어야 한다.
   - 관련 테스트: `movement.test.ts`의 "instant control", e2e의 즉시 정지/반전.
 - 대시 어택("대시 어택 추가"): 지상·공중 대시 중 X, 대시 1회당 1회(`player.dashAttackUsed`). `buildDashAttack`이 무기 기본 공격 × `dashAttack*` 설정(피해 1.5, 범위 1.3, 지속 0.2초, 후딜 0.08초; 검은 `CombatBalance`의 후딜 12F·경직 6F)으로 만든다. 시작 틱에 `endDashForAttack`으로 대시를 끝내고 돌진(`forceVelX`, 공중은 `rushHover`로 높이 유지)이 속도를 맡는다. 판정이 끝날 때까지 캔슬 불가(검은 경직이 끝날 때까지), 무적 없음, 첫 적에서 멈춤(`stopOnHit`). 대시 점프 중 X는 공중 공격이다.
@@ -190,11 +190,12 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.
 - 효과는 장착한 동안에만 작동한다. 효과 코드는 반드시 `GameWorld.parts`를 확인한다. 리프레시(와이어 연결 때 공중 대시 회복)와 릴리스(와이어 이동 중 Z·C 해제)를 항상 되는 동작으로 되돌리지 않는다.
-- 장착·해제는 아지트 소파에서만 한다. 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티는 만들지 않는다(사용자가 따로 지시).
+- 리버스는 달리는 대시의 `dashDir`·`facing`만 바꾼다(`MovementController.turnDash`). 남은 대시 시간, 공중 대시 횟수, `dashAttackUsed`를 건드리지 않고 무적도 주지 않는다. 벽 부착(미끄러지지 않음)은 파츠와 무관한 기본 능력이다. 저장의 옛 id `steel_grip`은 `REPLACED`로 `reverse`가 된다.
+- 장착·해제는 아지트 소파에서만 한다. 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티·애프터이미지는 만들지 않는다(사용자가 따로 지시).
 - 파츠는 진행에 필수가 아니다. STAGE 02는 파츠 없이 끝까지 갈 수 있어야 하고(`stage02route`), 숨은 아이템도 파츠 없이 얻을 수 있어야 한다(`stage02items`).
 - STAGE 02 지형을 바꾸면 위쪽 차단 검사 `tests/stage02seal.test.ts`도 돌린다.
 - STAGE 02 오프닝은 `Stage02Opening`이다. 대사는 명세 원문이고 고치지 않는다. 처음 출발할 때 한 번만 나온다(`stage02.openingSeen`). 상대의 정체와 거래가 끊긴 이유, 직원의 이름과 결말을 넣지 않는다.
-- 화면 확인: `npm run build && node scripts/parts-shots.mjs [outDir] [bar,base,menu,items]`, `node scripts/stage02-shots.mjs [outDir] opening`.
+- 화면 확인: `npm run build && node scripts/parts-shots.mjs [outDir] [bar,base,menu,items,reverse]`, `node scripts/stage02-shots.mjs [outDir] opening`.
 
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
 - 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.

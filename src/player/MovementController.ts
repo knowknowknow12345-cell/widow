@@ -48,6 +48,8 @@ const SURFACE_JUMP_ZONE = 16;
 export class MovementController {
   thread: ThreadMovementHooks | null = null;
   flags: MovementFlags = { infiniteAirDash: false, ceilingCling: true };
+  /** AT part REVERSE: may a running dash be turned around? (GameWorld asks the loadout.) */
+  canTurnDash: () => boolean = () => false;
   /** Wall / ceiling movement and corner transitions. */
   readonly surface: SurfaceClimbController;
 
@@ -424,6 +426,7 @@ export class MovementController {
       p.dashFrames = frames(this.t.dashDuration);
       p.moveFrames = 0;
     }
+    this.turnDash(input);
     if (p.dashFrames <= 0 || !input.held('dash') || ax === -p.dashDir) {
       // dash over (released / maximum / reversed): the dash speed is gone this very tick,
       // normal control takes over — run with the arrows, stand still without (no slide)
@@ -458,6 +461,7 @@ export class MovementController {
       this.endDash(input);
       return;
     }
+    this.turnDash(input);
     p.dashFrames--;
     p.vel.x = p.dashDir * (p.swimming ? t.waterDashSpeed : t.airDashSpeed);
     p.vel.y = 0;
@@ -476,6 +480,21 @@ export class MovementController {
       p.vel.x = ax * (p.dashJump ? Math.max(t.runSpeed, t.dashJumpSpeed) : t.runSpeed * p.speedMul);
       p.setMove(p.grounded ? (ax !== 0 ? 'run' : 'idle') : 'fall');
     }
+  }
+
+  /**
+   * AT part REVERSE: the opposite arrow turns the running dash around at once, as often as she likes.
+   * Only the direction changes. It is still the same dash: the time left (so also the distance travelled
+   * in all, back and forth added up), the air dashes left and the one dash attack are not touched, and
+   * it moves through the same collision step. The last arrow pressed counts, also over one still held.
+   */
+  private turnDash(input: InputState): void {
+    const p = this.p, back = p.dashDir > 0 ? -1 : 1, ax = input.axisX();
+    if (p.dashFrames <= 0 || !input.held('dash') || !this.canTurnDash()) return;
+    if (ax !== back && !(ax === 0 && input.pressed(back > 0 ? 'right' : 'left') && !input.pressed(back > 0 ? 'left' : 'right'))) return;
+    p.dashDir = back;
+    p.facing = back;
+    if (p.grounded) this.fx?.dust(p.cx, p.feetY, back, 3);
   }
 
   /**

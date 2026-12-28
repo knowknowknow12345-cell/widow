@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acquire, AT_CAPACITY_START, newAtParts, parseAtParts, PART_IDS, PARTS, partsCost, SCANNER, STAGE_AT_ITEMS, stageTally, togglePart, type PartId } from '../src/config/AtParts';
+import { acquire, AT_CAPACITY_START, hasItem, newAtParts, parseAtParts, PART_IDS, PARTS, partsCost, SCANNER, STAGE_AT_ITEMS, stageTally, togglePart, type PartId } from '../src/config/AtParts';
 import type { KeyValueStorage } from '../src/config/Storage';
 import { InputState } from '../src/core/Actions';
 import type { GameWorld } from '../src/core/GameWorld';
@@ -12,7 +12,7 @@ const store = (): KeyValueStorage => { const m = new Map<string, string>(); retu
 
 describe('AT parts: data and loadout', () => {
   it('has the eight parts of the spec with their costs, and nothing else', () => {
-    expect(Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].cost]))).toEqual({ scanner: 1, deflector: 3, ricochet: 2, refresh: 3, repeater: 2, steel_grip: 1, release: 2, gill: 3 });
+    expect(Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].cost]))).toEqual({ scanner: 1, deflector: 3, ricochet: 2, refresh: 3, repeater: 2, reverse: 1, release: 2, gill: 3 });
     expect(JSON.stringify(PARTS).toLowerCase()).not.toMatch(/phantom|infinity|팬텀|인피니티/);
     const s2 = STAGE_AT_ITEMS.stage02;
     expect(s2).toHaveLength(8);
@@ -67,6 +67,25 @@ describe('AT parts: data and loadout', () => {
     s.stage02 = {};
     st.setItem(RAID_SAVE_KEY, JSON.stringify(s));
     expect(loadRaidSave(st)!.stage02.openingSeen).toBe(false);
+  });
+
+  it('a save with the removed part has the new one in its place: owned, worn, taken, once', () => {
+    const old = { owned: ['scanner', 'steel_grip', 'release'], equipped: ['steel_grip', 'release'], cores: ['core_cheonhang'], capacity: 7, scannerGiven: true, tutorialDone: true };
+    const st = store(), s = newRaidSave() as unknown as Record<string, unknown>;
+    s.atParts = old;
+    st.setItem(RAID_SAVE_KEY, JSON.stringify(s));
+    const l = loadRaidSave(st)!;
+    expect(l.atParts).toEqual({ ...old, owned: ['scanner', 'reverse', 'release'], equipped: ['reverse', 'release'] });
+    expect(partsCost(l.atParts.equipped)).toBe(3);
+    expect(hasItem(l.atParts, 'reverse')).toBe(true); // so it does not lie in the stage again
+    expect(acquire(l.atParts, 'reverse')).toBe(false);
+    expect(stageTally(l.atParts, 'stage02')).toEqual({ parts: [2, 7], cores: [1, 1] });
+    writeRaidSave(st, l);
+    expect(loadRaidSave(st)!.atParts).toEqual(l.atParts);
+    expect(parseAtParts({ owned: ['steel_grip', 'reverse'], equipped: ['reverse', 'steel_grip'] })).toMatchObject({ owned: ['reverse'], equipped: ['reverse'] });
+    expect(parseAtParts({ owned: ['steel_grip'] })).toMatchObject({ owned: ['reverse'], equipped: [] });
+    expect(parseAtParts({ owned: ['toString', 'scanner'] }).owned).toEqual(['scanner']);
+    expect(hasItem(parseAtParts({ owned: ['scanner'] }), 'reverse')).toBe(false);
   });
 });
 
@@ -221,26 +240,29 @@ describe('AT parts: effects', () => {
     expect(w.thread.cooldown).toBeGreaterThan(0);
   });
 
-  it('steel grip: a hit does not tear her off the wall she holds still on; climbing and kicks are the same', () => {
-    for (const has of [true, false]) {
-      const w = on(makeWorld([{ x: 300, y: 0, w: 20, h: 400 }]), ...(has ? ['steel_grip' as const] : []));
-      run(w, 5);
-      step(w, ['right', 'jump'], ['jump']);
-      run(w, 20, ['right', 'jump']);
-      expect(until(w, () => w.player.move === 'wallCling', 80, ['right'])).toBeGreaterThanOrEqual(0);
+  it('the wall is a base ability: she holds without sliding, climbs and kicks with any loadout; a hit knocks her off', () => {
+    for (const parts of [[], ['reverse']] as PartId[][]) {
+      const w = on(makeWorld([{ x: 300, y: 0, w: 20, h: 400 }]), ...parts);
+      const hold = (): void => {
+        run(w, 5);
+        step(w, ['right', 'jump'], ['jump']);
+        run(w, 20, ['right', 'jump']);
+        expect(until(w, () => w.player.move === 'wallCling', 80, ['right'])).toBeGreaterThanOrEqual(0);
+      };
+      hold();
       const y = w.player.cy;
       run(w, 60);
-      expect(w.player.cy).toBeCloseTo(y, 3); // she never slid here, with or without it
+      expect(w.player.cy).toBeCloseTo(y, 3);
+      run(w, 20, ['up']);
+      expect(w.player.cy).toBeCloseTo(y - w.tuning.wallClimbUpSpeed / 3, 0);
+      step(w, ['jump'], ['jump']);
+      expect(w.player.move).toBe('jump');
+      until(w, () => w.player.grounded, 200);
+      hold();
       w.combatSys.hurtPlayer(20, w.player.cx - 50);
       run(w, 20);
       expect(w.player.hp).toBe(80);
-      expect(w.player.move === 'wallCling').toBe(has);
-      if (!has) continue;
-      expect(w.player.cy).toBeCloseTo(y, 3);
-      run(w, 20, ['up']);
-      expect(w.player.cy).toBeLessThan(y - 20);
-      step(w, ['jump'], ['jump']);
-      expect(w.player.move).toBe('jump');
+      expect(w.player.move).not.toBe('wallCling');
     }
   });
 

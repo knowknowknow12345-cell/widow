@@ -4,7 +4,7 @@
  * the hideout's sofa only (`story/Customize`), the effects live where the action they change lives and ask
  * `GameWorld.parts`. A new part = one entry here + its effect.
  */
-export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'steel_grip', 'release', 'gill'] as const;
+export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'reverse', 'release', 'gill'] as const;
 export type PartId = (typeof PART_IDS)[number];
 /** Parts whose effect works right now. */
 export type Loadout = ReadonlySet<PartId>;
@@ -54,11 +54,11 @@ export const PARTS: Readonly<Record<PartId, PartInfo>> = {
     condition: '적에게 와이어로 접근한 뒤의 회전 베기로 처치했을 때.',
     caution: '일반 검격이나 실 바늘로 처치하면 발동하지 않는다.',
   },
-  steel_grip: {
-    id: 'steel_grip', code: 'STEEL GRIP', name: '스틸 그립', cost: 1,
-    effect: '벽에 부착한 상태에서 별도의 이동 입력이 없다면 아래로 미끄러지지 않는다.',
-    condition: '벽에 멈춰 있는 동안. 공격을 받아도 벽에서 떨어지지 않는다.',
-    caution: '피해는 그대로 받는다. 가시 벽에는 붙을 수 없다.',
+  reverse: {
+    id: 'reverse', code: 'REVERSE', name: '리버스', cost: 1,
+    effect: '대시 도중 반대 방향으로 전환할 수 있다.',
+    condition: 'C를 누르고 있는 지상 대시와 공중 대시 도중 반대 방향키를 눌렀을 때. 횟수 제한은 없다.',
+    caution: '대시의 최대 시간과 거리는 늘어나지 않는다. 무적 효과도 없다.',
   },
   release: {
     id: 'release', code: 'RELEASE', name: '릴리스', cost: 2,
@@ -85,7 +85,7 @@ export const isCoreId = (v: unknown): v is `core_${string}` => typeof v === 'str
 
 /** What is hidden in a stage (명세 41). The scanner is a story reward: it belongs to no stage. */
 export const STAGE_AT_ITEMS: Readonly<Record<string, readonly AtItemId[]>> = {
-  stage02: ['steel_grip', 'deflector', 'refresh', 'release', 'gill', 'repeater', 'ricochet', 'core_cheonhang'],
+  stage02: ['reverse', 'deflector', 'refresh', 'release', 'gill', 'repeater', 'ricochet', 'core_cheonhang'],
 };
 const CORES: ReadonlySet<string> = new Set(Object.values(STAGE_AT_ITEMS).flat().filter(isCoreId));
 
@@ -107,13 +107,17 @@ export const newAtParts = (): AtPartsSave => ({ owned: [], equipped: [], cores: 
 
 export const partsCost = (ids: Iterable<PartId>): number => { let n = 0; for (const id of ids) n += PARTS[id].cost; return n; };
 
+/** Parts that took the place of another one: a save that has the old id has the new part (same cost, same item in the stage). */
+const REPLACED: Readonly<Record<string, PartId>> = { steel_grip: 'reverse' };
+
 /** Reads the parts of a save leniently: unknown ids go, nothing is there twice, a loadout never exceeds the capacity. */
 export function parseAtParts(v: unknown): AtPartsSave {
   const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const list = (x: unknown): unknown[] => (Array.isArray(x) ? [...new Set(x)] : []);
-  const owned = list(d.owned).filter(isPartId), cores = list(d.cores).filter((c): c is string => typeof c === 'string' && CORES.has(c));
+  const parts = (x: unknown): PartId[] => list(list(x).map((id) => (typeof id === 'string' && Object.hasOwn(REPLACED, id) ? REPLACED[id] : id))).filter(isPartId);
+  const owned = parts(d.owned), cores = list(d.cores).filter((c): c is string => typeof c === 'string' && CORES.has(c));
   const capacity = AT_CAPACITY_START + cores.length, equipped: PartId[] = [];
-  for (const id of list(d.equipped).filter(isPartId)) if (owned.includes(id) && partsCost([...equipped, id]) <= capacity) equipped.push(id);
+  for (const id of parts(d.equipped)) if (owned.includes(id) && partsCost([...equipped, id]) <= capacity) equipped.push(id);
   return { owned, equipped, cores, capacity, scannerGiven: d.scannerGiven === true || owned.includes('scanner'), tutorialDone: d.tutorialDone === true };
 }
 

@@ -134,6 +134,7 @@ export class GameWorld {
     this.zone = this.stage.zones[0];
     this.checkpoint = { ...this.zone.spawn };
     this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
+    this.movement.canTurnDash = () => this.parts.has('reverse');
     this.thread = new ThreadController(this);
     this.combat = new CombatController(this);
     this.combatSys = new CombatSystem(this);

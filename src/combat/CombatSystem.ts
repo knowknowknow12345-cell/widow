@@ -156,12 +156,9 @@ export class CombatSystem {
     w.thread.abort('hurt');
     w.combat.cancel();
     const dir = Math.sign(p.cx - srcX) || -p.facing;
-    // steel grip: holding still on a wall she keeps her hold (the damage is the same)
-    const grip = p.move === 'wallCling' && w.parts.has('steel_grip');
     p.vel.x = dir * (opt.knockbackX ?? 180);
     p.vel.y = opt.knockbackY ?? -200;
     p.dashJump = false;
-    if (grip) p.vel.set(0, 0);
     if (p.crouching) w.movement.standUp();
     if (w.collision.overlapsSolid(p.box)) w.collision.depenetrate(p.box);
     if (p.hp <= 0) {
@@ -170,7 +167,8 @@ export class CombatSystem {
       p.deadFrames = 0;
       w.fx.burst(p.cx, p.cy, 30, '#ff4fa8', 200, 0.8, 200, 2);
     } else {
-      if (!grip) { p.setMove('hurt'); p.hurtFrames = 16; }
+      p.setMove('hurt');
+      p.hurtFrames = 16;
       p.invuln = Math.round(t.invulnTime * 60);
     }
     void opt.attacker;

@@ -692,11 +692,11 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   P('palletGoods', 288, 112);
   P('crateStack', 306, 112);
   item('deflector', 309, 112);
-  // --- 스틸 그립: a container on a hook over the gap, open on the side she comes from
+  // --- 리버스: a container on a hook over the gap, open on the side she comes from
   r(504, 30, 11, 0.5, 'shell');
   r(514.5, 22, 0.5, 8, 'shell');
   room(504, 22, 10.5, 8, 'box');
-  item('steel_grip', 512, 30);
+  item('reverse', 512, 30);
   // --- 리프레시: under the last island. Window, up between spikes to a lit beam, window, down and back over spikes
   cave(887, 44, 3, 34, 'truss');
   r(887, 44, 3, 1, 'catwalk', { oneWay: true });
