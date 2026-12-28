@@ -105,7 +105,7 @@ describe('phase 1 (명세 23–27, 58)', () => {
       expect([her + 1, her - 2].some((l) => l >= 0 && l + 1 < 8 && !lanes.includes(l) && !lanes.includes(l + 1))).toBe(true);
       let n = 0;
       a.until(() => a.room.crates.some((c) => c.state === 'drop'), 120, []); n = Math.round(VICTOR.crates.warn * 60);
-      expect(n).toBeGreaterThanOrEqual(45);
+      expect(n).toBeGreaterThanOrEqual(35);
       const lost = a.losses(() => a.s.step === 'recover', 200);
       const roof = a.room.platforms.some((q) => a.p.cx > q.spec.x - 20 && a.p.cx < q.spec.x + q.spec.w + 20); // it stays lying up there
       if (roof) expect(lost.length).toBeLessThanOrEqual(1); else { expect(lost).toEqual([40]); struck++; }

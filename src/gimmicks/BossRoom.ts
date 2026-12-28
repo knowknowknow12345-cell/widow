@@ -344,18 +344,16 @@ export class BossRoom {
 
   waveRect(v: Wave): AABB { const s = V.plunge.wave; return { x: v.x - s.w / 2, y: this.floor - s.h, w: s.w, h: s.h }; }
 
-  /** The wreckage is pulled together again, at places of different height on both sides, none of them on top of her. */
+  /** Where piece `i` hangs around him: a ring, clockwise from over his head, in the order in which they are fired. */
+  ring(i: number): { x: number; y: number } {
+    const e = this.boss!, a = (i / this.chunks.length) * Math.PI * 2, R = V.debris.ring, { y0, y1 } = this.free, r = this.chunks[i].r;
+    return { x: clamp(e.cx + Math.sin(a) * R.x, this.x0 + r, this.x1 - r), y: clamp(e.cy - Math.cos(a) * R.y, y0 + r, y1 - r) };
+  }
+
+  /** The wreckage is pulled together again, around him. */
   gather(): void {
-    const { y0, y1 } = this.free, p = this.w.player, xs = [0.13, 0.32, 0.5, 0.68, 0.87], ys = [0.15, 0.5, 0.85];
-    const spots = xs.flatMap((x, i) => ys.map((y, j) => ({ x: this.x0 + (this.x1 - this.x0) * x, y: y0 + (y1 - y0) * (y + (i % 2 ? 0.07 : -0.03) * (j - 1)), row: j })))
-      .filter((s) => Math.hypot(s.x - p.cx, s.y - p.cy) > V.debris.far);
-    const rows = [0, 0, 0];
     this.chunks.forEach((c, i) => {
-      const side = i % 2 ? 1 : -1; // from both sides, high and low in turn
-      const best = spots.map((s) => ({ s, k: rows[s.row] * 2 + (Math.sign(s.x - this.cx) === side ? 0 : 1) + this.rand() })).sort((a, b) => a.k - b.k)[0].s;
-      spots.splice(spots.indexOf(best), 1);
-      rows[best.row]++;
-      c.state = 'gather'; c.t = 0; c.from = { x: c.x, y: c.y }; c.slot = { x: best.x, y: best.y };
+      c.state = 'gather'; c.t = 0; c.from = { x: c.x, y: c.y };
       c.spin = (i % 2 ? 1 : -1) * (70 + i * 12);
     });
     this.w.sounds.push('gravityLift');
@@ -454,10 +452,10 @@ export class BossRoom {
       if (c.state === 'lift') {
         const top = this.ceil + K.under + c.h;
         if (!c.land) { const k = smooth(Math.min(1, c.t / K.rise)); c.y = c.from.y + (top - c.from.y) * k; continue; }
-        const k = smooth(Math.min(1, c.t / 0.4));
+        const k = smooth(Math.min(1, c.t / 0.3));
         c.x = c.from.x + (c.land.x - c.from.x) * k;
         c.y = c.from.y + (top - c.from.y) * k + Math.sin(c.t * 9 + c.home) * 1.5;
-        if ((c.wait -= dt) <= 0) { c.state = 'drop'; c.t = 0; c.vy = 120; c.x = c.land.x; w.sounds.push('crateDrop'); }
+        if ((c.wait -= dt) <= 0) { c.state = 'drop'; c.t = 0; c.vy = K.start; c.x = c.land.x; w.sounds.push('crateDrop'); }
         continue;
       }
       const from = c.y, ground = c.land!.y;
@@ -490,7 +488,7 @@ export class BossRoom {
 
   private updateChunks(): void {
     const dt = FIXED_DT, w = this.w, p = w.player, D = V.debris;
-    for (const c of this.chunks) {
+    for (const [i, c] of this.chunks.entries()) {
       c.prevX = c.x; c.prevY = c.y;
       c.t += dt;
       c.angle += c.spin * dt * (c.state === 'fly' ? 5 : 1);
@@ -498,11 +496,11 @@ export class BossRoom {
         const k = 1 - Math.exp(-1.6 * dt);
         if (c.t > 0) { c.y += (c.slot.y - c.y) * k; c.x += (c.slot.x - c.x) * k; }
       } else if (c.state === 'gather') {
-        const k = smooth(Math.min(1, c.t / D.gather));
-        c.x = c.from.x + (c.slot.x - c.from.x) * k;
-        c.y = c.from.y + (c.slot.y - c.from.y) * k;
+        const k = smooth(Math.min(1, c.t / D.gather)), to = this.ring(i);
+        c.x = c.from.x + (to.x - c.from.x) * k;
+        c.y = c.from.y + (to.y - c.from.y) * k;
         if (k >= 1) { c.state = 'held'; c.t = 0; }
-      } else if (c.state === 'held') c.y = c.slot.y + Math.sin(c.t * 3) * 3;
+      } else if (c.state === 'held') { const to = this.ring(i); c.x = to.x; c.y = to.y; } // with him
       else if (c.state === 'aim') { if (c.t >= D.aim) { c.state = 'fly'; c.t = 0; w.sounds.push('debrisFire'); w.fx.ring(c.x, c.y, 26, 0.22, '#b48cff'); } }
       else this.flyChunk(c, p.box);
     }

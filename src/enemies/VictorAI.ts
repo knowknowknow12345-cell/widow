@@ -424,6 +424,12 @@ function choosePlace(s: VictorState, w: GameWorld, room: BossRoom): void {
   s.goal = { x: room.cx + side * (30 + room.rand() * V.air.spread), y: y0 + (y1 - y0) * (0.3 + room.rand() * 0.4) };
 }
 
+/** For the volley: well away from her, and where the whole ring around him has room. */
+function volleyPlace(s: VictorState, w: GameWorld, room: BossRoom): void {
+  const side = w.player.cx > room.cx ? -1 : 1, { y0, y1 } = room.free;
+  s.goal = { x: room.cx + side * (120 + room.rand() * 70), y: y0 + (y1 - y0) * (0.4 + room.rand() * 0.2) };
+}
+
 function phase2(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
   const p = w.player, bob = Math.sin(s.clipT * 2.4) * 5;
   e.floating = e.dropThrough = true;
@@ -436,7 +442,7 @@ function phase2(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
       go(s, 'debris', 'command');
       room.gather();
       s.next = 0;
-      choosePlace(s, w, room);
+      volleyPlace(s, w, room);
       return;
     case 'debris': debris(e, s, w, room, bob); return;
     case 'airDash': airDash(e, s, w, room); return;
@@ -448,10 +454,11 @@ function phase2(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
 function debris(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom, bob: number): void {
   const D = V.debris;
   e.facing = toward(e, w.player.cx);
-  floatTo(e, room, s.goal.x, s.goal.y, V.air.speed, bob);
+  // to his place while they gather; there he stays until the last one is off
+  floatTo(e, room, s.goal.x, s.goal.y, D.glide, s.step === 'prepare' ? 0 : bob * 0.5);
   if (s.step === 'prepare') { if (s.t >= D.gather + 0.15) { step(s, 'active'); s.next = 0; } return; }
   if (s.next < room.chunks.length) {
-    if (s.t >= s.next * D.every) { room.aimChunk(room.chunks[s.next]); s.next++; setClip(s, 'command'); if (s.next % 2 === 0) choosePlace(s, w, room); }
+    if (s.t >= s.next * D.every) { room.aimChunk(room.chunks[s.next]); s.next++; setClip(s, 'command'); }
     return void shootPose(s, room);
   }
   shootPose(s, room);
