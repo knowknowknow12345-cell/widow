@@ -65,6 +65,11 @@ export function handTargets(id: 'soyul' | 'chief' | 'informant', pose: Interlude
     case 'drink': return [{ x: 8, y: -5 }, { x: 11, y: 16 }];
     case 'handEnvelope': return [{ x: 25, y: 16 }, { x: 11, y: 16 }];
     case 'fingerPrice': return [{ x: 13, y: -1 }, { x: 11, y: 16 }];
+    case 'leaf': return [{ x: 16 + sw * 3, y: 11 - Math.max(0, sw) * 5 }, { x: 20, y: 14 }];
+    case 'gaze': return [{ x: 13 + (talking ? sw * 1.5 : 0), y: 16 }, { x: 18, y: 15 }];
+    case 'startle': return [{ x: 23, y: 8 }, { x: 19, y: 3 }];
+    case 'walk': return [{ x: sw * 8, y: 23 }, { x: -sw * 8, y: 23 }];
+    case 'idle': case 'stand': return [{ x: talking ? 9 + sw * 2 : -2, y: talking ? 14 : 24 }, { x: -4, y: 24 }];
     default: return [{ x: 15 + (talking ? sw * 1.5 : 0), y: 16 }, { x: 11, y: 16 }];
   }
 }
@@ -98,17 +103,17 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
   const headH = 22, headW = 20;
   const torso = Math.round(H * 0.27);
   const legs = H - headH - 2 - torso;
-  const seated = a.pose === 'sit' || a.pose === 'laugh' || a.pose === 'drink' || a.pose === 'setGlass' || a.pose === 'handEnvelope' || a.pose === 'fingerPrice';
+  const seated = a.pose === 'sit' || a.pose === 'laugh' || a.pose === 'drink' || a.pose === 'setGlass' || a.pose === 'handEnvelope' || a.pose === 'fingerPrice' || a.pose === 'leaf' || a.pose === 'gaze';
   // body origin: hip height above the floor
-  const hipY = floorY - (seated ? SEAT_H : legs);
+  const hipY = floorY - (seated ? a.seatH ?? SEAT_H : legs);
   const walking = a.pose === 'walk';
   const phase = walking ? (a.walkT * 1.9) % 1 : 0;
   const bob = walking ? Math.round(Math.abs(Math.sin(phase * Math.PI * 2)) * 1) : 0;
   const breathe = Math.round(Math.sin(time * 2.1 + ox) * 0.6 + 0.4);
   const slump = a.pose === 'sigh' ? 2 : a.pose === 'displeased' ? 1 : 0;
   const shoulderY = hipY - torso - bob + slump;
-  const headLower = (a.pose === 'read' ? 2 : 0) + (a.pose === 'sigh' ? 2 : 0);
-  const headLean = a.pose === 'read' ? 1 : a.pose === 'laugh' ? -1 : 0;
+  const headLower = (a.pose === 'read' || a.pose === 'leaf' ? 2 : 0) + (a.pose === 'sigh' ? 2 : 0);
+  const headLean = a.pose === 'read' || a.pose === 'leaf' ? 1 : a.pose === 'startle' || a.pose === 'gaze' ? 2 : a.pose === 'laugh' ? -1 : 0;
   const headTopY = shoulderY - 2 - headH + headLower - breathe * 0;
   const headX = headLean;
 
@@ -211,7 +216,7 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
   // ---- face (toward the facing side)
   const eyeY = hy + 11;
   const closed = a.pose === 'sigh' || a.pose === 'laugh';
-  const look = a.pose === 'read' ? 1 : 0; // eyes down at the file
+  const look = a.pose === 'read' || a.pose === 'leaf' ? 1 : 0; // eyes down at the file
   const eye = (lx: number) => {
     if (closed) {
       if (a.pose === 'laugh') { rect(lx, eyeY, 1, 1, L.eye); rect(lx + 1, eyeY - 1, 1, 1, L.eye); rect(lx + 2, eyeY, 1, 1, L.eye); }
@@ -223,12 +228,12 @@ export function paintActor(g: CanvasRenderingContext2D, a: InterludeActor, floor
     if (blink) { rect(lx, eyeY + 1, big ? 3 : 2, 1, L.eye); return; }
     rect(lx, eyeY + look, big ? 3 : 2, big ? 4 : 2, L.eye);
     if (big) rect(lx + 1, eyeY + look, 1, 1, '#ffffff');
-    if (a.pose === 'flustered') rect(lx, eyeY - 1, big ? 3 : 2, 1, '#ffffff'); // wide eyes
+    if (a.pose === 'flustered' || a.pose === 'startle') rect(lx, eyeY - 1, big ? 3 : 2, 1, '#ffffff'); // wide eyes
   };
   eye(hx + 2);
   eye(hx + 7);
   // brows
-  const browY = eyeY - 3 + (a.pose === 'flustered' ? -1 : 0);
+  const browY = eyeY - 3 + (a.pose === 'flustered' || a.pose === 'startle' ? -2 : 0);
   const browC = id === 'chief' ? L.hairDark : L.hairDark;
   if (a.pose === 'displeased') { rect(hx + 2, browY + 1, 2, 1, browC); rect(hx + 4, browY + 2, 1, 1, browC); rect(hx + 7, browY + 2, 1, 1, browC); rect(hx + 8, browY + 1, 2, 1, browC); }
   else if (id !== 'soyul' || a.pose === 'flustered') { rect(hx + 2, browY, 3, 1, browC); rect(hx + 7, browY, 3, 1, browC); }
