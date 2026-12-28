@@ -21,7 +21,7 @@
 | `src/story/Dialogue.ts` | 재사용 대화·컷신 실행기 |
 | `src/rendering/LabRenderer.ts` | 시설 그래픽(코드 픽셀아트) |
 | `src/rendering/EnemyRenderer.ts` | 박사, 경비원 그래픽 |
-| `src/rendering/PortraitRenderer.ts` | 새 스탠딩 일러스트 파츠 조립과 호흡 |
+| `src/rendering/PortraitRenderer.ts` | 이전 스탠딩 일러스트(백업, 쓰지 않음) |
 | `src/rendering/StoryRenderer.ts` | 대화창, 힌트, 타이틀, 페이드. 고해상도 레이어 합성 |
 | `src/rendering/Screen.ts` | `#ui-layer` 고해상도 캔버스 |
 | `src/audio/Sfx.ts` | 생성음 효과음, 경보 루프, 전투 BGM 루프 |
@@ -36,6 +36,8 @@
 - 단계 `until`: 조건이 될 때까지(또는 시간 초과까지) 기다린다.
 
 ## 2. PART 1 — 새 스탠딩 일러스트 ✅
+> 이 절의 일러스트(widow_v2)는 `docs/WIDOW_STANDING_PROGRESS.md`의 새 스탠딩(widow_v3)으로 바뀌었다. 아래는 이전 기록이다.
+
 - 원본: `assets/portraits/widow_v2/source/standing_new.webp`(사용자 이미지 그대로, 덮어쓰지 않음).
 - `python3 scripts/build_portrait_v2.py`(약 65초)가 다음을 만든다.
   - 파츠 13개: `parts/widow2_*.webp`, 무손실, 원본 해상도.

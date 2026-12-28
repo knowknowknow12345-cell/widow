@@ -1,9 +1,10 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { PARTS, type PartId } from '../config/AtParts';
+import { STANDINGS, type StandingConfig } from '../config/Standings';
 import { CUSTOMIZE_SECTIONS, CUSTOMIZE_TEXT, type CustomizeMenu } from '../story/CustomizeMenu';
 import { FONT, FONT_BOLD } from './Fonts';
 import { drawPartIcon, partColor } from './PartIcons';
-import { PORTRAIT, type PortraitRenderer } from './PortraitRenderer';
+import type { StandingRenderer } from './StandingRenderer';
 
 /**
  * CUSTOMIZE / 주인공 세팅 (AT 파츠 명세 23–25), read only: Widow and her numbers on the left, the parts she
@@ -18,10 +19,12 @@ const T = (g: G, s: string, x: number, y: number, c: string, font = FONT): void 
 /** Parallelogram, leaning right by `k` px. */
 const slant = (g: G, c: string, x: number, y: number, w: number, h: number, k: number): void => { g.fillStyle = c; g.beginPath(); g.moveTo(x + k, y); g.lineTo(x + w + k, y); g.lineTo(x + w, y + h); g.lineTo(x, y + h); g.fill(); };
 
+/** Widow on the left (1080p px, as `screen` in her portrait_config). */
+const WIDOW = { scale: 1.12, x: -300, hairTop: 96 };
 const LIST = { x: 202, y: 66, w: 200, row: 30 }, INFO = { x: 420, y: 66, w: 204 };
 
 /** Under everything, with Widow's illustration: on the smooth layer (`k` = device pixels per game pixel). */
-export function drawCustomizeBack(g: G, m: CustomizeMenu, widow: PortraitRenderer, clock: number, k: number): void {
+export function drawCustomizeBack(g: G, m: CustomizeMenu, standing: StandingRenderer, clock: number, k: number): void {
   const a = 1 - (1 - m.open) ** 3;
   g.save();
   g.scale(k, k);
@@ -33,8 +36,8 @@ export function drawCustomizeBack(g: G, m: CustomizeMenu, widow: PortraitRendere
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.beginPath(); g.moveTo(0, 0); g.lineTo(222 * k, 0); g.lineTo(166 * k, VIEW_H * k); g.lineTo(0, VIEW_H * k); g.clip();
-  const h = 330;
-  widow.draw(g, (-26 - (1 - a) * 30) * k, 40 * k, (h / PORTRAIT.height) * k, clock, 'neutral', true, a);
+  const c = STANDINGS.widow, at: StandingConfig = { ...c, screen: { ...c.screen, ...WIDOW, x: WIDOW.x - (1 - a) * 90 } };
+  standing.draw(g, at, c.defaultExpression, clock, a, { cut: 1 });
   g.restore();
   g.restore();
 }

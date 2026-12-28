@@ -1,0 +1,19 @@
+{
+  "system": "standing",
+  "id": "widow",
+  "dir": "widow_v3",
+  "displayName": "위도우",
+  "bodies": {
+    "default": { "file": "body/default.png", "width": 1024, "height": 1536, "neck": [487, 75.2] }
+  },
+  "defaultBody": "default",
+  "eras": {
+    "present": { "base": "present/head_base.png", "width": 1263, "height": 1246, "neck": [622, 988], "scale": 0.3, "defaultExpression": "neutral" },
+    "past": { "base": "past/head_base.png", "width": 1263, "height": 1246, "neck": [601, 774.5], "scale": 0.294, "defaultExpression": "gentle" }
+  },
+  "defaultEra": "present",
+  "facing": "right",
+  "screen": { "side": "left", "scale": 1.27, "x": -235, "hairTop": 4 },
+  "breath": { "enabled": true, "amplitude": 2.4, "inhale": 1.4, "hold": 0.2, "exhale": 1.6, "rest": 0.4, "variation": 0.06 },
+  "fade": { "enabled": true, "seconds": 0.25 }
+}

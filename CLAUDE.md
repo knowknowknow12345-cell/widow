@@ -7,7 +7,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
   - 원격: `origin` = https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`(사용자 요청으로 연결). 강제 푸시하지 않는다. Codex 등 다른 에이전트용 같은 규칙은 `AGENTS.md`에 있다. 규칙을 바꾸면 둘 다 고친다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v2/source/standing_new.webp`, 한소율은 `assets/portraits/han_soyul/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v3/source/`, 한소율은 `assets/portraits/han_soyul/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)뿐이다. 아지트의 상호작용은 Z다(아래 '아지트' 절).
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -125,7 +125,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 진행 상황·완료 조건·확장 방법·명세와 다른 점은 `docs/OPENING_TUTORIAL_PROGRESS.md`가 기준이다. 바꾸면 같이 고친다.
 - (개발용으로 내려감: 새 게임은 아래 '네 번째 습격' 절) 부팅: `Game`이 메인 메뉴를 띄운다. `?stage=test`는 테스트 맵(모든 능력)으로 바로 들어간다. 자동화 스크립트(e2e, *-shots)는 이 주소를 쓴다. 새 스크립트도 `?stage=test`를 붙인다.
 - (이전 픽셀 초상화, 백업) 초상화 원본 `assets/portraits/widow/source/original.webp`는 덮어쓰지 않는다. 파츠·설정은 `python3 scripts/build_portrait.py`로만 만든다(휴지 0px 불일치를 출력). 호흡 값은 그 스크립트의 `motion`(부모 기준 상대 px, lag, swayX)이고, 바꾸면 `python3 scripts/check_portrait_breath.py`가 새 틈 0px인지 본다. 대화창 조각은 `scripts/build_dialogue_ui.py`.
-- 표정은 원본에 중립만 있다. 새 표정을 그려 넣지 않는다. 없는 `expressionId`는 neutral로 그린다.
+- (이전 초상화의 규칙) 새 표정을 임의로 그려 넣지 않는다. 위도우의 표정은 사용자가 준 9종뿐이다(아래 '대화 스탠딩' 절).
 - `src/story`는 DOM을 쓰지 않는다(`GameWorld.director` 훅). 대화 중 게임 입력은 `InputState.EMPTY`다. 적중 판정은 `world.events`(`CombatSystem.hitEnemy`가 기록)로 한다.
 - 능력 잠금은 `world.abilities`(`src/story/Abilities.ts`). 기본값은 모두 해금이라 테스트 맵과 기존 테스트는 영향이 없다. 잠긴 기능의 코드를 지우지 말고 입구(입력 버퍼, 무기 순환, HUD, 차지 시작)에서 막는다.
 - 은신처 거리(구덩이 15·22칸, 탑 14칸, 상자 3칸)는 `tests/hideout.test.ts`가 실제 이동으로 검사한다. 이동 수치를 바꾸면 이 테스트를 다시 돌린다. 은신처 바닥은 `noThread`(구덩이 벽에 매달려 대시 단계를 건너뛰지 못하게)다.
@@ -134,7 +134,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## 네 번째 습격 오프닝·현장 튜토리얼 (오프닝 전면 개편)
 - 기준 문서는 `docs/RAID4_OPENING_PROGRESS.md`다. 바꾸면 같이 고친다. 새 게임은 `LabStage`(`lab`) + `RaidDirector`이고, 은신처(`StoryDirector`)는 개발용 진입(`?stage=hideout`)으로만 남아 있다. `?stage=raid4[&from=<구역>]`은 저장하지 않는 개발용 진입이다.
-- 스탠딩 일러스트: 파츠·설정은 `python3 scripts/build_portrait_v2.py`로만 만든다(휴지 0px 불일치 출력). 호흡 값(`MOTION`)을 바꾸면 `python3 scripts/check_portrait_v2.py`로 구멍 0px를 확인한다. 일러스트는 `Screen.ui`(`#ui-layer`, 장치 해상도)에 매끄럽게 그리고, 대화창·힌트·타이틀·페이드는 640×360 버퍼에 픽셀로 그려 그 위에 nearest로 덮는다(`StoryRenderer.draw`). 일러스트를 픽셀화하거나 게임 캔버스에 그리지 않는다. 표정을 임의로 그리지 않는다.
+- 스탠딩 일러스트: 위도우는 '대화 스탠딩' 절의 공통 시스템(widow_v3)이다. 일러스트는 `Screen.ui`(`#ui-layer`, 장치 해상도)에 매끄럽게 그리고, 대화창·힌트·타이틀·페이드는 640×360 버퍼에 픽셀로 그려 그 위에 nearest로 덮는다(`StoryRenderer.draw`). 일러스트를 픽셀화하거나 게임 캔버스에 그리지 않는다. 표정을 임의로 그리지 않는다.
 - 컷신은 `DialogueRunner` 단계(line/close/wait/camera/fade/sound/event/until, 줄의 `cutAt`/`autoAdvance`)와 `RaidDirector`의 연출 입력(`script`/`scriptFn`, 플레이어 입력과 별개, 플레이어 키는 `InputState.EMPTY`)으로 만든다. 연출로 쓴 기술은 힌트 학습으로 치지 않는다(조작 시작 때 `RaidTracker`를 새로 만든다).
 - 오프닝 진입 경로(창 개구부 13칸, 박사 위치 24칸, 위도우 시작 -9칸)는 `tests/raid.test.ts`가 대사·사용 기술과 함께 검사한다. 이동 수치나 지형을 바꾸면 이 테스트를 돌린다. 시설 거리(`LAB`)도 같은 테스트가 실제 컨트롤러로 검사한다.
 - 천장 높이는 `LAB.ceiling`(바닥에서 천장까지의 칸 수), 연구실 문 개구부는 `LAB.labDoorH`다. 점프는 13.75칸이고, 어디서 뛰어도 머리가 닿지 않아야 한다(사용자 요청). `tests/raid.test.ts` "ceilings"가 서 있을 수 있는 모든 지점에서 실제로 점프해 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
@@ -217,13 +217,14 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 화면 확인: `npm run build && node scripts/parts-shots.mjs [outDir] [bar,base,menu,items,reverse]`, `node scripts/stage02-shots.mjs [outDir] opening`.
 
 ## 대화 스탠딩 일러스트 공통 시스템 (한소율 대화창 스탠딩 일러스트 구현)
-- 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.
-- 표정 추가 = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
+- 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우도 같은 시스템이다(아래 줄).
+- 위도우(`assets/portraits/widow_v3/`, 기준 문서 `docs/WIDOW_STANDING_PROGRESS.md`)는 몸 하나 + 시대별 머리 베이스(`present` 포니테일, `past` 긴 머리) + 표정 파츠다. 표정은 현재 `neutral`/`irritated`/`rage`, 과거 `gentle`/`surprised`/`playful`/`confident`/`laughing`/`pout`이고 시대끼리 섞지 않는다. 대사의 `era`/`body`/`expression`으로 고르고, 없으면 현재·neutral이다. 파츠는 `scripts/build_widow_standing.py`로만 만들고 `scripts/check_widow_standing.py`(표정 영역 밖 0px)로 확인한다. 원본 `source/`를 덮어쓰지 않는다. `widow_v2`와 `PortraitRenderer.ts`는 쓰지 않는 백업이다. 어느 대사에 새 표정을 쓸지는 사용자가 정한다.
+- 표정 추가(머리 통짜 그림 인물) = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
 - 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
 - 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
 - 빅터(`victor_cross`)는 코드로 그린 그림이다: `scripts/build_standing_victor.mjs`가 스탠딩을, `scripts/build_victor.py`가 전투 시트를 만든다.
 - 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.
-- 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`.
+- 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`, 위도우는 `node scripts/widow-standing-shots.mjs [outDir] [배율]`.
 
 ## 적 절단 사망 (사용자 요청: 검으로 죽이면 오체분시)
 - 칼날 처치(검 공격 전부 + 와이어 회전 베기, `isBlade`)만 `src/enemies/Sever.ts`로 머리·몸통·두 팔·두 다리로 나뉜다. 실 바늘·폭탄·낙사는 기존 쓰러짐 그대로다.

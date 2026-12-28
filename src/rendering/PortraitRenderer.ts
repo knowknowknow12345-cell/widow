@@ -1,6 +1,10 @@
+import { breathAt as breathOf } from '../config/Standings';
 import CONFIG from '../../assets/portraits/widow_v2/portrait_config.json';
 
 /**
+ * RETIRED, kept as a backup: Widow uses the shared standing system (assets/portraits/widow_v3, StandingRenderer).
+ * Nothing imports this file, so neither it nor widow_v2 is in the build.
+ *
  * Widow's standing illustration (오프닝 전면 개편 1–4장). Hi-res cel-shaded parts cut from the
  * user's image by scripts/build_portrait_v2.py; at rest they assemble into the cut-out exactly
  * (restMismatchPx 0). The old pixel portrait (assets/portraits/widow) is kept on disk as a backup only.
@@ -50,22 +54,7 @@ export function preloadPortraits(): Promise<void> {
   }))).then(() => undefined);
 }
 
-const smooth = (k: number) => k * k * (3 - 2 * k);
-const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-
-/** Breath amount 0 (rest) .. 1 (full inhale) at time t (s), with per-cycle variation. Pure (tests). */
-export function breathAt(t: number, b = PORTRAIT.breath): number {
-  const cycle = b.inhale + b.hold + b.exhale + b.rest;
-  const n = Math.floor(t / cycle);
-  let u = t - n * cycle;
-  const amp = 1 + (hash(n) * 2 - 1) * b.variation;
-  let v: number;
-  if (u < b.inhale) v = smooth(u / b.inhale);
-  else if ((u -= b.inhale) < b.hold) v = 1;
-  else if ((u -= b.hold) < b.exhale) v = 1 - smooth(u / b.exhale);
-  else v = 0;
-  return v * amp;
-}
+const breathAt = (t: number) => breathOf(t, PORTRAIT.breath);
 
 /** Offset (source px) of a part or the transform-only 'head' node at time t. Pure (tests). */
 export function partOffset(name: string, t: number): { x: number; y: number } {
