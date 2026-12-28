@@ -231,7 +231,7 @@ function charge(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
     if (Math.floor(s.t * 30) % 2 === 0) w.fx.dust(e.cx - s.dir * 20, e.feetY, s.dir, 2);
     if (!p.invulnerable && p.move !== 'locked' && !w.flags.god && overlaps(chargeRect(e, s.dir), p.box)) { seize(e, s, w); return; }
     const ahead = s.dir > 0 ? room.x1 - (e.box.x + e.box.w) : e.box.x - room.x0;
-    if (ahead <= C.margin + 1 || s.t > 1.2) { e.vel.x = 0; w.fx.dust(e.cx + s.dir * 20, e.feetY, -s.dir, 6); step(s, 'recover', 'recover'); }
+    if (ahead <= C.margin + 1 || s.t > 1.5) { e.vel.x = 0; w.fx.dust(e.cx + s.dir * 20, e.feetY, -s.dir, 6); step(s, 'recover', 'recover'); }
     else if (ahead - C.margin < C.speed * FIXED_DT) e.vel.x = (s.dir * (ahead - C.margin)) / FIXED_DT;
     return;
   }
@@ -421,7 +421,7 @@ function floatTo(e: Enemy, room: BossRoom, x: number, y: number, speed: number, 
 /** Some way off her, on the side with more room, at another height each time. */
 function choosePlace(s: VictorState, w: GameWorld, room: BossRoom): void {
   const p = w.player, side = p.cx > room.cx ? -1 : 1, { y0, y1 } = room.free;
-  s.goal = { x: room.cx + side * (30 + room.rand() * 80), y: y0 + (y1 - y0) * (0.3 + room.rand() * 0.4) };
+  s.goal = { x: room.cx + side * (30 + room.rand() * V.air.spread), y: y0 + (y1 - y0) * (0.3 + room.rand() * 0.4) };
 }
 
 function phase2(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
@@ -455,8 +455,8 @@ function debris(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom, bob: num
     return void shootPose(s, room);
   }
   shootPose(s, room);
-  // the last one is off: at once the dash
-  if (room.chunks.every((c) => c.state === 'scrap' || c.state === 'fly')) { go(s, 'airDash', 'airPrep'); w.sounds.push('gravityCharge'); }
+  // the last one has struck: at once the dash (in this wide room a piece flies for over a second; never both at once)
+  if (room.chunks.every((c) => c.state === 'scrap')) { go(s, 'airDash', 'airPrep'); w.sounds.push('gravityCharge'); }
 }
 
 function shootPose(s: VictorState, room: BossRoom): void {
@@ -507,7 +507,7 @@ function airDash(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
     e.vel.set((dx / d) * v, (dy / d) * v);
     return;
   }
-  floatTo(e, room, s.goal.x, s.goal.y, 90);
+  floatTo(e, room, s.goal.x, s.goal.y, A.back);
   if (s.t >= A.recover) { choosePlace(s, w, room); s.gap = V.air.settle; go(s, 'hover', 'float'); }
 }
 

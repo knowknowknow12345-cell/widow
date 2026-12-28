@@ -64,14 +64,15 @@ export class Camera {
    * @param tx,ty target (player centre)
    * @param vx,vy target velocity (look ahead)
    * @param fastMove true during wire / dash / air dash: tighter tracking
+   * @param exact comes to rest exactly on the target (no dead zone, no look-ahead)
    */
-  update(tx: number, ty: number, vx: number, vy: number, t: Tuning, dt: number, fastMove: boolean): void {
+  update(tx: number, ty: number, vx: number, vy: number, t: Tuning, dt: number, fastMove: boolean, exact = false): void {
     this.prevX = this.x;
     this.prevY = this.y;
     this.setZoom(t.cameraZoom);
     this.framingY = t.cameraFramingY;
     // dead zone around the focus point
-    const dzx = t.cameraDeadzoneX, dzy = t.cameraDeadzoneY;
+    const dzx = exact ? 0 : t.cameraDeadzoneX, dzy = exact ? 0 : t.cameraDeadzoneY;
     if (tx > this.focusX + dzx) this.focusX = tx - dzx;
     if (tx < this.focusX - dzx) this.focusX = tx + dzx;
     if (ty > this.focusY + dzy) this.focusY = ty - dzy;
@@ -79,8 +80,9 @@ export class Camera {
 
     const speed = Math.hypot(vx, vy);
     const speedFactor = clamp(speed / 300, 0, 1.6);
-    const targetLookX = clamp(vx / 200, -1, 1) * t.cameraLookAhead * (1 + speedFactor * 0.5);
-    const targetLookY = clamp(vy / 400, -1, 1) * t.cameraLookAhead * 0.5;
+    if (exact) this.lookX = this.lookY = 0;
+    const targetLookX = exact ? 0 : clamp(vx / 200, -1, 1) * t.cameraLookAhead * (1 + speedFactor * 0.5);
+    const targetLookY = exact ? 0 : clamp(vy / 400, -1, 1) * t.cameraLookAhead * 0.5;
     this.lookX += (targetLookX - this.lookX) * damp(3.5 + speedFactor * 2, dt);
     this.lookY += (targetLookY - this.lookY) * damp(2.5, dt);
 

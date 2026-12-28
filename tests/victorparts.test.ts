@@ -23,7 +23,7 @@ describe('AT parts in the fight (명세 43–44)', () => {
       a.e.box.x = a.room.x1 - 180;
       a.w.combatSys.spawnPlayerProjectile(a.e.cx + 80, a.e.cy, 1, 0, ATTACKS.needle1); // away from him, to the wall
       a.go(90);
-      expect(a.e.hp < 300).toBe(on);
+      expect(a.e.hp < 600).toBe(on);
     }
   });
 
@@ -46,7 +46,7 @@ describe('AT parts in the fight (명세 43–44)', () => {
     a.go(1, [], ['wire']);
     expect(a.until(() => a.w.thread.phase === 'spin', 40)).toBe(true);
     a.until(() => a.w.thread.phase === 'idle', 40);
-    expect(a.e.hp).toBe(125);
+    expect(a.e.hp).toBe(275);
     expect(a.w.thread.cooldown).toBeGreaterThan(0.5);
     const b = with_(new Arena().fight().second(), 'refresh', 'release');
     b.w.flags.aiStop = true;
@@ -54,7 +54,7 @@ describe('AT parts in the fight (명세 43–44)', () => {
     cling(b, 200, 1);
     b.p.airDashesLeft = 0;
     b.go(1, ['left'], ['wire']);
-    b.until(() => b.w.thread.phase === 'travel' && b.her.x < 260, 40);
+    b.until(() => b.w.thread.phase === 'travel' && b.her.x < 500, 40);
     expect(b.p.airDashesLeft).toBeGreaterThan(0);
     b.go(1, ['left', 'jump'], ['jump']);
     expect(b.p.move).toBe('jump');
@@ -85,7 +85,7 @@ describe('the room holds (명세 11, 44, 60)', () => {
       let held: Action[] = [];
       for (let i = 0; i < 1500 && a.d.phase === 'play'; i++) {
         if (i % 7 === 0) held = KEYS.filter(() => rnd() < 0.3);
-        a.e.hp = phase === 1 ? 300 : 150;
+        a.e.hp = phase === 1 ? 600 : 300;
         a.go(1, held, i % 7 === 0 ? held : []);
         if (a.p.dead) break;
         expect(Number.isFinite(a.p.cx + a.p.cy + a.e.cx + a.e.cy)).toBe(true);
@@ -105,7 +105,7 @@ describe('he can be beaten with nothing but her keys (명세 40, 64)', () => {
       a.w.parts = new Set();
       expect([a.w.flags.god, a.w.flags.infiniteHp]).toEqual([false, false]);
       let n = 0;
-      for (; n < 60 * 180 && !a.p.dead && !a.e.down; n++) { a.w.update(bot.input()); a.w.sounds.length = 0; }
+      for (; n < 60 * 300 && !a.p.dead && !a.e.down; n++) { a.w.update(bot.input()); a.w.sounds.length = 0; }
       if (a.e.down && a.p.hp > 0) won++;
     }
     expect(won).toBeGreaterThanOrEqual(2);

@@ -90,9 +90,9 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   portBomber: { kind: 'portBomber', name: '항만 전투원 (폭탄)', w: 16, h: 50, hp: 24, port: 'bomber', speed: 55, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 340, sightAngle: 80, contactDamage: 20, color: '#1d2a44', ai: true },
   // The boss of STAGE 02: about 205 cm next to her 96 px (= 168 cm)
   victorCross: {
-    kind: 'victorCross', name: '빅터 크로스', w: 46, h: 112, finalSize: true, hp: 300, boss: true, speed: 120, bindResist: 0, assassinate: 'none', weight: 0,
+    kind: 'victorCross', name: '빅터 크로스', w: 46, h: 112, finalSize: true, hp: 600, boss: true, speed: 120, bindResist: 0, assassinate: 'none', weight: 0,
     sightRange: 4000, sightAngle: 180, contactDamage: 30, color: '#7b46d8', ai: true,
-    humanoid: { title: 'VICTOR CROSS', grade: 'GRADE 03', phaseHp: 150, swordGuard: 0.8 },
+    humanoid: { title: 'VICTOR CROSS', grade: 'GRADE 03', phaseHp: 300, swordGuard: 0.8 },
   },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };

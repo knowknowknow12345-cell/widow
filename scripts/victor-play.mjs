@@ -73,7 +73,7 @@ await page.evaluate((every) => {
 }, EVERY);
 let told = 0, r = { held: [], fresh: [] }, first = false;
 const began = Date.now();
-while (!r.won && (r.deaths ?? 0) < TRIES && Date.now() - began < 240_000) {
+while (!r.won && (r.deaths ?? 0) < TRIES && Date.now() - began < 480_000) {
   await press(r.held, r.fresh);
   r = await page.evaluate(([k, f]) => window.__play.run(k, f), [r.held, first]);
   first = true;

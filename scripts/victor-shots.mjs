@@ -100,7 +100,7 @@ const G = {
   async shift() {
     const h = await fight();
     await h.wait(30);
-    await h.run(() => { const e = window.__game.world.gimmicks.bossRoom.boss; e.hp = 150; });
+    await h.run(() => { const e = window.__game.world.gimmicks.bossRoom.boss; e.hp = 300; });
     await h.until("s.mode === 'shift'");
     let last = 0;
     for (const t of [20, 34, 50, 74, 92, 104, 118, 126, 140, 160, 172, 186, 210, 236]) { await h.wait(t - last); last = t; await h.shot(`50-shift${String(t).padStart(3, '0')}`); }
@@ -108,7 +108,7 @@ const G = {
   },
   async p2() {
     const h = await fight();
-    await h.run(() => { const g = window.__game; g.world.flags.infiniteHp = true; g.world.gimmicks.bossRoom.boss.hp = 150; });
+    await h.run(() => { const g = window.__game; g.world.flags.infiniteHp = true; g.world.gimmicks.bossRoom.boss.hp = 300; });
     await h.until("b.stage === 'wreck'"); await h.wait(20); await h.shot('60-hover');
     await h.until("s.mode === 'debris'"); await h.wait(30); await h.shot('61-gather'); await h.until("b.chunks.some((c) => c.state === 'aim')"); await h.wait(20); await h.shot('62-aim'); await h.wait(16); await h.shot('63-fly'); await h.wait(40); await h.shot('64-fly');
     await h.until("s.mode === 'airDash'"); await h.wait(20); await h.shot('65-prep'); await h.until('s.locked'); await h.wait(12); await h.shot('66-lock'); await h.until("s.step === 'active'"); await h.wait(8); await h.shot('67-dash'); await h.until("s.step === 'recover'"); await h.wait(20); await h.shot('68-recover');
@@ -117,7 +117,7 @@ const G = {
   },
   async defeat() {
     const h = await fight();
-    await h.run(() => { const g = window.__game; g.world.flags.infiniteHp = true; g.world.gimmicks.bossRoom.boss.hp = 150; });
+    await h.run(() => { const g = window.__game; g.world.flags.infiniteHp = true; g.world.gimmicks.bossRoom.boss.hp = 300; });
     await h.until("b.stage === 'wreck'"); await h.wait(150);
     await h.run(() => { const w = window.__game.world; w.combatSys.defeat(w.gimmicks.bossRoom.boss); });
     let last = 0;

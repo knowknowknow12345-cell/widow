@@ -63,7 +63,7 @@ export class Arena {
   }
   /** Second phase, she on a wall, controls hers. */
   second(): this {
-    this.e.hp = 150;
+    this.e.hp = 300;
     if (!this.until(() => this.room.stage === 'wreck', 400)) throw new Error('no second phase');
     return this;
   }

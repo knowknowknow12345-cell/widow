@@ -18,6 +18,8 @@ export class VictorBot {
   private n = 0;
   /** Ticks for which a wall kick in low gravity is held on. */
   private kick = 0;
+  /** Ticks for which an air dash is held. */
+  private dashT = 0;
   constructor(private w: GameWorld) {}
 
   input(): InputState {
@@ -104,9 +106,8 @@ export class VictorBot {
       if (this.kick-- > 0) { this.want.push('jump', p.cx < room.cx ? 'left' : 'right'); return; }
       // in the air: strike if he is at hand, then on to a wall
       if (open && s.mode === 'airDash' && s.step === 'recover' && Math.hypot(e.cx - p.cx, dy) < 88) { if (this.n % 4 === 0) this.tap.push('attack'); }
-      const to: Action = Math.abs(p.cx - room.x0) < Math.abs(p.cx - room.x1) ? 'left' : 'right';
-      this.want.push(to);
-      if (p.vel.y >= 0 && p.cy > room.cy + 30 && this.n % 6 === 0) this.tap.push('wire');
+      if (p.move === 'airDash' && this.dashT-- > 0) { this.want.push('dash', p.facing > 0 ? 'right' : 'left'); return; }
+      this.fly();
       return;
     }
     // everything whose way is fixed (and which she has seen for REACT ticks), looked at ahead of time
@@ -123,38 +124,93 @@ export class VictorBot {
     if (Math.abs(p.cy - room.cy) > 24) this.want.push(p.cy > room.cy ? 'up' : 'down');
   }
 
+  /** What is under way and seen for REACT ticks: does it meet her if she is at `at(t)` in t seconds? */
+  private meets(until: number, at: (t: number) => { x: number; y: number }): boolean {
+    const room = this.w.gimmicks.bossRoom!, e = room.boss!, s = room.brain!, { y0, y1 } = room.free, A = V.airDash, dt = 1 / 30;
+    const shots = room.chunks.filter((c) => (c.state === 'aim' && c.t > sec) || c.state === 'fly');
+    const dash = s.mode === 'airDash' && s.locked && s.step !== 'recover' && s.t > (s.step === 'prepare' ? A.prepare + sec : -1);
+    const len = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y);
+    for (let t = dt; t < until; t += dt) {
+      const q = at(t);
+      if (q.y < y0 + 42 || q.y > y1 - 42) return true;
+      for (const c of shots) {
+        const k = Math.max(0, t - (c.state === 'aim' ? V.debris.aim - c.t : 0)) * V.debris.speed, x = c.x + c.dir.x * k, y = c.y + c.dir.y * k, r = c.r + 4;
+        if (y > y0 + r - 4 && y < y1 - r + 4 && x > room.x0 + r - 12 && x < room.x1 - r + 12 && Math.abs(x - q.x) < r + 12 && Math.abs(y - q.y) < r + 42) return true;
+      }
+      if (dash) {
+        const k = Math.max(0, Math.min(len, ((s.step === 'active' ? s.t : Math.min(0, s.t - A.prepare - A.lock)) + t) * A.speed));
+        if (Math.abs(s.from.x + s.aim.x * k - q.x) < 44 && Math.abs(s.from.y + s.aim.y * k - q.y) < 86) return true;
+      } else if (s.mode !== 'airDash' && Math.abs(e.cx - q.x) < 38 && Math.abs(e.cy - q.y) < 100) return true;
+    }
+    return false;
+  }
+
+  /** In the air between the walls: by wire to the cables or a wall, or steering; whatever meets nothing. */
+  private fly(): void {
+    const w = this.w, room = w.gimmicks.bossRoom!, p = w.player, vy = p.vel.y;
+    const fall = (t: number): number => { const tm = (LOW_GRAVITY.maxFall - vy) / LOW_GRAVITY.gravity; return t < tm ? vy * t + (LOW_GRAVITY.gravity * t * t) / 2 : vy * tm + (LOW_GRAVITY.gravity * tm * tm) / 2 + LOW_GRAVITY.maxFall * (t - tm); };
+    const inX = (x: number): number => Math.max(room.x0 + 10, Math.min(room.x1 - 10, x));
+    const near = p.cx < room.cx ? -1 : 1, ways: [Action[], Action | null, boolean][] = [], dashes: [Action[], Action | null, boolean][] = [];
+    for (const d of [near, -near]) {
+      const key: Action = d < 0 ? 'left' : 'right';
+      if (w.thread.ready) {
+        const goal = (room.cx - p.cx) * d > 24 ? room.cx - d * 10 : d < 0 ? room.x0 + 10 : room.x1 - 10;
+        const near_ = Math.abs(goal - p.cx) < 430, ok = near_ && !this.meets(0.75, (t) => ({ x: Math.abs(goal - p.cx) < 1000 * Math.max(0, t - 0.05) ? goal : p.cx + d * 1000 * Math.max(0, t - 0.05), y: p.cy }));
+        ways.push([[key], 'wire', ok]);
+      }
+      if (p.airDashesLeft > 0) { // level, 117 px, then she falls
+        const D = w.tuning.airDashDuration, reach = w.tuning.airDashSpeed * D, vyWas = vy;
+        const drop = (t: number): number => Math.max(0, fall(t) - fall(0) - Math.min(0, vyWas) * t);
+        dashes.push([[key], 'dash', !this.meets(0.9, (t) => ({ x: inX(p.cx + d * (Math.min(1, t / D) * reach + Math.max(0, t - D) * 280)), y: p.cy + (t > D ? drop(t - D) : 0) }))]);
+      }
+      const wall = d < 0 ? p.cx - room.x0 - 10 : room.x1 - 10 - p.cx;
+      ways.push([[key], null, !this.meets(0.8, (t) => ({ x: inX(p.cx + d * 280 * t), y: p.cy + fall(Math.min(t, wall / 280)) }))]);
+    }
+    ways.push([[], null, !this.meets(0.8, (t) => ({ x: p.cx, y: p.cy + fall(t) }))]);
+    // going up still (just kicked off): no hurry to be anywhere
+    // low, and still far from a wall: quickly
+    const low = vy > 0 && p.cy > room.cy + 40 && Math.min(p.cx - room.x0, room.x1 - p.cx) > 60;
+    const pick = (low ? [...ways.filter((q) => q[1]), ...dashes, ...ways] : [...ways, ...dashes]).find((q) => q[2]) ?? ways[0];
+    this.want.push(...pick[0]);
+    if (pick[1] === 'dash') this.dashT = 11;
+    if (pick[1] && this.n % 2 === 0) this.tap.push(pick[1]);
+  }
+
   /** Height to go to on this wall so that nothing under way hits her; null: nothing comes this way. */
   private wallPlan(): number | 'across' | { hold: number } | null {
     const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = room.brain!, p = w.player, { y0, y1 } = room.free, dt = 1 / 30;
     const shots = room.chunks.filter((c) => (c.state === 'aim' && c.t > sec) || c.state === 'fly').map((c) => ({ x: c.x, y: c.y, d: c.dir, r: c.r + 4, wait: c.state === 'aim' ? V.debris.aim - c.t : 0 }));
     const A = V.airDash, dash = s.mode === 'airDash' && s.locked && s.step !== 'recover' && s.t > (s.step === 'prepare' ? A.prepare + sec : -1);
     if (!shots.length && !dash) return null;
+    let late = 0, lateY = p.cy; // if nothing is safe: where it takes longest
     const safe = (to: number, hold = 0, wire = 0): boolean => {
+      const hit = (t: number): boolean => { if (!hold && !wire && t > late) { late = t; lateY = to; } return false; };
       let x = p.cx, y = p.cy, vy = hold ? -w.movement.jumpSpeed : 0, cut = false;
-      for (let t = dt; t < 1.5; t += dt) {
-        if (wire && t > 0.07) x = Math.max(room.x0 + 10, Math.min(room.x1 - 10, x + wire * w.tuning.wireSpeed * dt));
+      for (let t = dt; t < 1.9; t += dt) {
+        if (wire && t > 0.07 && !(t > 0.36 && t < 0.46)) { x = Math.max(room.x0 + 10, Math.min(room.x1 - 10, x + wire * w.tuning.wireSpeed * dt)); if (t < 0.4 && (x - room.cx) * wire > -10) x = room.cx - wire * 10; }
         if (hold && vy < 0) { if (!cut && t * 60 > hold) { cut = true; vy *= LOW_GRAVITY.jumpCut; } y += vy * dt; vy += LOW_GRAVITY.gravity * dt; if (y < y0 + 46) return false; }
         else if (!hold) y += Math.max(-180 * dt, Math.min(220 * dt, to - y));
         for (const c of shots) {
           const k = Math.max(0, t - c.wait) * V.debris.speed, cx = c.x + c.d.x * k, cy = c.y + c.d.y * k;
-          if (cy < y0 + c.r - 4 || cy > y1 - c.r + 4) continue;
-          if (Math.abs(cx - x) < c.r + 14 && Math.abs(cy - y) < c.r + 44) return false;
+          if (cy < y0 + c.r - 4 || cy > y1 - c.r + 4 || cx < room.x0 + c.r - 8 || cx > room.x1 - c.r + 8) continue; // it has gone to bits
+          if (Math.abs(cx - x) < c.r + 14 && Math.abs(cy - y) < c.r + 44) return hit(t);
         }
         if (dash) {
           const len = Math.hypot(s.to.x - s.from.x, s.to.y - s.from.y), gone = (s.step === 'active' ? s.t : Math.min(0, s.t - A.prepare - A.lock)) + t;
           const k = Math.max(0, Math.min(len, gone * A.speed)), cx = s.from.x + s.aim.x * k, cy = s.from.y + s.aim.y * k;
-          if (Math.abs(cx - x) < 44 && Math.abs(cy - y) < 86) return false;
+          if (Math.abs(cx - x) < 44 && Math.abs(cy - y) < 86) return hit(t);
         }
       }
       return true;
     };
     if (safe(p.cy)) return p.cy;
     let best = NaN;
+    late = 0;
     const cost = (y: number): number => Math.abs(y - p.cy) + 0.4 * Math.abs(y - room.cy);
     for (let y = y0 + 48; y <= y1 - 48; y += 8) if ((Number.isNaN(best) || cost(y) < cost(best)) && safe(y)) best = y;
     if (!Number.isNaN(best)) return best;
     if (w.thread.ready && (Math.abs(e.cy - p.cy) > 60 || !e.guard!.active) && safe(p.cy, 0, p.cx < room.cx ? 1 : -1)) return 'across';
     for (const hold of [6, 12, 18, 26, 36, 50]) if (safe(0, hold)) return { hold };
-    return p.cy;
+    return lateY;
   }
 }

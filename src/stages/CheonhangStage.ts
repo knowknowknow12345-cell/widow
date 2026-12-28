@@ -35,7 +35,7 @@ export const CH = {
 } as const;
 
 /** Free inside of the boss room (tiles). */
-export const ARENA = { x0: 1630, x1: 1656.5, ceil: 80, floor: 100 } as const;
+export const ARENA = { x0: 1630, x1: 1669.25, ceil: 79, floor: 100 } as const;
 
 /** Prop kinds the 천항그룹 renderer draws (rendering/cheonhang/HarborProps). */
 export type CheonhangPropKind =
@@ -653,21 +653,22 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(1628, 82, 2, 8, 'control');
   beacon('bossGate', 1616, 100, '통제 시설 심부', 18);
   door('bossDoor', 1628, 2, 90, 100, 'bulkhead', 62);
-  // --- 보스전 공간 (STAGE 02 보스전 명세 9–11): 26 × 20 tiles. From wall to wall 420 px, so one wire reaches across
-  // (430, measured), and the whole of it is on the screen. Closed on every side by the ship's own steel.
+  // --- 보스전 공간 (STAGE 02 보스전 명세 9–11): 39 × 21 tiles = 624 × 336 px, as large as the screen
+  // (640 × 360) lets it be with its walls in sight: 8 px of wall on both sides and of ceiling, 16 px of floor (the
+  // bars of the fight lie in that strip). The camera stands still. Closed on every side by the ship's own steel.
   {
-    const { x0, x1, ceil, floor } = ARENA, X0 = x0 + 0.25;
+    const { x0, x1, ceil, floor } = ARENA, X0 = x0 + 0.25, view = { x: (T(X0) + T(x1)) / 2, y: T(floor) + 16 - 180 + 20 };
     r(x0, ceil - 4, 1684 - x0, 4, 'control');
     r(x1, ceil, 1684 - x1, floor - ceil, 'control');
     room(x0, ceil, x1 - x0, floor - ceil, 'control');
-    frames.push({ rect: { x: T(x0), y: T(ceil), w: T(x1) - T(x0), h: T(floor) - T(ceil) }, x: (T(X0) + T(x1)) / 2, y: (T(ceil) + T(floor)) / 2 });
-    enemies.push({ kind: 'victorCross', x: T(1647.5), y: T(floor), facing: -1 });
+    frames.push({ rect: { x: T(x0), y: T(ceil), w: T(x1) - T(x0), h: T(floor) - T(ceil) }, ...view, fixed: true });
+    enemies.push({ kind: 'victorCross', x: T(1654), y: T(floor), facing: -1 });
     g.push({
-      id: 'bossRoom', kind: 'bossRoom', door: 'bossDoor', spike: 16,
+      id: 'bossRoom', kind: 'bossRoom', door: 'bossDoor', spike: 16, view,
       rect: { x: T(X0), y: T(ceil), w: T(x1) - T(X0), h: T(floor) - T(ceil) },
       seal: { x: T(x0 - 2), y: T(ceil), w: T(X0) - T(x0 - 2), h: T(floor) - T(ceil) },
-      platforms: [{ x: T(1634.5), y: T(floor - 8), w: T(5) }, { x: T(1647), y: T(floor - 8), w: T(5) }],
-      crates: [[1632.4, 46, 34], [1637.6, 40, 32], [1642.6, 46, 34], [1649.8, 40, 32], [1654.4, 46, 34]].map(([x, w, h]) => ({ x: T(x), w, h })),
+      platforms: [{ x: T(1637), y: T(floor - 8), w: T(6) }, { x: T(1656.5), y: T(floor - 8), w: T(6) }],
+      crates: [[1633, 46, 34], [1644.6, 40, 32], [1649, 46, 34], [1658.2, 40, 32], [1667, 46, 34]].map(([x, w, h]) => ({ x: T(x), w, h })),
     });
   }
 
@@ -828,7 +829,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
     { id: 'wireWall', x: T(446), y: T(88) },
     { id: 'bossDoor', x: T(1620), y: T(100) },
     { id: 'bossRoom', x: T(1632.6), y: T(100) }, // inside, clear of the gate: he is waiting
-    { id: 'lastDoor', x: T(1654.6), y: T(100) }, // in front of the door in the far wall
+    { id: 'lastDoor', x: T(1667.3), y: T(100) }, // in front of the door in the far wall
   ];
 
   return {

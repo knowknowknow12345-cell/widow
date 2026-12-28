@@ -67,7 +67,7 @@ export interface Zone {
  * instead of following her, on the axes that are given. For places she must see as a whole before she
  * moves (the far wall of a spiked passage, the ceiling of a shaft). `rect` must fit the screen.
  */
-export interface CameraFrame { rect: { x: number; y: number; w: number; h: number }; x?: number; y?: number }
+export interface CameraFrame { rect: { x: number; y: number; w: number; h: number }; x?: number; y?: number; /** Stands still exactly there (no dead zone): the place is as large as the screen. */ fixed?: boolean }
 
 /** Inside of a building (renderer): its back wall is drawn over the outdoor background. */
 export interface Room { x: number; y: number; w: number; h: number; theme: string }

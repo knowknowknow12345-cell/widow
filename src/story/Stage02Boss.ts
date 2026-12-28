@@ -11,7 +11,7 @@ import { BOSS_LINES as L } from './Stage02Text';
 
 const T = (t: number): number => t * 16;
 /** Places of the scene (tiles) in the boss room. Afterwards he is on the left and she on the right (명세 14). */
-export const BOSS_SCENE = { her: 1636.4, wait: 1647.5, victorFight: 1635.6, herFight: 1650.2 } as const;
+export const BOSS_SCENE = { her: 1642, wait: 1654, victorFight: 1636.5, herFight: 1663 } as const;
 /** His leap over her: seconds, px over the floor at its top. */
 const LEAP = { time: 0.62, height: 176 } as const;
 
@@ -37,7 +37,7 @@ export class Stage02Boss {
   }
 
   /** The whole room, for as long as the scene lasts. */
-  get view(): { x: number; y: number } { return { x: this.room.cx, y: this.room.cy }; }
+  get view(): { x: number; y: number } { return this.room.spec.view; }
 
   steps(): SequenceStep[] {
     const w = this.w, p = w.player, e = this.e, s = victorState(e);
@@ -54,7 +54,7 @@ export class Stage02Boss {
     return [
       // 장면 1: she comes in from the left; he has been waiting
       run(() => { this.act = this.walkTo(T(BOSS_SCENE.her)); }),
-      { type: 'until', cond: () => !this.act, timeout: 3 },
+      { type: 'until', cond: () => !this.act, timeout: 5 },
       run(() => { this.room.shut(); p.facing = 1; }), wait(0.9),
       he(L.victor[0], 'smokeTalk', { rest: 'smoke' }),
       he(L.victor[1], 'smokeTalk', { rest: 'smoke' }),
@@ -136,7 +136,7 @@ export class Stage02Boss {
       if (t - cut < 8 || w.combat.state !== 'none' || !p.grounded) return InputState.EMPTY;
       // to her side of the room, however far the cut has carried her
       const d = T(BOSS_SCENE.herFight) - p.cx;
-      if (Math.abs(d) < 5 || t > 200) return null;
+      if (Math.abs(d) < 5 || t > 260) return null;
       p.scriptSpeedMul = 0.6;
       return InputState.of({ held: [d > 0 ? 'right' : 'left'] });
     };

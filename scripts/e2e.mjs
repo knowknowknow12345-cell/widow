@@ -907,20 +907,20 @@ async function stage02() {
   await phase('bossCard'); await p.waitForTimeout(700); await p.screenshot({ path: 'screenshots/e2e-boss-card.png' });
   await phase('play'); await p.waitForTimeout(100);
   const b1 = await boss();
-  check('VICTOR CROSS: his scene plays line by line (no skip the first time), the card, then the fight: he left, she right, nobody hurt', said.length >= 4 && said.every(([, skip]) => !skip) && b1.stage === 'fight' && b1.hp === 300 && b1.her === 100 && b1.him < b1.x && b1.bar?.name === 'VICTOR CROSS', JSON.stringify({ lines: said.length, b1 }));
+  check('VICTOR CROSS: his scene plays line by line (no skip the first time), the card, then the fight: he left, she right, nobody hurt', said.length >= 4 && said.every(([, skip]) => !skip) && b1.stage === 'fight' && b1.hp === 600 && b1.her === 100 && b1.him < b1.x && b1.bar?.name === 'VICTOR CROSS', JSON.stringify({ lines: said.length, b1 }));
   await p.evaluate(() => { const w = window.__game.world, r = w.gimmicks.bossRoom; w.flags.god = true; w.flags.aiStop = true; w.player.box.x = r.boss.cx + 50; w.player.facing = -1; });
   for (let i = 0; i < 9; i++) { await p.keyboard.press('KeyX'); await p.waitForTimeout(110); }
   const b2 = await boss();
   await p.screenshot({ path: 'screenshots/e2e-boss-fight.png' });
-  check('VICTOR CROSS: one sword combo lands whole (60), then the sword finds nothing for a while', b2.hp === 240, JSON.stringify(b2));
-  await p.evaluate(() => { const w = window.__game.world; w.flags.aiStop = false; w.gimmicks.bossRoom.boss.hp = 150; });
+  check('VICTOR CROSS: one sword combo lands whole (60), then the sword finds nothing for a while', b2.hp === 540, JSON.stringify(b2));
+  await p.evaluate(() => { const w = window.__game.world; w.flags.aiStop = false; w.gimmicks.bossRoom.boss.hp = 300; });
   await until(() => window.__game.world.gimmicks.bossRoom.stage === 'wreck', 12000);
   const b3 = await boss();
   await p.screenshot({ path: 'screenshots/e2e-boss-phase2.png' });
   await p.evaluate(() => { const w = window.__game.world; w.combatSys.defeat(w.gimmicks.bossRoom.boss); });
   await until(() => window.__game.world.gimmicks.bossRoom.stage === 'calm' && window.__game.world.player.grounded, 12000); await p.waitForTimeout(300);
   const b4 = await boss();
-  check('VICTOR CROSS: at half his strength the second phase; beaten, the room is calm, she stands, alive', b3.stage === 'wreck' && b3.hp === 150 && b4.down && !b4.bar === true && b4.her === 100, JSON.stringify([b3, b4]));
+  check('VICTOR CROSS: at half his strength the second phase; beaten, the room is calm, she stands, alive', b3.stage === 'wreck' && b3.hp === 300 && b4.down && !b4.bar === true && b4.her === 100, JSON.stringify([b3, b4]));
 
   await until(() => window.__game.world.gimmicks.door('bossDoor').open, 12000);
   await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(200);

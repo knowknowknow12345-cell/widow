@@ -131,6 +131,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 피해량은 명세 값이다(접촉 30, 소형 컨테이너 40, 내려치기 50, 낙하 직격 즉사, 충격파 40, 파편 30, 공중 돌진 40, 가시 즉사). 난이도는 준비·경고·속도·간격·개수·회복 시간으로만 맞춘다.
   - 인간형 보스 표준은 `HumanoidBoss.ts`다: 검 연격이 끝나면 0.8초 검격 무적, 바늘은 항상 들어가고 무적을 만들지 않는다. 무적은 AI를 멈추지 않는다. AT 보스에는 쓰지 않는다.
   - 저중력(`player`의 방 안 상태)은 2페이즈에만 켜지고 격파·사망·재시작·이탈 때 반드시 꺼진다. 대시·와이어·벽 이동 수치는 그대로다.
+  - 방은 화면 크기다(안쪽 624 × 336, 보스전 개선 명세): 카메라는 고정(`CameraFrame.fixed`), HUD는 바닥 띠(`drawStripHud`)에 있다. 카메라 배율·캐릭터 크기·이동 속도·와이어 사거리로 맞추지 않는다. 와이어가 맞은편 벽에 닿지 않아서 2페이즈 가운데에 와이어 전용 케이블(`ThreadController.posts`)이 있다. 테스트: `tests/victorarena.test.ts`. 체력은 600, 전환은 300이다.
   - 방의 움직이는 고체 번호는 960000번대다. 다른 기믹과 번호가 겹치면 와이어 연결점이 엉뚱한 물체를 따라간다.
   - 파츠 없이 깰 수 있어야 한다(`tests/victorparts.test.ts`의 키 입력 전용 자동 플레이어 `victorbot.ts`). 확인: `npm run build && node scripts/victor-play.mjs [outDir] [최대 판 수]`(실제 브라우저·실제 키로 컷신부터 격파까지), `node scripts/victor-shots.mjs [outDir] [scene,p1,shift,p2,defeat] [배율]`. 테스트: `tests/victor*.test.ts`. 개발용 진입 `?stage=stage02&from=bossGate`.
 - 새 스토리 대사는 사용자 승인 없이 쓰지 않는다. 고정 문장은 `src/story/Stage02Text.ts`에만 있다.
