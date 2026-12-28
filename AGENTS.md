@@ -126,7 +126,14 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 
 ## STAGE 02 — 천항그룹 : 밤의 항구 (STAGE 02 구현)
 - 기준 문서는 `docs/STAGE02_CHEONHANG_PROGRESS.md`, 자세한 규칙은 CLAUDE.md의 같은 절이다. 고치기 전에 둘 다 읽는다.
-- 보스, 결말, 클리어, 다음 해금은 만들지 않는다(사용자가 따로 지시). 마지막 문은 닫혀 있다. 새 스토리 대사는 사용자 승인 없이 쓰지 않는다. 고정 문장은 `src/story/Stage02Text.ts`에만 있다.
+- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). **천항그룹의 결말·클리어·다음 해금은 만들지 않는다**(사용자가 따로 지시). 격파 뒤 맞은편 문 앞(`lastDoor`)에서 "[개발 중]" 안내만 나온다. 연결점은 `Stage02Callbacks.finale`. 빅터의 죽음·마지막 말, 천항그룹 회장·대장, 의뢰인을 지어내지 않는다.
+  - 데이터 `src/enemies/VictorData.ts`(수치), 두뇌 `VictorAI.ts`, 방·저중력·가시·전환·초기화 `src/gimmicks/BossRoom.ts`, 장면 `src/story/Stage02Boss.ts`, 그림 `src/rendering/cheonhang/VictorSprite.ts`·`BossRoomArt.ts`. 대사는 명세 원문(`Stage02Text.ts`의 `BOSS_LINES`)이고 고치지 않는다.
+  - 피해량은 명세 값이다(접촉 30, 소형 컨테이너 40, 내려치기 50, 낙하 직격 즉사, 충격파 40, 파편 30, 공중 돌진 40, 가시 즉사). 난이도는 준비·경고·속도·간격·개수·회복 시간으로만 맞춘다.
+  - 인간형 보스 표준은 `HumanoidBoss.ts`다: 검 연격이 끝나면 0.8초 검격 무적, 바늘은 항상 들어가고 무적을 만들지 않는다. 무적은 AI를 멈추지 않는다. AT 보스에는 쓰지 않는다.
+  - 저중력(`player`의 방 안 상태)은 2페이즈에만 켜지고 격파·사망·재시작·이탈 때 반드시 꺼진다. 대시·와이어·벽 이동 수치는 그대로다.
+  - 방의 움직이는 고체 번호는 960000번대다. 다른 기믹과 번호가 겹치면 와이어 연결점이 엉뚱한 물체를 따라간다.
+  - 파츠 없이 깰 수 있어야 한다(`tests/victorparts.test.ts`의 키 입력 전용 자동 플레이어 `victorbot.ts`). 확인: `npm run build && node scripts/victor-play.mjs [outDir] [최대 판 수]`(실제 브라우저·실제 키로 컷신부터 격파까지), `node scripts/victor-shots.mjs [outDir] [scene,p1,shift,p2,defeat] [배율]`. 테스트: `tests/victor*.test.ts`. 개발용 진입 `?stage=stage02&from=bossGate`.
+- 새 스토리 대사는 사용자 승인 없이 쓰지 않는다. 고정 문장은 `src/story/Stage02Text.ts`에만 있다.
 - 천항그룹의 비공개 설정은 말·문서·표지판·주석으로 드러내지 않는다. 시설과 물건의 흔적만 보여 준다.
 - 맵 `src/stages/CheonhangStage.ts`, 소품 `CheonhangProps.ts`, 기믹 `src/gimmicks/`(가시, 컨테이너, 제어기, 물), 적 `src/enemies/PortAI.ts`, 진행 `src/story/Stage02Director.ts`, 저장 `RaidSave.stage02`, 그림 `src/rendering/cheonhang/`, 소리 `src/audio/HarborSounds.ts`.
 - 예고 그림 = 실제 판정. 화면 밖 공격·낙하 금지. 가시와 압사는 즉사, 환경 함정 40, 최대 체력 100.
@@ -147,6 +154,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 새 인물은 코드 없이 파일로 추가한다: `assets/portraits/<id>/`에 `body.png`, `expressions/<표정>.png`, `portrait_config.json`(`"system": "standing"`). 구조와 계산은 `src/config/Standings.ts`, 그리기는 `StandingRenderer`, 페이드·교체는 `PortraitStage`(은신처·습격·막간 공용)다. 위도우만 기존 `PortraitRenderer`(widow_v2)를 쓴다.
 - 표정 추가 = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
 - 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
+- 빅터(`victor_cross`)는 코드로 그린 그림이다: `scripts/build_standing_victor.mjs`(스탠딩), `scripts/build_victor.py`(전투 시트).
 - 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
 - 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.
 - 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`.

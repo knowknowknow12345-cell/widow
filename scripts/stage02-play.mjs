@@ -61,7 +61,8 @@ await page.evaluate((every) => {
     if (s.world !== w) { s.world = w; s.bot = new Bot02.Bot(w); s.gen = null; s.cp = undefined; say(`STAGE 02, ${w.enemies.length} soldiers`); }
     if (d.phase !== 'play') {
       if (d.phase !== s.phase) { s.phase = d.phase; say(`phase ${d.phase}`); }
-      if (d.phase === 'end' || d.phase === 'leaving') { s.over = true; return []; }
+      if (d.phase === 'boss' || d.phase === 'leaving') // his fight: scripts/victor-play.mjs
+        { s.over = true; return []; }
       return ++s.wait % 24 === 0 ? ['jump'] : [];
     }
     if (s.phase !== 'play') { s.phase = 'play'; s.cp = undefined; }
@@ -71,7 +72,7 @@ await page.evaluate((every) => {
     if (s.cp !== cp) { if (cp !== s.last) { say(`checkpoint ${cp} (HP ${Math.round(w.player.hp)})`); s.last = cp; s.shot(`checkpoint ${cp}`); } s.cp = cp; s.gen = s.bot.leg(cp); }
     try {
       const r = s.gen.next();
-      if (r.done) { s.gen = (function* () { for (;;) yield ['right']; })(); return ['right']; } // past the last leg: to the closed door
+      if (r.done) { s.gen = (function* () { for (;;) yield ['right']; })(); return ['right']; } // past the last leg: through the door of the boss
       return [...new Set(r.value)];
     } catch (e) { say(`the bot is lost: ${e.message}`); s.lost = (s.lost ?? 0) + 1; if (s.lost > 6) s.over = true; s.gen = s.bot.leg(cp); return []; }
   };
@@ -125,4 +126,4 @@ delete res.shots;
 console.log(JSON.stringify(res));
 console.log('page errors', errors.length, errors.slice(0, 5));
 await browser.close();
-process.exit(errors.length || res.end !== 'end' ? 1 : 0);
+process.exit(errors.length || res.end !== 'boss' ? 1 : 0);

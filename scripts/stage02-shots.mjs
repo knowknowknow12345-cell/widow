@@ -116,8 +116,7 @@ if (groups.includes('ui')) {
   await h.until("d.phase === 'play'"); await h.put(1045, 112); await h.keys([], 70); await h.shot('ui-5-air'); await say('swimming', h);
   await h.page.evaluate(() => { window.__game.world.player.air = 26; }); await h.keys([], 10); await h.shot('ui-6-air-low');
   await h.page.evaluate(() => { window.__game.world.player.air = 9; }); await h.keys([], 10); await h.shot('ui-7-air-critical'); await h.page.close();
-  h = await open('?stage=stage02&from=control');
-  await h.until("d.phase === 'play'"); await h.until("d.phase === 'end'", 900, ['ArrowRight']); await h.keys([], 40); await h.shot('ui-8-end'); await h.page.close();
+  // the notice at the end (ui-8 before the boss was made): scripts/victor-shots.mjs, 81-notice
   h = await open('');
   await h.page.evaluate(() => window.__game.menuChoose('sections')); await h.keys([], 5); await h.shot('ui-9-sections');
   for (let i = 0; i < 14; i++) await h.tap('ArrowDown', 1); await h.shot('ui-10-sections-down'); await h.page.close();

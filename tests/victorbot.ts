@@ -1,6 +1,5 @@
 import { InputState, type Action } from '../src/core/Actions';
 import type { GameWorld } from '../src/core/GameWorld';
-import { victorState } from '../src/enemies/VictorAI';
 import { LOW_GRAVITY, VICTOR as V } from '../src/enemies/VictorData';
 
 /**
@@ -60,7 +59,7 @@ export class VictorBot {
 
   // ---- phase 1
   private one(): void {
-    const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = victorState(e), p = w.player;
+    const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = room.brain!, p = w.player;
     if (s.mode === 'grab') return;
     const wave = room.waves.find((v) => Math.sign(p.cx - v.x) === v.dir && Math.abs(p.cx - v.x) < 75);
     if (wave && p.grounded) { this.tap.push('jump'); return; }
@@ -97,7 +96,7 @@ export class VictorBot {
 
   // ---- phase 2: on the walls, across by wire, at him when he is open
   private two(): void {
-    const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = victorState(e), p = w.player, { y0, y1 } = room.free;
+    const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = room.brain!, p = w.player, { y0, y1 } = room.free;
     const wall = p.move === 'wallCling' || p.move === 'wallClimb';
     if (w.thread.active) return;
     const open = !e.guard!.active, dy = e.cy - p.cy, level = Math.abs(dy) < 34;
@@ -126,7 +125,7 @@ export class VictorBot {
 
   /** Height to go to on this wall so that nothing under way hits her; null: nothing comes this way. */
   private wallPlan(): number | 'across' | { hold: number } | null {
-    const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = victorState(e), p = w.player, { y0, y1 } = room.free, dt = 1 / 30;
+    const w = this.w, room = w.gimmicks.bossRoom!, e = room.boss!, s = room.brain!, p = w.player, { y0, y1 } = room.free, dt = 1 / 30;
     const shots = room.chunks.filter((c) => (c.state === 'aim' && c.t > sec) || c.state === 'fly').map((c) => ({ x: c.x, y: c.y, d: c.dir, r: c.r + 4, wait: c.state === 'aim' ? V.debris.aim - c.t : 0 }));
     const A = V.airDash, dash = s.mode === 'airDash' && s.locked && s.step !== 'recover' && s.t > (s.step === 'prepare' ? A.prepare + sec : -1);
     if (!shots.length && !dash) return null;
