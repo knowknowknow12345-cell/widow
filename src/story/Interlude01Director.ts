@@ -31,8 +31,12 @@ export type InterludePose =
   | 'handFile'
   // 정보상 (seated)
   | 'sit' | 'laugh' | 'drink' | 'setGlass' | 'handEnvelope' | 'fingerPrice'
+  // INTERLUDE 02: he leafs through the papers, looks at her, jumps up
+  | 'leaf' | 'gaze' | 'startle'
   // 위도우 (rig)
-  | 'reach' | 'stand';
+  | 'reach' | 'stand'
+  // INTERLUDE 02: papers on the table, losing her balance, reaching for the table, on the floor
+  | 'place' | 'sway' | 'brace' | 'faint';
 
 export interface InterludeActor {
   id: InterludeSpeaker;
@@ -52,6 +56,24 @@ export interface InterludeActor {
   seated: number;
   /** Widow's in-world face (expressions.json id) in the bar; the portrait stays neutral. */
   face: string;
+  /** Height of the seat under him (px); the bench of the bar when missing. */
+  seatH?: number;
+}
+
+export const setPose = (a: InterludeActor, p: InterludePose): void => { if (a.pose !== p) { a.pose = p; a.poseT = 0; } };
+export function walkActor(a: InterludeActor, x: number, speed: number): void {
+  a.target = x; a.speed = speed; a.visible = true;
+  setPose(a, 'walk');
+}
+/** One tick of an actor: pose clock, and the walk up to its target. */
+export function stepActor(a: InterludeActor): void {
+  a.poseT += FIXED_DT;
+  if (a.target === null) return;
+  const d = a.target - a.x, step = a.speed * FIXED_DT;
+  a.facing = d >= 0 ? 1 : -1;
+  a.walkT += FIXED_DT;
+  if (Math.abs(d) <= step) { a.x = a.target; a.target = null; setPose(a, a.id === 'widow' ? 'stand' : 'idle'); }
+  else a.x += Math.sign(d) * step;
 }
 
 export interface InterludeProps {
@@ -158,27 +180,12 @@ export class Interlude01Director {
   }
 
   private updateActor(a: InterludeActor): void {
-    a.poseT += FIXED_DT;
-    if (a.target !== null) {
-      const d = a.target - a.x, step = a.speed * FIXED_DT;
-      a.facing = d >= 0 ? 1 : -1;
-      a.walkT += FIXED_DT;
-      if (Math.abs(d) <= step) { a.x = a.target; a.target = null; this.pose(a.id, a.id === 'widow' ? 'stand' : 'idle'); }
-      else a.x += Math.sign(d) * step;
-    }
+    stepActor(a);
     if (a.id === 'widow' && a.pose !== 'sit' && a.pose !== 'reach' && a.seated > 0) a.seated = Math.max(0, a.seated - FIXED_DT / INTERLUDE01_LAYOUT.standUp);
   }
 
-  private pose(id: InterludeSpeaker, p: InterludePose): void {
-    const a = this.actors[id];
-    if (a.pose !== p) { a.pose = p; a.poseT = 0; }
-  }
-
-  private walk(id: InterludeSpeaker, x: number, speed: number): void {
-    const a = this.actors[id];
-    a.target = x; a.speed = speed; a.visible = true;
-    this.pose(id, 'walk');
-  }
+  private pose(id: InterludeSpeaker, p: InterludePose): void { setPose(this.actors[id], p); }
+  private walk(id: InterludeSpeaker, x: number, speed: number): void { walkActor(this.actors[id], x, speed); }
 
   private end(): void {
     this.setState('complete');

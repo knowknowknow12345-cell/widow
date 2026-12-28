@@ -6,7 +6,7 @@ import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './Ha
  * (no audio files). Browser only; created after the first key press (autoplay
  * rules). Unknown ids are ignored.
  */
-interface BgmStyle { bass: number[]; step: number; cutoff: number; gain: number; hats: boolean; kick: number; lead?: number[] }
+interface BgmStyle { bass: number[]; step: number; cutoff: number; gain: number; hats: boolean; kick: number; lead?: number[]; piano?: readonly (readonly number[])[] }
 /** BGM styles (all generated; no commercial music). */
 const BGM_STYLES: Record<string, BgmStyle> = {
   raid: { bass: [55, 55, 65.4, 55, 73.4, 55, 65.4, 49], step: 0.16, cutoff: 520, gain: 1, hats: true, kick: 8 },
@@ -24,6 +24,17 @@ const BGM_STYLES: Record<string, BgmStyle> = {
   flooded: { bass: [36.7, 0.01, 43.7, 0.01, 41.2, 0.01, 32.7, 0.01], step: 0.3, cutoff: 240, gain: 0.9, hats: false, kick: 64, lead: [293.7, 0.01, 0.01, 0.01, 349.2, 0.01, 0.01, 0.01] },
   ship: { bass: [43.7, 43.7, 43.7, 51.9, 43.7, 43.7, 58.3, 49], step: 0.155, cutoff: 560, gain: 0.95, hats: true, kick: 4 },
   control: { bass: [38.9, 0.01, 38.9, 0.01, 46.2, 0.01, 36.7, 0.01], step: 0.22, cutoff: 380, gain: 0.9, hats: false, kick: 64, lead: [311.1, 0.01, 0.01, 0.01, 293.7, 0.01, 0.01, 0.01] },
+  /** INTERLUDE 02, the living room: a slow piano in F major, both hands; nothing under it. */
+  home: { bass: [], step: 0.42, cutoff: 1800, gain: 1, hats: false, kick: 64, piano: [
+    [87.3, 349.2], [174.6], [220, 440], [261.6], [329.6, 523.3], [261.6], [220, 440], [174.6],
+    [82.4, 392], [164.8], [196, 523.3], [261.6], [329.6], [261.6, 587.3], [196, 523.3], [164.8],
+    [73.4, 440], [146.8], [220, 349.2], [261.6], [349.2, 587.3], [261.6], [220, 523.3], [146.8],
+    [58.3, 466.2], [116.5], [174.6, 440], [233.1], [293.7, 349.2], [233.1], [130.8, 392], [164.8, 329.6],
+    [87.3, 523.3], [174.6], [220], [261.6, 587.3], [349.2, 659.3], [261.6], [220, 523.3], [174.6, 440],
+    [82.4, 523.3], [164.8], [196, 392], [261.6], [329.6, 440], [261.6], [196, 392], [164.8],
+    [58.3, 349.2], [116.5], [174.6, 293.7], [233.1], [130.8, 392], [196], [233.1, 329.6], [196],
+    [87.3, 349.2], [130.8], [174.6], [220, 261.6], [261.6, 349.2], [], [], [],
+  ] },
   /** STAGE 02 boss: heavy and swaggering; in his second phase faster, higher and with the lead never resting. */
   victor: { bass: [36.7, 36.7, 43.7, 36.7, 36.7, 55, 51.9, 43.7], step: 0.135, cutoff: 820, gain: 1.15, hats: true, kick: 4, lead: [293.7, 0.01, 349.2, 311.1, 293.7, 0.01, 261.6, 277.2] },
   victor2: { bass: [38.9, 46.2, 38.9, 58.3, 38.9, 46.2, 55, 61.7], step: 0.112, cutoff: 1050, gain: 1.2, hats: true, kick: 2, lead: [311.1, 370, 466.2, 440, 311.1, 370, 554.4, 523.3] },
@@ -203,6 +214,11 @@ export class Sfx {
       case 'bgmFade': this.bgmFadeAt = c.currentTime; break;
       case 'seaAmbience': this.startAmbience('sea'); break;
       case 'deepAmbience': this.startAmbience('deep'); break;
+      case 'bgmHome': this.startBgm('home'); break;
+      case 'tapeAmbience': this.startAmbience('tape'); break;
+      case 'wardAmbience': this.startAmbience('ward'); break;
+      case 'muffleOn': this.underwater(true); break;
+      case 'muffleOff': this.underwater(false); break;
       case 'hullAmbience': this.startAmbience('hull'); break;
       default: HARBOR_SOUNDS[id]?.(this.kit); break;
     }
@@ -256,6 +272,7 @@ export class Sfx {
     if (this.bgm !== null && this.bgmStyle === style) return;
     this.stopBgm();
     this.bgmStyle = style;
+    if (BGM_STYLES[style]?.piano) this.bgmStep = 0; // a tune, from its beginning
     const st = BGM_STYLES[style] ?? BGM_STYLES.raid;
     const bass = st.bass;
     const stepDur = st.step;
@@ -267,6 +284,11 @@ export class Sfx {
       while (next < c.currentTime + 0.4) {
         const level = this.bgmFadeAt === null ? 1 : 1 - (next - this.bgmFadeAt) / BGM_FADE;
         if (level <= 0.02) { this.stopBgm(); return; }
+        if (st.piano) {
+          for (const f of st.piano[this.bgmStep++ % st.piano.length]) this.piano(f, next, 0.05 * level);
+          next += stepDur;
+          continue;
+        }
         const i = this.bgmStep++ % 32;
         const f = bass[Math.floor(i / 2) % bass.length] * 1;
         if (i % 2 === 0 && f > 20) {
@@ -301,6 +323,19 @@ export class Sfx {
     };
     schedule();
     this.bgm = window.setInterval(schedule, 100);
+  }
+
+  /** One soft piano note: a struck string and its first overtones, each dying sooner than the one below. */
+  private piano(f: number, at: number, gain: number): void {
+    const c = this.ctx!, lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(Math.min(3200, f * 7), at); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 1.6), at + 1.2);
+    lp.connect(this.master!);
+    for (const [k, v, dur] of [[1, 1, 2.6], [2.002, 0.34, 1.5], [3.006, 0.13, 0.8], [4.02, 0.06, 0.4]]) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = f * k;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain * v, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g); g.connect(lp); o.start(at); o.stop(at + dur + 0.05);
+    }
   }
 
   private stopBgm(): void {

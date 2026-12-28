@@ -4,9 +4,10 @@ import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { buildLabStage } from '../stages/LabStage';
 import { newGameUnlocks } from './Abilities';
 import { RAID_HINTS } from './RaidDirector';
-import { departStage02, newRaidSave, newStage01, RAID_SAVE_KEY, loadRaidSave, writeRaidSave, type RaidSave } from './RaidSave';
+import { departStage02, newRaidSave, newStage01, RAID_SAVE_KEY, loadRaidSave, writeRaidSave, type Interlude02State, type RaidSave } from './RaidSave';
 import { STAGE02_LESSONS } from './Stage02Director';
 import { TERMINALS } from './Stage01Text';
+import { TRADE_FILES } from './Stage02AfterText';
 
 /**
  * Ready-made saves, one per section of the story (사용자 요청: 구간별 세이브, 메뉴의 "구간 선택").
@@ -86,6 +87,15 @@ export function stage02Save(id: string | null = null): RaidSave {
   return out;
 }
 
+/** STAGE 02 is over: Victor and the smuggler dead, the records hers; INTERLUDE 02 at `at` ('complete': the rest period). */
+export function afterStage02Save(at: Interlude02State = 'none'): RaidSave {
+  const s = stage02Save('bossGate');
+  Object.assign(s.stage02, { active: false, bossIntroSeen: true, bossDefeated: true, victorExecuted: true, clerkQuestioned: true, clerkDead: true, files: TRADE_FILES.map((f) => f.id), filesSecured: true, reachedEnd: true, stageClear: true });
+  s.interlude02 = at;
+  s.resting = at === 'complete';
+  return s;
+}
+
 /** The checkpoints worth starting from, named after the place that begins there. */
 const STAGE02_SECTIONS: readonly Section[] = [
   { id: 's2start', group: 'STAGE 02', label: '항만 진입로', note: '밤의 항구 시작', save: () => stage02Save() },
@@ -110,6 +120,10 @@ export const SECTIONS: readonly Section[] = [
   { id: 'informant', group: 'INTERLUDE 01', label: '정보상', note: '같은 날 저녁', save: () => cleared('informant') },
   { id: 'base', group: '아지트', label: '아지트', note: '첫 방문 · 임무 선택', save: baseSave },
   ...STAGE02_SECTIONS,
+  { id: 'i2bar', group: 'INTERLUDE 02', label: '지하 바', note: 'STAGE 02 클리어 다음 날', save: () => afterStage02Save() },
+  { id: 'i2dream', group: 'INTERLUDE 02', label: '꿈', note: '', save: () => afterStage02Save('fainted') },
+  { id: 'i2ward', group: 'INTERLUDE 02', label: '병원', note: '', save: () => afterStage02Save('dreamt') },
+  { id: 'rest', group: 'INTERLUDE 02', label: '휴식 기간', note: '아지트 · INTERLUDE 02 완료', save: () => afterStage02Save('complete') },
 ];
 
 /** The player's own progress while a section save is in use. `wft.save.v1` is never touched. */

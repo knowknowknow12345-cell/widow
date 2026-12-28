@@ -922,19 +922,57 @@ async function stage02() {
   const b4 = await boss();
   check('VICTOR CROSS: at half his strength the second phase; beaten, the room is calm, she stands, alive', b3.stage === 'wreck' && b3.hp === 300 && b4.down && !b4.bar === true && b4.her === 100, JSON.stringify([b3, b4]));
 
-  await until(() => window.__game.world.gimmicks.door('bossDoor').open, 12000);
-  await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(200);
-  const e1 = await st();
-  await holding('ArrowLeft', () => p.waitForTimeout(300));
-  const e2 = await st();
-  await p.keyboard.press('ArrowDown'); await p.waitForTimeout(80); await p.keyboard.press('KeyZ'); await phase('play');
-  await holding('ArrowLeft', () => p.waitForTimeout(700));
-  const e3 = await st();
-  await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(700); // a Z right after it opened is ignored (jump key)
+  // What follows (클리어 후 시나리오): real keys all the way to the rest period. `line` = every line as it stands complete.
+  const lines2 = [];
+  const talk = async (over, max = 80) => {
+    for (let i = 0; i < max; i++) {
+      const src = `(${over})() || (() => { const g = window.__game, v = (g.interlude02 ?? g.stage02)?.dialogue.view; return v?.waiting && v.text !== ${JSON.stringify(lines2.at(-1) ?? '')}; })()`;
+      await p.waitForFunction(src, null, { timeout: 25000, polling: 30 });
+      if (await p.evaluate(`(${over})()`)) return;
+      lines2.push(await p.evaluate(() => { const g = window.__game; return (g.interlude02 ?? g.stage02).dialogue.view.text; }));
+      await p.keyboard.press('KeyZ');
+    }
+  };
+  const hold = async (ms = 1300) => { await p.waitForTimeout(400); await p.keyboard.down('KeyC'); await p.waitForTimeout(ms); await p.keyboard.up('KeyC'); };
+  await talk("() => window.__game.stage02.phase === 'play'");
+  const e1 = await p.evaluate(() => ({ dead: window.__game.stage02.s.victorExecuted, hp: window.__game.world.player.hp }));
+  await holding('ArrowRight', () => phase('office'));
+  await until(() => window.__game.stage02.dialogue.view.waiting); await p.screenshot({ path: 'screenshots/e2e-office.png' });
+  await hold(); await phase('play');
+  const e2 = await p.evaluate(() => ({ clerk: window.__game.stage02.s.clerkDead, files: window.__game.stage02.s.files.length, clear: window.__game.stage02.s.stageClear }));
+  check('STAGE 02 after the fight: Victor begs and dies, she is free again; the office scene left out with C held: the clerk is dead, no file read, not clear', lines2.length === 2 && e1.dead && e1.hp === 100 && e2.clerk && e2.files === 0 && !e2.clear, JSON.stringify([lines2, e1, e2]));
+  await holding('ArrowRight', () => until(() => window.__game.stage02.atPc)); await p.waitForTimeout(150);
   await p.keyboard.press('KeyZ');
-  await until(() => window.__game.world?.stage.id === 'hideoutBase');
-  const e4 = await st();
-  check('STAGE 02: past the boss the far door only shows the development notice: stay = free again, go back = the hideout; a dev entry saves nothing', e1.phase === 'end' && e2.x === e1.x && e3.x < e1.x - 5 && e4.stage === 'hideoutBase' && e4.save === null, JSON.stringify({ x: [e1.x, e2.x, e3.x], stage: e4.stage }));
+  for (let i = 0; i < 5; i++) {
+    await until(() => window.__game.stage02.terminal?.step === 'list' && window.__game.stage02.terminal.t > 0.4); await p.keyboard.press('KeyZ');
+    await until(() => window.__game.stage02.terminal?.step === 'file' && window.__game.stage02.terminal.t > 0.4); await p.keyboard.press('KeyZ');
+  }
+  await talk("() => window.__game.stage02.phase === 'clear'"); await p.waitForTimeout(3200);
+  await p.screenshot({ path: 'screenshots/e2e-stage02-clear.png' });
+  const e3 = await p.evaluate(() => { const s = window.__game.stage02.s; return { files: s.files.length, secured: s.filesSecured, clear: s.stageClear }; });
+  check('STAGE 02: all five files read by hand, her line, the records secured, STAGE 02 CLEAR', e3.files === 5 && e3.secured && e3.clear && lines2.at(-1) === '...드디어 찾았네.', JSON.stringify([lines2.at(-1), e3]));
+  await p.keyboard.press('KeyZ');
+  await until(() => window.__game.interlude02?.shown === 'bar' && window.__game.interlude02.dialogue.view.waiting, 30000);
+  const i1 = await p.evaluate(() => window.__game.mode);
+  await hold();
+  await until(() => window.__game.interlude02.scene === 'dream' && window.__game.interlude02.dialogue.view.waiting, 30000);
+  // the whole picture, box included, has no colour at all
+  const colour = () => p.evaluate(() => {
+    let most = 0;
+    for (const c of document.querySelectorAll('#stage-wrap canvas')) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 8) most = Math.max(most, Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])); }
+    return most;
+  });
+  const grey = await colour();
+  await p.screenshot({ path: 'screenshots/e2e-dream.png' });
+  await hold();
+  await until(() => window.__game.interlude02.shown === 'ward' && window.__game.interlude02.dialogue.view.fade === 0 || window.__game.interlude02.dialogue.view.waiting, 30000);
+  await talk("() => window.__game.interlude02.shown === 'ward' && window.__game.interlude02.dialogue.view.fade === 0"); await p.waitForTimeout(200);
+  const full = await colour();
+  await p.screenshot({ path: 'screenshots/e2e-hospital.png' });
+  await hold();
+  await until(() => window.__game.world?.stage.id === 'hideoutBase' && window.__game.mode === 'play', 20000);
+  const i2 = await p.evaluate(() => { const g = window.__game; return { rest: g.base.save.resting, state: g.base.save.interlude02, saved: localStorage.getItem('wft.save.v2') }; });
+  check('INTERLUDE 02: bar → dream (no colour anywhere, the dialogue box included) → hospital in colour → the hideout in the rest period; a dev entry saves nothing', i1 === 'interlude' && grey <= 2 && full > 40 && i2.rest && i2.state === 'complete' && i2.saved === null, JSON.stringify({ i1, grey, full, i2 }));
 }
 
 try {

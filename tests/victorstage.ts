@@ -20,7 +20,7 @@ export class Arena {
 
   constructor(save: RaidSave = stage02Save('bossGate')) {
     this.w = new GameWorld(undefined, buildCheonhangStage());
-    this.d = new Stage02Director(this.w, save, { save: (s) => { this.saves.push(structuredClone(s)); }, leave: () => { this.left++; } });
+    this.d = new Stage02Director(this.w, save, { save: (s) => { this.saves.push(structuredClone(s)); }, cleared: () => { this.left++; } });
     this.room = this.w.gimmicks.bossRoom!;
   }
   get e(): Enemy { return this.room.boss!; }

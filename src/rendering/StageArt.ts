@@ -1,5 +1,5 @@
-/** Vite emits fingerprinted sheets (file names are unique across the stage folders). Decode each exactly once, before the loop starts. */
-const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png'], {
+/** Vite emits fingerprinted sheets (file names are unique across the stage and scene folders). Decode each exactly once, before the loop starts. */
+const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png', '../../assets/characters/interlude02/*.png', '../../assets/scenes/*/*.png'], {
   eager: true,
   query: '?url',
   import: 'default',

@@ -139,6 +139,8 @@ export class Player {
    * target in world space. Drawn like a combat overlay; no gameplay effect. Null in play.
    */
   scriptUpper: { clip: string; t: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far' } | null = null;
+  /** Cutscene: she holds the thread sword without attacking (0..1: how much of it there is). Picture only. */
+  scriptSword = 0;
   /**
    * Set by the combat layer while an attack has not reached its cancel frame:
    * jump / dash / wire inputs stay buffered until then.
@@ -228,6 +230,7 @@ export class Player {
     this.scriptSpeedMul = 1;
     this.scriptSlowWalk = false;
     this.scriptUpper = null;
+    this.scriptSword = 0;
     this.actionLock = false;
   }
 

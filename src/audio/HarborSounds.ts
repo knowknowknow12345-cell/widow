@@ -19,6 +19,19 @@ const blips = (k: SoundKit, n: number, t0: number, span: number, gain: number): 
 };
 
 export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
+  // ---- INTERLUDE 02
+  heartbeat: (k) => { for (const [t, v] of [[0, 1], [0.95, 0.8], [1.9, 0.55]]) { k.sweep(62, 38, t, 0.2, 0.34 * v, 'sine'); k.sweep(52, 32, t + 0.24, 0.24, 0.24 * v, 'sine'); } },
+  /** His voice, farther away each time. */
+  voiceFar: (k) => { for (let i = 0; i < 3; i++) for (const [t, f] of [[0, 196], [0.17, 174], [0.34, 155]]) k.sweep(f, f * 0.86, i * 0.75 + t, 0.18, 0.05 / (1 + i * 1.7), 'triangle'); },
+  tapeStart: (k) => { k.noise(0.06, 1500, 0.24); k.tone(130, 0, 0.07, 0.06); k.noise(0.05, 900, 0.2, 0.28); k.sweep(90, 300, 0.32, 0.9, 0.02, 'sawtooth'); k.band(1.5, 2600, 1.5, 0.05, 0.3, 0.6); },
+  staticSoft: (k) => { k.band(0.34, 3400, 0.8, 0.06, 0, 0.05); k.tone(60, 0, 0.3, 0.02, 'sawtooth'); },
+  staticHard: (k) => { k.band(1.5, 2600, 0.5, 0.2, 0, 0.03); k.band(0.4, 5200, 0.8, 0.09, 0.5); k.tone(59, 0, 1.3, 0.06, 'sawtooth'); k.sweep(1500, 240, 0, 0.3, 0.03, 'square'); },
+  tapeStop: (k) => { k.sweep(220, 28, 0, 0.5, 0.05, 'sawtooth'); k.noise(0.07, 1200, 0.2, 0.42); },
+  beepFar: (k) => k.tone(988, 0, 0.09, 0.0035, 'sine'),
+  beepNear: (k) => k.tone(988, 0, 0.09, 0.008, 'sine'),
+  screw: (k) => { for (let i = 0; i < 3; i++) { k.band(0.13, 1500 + i * 160, 6, 0.06, i * 0.27, 0.04); k.tone(330 + i * 30, i * 0.27 + 0.1, 0.03, 0.01, 'triangle'); } },
+  woodKnock: (k) => { k.tone(240, 0, 0.07, 0.07, 'triangle'); k.noise(0.05, 900, 0.14); k.tone(190, 0.16, 0.08, 0.05, 'triangle'); },
+  cloth: (k) => k.band(0.3, 900, 0.6, 0.05, 0, 0.1),
   // ---- hazards and machinery
   spikeDeath: (k) => { k.band(0.14, 3200, 3, 0.4); k.noise(0.22, 520, 0.4, 0.02); k.tone(1760, 0, 0.07, 0.04, 'triangle'); k.sweep(220, 55, 0.03, 0.5, 0.11, 'sawtooth'); },
   crushDeath: (k) => { k.noise(0.35, 260, 0.55); k.sweep(74, 34, 0, 0.5, 0.24, 'sine'); k.band(0.16, 1700, 2, 0.2); },
@@ -92,6 +105,14 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
   steelFall: (k) => { k.noise(0.4, 320, 0.5); k.band(0.5, 860, 7, 0.28); k.tone(208, 0, 0.6, 0.03, 'triangle'); },
   harborAlarm: (k) => { for (let i = 0; i < 4; i++) { k.sweep(392, 740, i * 1.1, 0.55, 0.035, 'sawtooth'); k.sweep(740, 392, i * 1.1 + 0.55, 0.5, 0.035, 'sawtooth'); } },
   // ---- story
+  // after the fight (클리어 후 시나리오 명세): his end, the office, the computer
+  bossCut: (k) => { k.band(0.3, 6200, 2, 0.5); k.sweep(4600, 700, 0, 0.3, 0.07, 'sawtooth'); k.noise(0.5, 700, 0.5, 0.03); k.sweep(170, 36, 0.04, 0.8, 0.3, 'sine'); k.band(0.7, 2600, 9, 0.16, 0.05); },
+  swordDraw: (k) => { k.sweep(1400, 3600, 0, 0.3, 0.03, 'triangle'); k.band(0.3, 5600, 4, 0.12, 0, 0.2); },
+  gasp: (k) => { k.band(0.22, 1700, 1.4, 0.16, 0, 0.16); },
+  terminalOpen: (k) => { k.tone(120, 0, 0.5, 0.03, 'sawtooth'); k.sweep(300, 1500, 0, 0.18, 0.025, 'sine'); for (let i = 0; i < 12; i++) k.noise(0.02, 3800, 0.05, 0.2 + i * 0.08 + rnd(0, 0.03)); },
+  terminalGranted: (k) => { k.tone(1200, 0, 0.06, 0.03, 'square'); k.tone(1600, 0.08, 0.06, 0.03, 'square'); k.tone(2000, 0.16, 0.12, 0.03, 'square'); },
+  docOpen: (k) => { k.tone(700, 0, 0.05, 0.025, 'square'); k.tone(1050, 0.05, 0.07, 0.022, 'square'); },
+  dataSave: (k) => { for (let i = 0; i < 5; i++) { k.tone(660 * 1.189 ** i, i * 0.32, 0.12, 0.035, 'triangle'); k.noise(0.03, 4200, 0.06, i * 0.32); } k.sweep(110, 220, 0, 1.6, 0.05, 'sine'); },
   record: (k) => { k.noise(0.14, 3400, 0.06); k.tone(587, 0.06, 0.2, 0.03, 'triangle'); },
   threadShow: (k) => { k.sweep(880, 1760, 0, 0.55, 0.024, 'sine'); k.tone(1319, 0.14, 0.55, 0.02, 'triangle'); k.tone(1976, 0.3, 0.7, 0.016, 'triangle'); },
   wireUnlock: (k) => {
@@ -101,7 +122,7 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
 };
 
 /** Beds of sound under a place, and what is heard in them now and then. */
-export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull';
+export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull' | 'tape' | 'ward';
 export interface AmbienceBed {
   /** Looping noise (hissing if it is `highpass`): filter, loudness, and how slowly / deeply it swells (Hz, 0–1). */
   noise: { type: BiquadFilterType; freq: number; gain: number; swell: number; depth: number }[];
@@ -120,6 +141,17 @@ export const AMBIENCES: Record<Exclude<AmbienceKind, 'city'>, AmbienceBed> = {
       { min: 24, max: 45, play: (k) => { k.band(2.6, 110, 6, 0.3, 0, 0.7); k.tone(98, 0.1, 2.6, 0.02, 'sawtooth'); } },
       { min: 11, max: 22, play: (k) => k.band(0.9, 520, 9, 0.05, 0, 0.05) },
     ],
+  },
+  /** INTERLUDE 02: an old tape running; and a hospital room, its monitor counting. */
+  tape: {
+    noise: [{ type: 'highpass', freq: 4200, gain: 0.0045, swell: 0.21, depth: 0.5 }, { type: 'lowpass', freq: 240, gain: 0.05, swell: 0.5, depth: 0.4 }],
+    hum: [[59.7, 0.006], [119.4, 0.003]],
+    now: [{ min: 3, max: 8, play: (k) => k.band(rnd(0.05, 0.14), rnd(1800, 3200), 2, 0.02) }],
+  },
+  ward: {
+    noise: [{ type: 'lowpass', freq: 300, gain: 0.035, swell: 0.05, depth: 0.2 }],
+    hum: [[100, 0.0025]],
+    now: [{ min: 1.05, max: 1.05, play: (k) => k.tone(988, 0, 0.09, 0.014, 'sine') }],
   },
   /** Under water: pressure, and air finding its way up. */
   deep: {

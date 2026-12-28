@@ -10,7 +10,7 @@ import { HideoutDirector } from '../story/HideoutDirector';
 import { Stage02Director } from '../story/Stage02Director';
 import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
-import { drawStage02Caption, drawStage02Ui } from './Stage02UiRenderer';
+import { drawStage02Caption, drawStage02Clear, drawStage02Ui } from './Stage02UiRenderer';
 import { drawAcquireCard } from './AcquireRenderer';
 import { drawCustomize, drawCustomizeBack } from './CustomizeRenderer';
 import { drawMissionScreen } from './MissionRenderer';
@@ -89,7 +89,7 @@ export class StoryRenderer {
       drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
     } else if (d instanceof Stage02Director) {
       if (d.lesson && d.phase === 'play') this.drawHint(u, lessonPanel(d.lesson.hint), d.lesson.alpha, d.lesson.done, d.w.abilities.wire ? 242 : 184);
-      drawStage02Ui(u, d, this.clock, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
+      drawStage02Ui(u, d, this.clock);
       if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
@@ -101,7 +101,7 @@ export class StoryRenderer {
     if (d instanceof StoryDirector) {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
-    else if (d instanceof Stage02Director) drawStage02Caption(u, d);
+    else if (d instanceof Stage02Director) { drawStage02Caption(u, d); drawStage02Clear(u, d, this.clock); }
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 
     // composite: portrait (smooth, hi-res) under the pixel UI

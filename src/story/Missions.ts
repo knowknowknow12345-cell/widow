@@ -41,7 +41,7 @@ export const MISSIONS: readonly Mission[] = [
     ],
     goal: '아포크라파와의 거래 기록 및 관련 단서 확보',
     ask: '밤의 항구로 출발하시겠습니까?', photo: 'harbor',
-    status: (s) => (interlude01Done(s.interlude01) ? 'available' : 'locked'),
+    status: (s) => (s.stage02.stageClear ? 'done' : interlude01Done(s.interlude01) ? 'available' : 'locked'),
   },
 ];
 

@@ -1,6 +1,4 @@
 import { VIEW_H, VIEW_W } from '../../camera/Camera';
-import { AnimationController, type AnimInput } from '../../animation/AnimationController';
-import { CharacterRenderer } from '../CharacterRenderer';
 import { drawAcquireCard } from '../AcquireRenderer';
 import { drawPartIcon } from '../PartIcons';
 import { StoryRenderer, wrap } from '../StoryRenderer';
@@ -9,6 +7,7 @@ import { INTERLUDE01_LAYOUT, type Interlude01Director, type InterludeActor } fro
 import { INTERLUDE01_FILE_LABEL } from '../../story/Interlude01Text';
 import { BAR_TABLE, drawBarTable, interludeBackground } from './InterludeBackgrounds';
 import { paintActor, type ActorFrame } from './TempActors';
+import { WidowRig } from './WidowRig';
 
 /**
  * INTERLUDE 01 view (read-only): scene background, the temporary characters, Widow's real rig in the bar,
@@ -26,8 +25,7 @@ const R = (g: G, x: number, y: number, w: number, h: number, c: string) => { g.f
 
 export class InterludeRenderer {
   private readonly story = new StoryRenderer(null);
-  private readonly widowAnim = new AnimationController();
-  private readonly widowPaint = new CharacterRenderer();
+  private readonly widow = new WidowRig();
   private buf: HTMLCanvasElement | null = null;
   private clock = 0;
   private last = 0;
@@ -95,27 +93,12 @@ export class InterludeRenderer {
     R(g, x + (a.facing > 0 ? 1 : -2), y - 10, 1, 4, '#f1ece0');
   }
 
-  /** Widow in the bar: her real rig (no new art). Seated = sunk behind the table; stands, then walks out. */
+  /** Widow in the bar. Seated = sunk behind the table; stands, then walks out. */
   private drawWidow(g: G, d: Interlude01Director, w: InterludeActor, dt: number): void {
-    const feetY = FLOOR + Math.round(WIDOW_SEAT_DROP * ease(w.seated));
-    const walking = w.pose === 'walk';
-    const reach = w.pose === 'reach';
     const target = d.props.envelope === 'table'
       ? { x: w.x + INTERLUDE01_LAYOUT.bar.envelopeDx, y: BAR_TABLE.top - 2 }
       : { x: w.x + 30, y: BAR_TABLE.top - 2 };
-    const s: AnimInput = {
-      move: walking ? 'run' : 'idle', facing: w.facing, feetX: w.x, feetY, vx: walking ? w.facing * w.speed : 0, vy: 0,
-      runSpeed: 280, landFrames: 0, crouching: false, moveFrames: 30, dashJump: false, skidFrames: 0, turnFrames: 0,
-      wallKickFrames: 99, wireArriveFrames: 0, anchor: null, threadSocket: 'handR', grounded: true,
-      upper: reach ? { clip: 'grabCollar', t: Math.min(1, w.poseT / 0.4), ik: target, ikArm: 'near' } : null,
-      walk: walking, face: w.face,
-    };
-    this.widowAnim.update(dt, s);
-    this.widowPaint.paint(this.widowAnim, w.x, feetY, this.widowAnim.facing);
-    g.save();
-    g.beginPath(); g.rect(0, 0, VIEW_W, FLOOR); g.clip(); // sunk legs never show under the floor
-    g.drawImage(this.widowPaint.canvas, Math.round(w.x - CharacterRenderer.OX), Math.round(feetY - CharacterRenderer.OY));
-    g.restore();
+    this.widow.draw(g, w, FLOOR + Math.round(WIDOW_SEAT_DROP * ease(w.seated)), dt, w.pose === 'reach' ? { clip: 'grabCollar', t: Math.min(1, w.poseT / 0.4), ik: target, ikArm: 'near' } : null, FLOOR);
   }
 
   private drawBarProps(g: G, d: Interlude01Director, inf: ActorFrame | undefined): void {
@@ -136,7 +119,7 @@ export class InterludeRenderer {
       if (!w.visible) return;
       if (w.pose === 'sit' || w.pose === 'reach') { R(g, w.x + 14, top - 2, 14, 3, '#b8925a'); R(g, w.x + 14, top - 2, 14, 1, '#d6b078'); return; }
       const feetY = FLOOR + Math.round(WIDOW_SEAT_DROP * ease(w.seated));
-      const h = this.widowAnim.socketWorld('handL', w.x, feetY, this.widowAnim.facing);
+      const h = this.widow.hand('handL', w.x, feetY);
       R(g, h.x - 3, h.y - 5, 6, 10, '#b8925a'); R(g, h.x - 3, h.y - 5, 6, 1, '#d6b078');
     }
   }

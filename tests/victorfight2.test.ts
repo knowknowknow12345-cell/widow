@@ -255,30 +255,36 @@ describe('beaten (명세 51–53, 61)', () => {
     expect(a.room.spikesOn).toBe(false);
     expect(a.w.movement.field).toBeNull();
     expect(a.e.noContact).toBe(true);
-    a.go(240, ['down']);
+    a.go(85, ['down']); // what follows begins at once (클리어 후 시나리오 명세 2), she cannot be hurt any more
+    expect(a.d.phase).toBe('finale');
+    expect(a.p.sceneSafe).toBe(true);
     expect(a.p.hp).toBe(40);
     expect(a.p.dead).toBe(false);
     expect(a.p.grounded).toBe(true);
     expect(a.s.clip).toBe('defeated');
     expect(a.e.grounded).toBe(true);
     expect(a.d.bossBar).toBeNull();
+    let n = 0;
+    expect(a.until(() => { if (++n % 20 === 0) a.go(1, [], ['jump']); return a.d.phase === 'play'; }, 1800)).toBe(true);
     expect(a.p.sceneSafe).toBe(false);
+    expect(a.p.hp).toBe(40);
   });
 
-  it('it is saved at once, the gate opens again, and no story follows: only the development notice', () => {
+  it('it is saved at once, the gate opens again once he is dead, and the stage is not cleared by it', () => {
     const a = beat();
     a.go();
     expect(a.saves.at(-1)!.stage02).toMatchObject({ bossDefeated: true, bossIntroSeen: true });
-    a.go(60 * 5, ['down']);
+    let n = 0;
+    expect(a.until(() => { if (++n % 20 === 0) a.go(1, [], ['jump']); return a.d.phase === 'play'; }, 1800)).toBe(true);
     expect(a.w.gimmicks.door('bossDoor')!.open || !a.room.locked).toBe(true);
-    expect(a.until(() => a.d.phase === 'end', 300, ['right'])).toBe(true);
-    expect(a.saves.at(-1)!.stage02).toMatchObject({ reachedEnd: true });
-    expect(a.saves.at(-1)!).not.toHaveProperty('stage02.stageClear');
+    expect(a.saves.at(-1)!.stage02).toMatchObject({ bossDefeated: true, victorExecuted: true, reachedEnd: false, stageClear: false });
+    expect(a.until(() => a.d.phase === 'office', 600, ['right'])).toBe(true);
+    expect(a.saves.at(-1)!.stage02).toMatchObject({ reachedEnd: true, stageClear: false });
   });
 
-  it('coming back later: he sits there, nothing starts again, nothing is left over', () => {
+  it('coming back later: he lies there, nothing starts again, nothing is left over', () => {
     const sv = stage02Save('bossGate');
-    sv.stage02.bossDefeated = true;
+    sv.stage02.bossDefeated = sv.stage02.victorExecuted = true;
     const a = new Arena(sv);
     a.until(() => a.d.phase === 'play', 200);
     a.until(() => a.p.cx > a.room.cx, 600, ['right']);

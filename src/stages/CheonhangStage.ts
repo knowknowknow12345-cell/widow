@@ -1,3 +1,4 @@
+import { OFFICE } from '../story/Stage02Office';
 import type { Solid } from '../physics/Collision';
 import { LEVER_HEIGHT, type GimmickSpec, type SpikeDir } from '../gimmicks/GimmickData';
 import { cheonhangProps } from './CheonhangProps';
@@ -11,7 +12,7 @@ import type { CameraFrame, EnemySpawn, Prop, Room, StageData, StoryPoint, Zone }
  *   408–530 (the wire opens here) → 05 crane structures 530–1000 (up to row 24) → down to the sea →
  *   06 flooded facility 1000–1330 → 07 ship deck 1330–1500 → 08 inside the ship 1346–1478 (back to the
  *   left on the upper level, right again on the lower one) → 09 hidden holding area 1478–1562 → 10 control
- *   centre 1562–1684.
+ *   centre 1562–1671, 밀수업자의 사무실 1671–1711.
  *
  * Fitted to the unchanged movement. Two kinds of places need the wire, both proven by a search over every
  * jump, dash, air dash, dash attack and wall kick (tests/stage02gates-*.test.ts):
@@ -27,7 +28,7 @@ import type { CameraFrame, EnemySpawn, Prop, Room, StageData, StoryPoint, Zone }
  */
 export const CH = {
   quay: 96, dock: 82, sea: 102, deck: 88,
-  width: 1684, height: 176,
+  width: 1716, height: 176,
   /** WINDOW: free height between the spike tips, mouth → far wall, starting wall → mouth, plate at the mouth. */
   win: 6.5, run: 23.5, pocket: 3, lip: 0.75,
   /** Widest opening downwards at the far end of a window (the reach ends before it). */
@@ -645,7 +646,7 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   r(1564, 124, 8, H - 124, 'cell');
   room(1564, 82, 8, 42, 'bilge');
   g.push({ id: 'ctrlLift', kind: 'movingPlatform', w: T(6), path: [{ x: T(1568), y: T(124) }, { x: T(1568), y: T(100) }], speed: 90, wait: 1.2 });
-  mass(1572, 100, 112, 'control');
+  mass(1572, 100, CH.width - 1572, 'control');
   r(1564, 78, 66, 4, 'control');
   r(1560, 78, 4, 26, 'control');
   room(1564, 82, 66, 18, 'control');
@@ -658,18 +659,31 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   // bars of the fight lie in that strip). The camera stands still. Closed on every side by the ship's own steel.
   {
     const { x0, x1, ceil, floor } = ARENA, X0 = x0 + 0.25, view = { x: (T(X0) + T(x1)) / 2, y: T(floor) + 16 - 180 + 20 };
-    r(x0, ceil - 4, 1684 - x0, 4, 'control');
-    r(x1, ceil, 1684 - x1, floor - ceil, 'control');
-    room(x0, ceil, x1 - x0, floor - ceil, 'control');
+    const X1 = x1 + 0.25;                                   // like the left side: the last quarter tile is the wall of the fight
+    r(x0, ceil - 4, CH.width - x0, 4, 'control');
+    r(X1, ceil, OFFICE.x0 - X1, 11, 'control');
+    room(x0, ceil, X1 - x0, floor - ceil, 'control');
     frames.push({ rect: { x: T(x0), y: T(ceil), w: T(x1) - T(x0), h: T(floor) - T(ceil) }, ...view, fixed: true });
     enemies.push({ kind: 'victorCross', x: T(1654), y: T(floor), facing: -1 });
     g.push({
-      id: 'bossRoom', kind: 'bossRoom', door: 'bossDoor', spike: 16, view,
+      id: 'bossRoom', kind: 'bossRoom', door: 'bossDoor', exit: 'officeDoor', spike: 16, view,
+      far: { x: T(x1), y: T(ceil), w: T(X1) - T(x1), h: T(floor) - T(ceil) },
       rect: { x: T(X0), y: T(ceil), w: T(x1) - T(X0), h: T(floor) - T(ceil) },
       seal: { x: T(x0 - 2), y: T(ceil), w: T(X0) - T(x0 - 2), h: T(floor) - T(ceil) },
       platforms: [{ x: T(1637), y: T(floor - 8), w: T(6) }, { x: T(1656.5), y: T(floor - 8), w: T(6) }],
       crates: [[1633, 46, 34], [1644.6, 40, 32], [1649, 46, 34], [1658.2, 40, 32], [1667, 46, 34]].map(([x, w, h]) => ({ x: T(x), w, h })),
     });
+  }
+
+  // --- 밀수업자의 개인 사무실 (클리어 후 시나리오 명세 7): one screen, behind the door in the far wall. Its opening
+  // is as wide as the wall; only once Victor is dead it can be passed. The furniture is OfficeArt.
+  {
+    const { x0, x1, ceil, floor } = OFFICE, X1 = ARENA.x1 + 0.25;
+    door('officeDoor', X1, x0 - X1, 90, 100, 'bulkhead');
+    r(x1, ceil, CH.width - x1, floor - ceil, 'control');
+    room(x0, ceil, x1 - x0, floor - ceil, 'control');
+    room(X1, 90, x0 - X1, 10, 'control');
+    frames.push({ rect: { x: T(x0), y: T(ceil), w: T(x1) - T(x0), h: T(floor) - T(ceil) }, x: (T(x0) + T(x1)) / 2, y: T(floor) + 16 - 180 + 20, fixed: true });
   }
 
   // ================================================================== upper edge of the map (명세 42–46)
@@ -819,7 +833,8 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
     zone('cells', '비밀 수용 시설', 1478, 1564, 1471, 113, '', 'hullAmbience', 104), // no music here (명세 36)
     zone('ship', '화물선 내부', 1350, 1488, 1356, K, 'bgmShip', 'hullAmbience', K + 3),
     zone('deck', '화물선 갑판', 1322, 1564, 1326, 96, 'bgmHarbor', 'seaAmbience'), // and the quay in front of the ship
-    zone('control', '중앙 통제 시설', 1564, 1684, 1580, 100, 'bgmControl', 'hullAmbience'),
+    zone('office', '밀수업자의 사무실', OFFICE.x0, CH.width, 1674, 100, '', ''), // quiet
+    zone('control', '중앙 통제 시설', 1564, OFFICE.x0, 1580, 100, 'bgmControl', 'hullAmbience'),
   ];
 
   const points: StoryPoint[] = [
@@ -829,7 +844,8 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
     { id: 'wireWall', x: T(446), y: T(88) },
     { id: 'bossDoor', x: T(1620), y: T(100) },
     { id: 'bossRoom', x: T(1632.6), y: T(100) }, // inside, clear of the gate: he is waiting
-    { id: 'lastDoor', x: T(1667.3), y: T(100) }, // in front of the door in the far wall
+    { id: 'office', x: T(OFFICE.enter), y: T(100) }, // just inside the office
+    { id: 'officePc', x: T(OFFICE.pc), y: T(100) },
   ];
 
   return {

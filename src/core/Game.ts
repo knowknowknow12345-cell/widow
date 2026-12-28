@@ -20,11 +20,13 @@ import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
 import { departStage02, hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, stage02Save, useSection } from '../story/PresetSaves';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
-import { interlude01Done } from '../story/RaidSave';
+import { Interlude02Director, type Scene02 } from '../story/Interlude02Director';
+import { Interlude02Renderer } from '../rendering/interlude/Interlude02Renderer';
+import { interlude01Done, interlude02Done } from '../story/RaidSave';
 
 export type GameMode = 'menu' | 'play' | 'transition' | 'interlude';
 
@@ -76,6 +78,9 @@ export class Game {
   /** INTERLUDE 01 (after STAGE 01 clear); runs in its own mode, no world. */
   interlude: Interlude01Director | null = null;
   private interludeR: InterludeRenderer | null = null;
+  /** INTERLUDE 02 (after STAGE 02 clear), in the same mode. */
+  interlude02: Interlude02Director | null = null;
+  private interlude02R: Interlude02Renderer | null = null;
   mode: GameMode = 'menu';
   private menuR = new MenuRenderer();
   menuIndex = 0;
@@ -121,6 +126,11 @@ export class Game {
       s.openingSeen = true; s.stage01.stageClear = true;
       this.startInterlude(s, false, q.get('scene') === 'bar' ? 'bar' : null);
     }
+    else if (stage === 'interlude02') {
+      // dev entry (never saved): `&scene=bar|dream|ward`
+      const at = q.get('scene');
+      this.startInterlude02(afterStage02Save(at === 'dream' ? 'fainted' : at === 'ward' ? 'dreamt' : 'none'), false);
+    }
   }
 
   get menuItems(): MenuItem[] {
@@ -144,6 +154,7 @@ export class Game {
   private continueNote(save: RaidSave): string {
     if (!save.stage01.stageClear) return `네 번째 습격 · ${this.zoneName(save.checkpoint)}`;
     if (save.stage02.active) return `STAGE 02 밤의 항구 · ${buildCheonhangStage().zones.find((z) => z.id === save.stage02.zone)?.name ?? '항만 진입로'}`;
+    if (save.stage02.stageClear) return interlude02Done(save.interlude02) ? 'INTERLUDE 02 완료 · 휴식 기간' : 'STAGE 02 클리어 · INTERLUDE 02';
     if (interlude01Done(save.interlude01)) return 'INTERLUDE 01 완료 · 아지트';
     return 'STAGE 01 클리어 · INTERLUDE 01';
   }
@@ -203,6 +214,7 @@ export class Game {
    */
   startInterlude(save: RaidSave, persist = true, from: 'office' | 'bar' | null = null): void {
     this.sfx.stopAll();
+    this.interlude02 = null;
     this.interlude = new Interlude01Director(save, {
       save: (d) => { if (persist) writeRaidSave(this.storage, d); },
       finish: () => this.startBase(save, persist),
@@ -239,9 +251,27 @@ export class Game {
     const world = new GameWorld(tuning, buildCheonhangStage());
     this.stage02 = new Stage02Director(world, save, {
       save: (d) => { if (persist) writeRaidSave(this.storage, d); },
-      leave: () => this.startBase(save, persist),
+      cleared: () => this.afterStage02(save, persist),
     });
     this.createWorld(world);
+  }
+
+  /** What follows STAGE 02: INTERLUDE 02 until it was seen, then the hideout. */
+  private afterStage02(save: RaidSave, persist = true): void {
+    if (interlude02Done(save.interlude02)) this.startBase(save, persist); // the rest period: `save.resting`
+    else this.startInterlude02(save, persist);
+  }
+
+  /** INTERLUDE 02 (지쳐버린 실): the bar, the dream, the hospital. `persist` false = dev entry, never saved. */
+  startInterlude02(save: RaidSave, persist = true, from: Scene02 | null = null): void {
+    this.sfx.stopAll();
+    this.interlude = null;
+    this.interlude02 = new Interlude02Director(save, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      finish: () => this.startBase(save, persist),
+    }, from);
+    this.interlude02R ??= new Interlude02Renderer();
+    this.mode = 'interlude';
   }
 
   /** The old hideout opening + tutorial: development only since the opening rework, never saved. */
@@ -271,6 +301,7 @@ export class Game {
   /** Out on STAGE 02: there. A cleared STAGE 01 goes on with the interlude (or, once it was seen, at the home base). */
   private resumeSave(s: RaidSave): void {
     if (s.stage02.active) this.startStage02(s);
+    else if (s.stage02.stageClear) this.afterStage02(s);
     else if (s.stage01.stageClear) this.afterStage01(s);
     else this.startRaid(s);
   }
@@ -330,7 +361,7 @@ export class Game {
   }
 
   private interludeTick(input: InputState): void {
-    const d = this.interlude;
+    const d = this.interlude02 ?? this.interlude;
     if (!d) return;
     if (input.pressed('pause')) d.paused = !d.paused;
     if (this.autoPaused) return;
@@ -358,6 +389,7 @@ export class Game {
     if (this.mode !== 'play') this.clearUi();
     if (this.mode === 'menu') { if (this.menuPage === 'sections') this.menuR.drawSections(this.ctx, this.menuItems, this.menuIndex); else this.menuR.draw(this.ctx, this.menuItems, this.menuIndex); return; }
     if (this.mode === 'transition') { this.menuR.drawTransition(this.ctx, this.transitionStage); return; }
+    if (this.mode === 'interlude' && this.interlude02) { this.interlude02R!.draw(this.ctx, this.interlude02, this.screen.ui?.getContext('2d') ?? null); return; }
     if (this.mode === 'interlude') { this.interludeR!.draw(this.ctx, this.interlude!, this.screen.ui?.getContext('2d') ?? null); return; }
     this.loop.timeScale = this.world.timeScale;
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging

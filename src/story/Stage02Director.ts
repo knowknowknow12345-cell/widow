@@ -8,7 +8,12 @@ import { ACQUIRE } from './AcquireText';
 import { CutsceneCamera } from './CutsceneCamera';
 import { DialogueRunner } from './Dialogue';
 import { Stage02Boss } from './Stage02Boss';
+import { FOUND_LINE } from './Stage02AfterText';
+import { Stage02Finale } from './Stage02Finale';
+import { OFFICE, Stage02Office } from './Stage02Office';
 import { Stage02Opening } from './Stage02Opening';
+import { SkipHold } from './SkipHold';
+import { TradeTerminal } from './TradeTerminal';
 import type { RaidSave, Stage02Progress } from './RaidSave';
 import { lineFromData } from './Speakers';
 import type { BossBarView, Toast } from './Stage01Director';
@@ -16,22 +21,18 @@ import { CONTROL_NOTES, WIRE_LESSONS, WIRE_LINES, type LessonText } from './Stag
 
 export interface Stage02Callbacks {
   save(data: RaidSave): void;
-  /** Back to the hideout (called after the fade out). The mission stays open: nothing here clears it yet. */
-  leave(): void;
-  /**
-   * What comes after the boss (behind the door in the far wall of his room), once it exists: called instead of
-   * the development notice. Returns true when it took over.
-   */
-  finale?(d: Stage02Director): boolean;
+  /** The clear screen was closed: on to what follows the stage. */
+  cleared(): void;
 }
 
 /**
  * enter: fade in · opening: the scene at the gate (first time only) · title: its place name · play: free · event: the wire event · card: NEW ABILITY · record: a paper is open ·
  * acquire: an AT part or core is taken in, then its card ·
  * boss: the scene in front of the boss · bossCard: his card ·
- * end: the notice at the last door · leaving: fade out.
+ * finale: the end of Victor Cross · office: the clerk is questioned · terminal: the office computer ·
+ * clear: STAGE CLEAR, the last thing here.
  */
-export type Stage02Phase = 'enter' | 'opening' | 'title' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'boss' | 'bossCard' | 'end' | 'leaving';
+export type Stage02Phase = 'enter' | 'opening' | 'title' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'boss' | 'bossCard' | 'finale' | 'office' | 'terminal' | 'clear';
 
 export const STAGE02_CAPTION_SECONDS = 4.2;
 /** The card and a paper cannot be closed before they were seen (seconds). */
@@ -42,8 +43,8 @@ export const BOSS_CARD_SECONDS = 2.7;
 /** The pink thread at her hand after the event (seconds). */
 export const THREAD_SHOW = 1.4;
 
-/** Seconds after the fight before anything else begins. */
-const BOSS_REST = 4;
+/** The clear screen cannot be closed before (seconds). */
+export const CLEAR_MIN = 2.2;
 /** Seconds a learned lesson stays with its check mark, and a fade. */
 const LEARNED_HOLD = 0.8;
 const LESSON_FADE = 0.25;
@@ -72,8 +73,8 @@ export interface LessonView { id: string; hint: LessonText; alpha: number; /** L
 
 /**
  * STAGE 02 (천항그룹 : 밤의 항구) story layer. DOM-free. It opens the wire in the closed passage (명세 8),
- * teaches it on the way (10), keeps the save (42, 43), brings her to Victor Cross (보스전 명세) and ends at the
- * door behind him: what comes after the fight is not written yet. Progress only ever goes forward; every scene hands the controls back.
+ * teaches it on the way (10), keeps the save (42, 43), brings her to Victor Cross (보스전 명세) and, after him, to
+ * the clerk, his computer and the clear screen (클리어 후 시나리오 명세). Progress only ever goes forward; every scene hands the controls back.
  */
 export class Stage02Director implements WorldDirector {
   readonly dialogue = new DialogueRunner();
@@ -96,8 +97,14 @@ export class Stage02Director implements WorldDirector {
   boss: Stage02Boss | null = null;
   /** His HP bar: how full, the part just lost, how visible, flash of a hit (null: no fight). */
   bossBar: BossBarView | null = null;
-  /** Selected answer at the last door. */
-  choice = 0;
+  /** The end of Victor Cross (null: not running). */
+  finale: Stage02Finale | null = null;
+  /** The clerk's office: who and what is in it. */
+  readonly office: Stage02Office;
+  /** The computer she sits at (null: none). */
+  terminal: TradeTerminal | null = null;
+  /** C held to leave out the scenes after the fight. */
+  readonly skip = new SkipHold();
   /** What she has done since the stage was opened: wall / ceiling wires, wall-to-wall wires, wires to an enemy, seconds swum. */
   readonly learned = { walls: 0, ceilings: 0, chained: 0, enemies: 0, swum: 0 };
   /** The opening scene, and what it leaves behind (null: seen on an earlier visit). */
@@ -112,8 +119,6 @@ export class Stage02Director implements WorldDirector {
   /** Seconds since the lesson on screen ended (null: it runs). */
   private lessonOver: number | null = null;
   private wireSeen = 0;
-  /** She turned down going back: asked again once she has walked away from the door. */
-  private stayed = false;
   private bgm = '';
   private ambience = '';
 
@@ -131,11 +136,13 @@ export class Stage02Director implements WorldDirector {
     if (s.beacon) w.gimmicks.useCheckpoint(s.beacon);
     w.enemyMgr.dropPassed(w.gimmicks.activated);
     const room = w.gimmicks.bossRoom;
-    if (room) { room.beaten = s.bossDefeated; room.onBeaten = () => this.bossBeaten(); }
+    if (room) { room.beaten = s.bossDefeated; room.executed = s.victorExecuted; room.onBeaten = () => this.bossBeaten(); }
+    this.office = new Stage02Office(w, this.sounds, s.clerkDead);
     w.respawn();
     w.zone = w.zoneAt(w.player.cx, w.player.cy) ?? w.zone;
     this.persist({ active: true });
     this.dialogue.setFade(1);
+    if (s.filesSecured && !s.stageClear) { this.showClear(); return; } // she had them already
     if (!s.openingSeen && s.beacon === null) { this.startOpening(); return; }
     this.dialogue.play([{ type: 'wait', seconds: 0.4 }, { type: 'fade', to: 0, seconds: this.showCaption ? 1.4 : 0.7 }], () => this.go('play'));
   }
@@ -143,7 +150,7 @@ export class Stage02Director implements WorldDirector {
   get s(): Stage02Progress { return this.save.stage02; }
   /** She is not in control: the HUD steps aside. */
   get cutscene(): boolean { return this.phase !== 'play'; }
-  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'acquire' || this.phase === 'end'; }
+  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'acquire' || this.phase === 'terminal' || this.phase === 'clear'; }
 
   /** The scene, then the place name, then music, HUD and controls (AT 파츠 명세 47–54). */
   private startOpening(): void {
@@ -198,11 +205,13 @@ export class Stage02Director implements WorldDirector {
     this.phaseTime += dt;
     if (this.threadT !== null && (this.threadT += dt) > THREAD_SHOW) { this.threadT = null; w.player.scriptUpper = null; }
     if (this.toast && (this.toast.t += dt) > 2.4) this.toast = null;
-    this.dialogue.update(was === 'event' || was === 'opening' || was === 'boss' ? input : InputState.EMPTY);
+    this.dialogue.update(was === 'event' || was === 'opening' || was === 'boss' || was === 'finale' || was === 'office' || was === 'terminal' ? input : InputState.EMPTY);
     while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
     this.view.update(this.dialogue.camera);
     if (was === 'opening' || was === 'title') this.opening!.update(); else this.opening?.after();
     if (this.boss) this.boss.update();
+    if (this.finale) this.finale.update();
+    this.office.update();
     this.updateBossBar();
     this.observe(events);
     this.updateMusic();
@@ -218,6 +227,7 @@ export class Stage02Director implements WorldDirector {
     const ok = input.pressed('jump') || input.pressed('confirm');
     switch (this.phase) {
       case 'play':
+        if (this.atPc && input.pressed('jump')) { this.openTerminal(); break; }
         this.triggers();
         return this.cutscene ? InputState.EMPTY : input;
       case 'opening': return this.opening!.input();
@@ -243,13 +253,14 @@ export class Stage02Director implements WorldDirector {
           this.go('play');
         }
         break;
-      case 'end':
-        if (input.pressed('down') || input.pressed('up')) { this.choice = 1 - this.choice; this.sounds.push('menu'); }
-        else if (ok && this.phaseTime >= RECORD_MIN) {
-          this.sounds.push('confirm');
-          if (this.choice === 0) this.leave(); else { this.stayed = true; this.go('play'); }
-        }
-        break;
+      case 'finale':
+        if (this.skip.update(input)) { this.dialogue.stop(); this.endFinale(true); break; }
+        return this.finale!.input();
+      case 'office':
+        if (this.skip.update(input)) { this.dialogue.stop(); this.endOffice(true); break; }
+        return this.office.input();
+      case 'terminal': this.updateTerminal(input); break;
+      case 'clear': if (ok && this.phaseTime >= CLEAR_MIN) { this.sounds.push('confirm'); this.phaseTime = -Infinity; this.cb.cleared(); } break;
     }
     return InputState.EMPTY;
   }
@@ -268,15 +279,86 @@ export class Stage02Director implements WorldDirector {
       if (room.stage === 'open' && room.boss && p.grounded && p.cx >= this.point('bossRoom').x) this.startBoss();
       return;
     }
-    const door = this.point('lastDoor');
-    if (p.cx < door.x - 60) this.stayed = false;
-    else if (p.cx >= door.x && p.grounded && !this.stayed && room?.stage === 'calm' && room.t > BOSS_REST) {
-      if (!this.s.reachedEnd) this.persist({ reachedEnd: true });
-      this.stayed = true;
-      if (this.cb.finale?.(this)) return;
-      this.choice = 0;
-      this.go('end');
+    // beaten, and the story has not gone on yet: also on a save from before there was more to it (명세 50)
+    if (room && !this.s.victorExecuted) { if (room.contains(p.cx, p.cy)) this.startFinale(room.t > 3); return; }
+    if (!this.s.clerkDead && p.grounded && p.cx >= this.point('office').x) this.startOffice();
+  }
+
+  // ------------------------------------------------------------------ after the fight (클리어 후 시나리오 명세)
+
+  private quiet(): void { if (this.bgm) this.sounds.push('bgmFade'); this.bgm = ''; }
+  private cutBox = (): void => { Object.assign(this.dialogue.view, { box: 0, portrait: 0, text: '', shown: 0, waiting: false }); };
+  /** The camera goes back to play. */
+  private release(): void { this.dialogue.camera = null; }
+
+  private startFinale(late: boolean): void {
+    const f = (this.finale = new Stage02Finale(this.w, this.w.gimmicks.bossRoom!, this.sounds, late));
+    f.cutBox = this.cutBox;
+    this.quiet();
+    this.skip.start();
+    this.go('finale');
+    this.dialogue.camera = f.view;
+    this.dialogue.play(f.steps(), () => this.endFinale(false));
+  }
+
+  private endFinale(skipped: boolean): void {
+    this.finale!.end(skipped);
+    this.finale = null;
+    this.persist({ victorExecuted: true });
+    this.release();
+    this.go('play');
+  }
+
+  private startOffice(): void {
+    this.w.combat.cancel();
+    this.w.thread.abort('state');
+    this.quiet();
+    this.skip.start();
+    this.persist({ reachedEnd: true });
+    this.go('office');
+    this.dialogue.camera = this.office.view;
+    this.dialogue.play(this.office.steps(this.s.clerkQuestioned, () => this.persist({ clerkQuestioned: true })), () => this.endOffice(false));
+  }
+
+  private endOffice(skipped: boolean): void {
+    this.office.end(skipped);
+    this.persist({ clerkQuestioned: true, clerkDead: true });
+    this.release();
+    this.go('play');
+  }
+
+  /** She stands at the computer and there is something left to read. */
+  get atPc(): boolean {
+    const p = this.w.player;
+    return this.phase === 'play' && this.s.clerkDead && !this.s.filesSecured && p.grounded && !p.dead && Math.abs(p.cx - this.point('officePc').x) < OFFICE.reach;
+  }
+
+  private openTerminal(): void {
+    this.w.combat.cancel();
+    this.w.player.vel.set(0, 0);
+    this.terminal = new TradeTerminal(new Set(this.s.files), (id) => this.persist({ files: [...new Set([...this.s.files, id])] }));
+    this.go('terminal');
+  }
+
+  private updateTerminal(input: InputState): void {
+    const t = this.terminal!, r = this.dialogue.running ? null : t.update(input);
+    while (t.sounds.length) this.sounds.push(t.sounds.shift()!);
+    if (r === 'leave') { this.terminal = null; this.go('play'); }
+    else if (r === 'found') this.dialogue.play([{ type: 'wait', seconds: 0.5 }, { type: 'line', line: lineFromData({ speaker: 'widow', text: FOUND_LINE }) }, { type: 'close' }], () => t.save());
+    else if (r === 'done') {
+      this.persist({ filesSecured: true });
+      this.dialogue.play([{ type: 'fade', to: 1, seconds: 0.9 }, { type: 'wait', seconds: 0.4 }], () => this.showClear());
     }
+  }
+
+  /** STAGE 02 is over: saved before the screen shows. */
+  private showClear(): void {
+    this.terminal = null;
+    this.persist({ stageClear: true, active: false });
+    this.dialogue.setFade(0);
+    this.sounds.push('bgmStop', 'ambienceStop', 'stageClear');
+    this.bgm = this.ambience = '';
+    this.go('clear');
   }
 
   // ------------------------------------------------------------------ the boss (STAGE 02 보스전 명세 12–15, 50–52)
@@ -285,8 +367,8 @@ export class Stage02Director implements WorldDirector {
   get canSkipBoss(): boolean { return this.phase === 'boss' && this.s.bossIntroSeen; }
 
   private startBoss(): void {
-    const room = this.w.gimmicks.bossRoom!, b = (this.boss = new Stage02Boss(this.w, room, this.sounds)), v = this.dialogue.view;
-    b.cutBox = () => { v.box = 0; v.portrait = 0; v.text = ''; v.shown = 0; };
+    const room = this.w.gimmicks.bossRoom!, b = (this.boss = new Stage02Boss(this.w, room, this.sounds));
+    b.cutBox = this.cutBox;
     this.sounds.push('bgmFade');
     this.bgm = '';
     this.go('boss');
@@ -313,7 +395,7 @@ export class Stage02Director implements WorldDirector {
     this.go('play');
   }
 
-  /** Beaten: kept at once. Not the end of the stage: what follows has not been written (명세 52). */
+  /** Beaten: kept at once; his end follows in the next tick (`triggers`). */
   private bossBeaten(): void { this.persist({ bossDefeated: true, bossIntroSeen: true }); }
 
   private updateBossBar(): void {
@@ -431,6 +513,7 @@ export class Stage02Director implements WorldDirector {
 
   /** Music and background noise of the area she is in; the wire event is quiet. */
   private updateMusic(): void {
+    if (this.phase === 'clear') return;
     const z = this.w.zone, fight = this.bossMusic(), bgm = fight !== null ? fight : this.phase === 'event' || this.phase === 'opening' || this.phase === 'title' ? '' : z.bgm ?? '', ambience = z.ambience ?? '';
     if (bgm !== this.bgm) { this.bgm = bgm; this.sounds.push(bgm || 'bgmStop'); }
     if (ambience !== this.ambience) { this.ambience = ambience; this.sounds.push('ambienceStop'); if (ambience) this.sounds.push(ambience); }
@@ -439,7 +522,7 @@ export class Stage02Director implements WorldDirector {
   /** Music of the boss room; null: not its business. */
   private bossMusic(): string | null {
     const room = this.w.gimmicks.bossRoom;
-    if (this.phase === 'boss' || this.phase === 'bossCard') return '';
+    if (this.phase === 'boss' || this.phase === 'bossCard' || this.phase === 'finale') return '';
     if (!room || !room.contains(this.w.player.cx, this.w.player.cy)) return null;
     return room.stage === 'fight' ? 'bgmVictor' : room.stage === 'wreck' ? 'bgmVictor2' : room.stage === 'open' ? null : '';
   }
@@ -473,14 +556,6 @@ export class Stage02Director implements WorldDirector {
     const show = this.lessonOver === null ? here(l) : v.done && this.lessonOver < LEARNED_HOLD;
     v.alpha = Math.max(0, Math.min(1, v.alpha + (show ? dt : -dt) / LESSON_FADE));
     if (!show && v.alpha === 0) this.lesson = null;
-  }
-
-  // ------------------------------------------------------------------ leaving
-
-  private leave(): void {
-    this.go('leaving');
-    this.sounds.push('bgmStop', 'ambienceStop');
-    this.dialogue.play([{ type: 'fade', to: 1, seconds: 0.9 }], () => { this.persist({ active: false }); this.cb.leave(); });
   }
 
   // ------------------------------------------------------------------ development (debug panel; unlocks are not saved)

@@ -28,6 +28,7 @@ PAL = {
     'gold0': '#8a5a16', 'gold1': '#e0a52e', 'gold2': '#ffe98c',
     'lens': '#05040a', 'glint': '#b79cff', 'white': '#ffffff', 'mouth': '#5a1f28', 'ember': '#ff7a35', 'cig': '#f3efe4',
     'lining': '#4b2f78', 'lining2': '#6d49a8',
+    'cut0': '#ff4fa8', 'cut1': '#ffd3ea',
 }
 NAMES = list(PAL)
 RGB = np.array([[int(PAL[n][i:i + 2], 16) for i in (1, 3, 5)] for n in NAMES], np.uint8)
@@ -268,7 +269,37 @@ def head(art, x, y, a, mood, cig, look=0):
     if cig == 'mouth': art.line('cig', P(9.4, -3.4, 17, -2.2), 1.6); art.dot('ember', *f(17.8, -2.1), 1.1)
 
 
+SEAM = lambda x: -11 - .42 * x                         # the cut through him, in torso coordinates: rising towards the front
+
+
+def seam_side(p):
+    """Signed height over the cut for every pixel of the canvas, for a body posed like `p` (above it: negative)."""
+    p = {**BASE, **p}
+    a, hx, hy = radians(p['rot'] + p['lean']), p['hip'][0], p['hip'][1] + p['dy']
+    yy, xx = np.mgrid[0:H, 0:W]
+    dx, dy = xx + .5 - OX - hx, yy + .5 - OY - hy
+    u, v = dx * cos(a) + dy * sin(a), -dx * sin(a) + dy * cos(a)
+    return v - SEAM(u)
+
+
+def halves(p):
+    """처형 전용: two poses, each kept on its own side of the cut. `glow`: the edge still burns with her thread."""
+    out = np.zeros((H, W), np.uint8)
+    for key, sign in (('lower', 1), ('upper', -1)):
+        q = p[key]
+        g, d = draw(q).copy(), seam_side(q) * sign
+        g[d < 0] = 0
+        if key == 'upper' and q.get('clip', True): g[seam_side(q) > 0] = 0
+        m, edge = g > 0, (d >= 0) & (d < (2.4 if p['glow'] else 1.6))
+        g[m & edge] = IDX['cut0'] if p['glow'] else IDX['ink']
+        if p['glow']: g[m & (d >= 0) & (d < 1.1)] = IDX['cut1']
+        g[OY + 1:] = 0                                      # nothing under the floor
+        out = np.where(g > 0, g, out)
+    return out
+
+
 def draw(p):
+    if 'upper' in p: return halves(p)
     p = {**BASE, **p}
     art = Art()
     hx, hy = p['hip'][0], p['hip'][1] + p['dy']
@@ -290,7 +321,7 @@ def draw(p):
         art.poly('coat1', edge); art.poly('coat2', curve(V.pts(0, -3, -8, 0, -12.6 - sway * .3, 16 - fly * .2, -15.4 - sway * .8, 40 - fly * .7, -16.4 - sway * 1.2, 60 - fly * 1.1, -13 - sway, 44 - fly * .7, -8, 14), 4))
         art.line('coat0', V.pts(-7, 6, -10 - sway * .5, 34 - fly * .5, -12 - sway * 1.0, 58 - fly), .9)
     order = p.get('order', 'normal')
-    arm(art, sf, hf, p['bendF'], p['hf'], True, p.get('angF'))
+    if p.get('arms', True): arm(art, sf, hf, p['bendF'], p['hf'], True, p.get('angF'))
     leg(art, R(6, -1), ff, p['kf'], p['af'] + p['rot'], True)
     leg(art, R(-5, -1), fn, p['kn'], p['an'] + p['rot'], False)
     # pelvis and belt
@@ -324,7 +355,7 @@ def draw(p):
         near = curve(T.pts(-11, -45.6, -4, -43.6, -7, -34, -9.4, -22, -9.4 - sway * .2, -6, -11 - sway * .4, 8 - fly * .2, -18 - sway * .5, 9 - fly * .2, -19 - sway * .2, -8, -20, -24, -19, -37), 4)
         art.poly('ink', near, .9); art.poly('coat1', near)
         art.poly('coat2', curve(T.pts(-11, -44.6, -5.4, -43, -8.4, -34, -10.6, -22, -10.6 - sway * .2, -6, -12 - sway * .4, 6 - fly * .2, -14.4 - sway * .3, -8, -14, -28), 4)); art.line('coat0', T.pts(-8, -41, -12.4, -31, -9.6, -27), .9)
-    arm(art, sn, hn, p['bendN'], p['hn'], False, p.get('angN'))
+    if p.get('arms', True): arm(art, sn, hn, p['bendN'], p['hn'], False, p.get('angN'))
     if p['coat']:                                       # and its shoulder, over the arm
         ang = atan2(hn[1] - sn[1], hn[0] - sn[0])
         lift = max(0, -sin(ang)) * 3
@@ -344,7 +375,7 @@ def mixp(a, b, t):
     for k in set(a) | set(b):
         x, y = a.get(k), b.get(k)
         if isinstance(x, tuple) and isinstance(y, tuple): out[k] = tuple(u + (v - u) * t for u, v in zip(x, y))
-        elif isinstance(x, (int, float)) and isinstance(y, (int, float)) and k not in ('kn', 'kf', 'bendN', 'bendF', 'coat', 'headOver'): out[k] = x + (y - x) * t
+        elif isinstance(x, (int, float)) and isinstance(y, (int, float)) and k not in ('kn', 'kf', 'bendN', 'bendF', 'coat', 'headOver', 'arms'): out[k] = x + (y - x) * t
         else: out[k] = y if t >= .5 else x
         if out[k] is None: del out[k]
     return out
@@ -382,6 +413,29 @@ AIRTIRED = dict(hip=(0, -54), lean=24, near=(4, 32), far=(12, 28), bendN=1, bend
 HIT = dict(hip=(-4, -47), lean=-15, near=(-19, 20), far=(20, 6), hf='open', angF=-30, fn=(-17, 0), ff=(16, 0), af=-10, mood='grit', head=-10, sway=-6, fly=12)
 KNEEL = dict(hip=(-3, -27), lean=26, near=(13, 34), far=(17, 21), bendN=-1, bendF=1, hn='flat', angN=4, fn=(-27, 0), ff=(16, 0), an=44, mood='out', head=14, sway=0)
 SIT = dict(hip=(-6, -20), lean=16, near=(-6, 34), far=(19, 21), bendN=1, bendF=1, hn='flat', angN=8, hf='fist', fn=(16, 0), ff=(22, 0), an=0, mood='out', head=20, sway=0, fly=30)
+
+
+# after the fight: on one knee, out of breath; hands up; cut in two (two poses, one per half); what is left of him
+WINDED = dict(KNEEL, near=(12, 33), far=(18, 20), mood='grit', head=10)
+YIELD = dict(KNEEL, hip=(-3, -28), lean=8, near=(-14, -24), far=(22, -22), hn='open', hf='open', angN=-100, angF=-70, bendN=-1, bendF=1, mood='talk', head=-8, fly=4)
+UP_LIE = dict(hip=(-12, -30), lean=0, rot=-90, near=(4, -33), far=(-14, 26), hn='open', hf='open', angN=170, angF=80, bendN=-1, bendF=1, mood='out', head=-6, coat=1, sway=-4, fly=26)
+LOW_LIE = dict(arms=False, hip=(12, -13), lean=-72, near=(0, 0), far=(0, 0), fn=(50, -1), ff=(55, -2), an=-62, af=-56, kn=-1, kf=-1, coat=0, mood='out')
+
+
+def cut_down():
+    """He is cut through; the upper half slides off along the seam and falls on its back, the legs give way."""
+    top, low, out = dict(YIELD, mood='surprise', coat=1), dict(YIELD, coat=0, arms=False), []
+    for i in range(3): out.append(dict(upper=top, lower=low, glow=True))
+    for i in range(1, 8):
+        k = i / 7
+        u = mixp(top, UP_LIE, k)
+        u['hip'] = (top['hip'][0] + (UP_LIE['hip'][0] - top['hip'][0]) * k, top['hip'][1] - sin(min(1, k * 1.25) * pi) * 9 + (UP_LIE['hip'][1] - top['hip'][1]) * k)
+        out.append(dict(upper=u, lower=mixp(low, LOW_LIE, ease(max(0, k - .25) / .75)), glow=i < 5))
+    out.append(dict(upper={**UP_LIE, 'hip': (-13, -31.5)}, lower=LOW_LIE, glow=False))
+    return out + [DEAD]
+
+
+DEAD = dict(upper=UP_LIE, lower=LOW_LIE, glow=False)
 
 
 def run(a, b, n, first=False): return [mixp(a, b, ease((i + (0 if first else 1)) / (n - (1 if first else 0)))) for i in range(n)]
@@ -433,6 +487,14 @@ CLIPS = {
     'stagger': (8, True, loop({**TIRED, 'lean': 14, 'head': 14}, 4, 1, 1.4, 2, 1)),
     'defeat': (8, False, [HIT, *run(HIT, KNEEL, 4), KNEEL, KNEEL, *run(KNEEL, SIT, 4)]),
     'defeated': (3, True, loop(SIT, 4, .5, 0, 0, 1)),
+    # what follows the fight
+    'kneel': (8, False, [HIT, *run(HIT, KNEEL, 4), KNEEL]),
+    'pant': (6, True, [{**q, 'mood': m, 'head': 10 + 4 * sin(2 * pi * i / 8)} for i, (q, m) in enumerate(zip(loop({**WINDED}, 8, 2.2, 0, 1, 1), ('grit', 'grit', 'talk', 'talk', 'surprise', 'talk', 'grit', 'grit')))]),
+    'pantTalk': (6, True, [{**q, 'mood': m, 'head': 4} for q, m in zip(loop({**WINDED}, 4, 1.6, 0, 1, 1), ('talk', 'grit', 'surprise', 'grit'))]),
+    'yield': (10, False, run(WINDED, YIELD, 4)),
+    'yieldTalk': (8, True, [{**q, 'mood': m} for q, m in zip(loop(YIELD, 4, .8, 1.4, 1, 1), ('talk', 'grit', 'surprise', 'grit'))]),
+    'cut': (14, False, cut_down()),
+    'dead': (1, True, [DEAD]),
     'lift': (12, False, run(STANCE, RAISE2, 5)),
     'liftHold': (10, True, loop(RAISE2, 4, .8, 1.2, 3, 4)),
     'drop': (16, False, run(RAISE2, THROW, 3)),

@@ -63,6 +63,3 @@ export const BOSS_LINES = {
 /** Boss card (명세 15) and the control note while a scene she has seen is running (명세 50). */
 export const BOSS_CARD = { grade: '암시장 3등급 용병', name: ['VICTOR', 'CROSS'], korean: '빅터 크로스', power: 'GRAVITY MANIPULATOR' } as const;
 export const BOSS_SKIP = 'C — 건너뛰기';
-
-/** Past the boss room nothing exists yet: a plain development notice, no story. */
-export const STAGE02_END = { text: '[개발 중] 이 뒤는 아직 준비 중입니다.', options: ['아지트로 돌아간다.', '이 자리에 남는다.'] } as const;

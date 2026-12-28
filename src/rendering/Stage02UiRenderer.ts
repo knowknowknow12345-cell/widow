@@ -1,14 +1,18 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
-import { BOSS_CARD_SECONDS, CARD_MIN, RECORD_MIN, THREAD_SHOW, type Stage02Director } from '../story/Stage02Director';
-import { BOSS_CARD, BOSS_SKIP, CARGO_RECORDS, STAGE02_END, STAGE02_TITLE, WIRE_CARD } from '../story/Stage02Text';
+import { stageTally } from '../config/AtParts';
+import { SCENE_SKIP } from '../story/Stage02AfterText';
+import type { SkipHold } from '../story/SkipHold';
+import { BOSS_CARD_SECONDS, CARD_MIN, CLEAR_MIN, RECORD_MIN, THREAD_SHOW, type Stage02Director } from '../story/Stage02Director';
+import { BOSS_CARD, BOSS_SKIP, CARGO_RECORDS, STAGE02_TITLE, WIRE_CARD } from '../story/Stage02Text';
 import { CHEONHANG as C, drawChMark } from './CheonhangMark';
 import { FONT, FONT_BOLD } from './Fonts';
-import { drawChoiceBox, type FrameFn } from './HideoutUiRenderer';
-import { drawLongBossBar, drawToast, type BossBarLook } from './Stage01UiRenderer';
+import { drawPcPrompt } from './cheonhang/OfficeArt';
+import { drawTradeTerminal } from './cheonhang/TradeTerminalUi';
+import { drawClearScreen, drawLongBossBar, drawToast, type BossBarLook } from './Stage01UiRenderer';
 
 /**
- * STAGE 02 screen UI (read only): the thread at her hand, the NEW ABILITY card, cargo papers, the notice at
- * the last door, toasts and the place name. The lessons use the shared hint panel (StoryRenderer).
+ * STAGE 02 screen UI (read only): the thread at her hand, the NEW ABILITY card, cargo papers, the office
+ * computer, the clear screen, toasts and the place name. The lessons use the shared hint panel (StoryRenderer).
  */
 type G = CanvasRenderingContext2D;
 const BIG = '24px Galmuri11Bold, Galmuri11, monospace';
@@ -44,15 +48,19 @@ export function drawHandThread(g: G, d: Stage02Director, hand: { x: number; y: n
   g.restore();
 }
 
+/** World pass: the key at the office computer. */
+export const drawStage02World = (g: G, d: Stage02Director, clock: number): void => { if (d.atPc) drawPcPrompt(g, clock); };
+
 /** UI buffer, under the dialogue. `clock`: seconds, for blinking. */
-export function drawStage02Ui(g: G, d: Stage02Director, clock: number, frame: FrameFn): void {
+export function drawStage02Ui(g: G, d: Stage02Director, clock: number): void {
   if (d.toast && d.phase === 'play') drawToast(g, d.toast, '#ff8cc6', C.white);
-  if (d.bossBar && (d.phase === 'play' || d.phase === 'end')) drawLongBossBar(g, d.bossBar, clock, VICTOR_BAR);
+  if (d.bossBar && d.phase === 'play') drawLongBossBar(g, d.bossBar, clock, VICTOR_BAR);
   if (d.canSkipBoss) drawSkip(g, clock);
   if (d.phase === 'bossCard') drawBossCard(g, d.phaseTime);
   if (d.phase === 'card') drawAbilityCard(g, d, clock);
   if (d.phase === 'record' && d.record) drawPaper(g, d.record, d.phaseTime, clock);
-  if (d.phase === 'end') drawChoiceBox(g, frame, STAGE02_END.text, STAGE02_END.options, d.choice);
+  if (d.phase === 'finale' || d.phase === 'office') drawSkipHold(g, d.skip);
+  if (d.terminal) drawTradeTerminal(g, d.terminal, clock);
 }
 
 /** His bar: purple, and once gravity breaks a paler, hotter purple in a glowing frame. */
@@ -68,6 +76,26 @@ function drawSkip(g: G, clock: number): void {
   g.fillStyle = Math.floor(clock * 1.6) % 2 ? '#d9c8ff' : '#ffffff';
   g.fillText(BOSS_SKIP, VIEW_W - 16, 18);
   g.restore();
+}
+
+/** Hold C to leave a scene out: the note fills up while the key is down. */
+export function drawSkipHold(g: G, s: SkipHold, light = '#ff8cc6'): void {
+  if (!s.visible && !s.k) return;
+  g.save();
+  g.font = FONT; g.textBaseline = 'middle'; g.textAlign = 'right';
+  const w = Math.ceil(g.measureText(SCENE_SKIP).width) + 16, x = VIEW_W - w - 8;
+  g.globalAlpha = s.k ? 1 : 0.55;
+  g.fillStyle = 'rgba(8,6,16,0.7)'; g.fillRect(x, 8, w, 18);
+  g.fillStyle = light; g.globalAlpha *= 0.55; g.fillRect(x, 8, Math.round(w * Math.min(1, s.k)), 18); g.globalAlpha = s.k ? 1 : 0.55;
+  g.fillStyle = '#ffffff'; g.fillText(SCENE_SKIP, VIEW_W - 16, 18);
+  g.restore();
+}
+
+/** STAGE 02 is over: the clear screen of STAGE 01, with what she found (AT 파츠). */
+export function drawStage02Clear(g: G, d: Stage02Director, clock: number): void {
+  if (d.phase !== 'clear') return;
+  const n = stageTally(d.save.atParts, 'stage02')!, t = d.phaseTime < 0 ? CLEAR_MIN : d.phaseTime;
+  drawClearScreen(g, { code: STAGE02_TITLE.code, name: STAGE02_TITLE.name, sub: STAGE02_TITLE.place, found: [`AT PARTS : ${n.parts[0]} / ${n.parts[1]}`, `AT CORE : ${n.cores[0]} / ${n.cores[1]}`] }, t, t >= CLEAR_MIN, clock);
 }
 
 /** Letters `h` px tall out of the bold pixel font (12 px, whole steps), leaning like everything on this card. */

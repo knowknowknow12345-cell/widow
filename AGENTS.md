@@ -50,7 +50,7 @@ src/
 tests/        Vitest. GameWorld를 node에서 직접 구동한다
 assets/       사용자가 준 원본(source/)과 그 원본에서 만든 파츠·프레임·글꼴(Galmuri11, SIL OFL)
 scripts/      e2e, 화면 확인, 에셋 생성 스크립트
-docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼, STAGE01_SEUNGSA_PROGRESS.md = STAGE 01, INTERLUDE01_PROGRESS.md = 막간, HIDEOUT_BASE_PROGRESS.md = 아지트, STAGE02_CHEONHANG_PROGRESS.md = STAGE 02)
+docs/         진행 문서 (RAID4_OPENING_PROGRESS.md = 오프닝·튜토리얼, STAGE01_SEUNGSA_PROGRESS.md = STAGE 01, INTERLUDE01_PROGRESS.md = 막간, HIDEOUT_BASE_PROGRESS.md = 아지트, STAGE02_CHEONHANG_PROGRESS.md = STAGE 02, INTERLUDE02_PROGRESS.md = STAGE 02 이후와 INTERLUDE 02)
 docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md, 게임에 넣지 않는다)
 ```
 
@@ -69,7 +69,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - STAGE 01 1차 플레이 피드백(사용자 요청): 승사전자 일반 적 피해 ×2(스폰별 `damageMul`, 튜토리얼·AT 보스 제외), 환경 함정 40(작동 1회당 한 번), 최대 체력 100 그대로. 전투 구역 적은 천장 해치로 등장한다(`ZONE_DROP`, `EnemySpawn.wave`). 자세한 내용은 CLAUDE.md "피해량"·"STAGE 01" 절.
   - STAGE 01 2차 플레이 피드백(사용자 요청): 일반 적 접촉 20·탄 30, AT 보스 접촉 40·패턴 50, 프레스는 고체(넘을 수 없음, 닿아도 피해 없음, 깔리면 즉사, 주기 2.05초), 창고 구덩이 바닥 상시 전기(40), 봉쇄 구역 2차 웨이브 4명 + 천장 투입 통로. 3차: 프레스 구간 천장을 빔 높이까지 내려 위로 넘어가는 길 차단.
   - STAGE 01 심문(사용자 요청): 최고 책임자에게 가는 걸음만 느린 걷기 클립 `walkSlow`(`player.scriptSlowWalk`), 데이터 보관실로 가는 걸음은 평소 이동 모션, 엔딩에 걸어 나가는 장면 없음, 멱살은 위도우의 가까운 팔 IK(`player.scriptUpper`, `grabCollar`/`grabSnap`). 클립 값의 출처는 `scripts/author_anim_v7.py`.
-  - 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트, STAGE 02 체크포인트들). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. `wft.save.v1`은 건드리지 않는다. 튜토리얼 적 피해는 그대로(사용자 확인).
+  - 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트, STAGE 02 체크포인트들, INTERLUDE 02 세 장면과 휴식 기간). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. `wft.save.v1`은 건드리지 않는다. 튜토리얼 적 피해는 그대로(사용자 확인).
   - 크기 때문에 일괄 1.5배 하지 않는다.
   - 캐릭터 크기 때문에 카메라를 자동으로 축소하지 않는다.
 - **에셋 규칙**
@@ -81,7 +81,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 표정을 새로 그려 넣지 않는다.
 - 저장 키 `wft.save.v1`(이전 은신처 저장)은 지우거나 덮어쓰지 않는다. 현재 저장은 `wft.save.v2`다.
 - 네 번째 조직은 STAGE 01 명세로 승사전자(陞巳電子)로 정해졌다(전기세 절감용 AT 에너지 발전 연구, 위도우가 찾는 것과 무관). 고정 문장은 `src/story/Stage01Text.ts`에만 있고 고치지 않는다.
-- 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), STAGE 02 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
+- 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적. INTERLUDE 02 꿈의 명세 원문만 예외), STAGE 02 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
 - INTERLUDE 01(STAGE 01 클리어 뒤 막간): 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 그림은 `src/rendering/interlude/`(인물 3명·배경은 임시 그림, 정식 디자인 아님). 저장 `RaidSave.interlude01`. 기준 문서 `docs/INTERLUDE01_PROGRESS.md`.
 - **비공개 스토리 설정**은 `docs/dev/STORY_SETTINGS_DEV.md`에만 둔다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다(`tests/interlude01.test.ts`가 검사). 그 문서에 '미정'인 것은 정하지 않는다.
 - 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
@@ -126,7 +126,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 
 ## STAGE 02 — 천항그룹 : 밤의 항구 (STAGE 02 구현)
 - 기준 문서는 `docs/STAGE02_CHEONHANG_PROGRESS.md`, 자세한 규칙은 CLAUDE.md의 같은 절이다. 고치기 전에 둘 다 읽는다.
-- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). **천항그룹의 결말·클리어·다음 해금은 만들지 않는다**(사용자가 따로 지시). 격파 뒤 맞은편 문 앞(`lastDoor`)에서 "[개발 중]" 안내만 나온다. 연결점은 `Stage02Callbacks.finale`. 빅터의 죽음·마지막 말, 천항그룹 회장·대장, 의뢰인을 지어내지 않는다.
+- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). STAGE 02 뒤의 이야기는 사용자 명세로 정해졌다: 빅터와 밀수업자의 죽음, 천항그룹 거래 기록 확보, STAGE 02 클리어, INTERLUDE 02, 휴식 기간. 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다. **그다음(STAGE 03, 휴식 기간의 내용)은 만들지 않는다**(사용자가 따로 지시). 천항그룹 회장·대장, 의뢰인, 거래가 끊긴 이유를 지어내지 않는다.
   - 데이터 `src/enemies/VictorData.ts`(수치), 두뇌 `VictorAI.ts`, 방·저중력·가시·전환·초기화 `src/gimmicks/BossRoom.ts`, 장면 `src/story/Stage02Boss.ts`, 그림 `src/rendering/cheonhang/VictorSprite.ts`·`BossRoomArt.ts`. 대사는 명세 원문(`Stage02Text.ts`의 `BOSS_LINES`)이고 고치지 않는다.
   - 피해량은 명세 값이다(접촉 30, 소형 컨테이너 40, 내려치기 50, 낙하 직격 즉사, 충격파 40, 파편 30, 공중 돌진 40, 가시 즉사). 난이도는 준비·경고·속도·간격·개수·회복 시간으로만 맞춘다.
   - 인간형 보스 표준은 `HumanoidBoss.ts`다: 검 연격이 끝나면 0.8초 검격 무적, 바늘은 항상 들어가고 무적을 만들지 않는다. 무적은 AI를 멈추지 않는다. AT 보스에는 쓰지 않는다.
@@ -140,6 +140,15 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 예고 그림 = 실제 판정. 화면 밖 공격·낙하 금지. 가시와 압사는 즉사, 환경 함정 40, 최대 체력 100.
 - 지형을 바꾸면 `tests/stage02map`, `stage02route`(자동 플레이어), `stage02gates-a~d`(와이어 없이 가는 길이 없는지 탐색)를 모두 돌린다.
 - 시트는 `scripts/build_stage02_*.py`로만 만든다. 확인: `node scripts/stage02-shots.mjs`, `node scripts/stage02-play.mjs`(브라우저 전체 플레이), 개발용 진입 `?stage=stage02[&from=<체크포인트>]`.
+
+## STAGE 02 이후 · INTERLUDE 02 (STAGE 02 클리어 후 시나리오)
+- 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다(흐름, 저장 값, 자산, 확인 방법). 바꾸면 같이 고친다.
+- 대사는 명세 원문이고 고치거나 더하지 않는다. `Stage02AfterText.ts`, `Interlude02Text.ts`에만 있고, 테스트가 `tests/fixtures/after-stage02-lines.txt`와 한 글자씩 비교한다.
+- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에만 쓴다(`tests/interlude01.test.ts`의 유일한 예외). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
+- 꿈은 대화창까지 완전한 흑백이다(`Vhs.ts`). 말하는 동안 잡음을 올리지 않고, 화면을 빠르게 번쩍이지 않는다. 병원에는 흑백이 남지 않는다.
+- 건너뛰기는 C 길게 누르기(`SkipHold`)이고 그 장면이 남길 값을 모두 저장한다. 거래 기록 조사는 자동 완료하지 않는다.
+- 장면 그림은 `assets/scenes/`, `assets/characters/interlude02/`의 파일 하나씩이고 `scripts/build_scene_*.py`, `build_interlude02_people.py`로만 만든다. 위도우의 새 클립은 `scripts/author_anim_v11.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
+- 화면 확인: `npm run build && node scripts/interlude02-shots.mjs [outDir] [bar,dream,ward] [배율]`, `node scripts/stage02-after-shots.mjs [outDir] [finale,office,pc]`. 테스트: `tests/stage02after.test.ts`, `tests/interlude02.test.ts`.
 
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.

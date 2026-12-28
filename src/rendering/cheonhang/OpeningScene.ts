@@ -1,5 +1,5 @@
 import clerkArt from '../../../assets/characters/stage02/clerk.json';
-import { ALARM_SECONDS, OPENING } from '../../story/Stage02Opening';
+import { ALARM_SECONDS, OPENING, type Clerk } from '../../story/Stage02Opening';
 import type { Stage02Director } from '../../story/Stage02Director';
 import { celAt } from '../FacilityPeople';
 import { sheet } from '../StageArt';
@@ -104,11 +104,13 @@ export function drawOpeningActors(g: G, d: Stage02Director, alpha: number): void
     F(g, '#0a0f18', x - 1, y - 1, k < 1 ? 7 : 12, k < 1 ? 11 : 5); F(g, '#2c394b', x, y, k < 1 ? 5 : 10, k < 1 ? 9 : 3);
     if (Math.floor(t * 3) % 2 === 0) { F(g, '#8ff0e6', x + 1, y + 1, 3, 1); glow(g, x + 4, y, 8, '120,240,228', 0.16, 3); }
   }
-  const c = o.clerk;
-  if (!c) return;
+  if (o.clerk) drawClerk(g, o.clerk, FLOOR, alpha);
+}
+
+export function drawClerk(g: G, c: Clerk, floor: number, alpha: number): void {
   const clip = (clerkArt.clips as Record<string, { frames: number[]; ticks: number[]; loop: boolean }>)[c.pose], cel = celAt(clip, c.t), a = clerkArt;
   g.save();
-  g.translate(Math.round(c.prevX + (c.x - c.prevX) * alpha), FLOOR);
+  g.translate(Math.round(c.prevX + (c.x - c.prevX) * alpha), floor);
   F(g, '#05070f80', -15, -2, 30, 2);
   g.scale(c.facing, 1);
   g.drawImage(sheet(a.src), (cel % a.cols) * a.w, Math.floor(cel / a.cols) * a.h, a.w, a.h, -a.anchor[0], -a.anchor[1], a.w, a.h);
