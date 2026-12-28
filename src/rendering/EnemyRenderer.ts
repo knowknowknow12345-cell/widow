@@ -7,6 +7,7 @@ import { AtBossRenderer } from './AtBossRenderer';
 import type { Severed } from '../enemies/Sever';
 import { GUARD_ANCHOR, doctorCut, severedSprite } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
+import { VictorSprite } from './cheonhang/VictorSprite';
 import { PortPeople, paintPort, portPart, type PortRole } from './PortPeople';
 
 /** Shared interpolation, stage-specific actor rigs and original training figures. */
@@ -23,7 +24,8 @@ export class EnemyRenderer {
 
   private people: FacilityPeople;
   private port: PortPeople;
-  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.atR = new AtBossRenderer(w); }
+  private victor: VictorSprite;
+  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.victor = new VictorSprite(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
@@ -32,13 +34,14 @@ export class EnemyRenderer {
       if (e.box.x > this.w.camera.x + this.w.camera.viewW + margin || e.box.x + e.box.w < this.w.camera.x - margin) continue;
       if (e.severed && e.severed.layout !== 'doctor') { this.drawSevered(g, e, e.severed); continue; }
       if (e.def.atBoss) this.atR.drawTelegraphs(g, e, now);
+      if (e.def.humanoid) this.victor.drawTelegraph(g, e, now);
       if (e.def.turret) this.drawTurretAim(g, e, frame);
       g.save();
       this.ox = (e.prevX - e.box.x) * (1 - this.alpha);
       this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
       const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
-      if ((e.def.guard || e.def.port || e.def.atBoss || e.def.turret) && e.hitSway > 15) {
+      if ((e.def.guard || e.def.port || e.def.atBoss || e.def.turret || e.def.humanoid) && e.hitSway > 15) {
         const k = 24-e.hitSway;
         for (let j=0; j<7; j++) {
           const a = j*2.4, r = (k+1)*(j%3+1);
@@ -49,6 +52,7 @@ export class EnemyRenderer {
       }
       this.k = (e.def.boss ? BOSS_SCALE : ENEMY_SCALE) * e.sizeScale;
       if (e.def.atBoss) { this.atR.draw(g, e); g.restore(); continue; }
+      if (e.def.humanoid) { this.victor.draw(g, e); g.restore(); continue; }
       if (e.def.story || e.def.guard) {
         this.people.draw(g, e);
         g.restore();

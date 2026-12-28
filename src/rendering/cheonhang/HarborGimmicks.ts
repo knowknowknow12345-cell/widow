@@ -200,7 +200,7 @@ export class HarborGimmicks {
 }
 
 /** One row of spikes, drawn once: bright faces, dark outline, a warning strip along the plate they sit on. */
-function spikeRow(s: SpikesSpec): HTMLCanvasElement {
+export function spikeRow(s: SpikesSpec): HTMLCanvasElement {
   const { w, h } = s.rect, flat = s.dir === 'up' || s.dir === 'down', len = flat ? w : h, deep = flat ? h : w;
   const c = document.createElement('canvas');
   c.width = w + 2; c.height = h + 2;
