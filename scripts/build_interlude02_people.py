@@ -176,7 +176,7 @@ def clips_home():
     both('watch', z(SIT, lean=14, head=2, near=(20, 9), far=(18, 7)), {}, 'bright', 'brightTalk')
     c['laugh'] = ([5, 5, 5, 5, 5, 6], [z(SIT, lean=[-6, -9, -6, -10, -7, -9][i], head=[-14, -19, -15, -20, -15, -18][i], face='laugh', up=[0, 3, 0, 3, 0, 2][i], near=(12, 13), far=(17, 11), sway=[-3, -5, -3, -6, -3, -4][i]) for i in range(6)], True)
     c['take'] = ([6, 7, 40], [z(SIT, lean=16, head=0, face='bright', near=(18, 8), far=(21, 0)), z(SIT, lean=26, head=-6, face='smileTalk', near=(18, 10), far=(25, -4), sway=-2), z(SIT, lean=6, head=-6, face='smile', near=(15, 11), far=(17, -3), hold=('driver', -1.0, 'far'))], False)
-    c['try'] = ([10, 9, 10, 9], [z(SIT, lean=20, head=14, face='down', near=(17, 13 + i % 2), far=(18, 12), hold=('driver', 1.0 + [0, .3, 0, -.3][i], 'far'), sway=[0, 1, 1, 0][i], up=[0, .5, 0, .5][i]) for i in range(4)], True)
+    c['try'] = ([10, 9, 10, 9], [z(SIT, lean=20, head=14, face='down', near=(17, 13 + i % 2), far=(18, 12), hold=('driver', 1.0 + [0, .3, 0, -.3][i], 'far')) for i in range(4)], True)  # hands only: the body holds still
     both('puzzled', z(SIT, lean=8, head=12, near=(19, 14), far=(11, -7), hold=('driver', -1.2, 'far')), {}, 'open', 'talk', 34)
     both('hush', z(SIT, lean=20, head=10, near=(17, 13), far=(18, 10), hold=('driver', .9, 'far')), {}, 'down', 'downTalk')
     both('protest', z(SIT, lean=12, head=-6, near=(18, 12), far=(24, -6), hold=('driver', -1.2, 'far')), {}, 'open', 'talk', 9)
@@ -206,7 +206,7 @@ def clips_husband():
     c['snicker'] = ([5, 5, 5, 5], [z(SIT, lean=22 + i % 2, head=24, up=[0, 2, 0, 3][i], near=(13, -3), far=(18, 12)) for i in range(4)], True)
     c['laugh'] = ([5, 6, 5, 6], [z(SIT, lean=[2, 5, 2, 6][i], head=[-2, 3, -1, 4][i], up=[0, 3, 0, 3][i], near=(14, 13), far=(18, 12)) for i in range(4)], True)
     both('work', z(KNEEL, lean=24, head=20, near=(22, 6), far=(23, 1), hold=('driver', .1, 'far')), 18)
-    c['turn'] = ([7, 7, 7, 7], [z(KNEEL, lean=24, head=20, near=(22, 6), far=(23, 1 + [0, 1, 2, 1][i]), hold=('driver', [-.25, 0, .25, 0][i], 'far'), up=[0, .5, 1, .5][i]) for i in range(4)], True)
+    c['turn'] = ([7, 7, 7, 7], [z(KNEEL, lean=24, head=20, near=(22, 6), far=(23, 1 + [0, 1, 2, 1][i]), hold=('driver', [-.25, 0, .25, 0][i], 'far')) for i in range(4)], True)  # hands only
     both('shy', z(KNEEL, lean=20, head=36, near=(6, -12), elbow=(True, False), far=(20, 10)), 40)
     both('ask', z(KNEEL, lean=20, head=30, near=(18, 8), far=(20, 12)), 40, near=(-14, 12))
     c['rise'] = ([7, 7], [z(KNEEL, lean=16, head=16, near=(6, 18), far=(16, 14)), z(STAND, hip=(-3, -36), lean=12, head=14, near=(-2, 20), far=(10, 18), feet=((-12, -4), (8, -5)), knees=True)], False)

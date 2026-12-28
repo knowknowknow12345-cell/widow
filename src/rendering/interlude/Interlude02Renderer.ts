@@ -108,8 +108,9 @@ export class Interlude02Renderer {
         : w.pose === 'sway' ? { clip: 'sway', t: (t / 2.2) % 1 }
           : w.pose === 'brace' ? { clip: 'tableReach', t: Math.min(1, t / 0.9) }
             : w.pose === 'faint' ? { clip: 'faint', t: Math.min(1, t / 0.75) } : null;
-    this.widow.draw(o, w, FLOOR, dt, upper, FLOOR + 3);
     drawBarTable(o);
+    // she stands on our side of its end, so that she is seen falling forward along it
+    this.widow.draw(o, w, FLOOR, dt, upper, VIEW_H);
     this.barProps(o, d, f);
 
     // tired eyes: the room sways, sees double, and closes in from the edges
