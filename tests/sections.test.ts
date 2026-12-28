@@ -18,7 +18,7 @@ describe('section saves (구간 선택)', () => {
   it('every raid section starts in control, alive, in its own zone, with nothing extra unlocked', () => {
     // the warehouse beacon stands 2 tiles before the zone line
     const zones: Record<string, string> = { lab: 'lab', office: 'office', production: 'production', warehouse: 'production', power: 'power', postBoss: 'hangar', dataroom: 'hangar' };
-    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02')) {
+    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02' && q.group !== 'INTERLUDE 02')) { // (both have tests of their own below)
       const save = s.save();
       expect(Object.values(save.abilities).some(Boolean), s.id).toBe(false);
       if (save.stage01.stageClear) continue;
@@ -43,7 +43,7 @@ describe('section saves (구간 선택)', () => {
       expect([s.id, save.abilities]).toEqual([s.id, { ...newGameUnlocks(), wire: past, ceilingHang: past }]);
       expect([s.id, save.stage02.active, save.stage02.wireEvent]).toEqual([s.id, true, past]);
       const w = new GameWorld(createTuning(), buildCheonhangStage());
-      const d = new Stage02Director(w, save, { save: () => {}, leave: () => {} });
+      const d = new Stage02Director(w, save, { save: () => {}, cleared: () => {} });
       // the start of the stage opens with its scene (AT 파츠 명세 47); every checkpoint starts at once
       if (at === null) for (let i = 0; i < 5400 && d.phase !== 'play'; i++) w.update(InputState.of({ held: [], pressed: i % 20 === 19 ? ['jump'] : [] }));
       else for (let i = 0; i < 180; i++) w.update(InputState.EMPTY);
@@ -64,6 +64,12 @@ describe('section saves (구간 선택)', () => {
     expect(b.stage01.stageClear).toBe(true);
     expect(b.hideout.entered).toBe(false);
     expect(missionList(b).map((m) => m.status)).toEqual(['done', 'available']);
+  });
+
+  it('INTERLUDE 02 and the rest period: STAGE 02 is over in all of them, each at its own scene', () => {
+    const list = SECTIONS.filter((q) => q.group === 'INTERLUDE 02').map((q) => q.save());
+    expect(list.map((s) => [s.interlude02, s.resting])).toEqual([['none', false], ['fainted', false], ['dreamt', false], ['complete', true]]);
+    for (const s of list) { expect(s.abilities).toEqual({ ...newGameUnlocks(), wire: true, ceilingHang: true }); expect(s.stage02).toMatchObject({ stageClear: true, active: false, victorExecuted: true, clerkDead: true, filesSecured: true }); expect(missionList(s).map((m) => m.status)).toEqual(['done', 'done']); }
   });
 
   it('the own progress is backed up once, survives several sections, and can be put back', () => {

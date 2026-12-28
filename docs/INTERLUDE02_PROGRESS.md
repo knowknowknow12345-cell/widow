@@ -1,0 +1,50 @@
+# STAGE 02 클리어 후 시나리오 · INTERLUDE 02 — 지쳐버린 실
+
+기준 문서. 바꾸면 같이 고친다. 명세의 모든 대사는 `tests/fixtures/after-stage02-lines.txt`(명세에서 뽑은 원문 116줄)와 한 글자씩 비교된다.
+
+## 1. 흐름과 저장 (`RaidSave`)
+
+| 순서 | 코드 | 저장되는 값 |
+|---|---|---|
+| 빅터 격파 → 항복 → 처형 | `Stage02Finale` | `stage02.bossDefeated` → `victorExecuted` |
+| 밀수업자 사무실: 심문 → 처형 | `Stage02Office` | `clerkQuestioned` → `clerkDead` |
+| 컴퓨터: 파일 5개를 직접 연다 | `TradeTerminal`, `TradeTerminalUi` | `files[]` → `filesSecured` |
+| STAGE CLEAR 화면 | `Stage02Director.showClear` | `stageClear`, `active: false` |
+| 다음 날 지하 바 → 조사 의뢰 → 실신 | `Interlude02Director` 'bar' | `interlude02`: bar → requested → fainted |
+| 꿈(과거) | 'dream' | dreamt |
+| 병원 → 휴식 기간 | 'ward' | complete, `resting: true` |
+
+- 값은 앞으로만 간다. 이어하기는 마지막으로 끝낸 장면의 다음 장면부터다(`sceneOf`). 메뉴에는 "STAGE 02 클리어 · INTERLUDE 02" / "INTERLUDE 02 완료 · 휴식 기간"이 나온다.
+- 빅터만 격파한 옛 저장은 초기화되지 않는다. 다시 들어가면 보스전 없이 항복 장면부터 이어진다(아지트에 있던 저장은 게시판에서 다시 출발).
+- 건너뛰기: C를 약 0.9초 누르면 지금 장면만 넘기고, 그 장면이 남길 값은 모두 저장된다. 파일 조사는 건너뛸 수 없고 자동 완료되지 않는다.
+- INTERLUDE 02가 끝나면 아지트로 돌아간다(임시 종착점). 휴식 기간의 사건은 `RaidSave.resting`을 읽는 자리(`Game.afterStage02`)에서 시작하면 된다.
+
+## 2. 꿈 장면
+- `Interlude02Renderer`가 대화창까지 한 장에 그린 뒤 `Vhs.ts`가 색을 모두 빼고 주사선·약한 입자·가끔 어긋나는 줄·잡음을 얹는다. 밝기는 천천히만 변하고, 말하는 동안에는 잡음을 15% 아래로 둔다. 연속 점멸은 없다.
+- 침대는 parts → partial → almost → done의 네 그림이다. 끝은 강한 잡음 → 피아노 끊김 → 그가 줄무늬로 일그러짐 → 둘 다 사라짐 → 완성된 침대만 남음 → 암전 순서다.
+- 남편의 얼굴은 돌린 고개·앞머리·역광으로 가린다. 스탠딩 일러스트는 없다(위도우의 스탠딩은 지금의 코트 차림이라 바 장면에서만 쓴다).
+
+## 3. 새 자산 (모두 코드로 그림, 파일 하나씩 교체 가능)
+| 자산 | 파일 | 만드는 스크립트 |
+|---|---|---|
+| 과거의 위도우 · 남편 · 환자복 | `assets/characters/interlude02/{widow_home,husband,widow_gown}.png`, `people.json` | `build_interlude02_people.py` |
+| 신혼집 거실, 맞잡은 손 | `assets/scenes/home/` | `build_scene_home.py` |
+| 아기 침대 4단계 | `assets/scenes/crib/` | `build_scene_home.py` |
+| 병실 | `assets/scenes/hospital/` | `build_scene_hospital.py` |
+| 사무실 | `assets/scenes/office/` | `build_scene_office.py` |
+| 처형·비틀거림·실신 등 위도우 클립 | `animations.json` | `author_anim_v11.py` |
+
+공용 픽셀 도구는 `scripts/scene_pixels.py`다. 정보상은 INTERLUDE 01의 임시 그림 그대로이고 자세만 늘렸다.
+
+## 4. 명세에 없어서 정한 것 (확인 필요)
+- 파일 01·02·03·05의 표 안 숫자, 운송 번호, 경유지 이름은 채움 자료다. 파일의 제목·종류·취지는 명세대로다. 목적지는 지워져 있다.
+- 건너뛰기 방식(C 길게 누르기).
+
+## 5. 만들지 않은 것 (명세 38)
+STAGE 03, 새 습격 대상·메인 임무, 시가지·암시장·서브 의뢰·자유행동 시간, 자택 방문, 추가 회상, 새 AT 파츠·능력. 남편의 이름·얼굴·생사·경위 등 명세 39의 정보는 게임 어디에도 없다.
+
+## 6. 확인
+- 테스트: `tests/stage02after.test.ts`, `tests/interlude02.test.ts`, `tests/sections.test.ts`, e2e `stage02` 부분.
+- 화면: `npm run build && node scripts/interlude02-shots.mjs [outDir] [bar,dream,ward] [배율]`(끝까지 재생, 대사마다 캡처), `node scripts/stage02-after-shots.mjs [outDir] [finale,office,pc]`.
+- 개발용 진입(저장 안 함): `?stage=interlude02&scene=bar|dream|ward`. 메뉴 "구간 선택"의 INTERLUDE 02 네 항목.
+- 미검증: 사람이 직접 본 연출 속도와 소리(소리는 코드로 만들었고 귀로 듣지 못했다), Safari·Firefox의 흑백 처리.

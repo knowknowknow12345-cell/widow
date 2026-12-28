@@ -138,13 +138,13 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 컷신은 `DialogueRunner` 단계(line/close/wait/camera/fade/sound/event/until, 줄의 `cutAt`/`autoAdvance`)와 `RaidDirector`의 연출 입력(`script`/`scriptFn`, 플레이어 입력과 별개, 플레이어 키는 `InputState.EMPTY`)으로 만든다. 연출로 쓴 기술은 힌트 학습으로 치지 않는다(조작 시작 때 `RaidTracker`를 새로 만든다).
 - 오프닝 진입 경로(창 개구부 13칸, 박사 위치 24칸, 위도우 시작 -9칸)는 `tests/raid.test.ts`가 대사·사용 기술과 함께 검사한다. 이동 수치나 지형을 바꾸면 이 테스트를 돌린다. 시설 거리(`LAB`)도 같은 테스트가 실제 컨트롤러로 검사한다.
 - 천장 높이는 `LAB.ceiling`(바닥에서 천장까지의 칸 수), 연구실 문 개구부는 `LAB.labDoorH`다. 점프는 13.75칸이고, 어디서 뛰어도 머리가 닿지 않아야 한다(사용자 요청). `tests/raid.test.ts` "ceilings"가 서 있을 수 있는 모든 지점에서 실제로 점프해 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
-- 저장은 `wft.save.v2`(`RaidSave`)다. `wft.save.v1`은 절대 지우거나 덮어쓰지 않는다. 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트, STAGE 02 체크포인트들). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. 튜토리얼(연구 시설) 적의 피해는 STAGE 01 피드백 값을 적용하지 않는다(사용자 확인). 와이어는 STAGE 02에서 해금된다(아래 STAGE 02 절). 차지 공격과 구속 폭탄의 해금 시점은 정하지 않았다(`RaidDirector.unlock`만 확장점).
+- 저장은 `wft.save.v2`(`RaidSave`)다. `wft.save.v1`은 절대 지우거나 덮어쓰지 않는다. 메인 메뉴 "구간 선택"(사용자 요청)은 구간별 저장 모음이다: `src/story/PresetSaves.ts`의 `SECTIONS`(연구 시설, STAGE 01 체크포인트들, 보스 처치 후, 막간 두 장면, 아지트, STAGE 02 체크포인트들, INTERLUDE 02 세 장면과 휴식 기간). 고르면 v2에 쓰고 시작한다. 새 구간은 `SECTIONS`에 한 항목을 더한다(체크포인트·봉쇄 구역 id는 스테이지 데이터에서 읽음). 구간 저장에는 `RaidSave.section`이 붙고, 플레이어 자신의 진행만 `wft.save.v2.backup`에 남긴다(구간 저장이 백업을 덮지 않는다). "원래 진행으로 되돌리기"가 백업을 v2로 돌려놓는다. 튜토리얼(연구 시설) 적의 피해는 STAGE 01 피드백 값을 적용하지 않는다(사용자 확인). 와이어는 STAGE 02에서 해금된다(아래 STAGE 02 절). 차지 공격과 구속 폭탄의 해금 시점은 정하지 않았다(`RaidDirector.unlock`만 확장점).
 - 네 번째 조직은 승사전자다(STAGE 01 명세). 격벽은 이제 감지식 자동문이고 그 뒤가 STAGE 01이다. 위도우의 배경과 다음 조직은 정하지 않는다.
 - 화면 확인: `npm run build && node scripts/raid-shots.mjs [outDir] [w] [h]`. 이 스크립트와 e2e의 오프닝 검사는 실제 흐름(메뉴 → 새 게임)을 검사하려고 `?stage=test` 규칙의 예외로 메뉴에서 시작한다.
 
 ## STAGE 01 — 승사전자 (STAGE 01: 승사전자 전체 구현)
 - 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다. 바꾸면 같이 고친다.
-- 네 번째 조직은 승사전자(陞巳電子, SEUNGSA ELECTRONICS)로 정해졌다(사용자 명세). 비밀 연구는 전기세를 줄이기 위한 AT 에너지 발전이고, 위도우가 찾는 것과 무관하다. 다음을 지어내지 않는다: 아포크라파의 설명·정체(보스 뒤 처음 언급, 승사전자와 무관, 표기 그대로), 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적), STAGE 02 다음 스테이지의 조직·정보. INTERLUDE 01 명세로 정해진 비공개 설정은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있고, 그 밖은 여전히 미정이다. AT 에너지의 색이나 물리 성질도 정하지 않는다.
+- 네 번째 조직은 승사전자(陞巳電子, SEUNGSA ELECTRONICS)로 정해졌다(사용자 명세). 비밀 연구는 전기세를 줄이기 위한 AT 에너지 발전이고, 위도우가 찾는 것과 무관하다. 다음을 지어내지 않는다: 아포크라파의 설명·정체(보스 뒤 처음 언급, 승사전자와 무관, 표기 그대로), 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적. INTERLUDE 02 꿈의 명세 원문만 예외), STAGE 02 다음 스테이지의 조직·정보. INTERLUDE 01 명세로 정해진 비공개 설정은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있고, 그 밖은 여전히 미정이다. AT 에너지의 색이나 물리 성질도 정하지 않는다.
 - 맵은 `src/stages/SeungsaStage.ts`(`S1` 상수)이고 `LabStage`가 이어 붙인다. 이동 수치는 바꾸지 않고 지형을 맞춘다. `tests/stage01route.test.ts`가 실제 컨트롤러 봇으로 사무 구역 → 격납고 문을 통과하고, 서 있을 수 있는 모든 곳에서 점프해 천장을 검사한다. 지형을 바꾸면 이 테스트를 돌린다.
 - 기믹은 데이터(`StageData.gimmicks`, `src/gimmicks/GimmickData.ts`) + `GimmickSystem`(`GameWorld.gimmicks`, 이동 전 `preUpdate` / 이동 후 `postUpdate`)이다. 경고 그림 = 판정, 화면 밖 피격·끼임 없음. 프레스는 2차 플레이 피드백(사용자 요청)으로 기둥(`columnTop`, 프레스 빔)까지 이어진 동적 고체다: 닿으면 막힐 뿐 피해 없음, 내려오는 머리에 깔리면 즉사(`GimmickSystem.crush`, 가장자리는 밀어냄, 깔린 뒤 그 행정 동안 고체 꺼짐). 부품 창고 구덩이 바닥은 항상 켜진 전기 바닥이다. 봉쇄 구역은 2웨이브(3명 → 4명)이고 천장 투입 통로는 그림 전용이다. 생산 라인 프레스 구간의 천장은 프레스 빔 높이(행 22)까지 내려와 있고 빔·천장은 `noThread`다(3차 피드백: 빔 위로 올라가 넘어가는 길 차단). 새 종류는 쓸 때 추가한다(미래 종류를 미리 배치하지 않는다). 이동 발판·문은 동적 고체(`CollisionWorld.addDynamic`, `disabled`)이고 `moveX/moveY`로 태운다.
 - 이야기는 `src/story/Stage01Director.ts`(RaidDirector 소유, 플레이 중 매 틱, 연출 걷기 중에도)다. 고정 문장은 `Stage01Text.ts`에만 있고 고치지 않는다. 진행 플래그(`RaidSave.stage01`)는 앞으로만 간다(보스, 최고 책임자, 단말, 클리어). 연출은 끝나면 반드시 조작을 돌려준다.
@@ -179,7 +179,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## STAGE 02 — 천항그룹 : 밤의 항구 (STAGE 02 구현)
 - 기준 문서는 `docs/STAGE02_CHEONHANG_PROGRESS.md`다(측정값, 와이어 필수 지형의 기준, 구역표, 저장, 승인 대기 문구). 바꾸면 같이 고친다.
 - 천항그룹(天航그룹, CHEONHANG GROUP)은 겉으로는 국제 물류 대기업이다. 플레이어에게는 시설과 물건이 남긴 흔적만 보여 준다. 말·문서·표지판으로 설명하지 않고, 비공개 설정(`docs/dev/STORY_SETTINGS_DEV.md`)은 배경 그림·기록·주석에도 넣지 않는다.
-- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). **천항그룹의 결말·클리어·다음 해금은 만들지 않는다**(사용자가 따로 지시). 격파 뒤 맞은편 문 앞(`lastDoor`)에서 "[개발 중]" 안내만 나온다. 연결점은 `Stage02Callbacks.finale`. 빅터의 죽음·마지막 말, 천항그룹 회장·대장, 의뢰인을 지어내지 않는다.
+- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). STAGE 02 뒤의 이야기는 사용자 명세로 정해졌다: 빅터와 밀수업자의 죽음, 천항그룹 거래 기록 확보, STAGE 02 클리어, INTERLUDE 02, 휴식 기간. 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다. **그다음(STAGE 03, 휴식 기간의 내용)은 만들지 않는다**(사용자가 따로 지시). 천항그룹 회장·대장, 의뢰인, 거래가 끊긴 이유를 지어내지 않는다.
   - 데이터 `src/enemies/VictorData.ts`(수치), 두뇌 `VictorAI.ts`, 방·저중력·가시·전환·초기화 `src/gimmicks/BossRoom.ts`, 장면 `src/story/Stage02Boss.ts`, 그림 `src/rendering/cheonhang/VictorSprite.ts`·`BossRoomArt.ts`. 대사는 명세 원문(`Stage02Text.ts`의 `BOSS_LINES`)이고 고치지 않는다.
   - 피해량은 명세 값이다(접촉 30, 소형 컨테이너 40, 내려치기 50, 낙하 직격 즉사, 충격파 40, 파편 30, 공중 돌진 40, 가시 즉사). 난이도는 준비·경고·속도·간격·개수·회복 시간으로만 맞춘다.
   - 인간형 보스 표준은 `HumanoidBoss.ts`다: 검 연격이 끝나면 0.8초 검격 무적, 바늘은 항상 들어가고 무적을 만들지 않는다. 무적은 AI를 멈추지 않는다. AT 보스에는 쓰지 않는다.
@@ -192,10 +192,19 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 기믹(`src/gimmicks/`): 가시 `Spikes`(그린 금속 = 판정, 무적·대시·와이어와 무관하게 즉사, 한 틱의 이동 경로를 검사), 떨어지는·움직이는 컨테이너 `MovingSolids`(동적 고체, 타기·매달리기·와이어 가능, 끼이면 압사), 제어기 `Levers`(공격으로 작동, 한 번 켜면 유지·저장), 물 `Water`(공기 100, 초당 5 감소, 0이면 1초마다 HP 20. 연출·일시정지·메뉴 중에는 `hold`). 화면 밖에서 떨어지거나 쏘지 않는다.
 - 수중 이동은 `player.move = 'swim'`이고 수치는 `Tuning`의 Water 묶음이다. 지상 수치에 영향을 주지 않는다. `player.submerged`는 머리가 잠긴 상태(공기 감소, 소리 저역 필터, 화면 색).
 - 항만 전투원은 `EnemyDef.port` + `src/enemies/PortAI.ts`(준비 → 조준 고정 → 공격 → 재장전)다. 예고 그림(`PortPeople`의 조준선·부채꼴, `PortShots`의 착지·폭발 범위) = 실제 판정이다. 지나온 체크포인트의 전투를 반복하지 않게 `EnemySpawn.until`을 쓰고, 죽어서 다시 시작하면 나머지 적은 돌아온다(`StageData.enemiesReturn`).
-- 진행 상태는 enter → play ⇄ event → card / record / end → leaving이다. `play`가 아니면 HUD가 물러나고, 기록과 마지막 안내는 세계를 멈춘다(`holdsWorld`). 컷신 카메라는 `CutsceneCamera`(습격과 공용), 와이어 구간의 화면은 `StageData.frames`가 잡는다. 저장은 `RaidSave.stage02`이고 없는 값은 기본값으로 읽는다.
+- 진행 상태는 enter → play ⇄ event / card / record / boss → finale → office → terminal → clear다. `play`가 아니면 HUD가 물러나고, 기록과 마지막 안내는 세계를 멈춘다(`holdsWorld`). 컷신 카메라는 `CutsceneCamera`(습격과 공용), 와이어 구간의 화면은 `StageData.frames`가 잡는다. 저장은 `RaidSave.stage02`이고 없는 값은 기본값으로 읽는다.
 - 그림: `CheonhangRenderer` + `src/rendering/cheonhang/`(배경 → 256px 조각으로 미리 그린 지형 → 움직이는 소품 → 물 뒤 → 기믹 → 인물 → 물 앞 → 가시 → 탄). 가시와 탄은 물보다 나중에 그린다. 시트는 `scripts/build_stage02_harbor|rooms|props|people.py`(공용 `harbor_pixels.py`)로만 만든다 → `assets/characters/stage02/`. 배경은 발판보다 항상 어둡게, 와이어를 걸 곳과 안전한 곳은 청록·흰 불빛, 위험은 붉은색·노란색이다.
 - 소리: `src/audio/HarborSounds.ts`(효과음·환경음), 배경음은 `Sfx`. 게임 로직은 `world.sounds`에 id만 넣는다. 머리가 잠기면 전체 출력에 저역 필터가 걸린다.
 - 개발용 진입 `?stage=stage02[&from=<체크포인트>]`(저장 안 함). 화면 확인: `npm run build && node scripts/stage02-shots.mjs [outDir] [event,ui,areas | 장소 id] [배율]`. 실제 브라우저 전체 플레이: `node scripts/stage02-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(아지트 게시판에서 출발, 실제 키 이벤트, 적 전투 포함, 프레임 비용 출력). 테스트: `tests/stage02*.test.ts`, `harborgimmicks`, `water`, `portsoldiers`.
+
+## STAGE 02 이후 · INTERLUDE 02 (STAGE 02 클리어 후 시나리오)
+- 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다(흐름, 저장 값, 자산, 확인 방법). 바꾸면 같이 고친다.
+- 대사는 명세 원문이고 고치거나 더하지 않는다. `Stage02AfterText.ts`, `Interlude02Text.ts`에만 있고, 테스트가 `tests/fixtures/after-stage02-lines.txt`와 한 글자씩 비교한다.
+- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에만 쓴다(`tests/interlude01.test.ts`의 유일한 예외). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
+- 꿈은 대화창까지 완전한 흑백이다(`Vhs.ts`). 말하는 동안 잡음을 올리지 않고, 화면을 빠르게 번쩍이지 않는다. 병원에는 흑백이 남지 않는다.
+- 건너뛰기는 C 길게 누르기(`SkipHold`)이고 그 장면이 남길 값을 모두 저장한다. 거래 기록 조사는 자동 완료하지 않는다.
+- 장면 그림은 `assets/scenes/`, `assets/characters/interlude02/`의 파일 하나씩이고 `scripts/build_scene_*.py`, `build_interlude02_people.py`로만 만든다. 위도우의 새 클립은 `scripts/author_anim_v11.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
+- 화면 확인: `npm run build && node scripts/interlude02-shots.mjs [outDir] [bar,dream,ward] [배율]`, `node scripts/stage02-after-shots.mjs [outDir] [finale,office,pc]`. 테스트: `tests/stage02after.test.ts`, `tests/interlude02.test.ts`.
 
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.

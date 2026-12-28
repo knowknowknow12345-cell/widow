@@ -25,6 +25,9 @@ export interface RaidSave {
    * interlude load as 'none' (no wipe). Only ever goes forward.
    */
   interlude01: Interlude01State;
+  interlude02: Interlude02State;
+  /** 휴식 기간: she waits for the informant's findings. The later free time hangs on to this flag. */
+  resting: boolean;
   /** Home base (아지트). Once INTERLUDE 01 is done the game continues here between missions. Missing in older saves: the defaults. */
   hideout: HideoutProgress;
   /** STAGE 02 (천항그룹) progress. Missing in older saves: the defaults (not started). */
@@ -80,9 +83,17 @@ export interface Stage02Progress {
   /** Boss of the stage: his scene was watched to the end (it can be skipped from then on), and he was beaten. */
   bossIntroSeen: boolean;
   bossDefeated: boolean;
+  /** What follows him (클리어 후 시나리오 명세 49): he is dead · the clerk was questioned · the clerk is dead. */
+  victorExecuted: boolean;
+  clerkQuestioned: boolean;
+  clerkDead: boolean;
+  /** Trade files read at the office computer; all of them taken along; the stage is cleared. */
+  files: string[];
+  filesSecured: boolean;
+  stageClear: boolean;
 }
 
-export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false, openingSeen: false, bossIntroSeen: false, bossDefeated: false });
+export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false, openingSeen: false, bossIntroSeen: false, bossDefeated: false, victorExecuted: false, clerkQuestioned: false, clerkDead: false, files: [], filesSecured: false, stageClear: false });
 
 /** Missing / wrong fields read as the defaults. */
 export function parseStage02(v: unknown): Stage02Progress {
@@ -99,13 +110,26 @@ export function parseStage02(v: unknown): Stage02Progress {
     openingSeen: d.openingSeen === true || (d.openingSeen === undefined && (d.active === true)),
     bossIntroSeen: d.bossIntroSeen === true,
     bossDefeated: d.bossDefeated === true,
+    victorExecuted: d.victorExecuted === true,
+    clerkQuestioned: d.clerkQuestioned === true,
+    clerkDead: d.clerkDead === true,
+    files: strings(d.files),
+    filesSecured: d.filesSecured === true,
+    stageClear: d.stageClear === true,
   };
 }
 
-/** Setting out from the hideout: the stage from its beginning. What she learned and read stays with her. */
+/** Where she goes on when Victor is beaten but the stage is not cleared (also saves from before there was more). */
+export const AFTER_BOSS_BEACON = 'bossGate';
+
+/**
+ * Setting out from the hideout: the stage from its beginning. What she learned and read stays with her. With
+ * Victor beaten and the stage not cleared she goes straight back to where the story stands (명세 50).
+ */
 export function departStage02(s: RaidSave): RaidSave {
-  const { records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated } = s.stage02;
-  return { ...s, stage02: { ...newStage02(), active: true, records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated } };
+  const { records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated, victorExecuted, clerkQuestioned, clerkDead, files, filesSecured, stageClear } = s.stage02;
+  const on = bossDefeated && !stageClear ? { beacon: AFTER_BOSS_BEACON, beacons: [AFTER_BOSS_BEACON] } : {};
+  return { ...s, stage02: { ...newStage02(), ...on, active: true, records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated, victorExecuted, clerkQuestioned, clerkDead, files, filesSecured, stageClear } };
 }
 
 /**
@@ -127,6 +151,16 @@ export const interlude01Done = (s: Interlude01State): boolean => s === 'complete
 export function advanceInterlude01(from: Interlude01State, to: Interlude01State): Interlude01State {
   return INTERLUDE01_ORDER.indexOf(to) > INTERLUDE01_ORDER.indexOf(from) ? to : from;
 }
+
+/**
+ * INTERLUDE 02 states (클리어 후 시나리오 명세 49), forward only: at the bar → the routes are given to the
+ * informant to look into → she fainted → the dream was seen → the hospital → complete.
+ */
+export type Interlude02State = 'none' | 'bar' | 'requested' | 'fainted' | 'dreamt' | 'complete';
+export const INTERLUDE02_ORDER: readonly Interlude02State[] = ['none', 'bar', 'requested', 'fainted', 'dreamt', 'complete'];
+export const parseInterlude02 = (v: unknown): Interlude02State => (typeof v === 'string' && (INTERLUDE02_ORDER as readonly string[]).includes(v) ? (v as Interlude02State) : 'none');
+export const interlude02Done = (s: Interlude02State): boolean => s === 'complete';
+export const advanceInterlude02 = (from: Interlude02State, to: Interlude02State): Interlude02State => (INTERLUDE02_ORDER.indexOf(to) > INTERLUDE02_ORDER.indexOf(from) ? to : from);
 
 /** STAGE 01 progress (명세 22). Every flag only ever goes forward, so no event can play twice. */
 export interface Stage01Progress {
@@ -177,7 +211,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), section: null };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', interlude02: 'none', resting: false, hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), section: null };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -195,6 +229,8 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       hintsDone: strings(d.hintsDone),
       stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
       interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
+      interlude02: parseInterlude02(d.interlude02), // absent before STAGE 02 had an end
+      resting: d.resting === true,
       hideout: parseHideout(d.hideout), // absent before the home base
       stage02: parseStage02(d.stage02), // absent before STAGE 02
       atParts: parseAtParts(d.atParts), // absent before the AT parts
