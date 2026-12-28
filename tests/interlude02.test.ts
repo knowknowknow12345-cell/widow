@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import people from '../assets/characters/interlude02/people.json';
+import anims from '../assets/characters/protagonist/animations.json';
 import { InputState } from '../src/core/Actions';
 import { MemoryStorage } from '../src/config/Storage';
 import { Interlude02Director, sceneOf, type Scene02 } from '../src/story/Interlude02Director';
@@ -70,6 +71,30 @@ describe('INTERLUDE 02 — 지쳐버린 실', () => {
     expect(gone.every((p) => p.crib === 'done')).toBe(true);
     expect(s.sounds).toContain('bgmHome');
     expect(s.sounds.indexOf('staticHard')).toBeGreaterThan(s.sounds.indexOf('bgmHome'));
+  });
+
+  it('in the dream a body moves only while its own line is spoken (hands at work aside)', () => {
+    const s = open(afterStage02Save('fainted')), hands = ['take', 'give', 'rise', 'reach', 'try', 'turn', 'scratch'];
+    const moved = { widow: 0, husband: 0 };
+    for (let t = 0; t < 60 * 400 && s.d.scene === 'dream'; t++) {
+      s.go(1, t % 90 === 0 ? Z : NONE);
+      const v = s.d.dialogue.view, talks = v.box >= 1 && v.shown < v.text.length;
+      for (const [who, f] of [['widow', s.d.her], ['husband', s.d.him]] as const) {
+        if (hands.includes(f.clip) || f.t === 0) continue;
+        moved[who]++;
+        expect([t, who, s.d.speaking]).toEqual([t, who, who]);
+      }
+      if (!talks && !hands.includes(s.d.her.clip) && s.d.speaking !== 'widow') expect(s.d.her.t).toBe(0);
+    }
+    expect(s.d.scene).toBe('ward');
+    expect(Math.min(moved.widow, moved.husband)).toBeGreaterThan(60);
+  });
+
+  it('she falls forward: the way she faces, never onto her back', () => {
+    const keys = anims.clips.faint.keys as unknown as [number, { body: number }][];
+    const body = keys.map((k) => k[1].body);
+    expect(Math.min(...body)).toBeGreaterThanOrEqual(0);
+    expect(body.at(-1)).toBeGreaterThan(75);
   });
 
   it('C held leaves out one scene, with all it leads to; a short press does not', () => {

@@ -6,7 +6,7 @@
   paperPut     she lays the papers on the table (upper body, near arm; the scene places the hand by IK)
   sway         she loses her balance (whole body, loop)
   tableReach   she reaches for the table and her knees go (whole body)
-  faint        down on the floor (whole body; ends in the pose of `dead`)
+  faint        she falls forward and lies on her front (whole body)
 
 Only replaces these clips (idempotent): python3 scripts/author_anim_v11.py"""
 import anim_json
@@ -40,15 +40,18 @@ C['tableReach'] = {'duration': 1, 'loop': False, 'full': True, 'impact': 0, 'fac
     [0.6, REACH],
     [1, {**REACH, 'Spine': 26, 'Head': 20, 'UpperArmNear': -58}],
 ]}
-# her knees, then back and over to the side, as `dead` lies
-LIE = dict(C['dead']['keys'][-1][1])
+# her knees go, then she topples forward and lies on her front, one arm out ahead of her
+FLAT = {'body': 84, 'rootY': 33, 'Spine': 4, 'Head': -14, 'UpperArmNear': -176, 'ForearmNear': -4, 'UpperArmFar': 6, 'ForearmFar': -6,
+        'ThighNear': 2, 'ShinNear': 4, 'FootNear': 50, 'ThighFar': 4, 'ShinFar': 10, 'FootFar': 50}
 C['faint'] = {'duration': 1, 'loop': False, 'full': True, 'impact': 0, 'face': 'dead', 'keys': [
     [0, {**REACH, 'Spine': 26, 'Head': 20, 'UpperArmNear': -58}],
-    [0.35, {'Spine': 16, 'Head': 22, 'UpperArmNear': 8, 'ForearmNear': -20, 'UpperArmFar': 10, 'ForearmFar': -16,
-            'ThighNear': -62, 'ShinNear': 112, 'FootNear': 20, 'ThighFar': -50, 'ShinFar': 110, 'FootFar': 20, 'body': -10, 'rootY': 37, **HANG}],
-    [0.8, {**LIE, 'body': -84, 'rootY': 37}],
-    [0.88, {**LIE, 'body': -86, 'rootY': 35}],
-    [1, LIE],
+    [0.4, {'Spine': 26, 'Head': 26, 'UpperArmNear': -30, 'ForearmNear': -20, 'UpperArmFar': -14, 'ForearmFar': -20,
+           'ThighNear': -26, 'ShinNear': 96, 'FootNear': 30, 'ThighFar': -14, 'ShinFar': 88, 'FootFar': 30, 'body': 8, 'rootY': 26}],
+    [0.6, {'Spine': 24, 'Head': 22, 'UpperArmNear': -70, 'ForearmNear': -20, 'UpperArmFar': -30, 'ForearmFar': -40,
+           'ThighNear': -4, 'ShinNear': 50, 'FootNear': 45, 'ThighFar': 2, 'ShinFar': 48, 'FootFar': 45, 'body': 44, 'rootY': 30}],
+    [0.8, FLAT],
+    [0.88, {**FLAT, 'body': 82, 'rootY': 31, 'Head': -8}],
+    [1, FLAT],
 ]}
 anim_json.save(d)
 print('v11 clips written')

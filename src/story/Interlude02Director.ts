@@ -119,7 +119,10 @@ export class Interlude02Director {
     while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
     stepActor(this.widow);
     stepActor(this.informant);
-    for (const f of [this.her, this.him, this.patient]) f.t++;
+    this.patient.t++;
+    // in the dream a body moves only while its line is being spoken; else it holds still (hands at work go on)
+    const v = this.dialogue.view, talking = v.box >= 1 && v.shown < v.text.length;
+    for (const [f, who] of [[this.her, 'widow'], [this.him, 'husband']] as const) f.t = ACTS.has(f.clip) || (talking && this.speaking === who) ? f.t + 1 : 0;
     for (const e of [this.shake, this.edge, this.blur, this.noise, this.warp, this.couple, this.closeup]) {
       const d = FIXED_DT / e.sec;
       e.v = e.v < e.to ? Math.min(e.to, e.v + d) : Math.max(e.to, e.v - d);
@@ -258,7 +261,7 @@ export class Interlude02Director {
       ...this.talk(DREAM02.try.slice(2, 3), 'hush', 'sit'),
       ...this.talk(DREAM02.try.slice(3, 4), 'hush', 'snicker'),
       ...this.talk(DREAM02.try.slice(4), 'protest', 'snicker'), this.close,
-      this.ev(() => { this.set(her, 'laugh'); this.set(him, 'laugh'); }), this.wait(2.6),
+      this.ev(() => { this.set(her, 'laugh'); this.set(him, 'laugh'); }), this.wait(1.6),
       // SCENE B: a cut in the tape, and some time has gone by
       this.sound('staticSoft'), this.to(this.noise, 0.95, 0.12), this.wait(0.22),
       this.ev(() => { this.crib = 'almost'; her.x = L.herNear; this.set(her, 'lean'); this.set(him, 'work'); }), this.look('room', 0),
@@ -332,4 +335,6 @@ export class Interlude02Director {
 }
 
 /** Clips of the dream with a '<clip>Talk' twin. */
+/** What she and he do with their hands, once or for a while: it goes on without a line. */
+const ACTS = new Set(['take', 'give', 'rise', 'reach', 'try', 'turn', 'scratch']);
 const TALKS = new Set(['watch', 'puzzled', 'hush', 'protest', 'lean', 'proud', 'hug', 'hugTease', 'hold', 'look', 'hand', 'handLook', 'read', 'sit', 'work', 'shy', 'ask']);
