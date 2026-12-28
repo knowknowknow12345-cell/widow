@@ -183,7 +183,7 @@ describe('phase 2: walls, air, wire (7, 8, 9, 10)', () => {
     expect(a.e.hp).toBe(275);
   });
 
-  it('a volley comes from many heights and both sides, one by one; pieces and dash are never under way together', () => {
+  it('a volley comes from around him, one by one; pieces and dash are never under way together', () => {
     const a = second(), at: { x: number; y: number }[] = [];
     a.w.flags.god = true;
     a.mode('debris', 400);
@@ -194,8 +194,7 @@ describe('phase 2: walls, air, wire (7, 8, 9, 10)', () => {
       expect(a.room.chunks.filter((c) => c.state === 'aim').length).toBeLessThanOrEqual(1);
     }
     expect(at.length).toBe(6);
-    expect(at.some((q) => q.x < 312) && at.some((q) => q.x > 312)).toBe(true);
-    expect(Math.max(...at.map((q) => q.y)) - Math.min(...at.map((q) => q.y))).toBeGreaterThan(120);
+    expect(Math.max(...at.map((q) => q.y)) - Math.min(...at.map((q) => q.y))).toBeLessThan(200);
     expect(a.s.mode).toBe('airDash');
     expect(a.room.chunks.every((c) => c.state === 'scrap')).toBe(true);
   });

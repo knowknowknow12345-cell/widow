@@ -137,14 +137,27 @@ describe('phase 2 patterns (명세 36–40, 60)', () => {
     expect(lost).toEqual([30]);
   });
 
-  it('no piece waits right beside her', () => {
+  it('the pieces gather around him, well away from her on a wall, and are fired from there, clockwise from the top', () => {
     for (const y of [80, 160, 250]) for (const side of [1, -1] as const) {
-      const a = second();
+      const a = second(), R = VICTOR.debris.ring;
       cling(a, y, side);
       a.w.flags.god = true;
       a.mode('debris');
       a.until(() => a.room.chunks.every((c) => c.state === 'held' || c.state === 'aim'), 90);
-      for (const c of a.room.chunks) expect(Math.hypot(c.slot.x - a.p.cx, c.slot.y - a.p.cy)).toBeGreaterThan(VICTOR.debris.far - 40);
+      const order: number[] = [], him = { x: a.e.cx, y: a.e.cy };
+      for (const c of a.room.chunks) {
+        expect(Math.abs(c.x - a.e.cx)).toBeLessThan(R.x + 8);
+        expect(Math.abs(c.y - a.e.cy)).toBeLessThan(R.y + 8);
+        expect(Math.hypot(c.x - a.p.cx, c.y - a.p.cy)).toBeGreaterThan(200);
+      }
+      expect(a.room.chunks[0].y).toBeLessThan(a.e.cy - 60);  // the first: over his head
+      expect(a.room.chunks[1].x).toBeGreaterThan(a.e.cx + 40); // the next to its right
+      while (a.s.mode === 'debris') {
+        a.go();
+        a.room.chunks.forEach((c, i) => { if (c.state === 'aim' && !order.includes(i)) { order.push(i); expect(Math.hypot(c.x - a.e.cx, c.y - a.e.cy)).toBeLessThan(110); } });
+        expect(Math.hypot(a.e.cx - him.x, a.e.cy - him.y)).toBeLessThan(30); // he holds his place
+      }
+      expect(order).toEqual([0, 1, 2, 3, 4, 5]);
     }
   });
 

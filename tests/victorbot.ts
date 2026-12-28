@@ -209,7 +209,7 @@ export class VictorBot {
     const cost = (y: number): number => Math.abs(y - p.cy) + 0.4 * Math.abs(y - room.cy);
     for (let y = y0 + 48; y <= y1 - 48; y += 8) if ((Number.isNaN(best) || cost(y) < cost(best)) && safe(y)) best = y;
     if (!Number.isNaN(best)) return best;
-    if (w.thread.ready && (Math.abs(e.cy - p.cy) > 60 || !e.guard!.active) && safe(p.cy, 0, p.cx < room.cx ? 1 : -1)) return 'across';
+    if (w.thread.ready && (Math.abs(e.cy - p.cy) > 100 || (s.mode !== 'debris' && !e.guard!.active)) && safe(p.cy, 0, p.cx < room.cx ? 1 : -1)) return 'across';
     for (const hold of [6, 12, 18, 26, 36, 50]) if (safe(0, hold)) return { hold };
     return lateY;
   }
