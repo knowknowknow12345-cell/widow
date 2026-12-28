@@ -18,6 +18,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 시각적 관성(포니테일, 잔상)은 허용하지만 좌표와 충돌체에는 영향이 없어야 한다.
   - 관련 테스트: `movement.test.ts`의 "instant control", e2e의 즉시 정지/반전.
 - 대시 어택("대시 어택 추가"): 지상·공중 대시 중 X, 대시 1회당 1회(`player.dashAttackUsed`). `buildDashAttack`이 무기 기본 공격 × `dashAttack*` 설정(피해 1.5, 범위 1.3, 지속 0.2초, 후딜 0.08초; 검은 `CombatBalance`의 후딜 12F·경직 6F)으로 만든다. 시작 틱에 `endDashForAttack`으로 대시를 끝내고 돌진(`forceVelX`, 공중은 `rushHover`로 높이 유지)이 속도를 맡는다. 판정이 끝날 때까지 캔슬 불가(검은 경직이 끝날 때까지), 무적 없음, 첫 적에서 멈춤(`stopOnHit`). 대시 점프 중 X는 공중 공격이다.
+  - 검 대시 어택의 모션(사용자 요청)은 크게 내려베기다: 머리 위에서 시작해 판정 시작 뒤 약 5틱 만에 앞쪽 바닥까지 내려오고, 두 발은 바닥에 붙은 채 앞무릎은 굽고 뒷무릎은 펴지며 상체가 내려간다. 클립 `dashAtkSword`는 `python3 scripts/author_anim_v10.py`로 만든다(v5를 다시 돌리면 이것도 다시 돌린다). 검격(`slash_dash`)은 `SWORD_ATTACK_FX`의 `tilt`로 칼 궤적에 맞춰 기울인다. 판정·피해·프레임은 그대로다. 화면 확인: `npm run build && node scripts/dash-cut-shots.mjs [out.png] [left] [air] [nofx]`.
 - 검 공격 중 무적 없음(사용자 요청): 검 공격 자체에는 무적이 없고, 앞서 맞아서 남은 피격 무적(`player.invuln`)도 검 공격이 이어지는 동안(`player.swordOpen`, `CombatController`가 매 틱 설정)은 보호하지 않는다. 공격이 끝나면 남은 시간은 다시 유효하다. 예외는 와이어 회전 베기(`spinInvuln`)뿐이다. 바늘·폭탄은 이전 그대로다. 무적 여부는 `player.invulnerable`로만 판단한다. 컷신 보호는 `player.sceneSafe`다. 테스트: `tests/swordopen.test.ts`.
 - 와이어 쿨타임: 적 `wireCooldown` 1.5초, 지형 `wireTerrainCooldown` 0(없음), 빗나감 `wireMissCooldown`.
 - 와이어는 3방향(←, →, ↑)만 쏜다(STAGE 02 명세 9: 대각선 금지). ↑를 누르고 있으면 ←/→와 관계없이 바로 위다. 아래쪽은 금지이고 ↓는 방향 계산에서 뺀다. 벽·공중에서 쏜 수평 와이어는 높이를 그대로 유지한다(바닥에서 쏘면 6px 떠서 벽에 매달린다). 방향은 `wireDirection()` 한 곳에서 계산한다(렌더러 조준 표시도 같은 함수를 쓴다).

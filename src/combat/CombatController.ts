@@ -508,7 +508,7 @@ export class CombatController {
       followTicks: Math.ceil(a.active / Math.max(0.01, t.attackSpeed)),
       facing: dir,
       scale: def.scale * (use.scale ?? 1) * (a.kind === 'charge' ? t.chargeSlashFxScale : 1) * t.slashFxScale,
-      flipY, fps: t.slashFxFps, frames: SLASH_FX_FRAMES, group: 'playerSword', attackId: id, anchor: use.anchor,
+      flipY, fps: t.slashFxFps, frames: SLASH_FX_FRAMES, group: 'playerSword', attackId: id, anchor: use.anchor, tilt: use.tilt,
       onFrame: a.groundImpact ? { frame: CHARGE_IMPACT_FRAME - 1, fired: false, run: (fx) => this.groundImpact(dir, id, fx.x) } : undefined,
     });
   }
