@@ -59,27 +59,29 @@ export class Interlude02Renderer {
     // a voice out of the black: the box stands on it; else it goes dark with everything
     if (d.shown === 'black') { black(); this.story.drawDialogue(u, v); } else { this.story.drawDialogue(u, v); black(); }
 
+    drawSkipHold(u, d.skip, d.tape ? '#b8b8b8' : undefined);
+    if (d.paused && !d.tape) this.pause(u);
+
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    if (d.tape) { // one picture, box and all, on the tape
-      drawSkipHold(u, d.skip, '#b8b8b8');
-      p.drawImage(this.ui, 0, 0);
-      drawVhs(p, d.time, d.noise.v);
-      u.clearRect(0, 0, VIEW_W, VIEW_H);
-    }
-    g.drawImage(this.pic, 0, 0);
+    if (d.tape && hi) R(g, 0, 0, VIEW_W, VIEW_H, '#000'); // the dream is put together on the fine layer
+    else g.drawImage(this.pic, 0, 0);
     g.restore();
-    if (!d.tape) drawSkipHold(u, d.skip);
-    if (d.paused) this.pause(u);
 
     const target = hi ?? g, k = target === g ? 1 : target.canvas.width / VIEW_W;
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
     if (hi) hi.clearRect(0, 0, hi.canvas.width, hi.canvas.height);
+    target.imageSmoothingEnabled = false;
+    if (d.tape && hi) target.drawImage(this.pic, 0, 0, VIEW_W * k, VIEW_H * k);
     this.story.portrait.draw(target, v, d.time, dt);
     target.imageSmoothingEnabled = false;
     target.drawImage(this.ui, 0, 0, VIEW_W * k, VIEW_H * k);
+    if (d.tape) { // one picture on the tape: the room, she, the box
+      drawVhs(target, d.time, d.noise.v);
+      if (d.paused) { u.clearRect(0, 0, VIEW_W, VIEW_H); this.pause(u); target.drawImage(this.ui, 0, 0, VIEW_W * k, VIEW_H * k); }
+    }
     target.restore();
   }
 

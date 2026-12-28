@@ -27,34 +27,47 @@ function sheets(): HTMLCanvasElement[] {
   return grain;
 }
 
-let copy: HTMLCanvasElement | null = null;
+let copy: HTMLCanvasElement | null = null, over: HTMLCanvasElement | null = null;
 
 /**
  * The old tape (명세 21), laid over a finished picture, dialogue box included: colours out, faint grain and
  * scan lines, a band that slips aside now and then, and `noise` 0..1 of static. The picture never blinks:
  * brightness moves slowly and by little, and static comes and goes over tenths of a second.
+ * `target` may be finer than the game's pixels (the standing illustration is): the tape's own marks keep their size.
  */
-export function drawVhs(g: G, t: number, noise: number): void {
-  const w = VIEW_W, h = VIEW_H;
-  g.save();
-  g.imageSmoothingEnabled = false;
-  g.globalCompositeOperation = 'saturation';
-  g.fillStyle = '#808080';
-  g.fillRect(0, 0, w, h);
-  g.globalCompositeOperation = 'source-over';
+export function drawVhs(target: G, t: number, noise: number): void {
+  const w = VIEW_W, h = VIEW_H, W = target.canvas.width, H = target.canvas.height, k = W / w;
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.imageSmoothingEnabled = false;
+  target.globalAlpha = 1;
+  target.globalCompositeOperation = 'saturation';
+  target.fillStyle = '#808080';
+  target.fillRect(0, 0, W, H);
+  target.globalCompositeOperation = 'source-over';
   // lines that slip sideways: one short slip every few seconds, more of them in static
-  if (!copy) { copy = document.createElement('canvas'); copy.width = w; copy.height = h; }
-  const c = copy.getContext('2d')!;
-  c.globalCompositeOperation = 'copy';
-  c.drawImage(g.canvas, 0, 0, w, h, 0, 0, w, h);
   const slot = Math.floor(t / 2.7), at = slot * 2.7 + hash(slot) * 2.2, slip = t - at;
   const slips: [y: number, h: number, dx: number][] = [];
   if (slip >= 0 && slip < 0.16) slips.push([hash(slot + 50) * 190, 8 + hash(slot + 90) * 26, (hash(slot + 7) - 0.5) * 12]);
   const step = Math.floor(t * 14);
   if (noise > 0.08) for (let i = 0; i < Math.round(noise * 11); i++) slips.push([hash(step * 13 + i) * h, 4 + hash(step + i * 31) * 22, (hash(step * 7 + i * 5) - 0.5) * 46 * noise]);
+  if (slips.length) {
+    copy ??= document.createElement('canvas');
+    if (copy.width !== W || copy.height !== H) { copy.width = W; copy.height = H; }
+    const c = copy.getContext('2d')!;
+    c.globalCompositeOperation = 'copy';
+    c.drawImage(target.canvas, 0, 0);
+  }
+  // everything that lies on the picture, in game pixels, laid over it at once
+  if (!over) { over = document.createElement('canvas'); over.width = w; over.height = h; }
+  const g = over.getContext('2d')!;
+  g.clearRect(0, 0, w, h);
+  g.save();
+  g.imageSmoothingEnabled = false;
   for (const [y, hh, dx] of slips) {
-    const yy = Math.round(y), n = Math.round(hh), d = Math.round(dx);
-    g.drawImage(copy, 0, yy, w, n, d, yy, w, n);
+    const yy = Math.round(y), n = Math.min(Math.round(hh), h - Math.round(y)), d = Math.round(dx);
+    if (n <= 0) continue;
+    target.drawImage(copy!, 0, yy * k, W, n * k, d * k, yy * k, W, n * k);
     g.fillStyle = 'rgba(255,255,255,0.22)';
     g.fillRect(0, yy, w, 1);
   }
@@ -83,4 +96,6 @@ export function drawVhs(g: G, t: number, noise: number): void {
   g.fillStyle = v; g.fillRect(0, 0, w, h);
   g.fillStyle = `rgba(0,0,0,${0.03 + 0.03 * Math.sin(t * 1.7)})`; g.fillRect(0, 0, w, h);
   g.restore();
+  target.drawImage(over, 0, 0, W, H);
+  target.restore();
 }
