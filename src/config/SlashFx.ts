@@ -36,7 +36,7 @@ export const SLASH_FX: Record<SlashFxKind, SlashFxDef> = {
 export const CHARGE_IMPACT_X = 60;
 
 /** Which sheet each sword attack uses, and extra per-attack scale / vertical flip. */
-export interface SwordFxUse { kind: SlashFxKind; scale?: number; flipY?: boolean; offset?: [number, number]; anchor?: [number, number] }
+export interface SwordFxUse { kind: SlashFxKind; scale?: number; flipY?: boolean; /** degrees, + = front end down */ tilt?: number; offset?: [number, number]; anchor?: [number, number] }
 
 /**
  * Lower end of the slash_03 crescent (where the blade meets the floor), as a fraction of its 229x144
@@ -55,7 +55,8 @@ export const SWORD_ATTACK_FX: Record<string, SwordFxUse> = {
   // at the shockwave point (CHARGE_IMPACT_X ahead, on the floor): the shockwave rises from the slash's end
   swordCharge: { kind: 'slash_03', anchor: SLASH_03_GROUND_TIP, offset: [CHARGE_IMPACT_X, 0] },
   swordChargeAir: { kind: 'slash_03', anchor: SLASH_03_GROUND_TIP, offset: [CHARGE_IMPACT_X, 0] },
-  swordDashAttack: { kind: 'slash_dash' },
+  // the dash cut comes down from above the head: the long slash is turned along the blade's way
+  swordDashAttack: { kind: 'slash_dash', tilt: 38, offset: [30, -46] },
 };
 
 /** Charged sword: main slash frame (1-based) on which the ground shockwave starts. */

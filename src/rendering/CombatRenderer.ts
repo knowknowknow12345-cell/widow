@@ -136,6 +136,7 @@ export class CombatRenderer {
       g.save();
       g.translate(Math.round(a.x), Math.round(a.y));
       g.scale(s.facing * s.scale, (s.flipY ? -1 : 1) * s.scale);
+      if (s.tilt) g.rotate(s.tilt * Math.PI / 180);
       const an = s.anchor ?? def.anchor;
       g.drawImage(im, -an[0] * m.w, -an[1] * m.h);
       g.restore();

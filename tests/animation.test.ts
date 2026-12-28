@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CharacterRig, RIG_DATA } from '../src/animation/CharacterRig';
 import MANIFEST from '../assets/characters/protagonist/parts/manifest.json';
 import { AnimationController, type AnimInput } from '../src/animation/AnimationController';
-import { CLIPS, sampleExtras, samplePose } from '../src/animation/Clips';
+import { attackClipTime, CLIPS, sampleExtras, samplePose } from '../src/animation/Clips';
 import { BONE_NAMES } from '../src/animation/Bone';
 import { InputState } from '../src/core/Actions';
 import { makeWorld } from './helpers';
@@ -262,6 +262,29 @@ describe('animation controller', () => {
       const gap = a.rig.bone('FootFar').worldX - a.rig.bone('FootNear').worldX;
       expect(gap, `${n}@${t}`).toBeGreaterThan(n === 'slash3' ? 40 : 28);
     }
+  });
+
+  it('dash attack: a big downward cut, feet planted, front knee bending while the back one straightens, body sinking', () => {
+    const c = CLIPS.dashAtkSword, startupT = 2 / 26;
+    const at = (f: number) => {
+      const a = new AnimationController();
+      for (let i = 0; i < 6; i++) a.update(1 / 60, input({ move: 'idle', grounded: true, upper: { clip: 'dashAtkSword', t: f / 26, startupT, twoHand: true } }));
+      const deg = (n: 'ShinFar' | 'ShinNear') => (a.rig.bone(n).angle * 180) / Math.PI;
+      const u = attackClipTime(c, f / 26, startupT);
+      const blade = ((a.weaponRot! * 180) / Math.PI) + (sampleExtras(c, u)?.weapon?.angle ?? 0); // 0 forward, + down, - up
+      const hf = a.rig.bone('HandFar'), tip = hf.pointAt(hf.length).y + Math.sin((blade * Math.PI) / 180) * 77;
+      return { front: deg('ShinFar'), back: deg('ShinNear'), head: a.rig.bone('Head').worldY, blade, tip, gap: a.rig.bone('FootFar').worldX - a.rig.bone('FootNear').worldX };
+    };
+    const wind = at(1), hit = at(2), low = at(7);
+    expect(wind.blade).toBeLessThan(-70); // overhead
+    expect(low.blade).toBeGreaterThan(15); // down in front, five ticks after the hit starts
+    expect(low.blade).toBeLessThan(60);
+    for (let f = 1; f < 7; f++) expect(at(f + 1).blade, `frame ${f + 1}`).toBeGreaterThan(at(f).blade); // one way: down
+    for (let f = 2; f < 26; f++) expect(at(f).tip, `tip at frame ${f}`).toBeLessThan(2); // never through the floor
+    expect(low.front).toBeGreaterThan(hit.front + 10);
+    expect(low.back).toBeLessThan(hit.back - 20);
+    expect(low.head).toBeGreaterThan(wind.head + 10);
+    expect(low.gap).toBeGreaterThan(50);
   });
 
   it('walking slash: upper body only, the legs keep the run cycle', () => {
