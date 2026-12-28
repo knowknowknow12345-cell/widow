@@ -7,6 +7,7 @@ import { lineOfSight, raycast } from '../physics/Raycast';
 import { FIXED_DT } from '../core/GameTime';
 import { alertNearby } from '../enemies/EnemyAI';
 import { GRENADE } from '../enemies/PortAI';
+import { hurtHumanoid, isSwordHit } from '../enemies/HumanoidBoss';
 import { isBlade, sever } from '../enemies/Sever';
 import { sz } from '../config/CharacterScale';
 
@@ -66,9 +67,11 @@ export class CombatSystem {
   hitEnemy(e: Enemy, a: AttackData, dir: number, damageOverride?: number): void {
     const w = this.w, t = w.tuning, p = w.player;
     if (e.down) return;
+    if (e.immune || (e.guard && isSwordHit(a) && !e.guard.accept(a, w))) { this.nullify(e, dir); return; }
     const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier);
     w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
-    if (!e.def.infinite) e.hp -= dmg;
+    if (e.def.humanoid) hurtHumanoid(e, dmg);
+    else if (!e.def.infinite) e.hp -= dmg;
     e.flash = 6;
     e.hitDir = dir;
     e.hitSway = 24;
@@ -98,10 +101,21 @@ export class CombatSystem {
     }
   }
 
+  /** The blow does nothing: a sword against a boss's guard, or anything against one in a cutscene. */
+  private nullify(e: Enemy, dir: number): void {
+    const w = this.w, p = w.player;
+    const x = dir > 0 ? Math.max(e.box.x + 4, Math.min(p.cx + 34, e.cx)) : Math.min(e.box.x + e.box.w - 4, Math.max(p.cx - 34, e.cx));
+    const y = Math.max(e.box.y + 14, Math.min(p.cy - 6, e.feetY - 14));
+    w.fx.ring(x, y, 20, 0.18, '#b48cff');
+    w.fx.burst(x, y, 7, '#d9c8ff', 150, 0.18, 0, 1);
+    w.sounds.push('guardClang');
+  }
+
   defeat(e: Enemy): void {
     e.hp = 0;
     e.incapacitate();
-    if (!e.def.atBoss) e.vel.y = -160; // the hangar robot does not hop: the director plays its destruction
+    if (!e.def.atBoss && !e.def.humanoid) e.vel.y = -160; // these bosses do not hop: their defeat is played
+    e.onDefeat?.();
     this.w.fx.burst(e.cx, e.cy, 26, '#ff4fa8', 260, 0.6, 300, 2);
     this.w.camera.shake(3 * this.w.tuning.shakeScale, 12);
   }

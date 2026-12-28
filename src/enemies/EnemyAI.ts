@@ -8,6 +8,7 @@ import { updateBoss, bossHitRects } from './BossAI';
 import { updateTurret } from './TurretAI';
 import { atBossHitRects, updateAtBoss } from './AtBossAI';
 import { updatePort } from './PortAI';
+import { updateVictor, victorHitRects } from './VictorAI';
 
 /** Enemy attack table: frames + damage + hitbox (relative to centre, x mirrored by facing). */
 export const ENEMY_ATTACKS: Record<string, { windup: number; active: number; recovery: number; damage: number; box?: { x: number; y: number; w: number; h: number } }> = {
@@ -190,6 +191,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
 /** Main AI tick for non-boss enemies. */
 export function updateEnemyAI(e: Enemy, w: GameWorld): void {
   if (e.def.atBoss) { updateAtBoss(e, w); return; }
+  if (e.def.kind === 'victorCross') { updateVictor(e, w); return; }
   if (e.def.turret) { updateTurret(e, w); return; }
   if (e.def.port && e.def.port !== 'melee') { updatePort(e, w); return; }
   if (e.def.boss) { updateBoss(e, w); return; }
@@ -275,6 +277,7 @@ function flyerAI(e: Enemy, w: GameWorld): void {
 /** World-space hitboxes of an enemy's currently active attack (debug + damage). */
 export function enemyHitRects(e: Enemy, w: GameWorld): { x: number; y: number; w: number; h: number }[] {
   if (e.def.atBoss) return atBossHitRects(e);
+  if (e.def.kind === 'victorCross') return victorHitRects(e);
   if (e.def.boss) return bossHitRects(e, w);
   const a = e.attack;
   if (!a) return [];

@@ -4,6 +4,14 @@
 
 ---
 
+# STAGE 02 보스전 — VICTOR CROSS (브랜치 `stage02-victor-cross-boss`, 사용자 명세)
+
+진행 기록(기능 단위 커밋마다 갱신).
+
+1. ✅ 인간형 보스 표준(`src/enemies/HumanoidBoss.ts`): HP 300·2페이즈 기준 150(한 번에 큰 피해를 줘도 150에서 멈춤), 검격 무적 0.8초(`SwordGuard`), 완전 무적(`Enemy.immune`)은 별개. 연격은 실제로 피해를 준 공격 인스턴스로 잇는다. 바늘은 무적을 만들지도 늘리지도 않고 항상 들어간다. 검사: `tests/victorguard.test.ts`.
+
+---
+
 # 대시 공격 모션: 크게 내려베기 (브랜치 `dash-cut-motion` → `master`, 사용자 요청)
 
 1. ✅ 검 대시 어택 클립 `dashAtkSword`를 새로 만듦(`scripts/author_anim_v10.py`): 머리 위에서 앞쪽 바닥까지 내려베기, 두 발 접지, 앞무릎 굽힘·뒷무릎 폄, 상체 내려감.

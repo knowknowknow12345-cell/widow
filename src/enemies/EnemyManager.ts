@@ -97,6 +97,7 @@ export class EnemyManager {
       if (e.hitstun > 0) e.hitstun--;
       if (e.stagger > 0) e.stagger--;
       if (e.cooldown > 0) e.cooldown--;
+      if (!e.down) e.guard?.update(w);
       if (e.bindImmune > 0 && e.bindTimer <= 0) e.bindImmune = Math.max(0, e.bindImmune - dt);
       if (e.bindTimer > 0) {
         e.bindTimer = Math.max(0, e.bindTimer - dt);
