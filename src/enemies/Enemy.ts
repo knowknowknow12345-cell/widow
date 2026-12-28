@@ -85,6 +85,10 @@ export class Enemy {
   vulnerable = false;
   /** Gravity disabled (boss rising). */
   floating = false;
+  /** One-way platforms do not hold him (a boss coming down through them). */
+  dropThrough = false;
+  /** Knockback of his body contact (default: the ordinary one). */
+  contactKnock: { knockbackX: number; knockbackY: number } | null = null;
   /** Boss: last pattern used (avoid immediate repeats). */
   lastPattern = '';
   patternIndex = 0;
@@ -156,6 +160,8 @@ export class Enemy {
     this.phase = 0;
     this.vulnerable = false;
     this.floating = false;
+    this.dropThrough = false;
+    this.contactKnock = null;
     this.hurtbox.active = !this.def.untargetable;
     this.noContact = false;
     this.dropping = false;

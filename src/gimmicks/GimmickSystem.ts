@@ -10,6 +10,7 @@ import {
   type ElectricEmitterSpec, type ElectricFloorSpec, type GimmickSpec, type HazardZoneSpec, type LeverSpec, type MovingPlatformSpec,
   type RecordSpec, type Rect, type RecoveryPickupSpec, ZONE_DROP,
 } from './GimmickData';
+import { BossRoom } from './BossRoom';
 import { Levers } from './Levers';
 import { MovingSolids } from './MovingSolids';
 import { Spikes } from './Spikes';
@@ -111,6 +112,8 @@ export class GimmickSystem {
   readonly solids: MovingSolids;
   readonly levers: Levers;
   readonly water: Water;
+  /** The room of the humanoid boss, if the stage has one. */
+  bossRoom: BossRoom | null = null;
   /** Checkpoints touched so far (kept across deaths; restored from the save). */
   readonly activated = new Set<string>();
   /** Last checkpoint touched. */
@@ -180,6 +183,7 @@ export class GimmickSystem {
       case 'water': this.water.add(s); break;
       case 'airPocket': this.water.pockets.push(s); break;
       case 'current': this.water.currents.push(s); break;
+      case 'bossRoom': this.bossRoom = new BossRoom(this.w, s, (id, open) => this.setDoor(id, open)); break;
     }
   }
 
@@ -281,6 +285,7 @@ export class GimmickSystem {
     this.time += dt;
     this.solids.preUpdate(this.time);
     this.water.preUpdate();
+    this.bossRoom?.preUpdate();
     const riders = [p.box, ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => e.box)];
     // moving platforms: move, then carry whoever stood on them (one-way: never pushes, never crushes)
     for (const pl of this.platforms) {
@@ -318,7 +323,8 @@ export class GimmickSystem {
     }
     // doors: closing waits until nobody is in the doorway
     for (const d of this.doors.values()) {
-      if (d.spec.sensor && !d.open && Math.abs(p.cx - (d.solid.x + d.solid.w / 2)) < d.spec.sensor && Math.abs(p.feetY - (d.solid.y + d.solid.h)) < 120) this.setDoor(d.spec.id, true);
+      const locked = this.bossRoom?.locked && d.spec.id === this.bossRoom.spec.door;
+      if (d.spec.sensor && !d.open && !locked && Math.abs(p.cx - (d.solid.x + d.solid.w / 2)) < d.spec.sensor && Math.abs(p.feetY - (d.solid.y + d.solid.h)) < 120) this.setDoor(d.spec.id, true);
       if (d.spec.guard && !d.open) {
         const post = w.enemies.filter((e) => e.spawn.post === d.spec.guard);
         if (post.length && post.every((e) => e.down)) this.setDoor(d.spec.id, true);
@@ -407,6 +413,7 @@ export class GimmickSystem {
   postUpdate(): void {
     const w = this.w, p = w.player, b = p.box;
     this.spikes.postUpdate();
+    this.bossRoom?.postUpdate();
     this.levers.postUpdate(FIXED_DT);
     this.water.postUpdate();
     if (!p.dead) {
@@ -583,6 +590,7 @@ export class GimmickSystem {
       c.solid.y = top; c.solid.h = c.spec.top - top;
     }
     for (const pk of this.pickups) pk.taken = false;
+    this.bossRoom?.reset();
     for (const z of this.zones) {
       if (z.state !== 'locked') continue;
       z.state = 'idle'; z.t = 0; z.wave = -1; z.drops = [];

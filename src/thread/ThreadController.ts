@@ -1,7 +1,7 @@
 import type { InputState } from '../core/Actions';
 import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
-import { frames, jumpVelocity } from '../config/Tuning';
+import { frames } from '../config/Tuning';
 import { lineOfSight, raycast, rayAABB } from '../physics/Raycast';
 import { overlaps } from '../physics/Collision';
 import { FIXED_DT } from '../core/GameTime';
@@ -289,7 +289,8 @@ export class ThreadController implements ThreadMovementHooks {
       p.jumpBuffer = 0;
       if (p.releaseJumped) { p.setMove('fall'); p.vel.y = Math.max(p.vel.y, 0); return true; }
       p.releaseJumped = true;
-      p.vel.y = Math.max(-jumpVelocity(w.tuning), Math.min(p.vel.y, 0) - jumpVelocity(w.tuning) * 0.75);
+      const v = w.movement.jumpSpeed;
+      p.vel.y = Math.max(-v, Math.min(p.vel.y, 0) - v * 0.75);
       p.jumpCutArmed = true;
       p.setMove('jump');
       return true;

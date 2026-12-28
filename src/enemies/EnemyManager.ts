@@ -119,7 +119,7 @@ export class EnemyManager {
       // contact damage
       if (e.landGrace && !overlaps(e.box, w.player.box)) e.landGrace = false;
       if (e.def.contactDamage > 0 && e.canAct && !e.noContact && !e.landGrace && !aiStop && overlaps(e.box, w.player.box)) {
-        w.combatSys.hurtPlayer(e.contactDamage(), e.cx, { attacker: e });
+        w.combatSys.hurtPlayer(e.contactDamage(), e.cx, { attacker: e, ...e.contactKnock });
       }
     }
   }
@@ -142,7 +142,7 @@ export class EnemyManager {
     if (e.grounded && (e.hitstun > 0 || e.down || e.bound)) e.vel.x = approach(e.vel.x, 0, 900 * dt);
     const rx = w.collision.moveX(e.box, e.vel.x * dt);
     if (rx.hit) e.vel.x = 0;
-    const ry = w.collision.moveY(e.box, e.vel.y * dt);
+    const ry = w.collision.moveY(e.box, e.vel.y * dt, e.dropThrough);
     if (ry.hit) e.vel.y = 0;
     e.grounded = !!w.collision.touching(e.box, 'down');
     if (e.box.y > w.stage.killY) { // fell into a pit
