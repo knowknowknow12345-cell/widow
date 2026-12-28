@@ -184,9 +184,14 @@ export class Stage01UiRenderer {
   // ------------------------------------------------------------------ clear screen (명세 49)
 
   drawClear(g: CanvasRenderingContext2D, s: Stage01Director, now: number): void {
-    const c = s.clear;
-    if (!c) return;
-    const a = Math.min(1, c.t / 0.8);
+    if (s.clear) drawClearScreen(g, { code: 'STAGE 01', name: '승사전자', sub: '陞巳電子' }, s.clear.t, s.clear.canLeave, now);
+  }
+}
+
+/** What the clear screen says: number, name, a small line, and (from STAGE 02 on) what was found of the AT PARTS. */
+export interface ClearText { code: string; name: string; sub: string; found?: readonly string[] }
+export function drawClearScreen(g: CanvasRenderingContext2D, s: ClearText, t: number, canLeave: boolean, now: number): void {
+    const a = Math.min(1, t / 0.8);
     g.save();
     g.fillStyle = '#000'; g.fillRect(0, 0, VIEW_W, VIEW_H);
     g.globalAlpha = a;
@@ -204,15 +209,15 @@ export class Stage01UiRenderer {
     g.font = BIG; g.fillStyle = '#ff4fa8'; g.fillText('STAGE CLEAR', VIEW_W / 2 + 1, 132 + rise + 1);
     g.fillStyle = '#ffffff'; g.fillText('STAGE CLEAR', VIEW_W / 2, 132 + rise);
     g.fillStyle = '#ff4fa8'; g.fillRect(VIEW_W / 2 - 90, 146 + rise, 180, 1);
-    g.font = FONT_BOLD; g.fillStyle = '#ff8cc6'; g.fillText('STAGE 01', VIEW_W / 2, 170 + rise);
-    g.font = FONT_BOLD; g.fillStyle = '#ffffff'; g.fillText('승사전자', VIEW_W / 2, 196 + rise);
-    g.font = FONT; g.fillStyle = '#c8b8d0'; g.fillText('陞巳電子', VIEW_W / 2, 214 + rise);
-    if (c.canLeave) {
+    g.font = FONT_BOLD; g.fillStyle = '#ff8cc6'; g.fillText(s.code, VIEW_W / 2, 170 + rise);
+    g.font = FONT_BOLD; g.fillStyle = '#ffffff'; g.fillText(s.name, VIEW_W / 2, 196 + rise);
+    g.font = FONT; g.fillStyle = '#c8b8d0'; g.fillText(s.sub, VIEW_W / 2, 214 + rise);
+    s.found?.forEach((l, i) => { g.fillStyle = '#7fd6da'; g.fillText(l, VIEW_W / 2, 240 + i * 17 + rise); });
+    if (canLeave) {
       g.font = FONT; g.fillStyle = Math.floor(now * 2) % 2 ? '#ff8cc6' : '#ff4fa8';
       g.fillText('Z / Enter', VIEW_W / 2, 290);
     }
     g.restore();
-  }
 }
 
 /** Short message at the top centre: `main` = checkpoint colour, `light` = done / worked. */

@@ -7,7 +7,7 @@ import { buildCheonhangStage, CH } from '../src/stages/CheonhangStage';
 import { stage02Save } from '../src/story/PresetSaves';
 import { departStage02, LEGACY_SAVE_KEY, loadRaidSave, newRaidSave, newStage02, RAID_SAVE_KEY, writeRaidSave, type RaidSave } from '../src/story/RaidSave';
 import { Stage02Director, STAGE02_LESSONS } from '../src/story/Stage02Director';
-import { CARGO_RECORDS, STAGE02_END, WIRE_CARD, WIRE_LESSONS, WIRE_LINES } from '../src/story/Stage02Text';
+import { CARGO_RECORDS, WIRE_CARD, WIRE_LESSONS, WIRE_LINES } from '../src/story/Stage02Text';
 
 const T = 16;
 
@@ -16,7 +16,7 @@ function stage02(save: RaidSave = stage02Save(), enemies = true) {
   if (!enemies) w.enemyMgr.list.length = 0;
   const saves: RaidSave[] = [];
   let left = 0;
-  const d = new Stage02Director(w, save, { save: (s) => saves.push(structuredClone(s)), leave: () => { left++; } });
+  const d = new Stage02Director(w, save, { save: (s) => saves.push(structuredClone(s)), cleared: () => { left++; } });
   const go = (n: number, held: Action[] = [], pressed: Action[] = []) => { for (let i = 0; i < n; i++) w.update(InputState.of({ held: [...held, ...(i ? [] : pressed)], pressed: i ? [] : pressed })); };
   const tap = (a: Action) => { go(1, [], [a]); go(1); };
   const until = (cond: () => boolean, max: number, each: (i: number) => void = () => go(1)): number => { let i = 0; for (; i < max && !cond(); i++) each(i); expect(cond()).toBe(true); return i; };
@@ -316,48 +316,13 @@ describe('화물 기록 (명세 32, 36)', () => {
 });
 
 describe('중앙 통제 시설의 끝 (명세 37; 보스전 명세 53)', () => {
-  /** The boss is beaten already (his fight: victorfight.test.ts): what is left is the end of his room. */
-  const atEnd = () => {
-    const sv = stage02Save('bossGate');
-    sv.stage02.bossDefeated = true;
-    const s = stage02(sv, false); s.ready(); s.until(() => s.d.phase === 'end', 900, () => s.go(1, ['right'])); return s;
-  };
-
   it('the last door opens for her now; behind it he waits, and before he is beaten there is no end', () => {
     const s = stage02(stage02Save('control'));
     s.ready();
     s.until(() => s.d.phase === 'boss', 900, () => s.go(1, ['right']));
     expect(s.d.phase).toBe('boss');
     expect(s.w.enemies.filter((e) => e.def.boss).length).toBe(1);
-    expect(last(s).stage02.reachedEnd).toBe(false);
-  });
-
-  it('past him: a development notice, the end is noted, no clear', () => {
-    const s = atEnd();
-    expect(STAGE02_END.text.startsWith('[개발 중]')).toBe(true);
-    expect(last(s).stage02).toMatchObject({ reachedEnd: true, active: true });
-    expect(last(s)).not.toHaveProperty('stage02.stageClear');
-  });
-
-  it('stay: free again, and asked again only after walking away', () => {
-    const s = atEnd();
-    s.go(30); s.tap('down'); s.go(1, ['jump'], ['jump']);
-    expect(s.d.phase).toBe('play');
-    s.go(60, ['right']);
-    expect(s.d.phase).toBe('play');
-    s.until(() => s.w.player.cx < 1645 * T, 200, () => s.go(1, ['left']));
-    s.until(() => s.d.phase === 'end', 200, () => s.go(1, ['right']));
-    expect(s.d.phase).toBe('end');
-    expect(s.left()).toBe(0);
-  });
-
-  it('go back: fade out, then the hideout; the mission is over but stays open', () => {
-    const s = atEnd();
-    s.go(30); s.tap('confirm');
-    expect(s.d.phase).toBe('leaving');
-    s.go(90, ['right', 'jump'], ['jump']);
-    expect(s.left()).toBe(1);
-    expect(s.d.dialogue.view.fade).toBe(1);
-    expect(last(s).stage02).toMatchObject({ active: false, reachedEnd: true, wireEvent: true, bossDefeated: true });
+    expect(last(s).stage02).toMatchObject({ reachedEnd: false, victorExecuted: false, clerkDead: false, stageClear: false });
+    expect(s.w.gimmicks.door('officeDoor')!.open).toBe(false);
   });
 });

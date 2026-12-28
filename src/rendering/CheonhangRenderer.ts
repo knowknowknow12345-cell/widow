@@ -2,6 +2,7 @@ import type { GameWorld } from '../core/GameWorld';
 import type { StageData } from '../stages/StageData';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { BossRoomArt } from './cheonhang/BossRoomArt';
+import { drawOffice } from './cheonhang/OfficeArt';
 import { HarborBackdrop } from './cheonhang/HarborBackdrop';
 import { HarborGimmicks } from './cheonhang/HarborGimmicks';
 import { HarborTerrain } from './cheonhang/HarborTerrain';
@@ -50,6 +51,7 @@ export class CheonhangRenderer {
     for (const { p, b } of this.live) if (b.x < camX + viewW && b.x + b.w > camX && b.y < camY + viewH && b.y + b.h > camY) drawLiveProp(g, p, t);
     const d = this.w.director;
     if (d instanceof Stage02Director && camX < 1100) { drawOpeningBox(g, d); drawAlarmLamps(g, d); drawOpeningActors(g, d, this.alpha); }
+    if (d instanceof Stage02Director) drawOffice(g, d, v, t, this.alpha);
     this.water.drawBack(g, v, t);
     this.bossRoom.alpha = this.alpha;
     this.bossRoom.drawBack(g, camX, viewW, t);

@@ -32,7 +32,7 @@ import { GimmickRenderer } from './GimmickRenderer';
 import { Stage01UiRenderer } from './Stage01UiRenderer';
 import { AirGauge } from './AirGauge';
 import { Stage02Director } from '../story/Stage02Director';
-import { drawHandThread } from './Stage02UiRenderer';
+import { drawHandThread, drawStage02World } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
@@ -147,6 +147,7 @@ export class Renderer {
     this.combatR.drawTexts(g);
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
     if (w.director instanceof HideoutDirector) drawBasePrompt(g, w.director, performance.now() / 1000);
+    if (w.director instanceof Stage02Director) drawStage02World(g, w.director, performance.now() / 1000);
     if (w.director instanceof Stage02Director) drawHandThread(g, w.director, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     if (w.director instanceof Stage02Director && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
       const it = w.gimmicks.atItems.find((q) => q.item === (w.director as Stage02Director).acquired);
