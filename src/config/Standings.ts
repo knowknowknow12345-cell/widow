@@ -1,41 +1,109 @@
 /**
- * Standing illustrations made of two parts (body + a whole head per expression), shared by every
- * character: `assets/portraits/<id>/portrait_config.json` with `"system": "standing"`, `body.png` and
- * `expressions/<expression>.png`. A new character or expression is files + JSON only, no code.
+ * Standing illustrations, shared by every character: a body, a head joined to it at the neck, and expressions.
+ * `assets/portraits/<dir>/portrait_config.json` with `"system": "standing"`. A new character, expression, outfit or
+ * hair style is files + JSON only, no code. Two ways to give the head, one way to draw it (`lookOf`):
+ *
+ * - whole heads: `body` + `head` + `expressions` (`expressions/<file>`, one picture per expression);
+ * - a fixed head per era and parts per expression: `bodies` + `eras`, and `<era>/expression_config.json` lists the
+ *   parts of each expression (file, place in the head base's px, order, visible). Only the parts ever change.
+ *
  * Pure data and pure functions (no DOM); drawing is rendering/StandingRenderer.
- * (Widow keeps her own multi-part breathing portrait, rendering/PortraitRenderer.)
  */
+export interface BodyConfig { file: string; width: number; height: number; neck: [number, number] }
+/** `scale` = body px per head px (uniform); `neck` = the head's px that lies on the body's neck joint. */
+export interface HeadConfig { width: number; height: number; neck: [number, number]; scale: number }
+/** One picture of an expression, in px of the head's canvas; drawn by `z`, lowest first. */
+export interface PartConfig { part: string; file: string; x: number; y: number; w: number; h: number; z: number; visible: boolean }
+export interface EraConfig extends HeadConfig {
+  /** The picture all expressions of the era share (null: each expression is a whole head). */
+  base: string | null;
+  defaultExpression: string;
+  expressions: Record<string, PartConfig[]>;
+}
+
 export interface StandingConfig {
   system: 'standing';
   id: string;
+  /** Folder under assets/portraits (default: the id). */
+  dir: string;
   displayName: string;
-  /** Canvas size and neck joint (px of body.png). */
-  body: { file: string; width: number; height: number; neck: [number, number] };
-  /** Every expression image uses this same canvas and neck joint; `scale` = body px per head px (uniform). */
-  head: { width: number; height: number; neck: [number, number]; scale: number };
+  /** The default body and the default era's head: they decide where the figure stands on the screen. */
+  body: BodyConfig;
+  head: HeadConfig;
+  /** Of the default era: expression id -> file. */
   expressions: Record<string, string>;
   defaultExpression: string;
+  bodies: Record<string, BodyConfig>;
+  defaultBody: string;
+  eras: Record<string, EraConfig>;
+  defaultEra: string;
   /** Which way the art looks. It is mirrored when that would look off the screen. */
   facing: 'left' | 'right';
   /** On a 1920x1080 screen: px per body px, body canvas left edge, gap above the hair. */
   screen: { side: 'left' | 'right'; scale: number; x: number; hairTop: number };
   /** `amplitude`: neck travel in 1080p px. Seconds for the rest. */
-  breath: { enabled: boolean; amplitude: number; inhale: number; hold: number; exhale: number; rest: number; variation: number };
+  breath: BreathConfig & { enabled: boolean; amplitude: number };
   fade: { enabled: boolean; seconds: number };
 }
+export interface BreathConfig { inhale: number; hold: number; exhale: number; rest: number; variation: number }
 
-const FILES = import.meta.glob('../../assets/portraits/*/portrait_config.json', { eager: true, import: 'default' }) as Record<string, { system?: string }>;
+const FILES = import.meta.glob('../../assets/portraits/*/portrait_config.json', { eager: true, import: 'default' }) as Record<string, Partial<StandingConfig>>;
+const PARTS = import.meta.glob('../../assets/portraits/*/*/expression_config.json', { eager: true, import: 'default' }) as Record<string, Record<string, PartConfig[]>>;
+
+/** Fills in what a config leaves out, so that both kinds read the same. */
+function complete(raw: Partial<StandingConfig>): StandingConfig {
+  const c = { ...raw, dir: raw.dir ?? raw.id! } as StandingConfig;
+  if (raw.eras) {
+    c.eras = Object.fromEntries(Object.entries(raw.eras).map(([era, e]) =>
+      [era, { ...e, expressions: PARTS[`../../assets/portraits/${c.dir}/${era}/expression_config.json`] ?? {} }]));
+    c.head = c.eras[c.defaultEra];
+    c.body = c.bodies[c.defaultBody];
+    c.defaultExpression = c.eras[c.defaultEra].defaultExpression;
+    c.expressions = Object.fromEntries(Object.keys(c.eras[c.defaultEra].expressions).map((n) => [n, n]));
+  } else {
+    const { width: w, height: h } = c.head;
+    c.bodies = { default: c.body };
+    c.defaultBody = 'default';
+    c.defaultEra = 'default';
+    c.eras = { default: {
+      ...c.head, base: null, defaultExpression: c.defaultExpression,
+      expressions: Object.fromEntries(Object.entries(c.expressions).map(([n, file]) =>
+        [n, [{ part: 'head', file: `expressions/${file}`, x: 0, y: 0, w, h, z: 0, visible: true }]])),
+    } };
+  }
+  return c;
+}
 
 export const STANDINGS: Record<string, StandingConfig> = Object.fromEntries(
-  Object.values(FILES).filter((c): c is StandingConfig => c.system === 'standing').map((c) => [c.id, c]),
+  Object.values(FILES).filter((c) => c.system === 'standing').map((c) => [c.id, complete(c)]),
 );
 
 /** Global switches (debug panel); each character also has its own in the config. */
 export const STANDING_SETTINGS = { breathe: true, fade: true };
 
-/** Expression that will really be shown: unknown ids fall back to the default one. */
-export function expressionOf(c: StandingConfig, id: string): string {
-  return Object.hasOwn(c.expressions, id) ? id : c.defaultExpression;
+const has = (o: object, k: string) => Object.hasOwn(o, k);
+
+/** Expression that will really be shown: unknown ids fall back to the era's default one (unknown eras to the default era). */
+export function expressionOf(c: StandingConfig, id: string, era = ''): string {
+  const e = c.eras[has(c.eras, era) ? era : c.defaultEra];
+  return has(e.expressions, id) ? id : e.defaultExpression;
+}
+
+/** What to draw for a line's body, era and expression; everything unknown falls back to its default. */
+export interface StandingLook { bodyId: string; era: string; expression: string; body: BodyConfig; head: EraConfig; parts: PartConfig[] }
+export function lookOf(c: StandingConfig, expression: string, era = '', bodyId = ''): StandingLook {
+  const e = has(c.eras, era) ? era : c.defaultEra, b = has(c.bodies, bodyId) ? bodyId : c.defaultBody;
+  const head = c.eras[e], x = expressionOf(c, expression, e);
+  return { bodyId: b, era: e, expression: x, body: c.bodies[b], head, parts: head.expressions[x].filter((p) => p.visible).sort((p, q) => p.z - q.z) };
+}
+
+/** Every picture of a character (preloading). */
+export function filesOf(c: StandingConfig): string[] {
+  const eras = Object.values(c.eras);
+  return [...new Set([
+    ...Object.values(c.bodies).map((b) => b.file), ...eras.flatMap((e) => (e.base ? [e.base] : [])),
+    ...eras.flatMap((e) => Object.values(e.expressions).flat().map((p) => p.file)),
+  ])];
 }
 
 export interface StandingLayout {
@@ -48,22 +116,40 @@ export interface StandingLayout {
 }
 
 /**
- * Places both parts for a screen `width` px wide (16:9). `breath` 0..1 lifts the neck by the amplitude:
+ * Places body and head for a screen `width` px wide (16:9). `breath` 0..1 lifts the neck by the amplitude:
  * the body stretches from its soles (they never leave the floor) and the head rides on the neck joint.
+ * The default body and era set the place, so another hair style or outfit never moves or scales the figure.
  */
-export function standingLayout(c: StandingConfig, width: number, breath = 0, side = c.screen.side, zoom = 1): StandingLayout {
-  const u = width / 1920, s = c.screen.scale * u * zoom, hs = c.head.scale * s;
-  const [bnx, bny] = c.body.neck, [hnx, hny] = c.head.neck;
+export function standingLayout(c: StandingConfig, width: number, breath = 0, side = c.screen.side, zoom = 1, look: { body: BodyConfig; head: HeadConfig } = c): StandingLayout {
+  const u = width / 1920, s = c.screen.scale * u * zoom, hs = look.head.scale * s;
+  const [bnx, bny] = look.body.neck, [hnx, hny] = look.head.neck;
   const lift = breath * c.breath.amplitude * u;
-  const neckX = c.screen.x * u + bnx * s;
-  const restY = c.screen.hairTop * u + hny * hs;
-  const bottom = restY + (c.body.height - bny) * s;
+  const neckX = c.screen.x * u + c.body.neck[0] * s;
+  const restY = c.screen.hairTop * u + c.head.neck[1] * c.head.scale * s;
+  const bottom = restY + (look.body.height - bny) * s;
   const neckY = restY - lift;
-  const top = bottom - (bottom - neckY) * (c.body.height / (c.body.height - bny));
+  const top = bottom - (bottom - neckY) * (look.body.height / (look.body.height - bny));
   return {
     mirror: (side === 'left') !== (c.facing === 'right'),
-    body: { x: neckX - bnx * s, y: top, w: c.body.width * s, h: bottom - top },
-    head: { x: neckX - hnx * hs, y: neckY - hny * hs, w: c.head.width * hs, h: c.head.height * hs },
+    body: { x: neckX - bnx * s, y: top, w: look.body.width * s, h: bottom - top },
+    head: { x: neckX - hnx * hs, y: neckY - hny * hs, w: look.head.width * hs, h: look.head.height * hs },
     neck: { x: neckX, y: neckY },
   };
+}
+
+const smooth = (k: number) => k * k * (3 - 2 * k);
+const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+/** Breath amount 0 (rest) .. 1 (full inhale) at time t (s), with per-cycle variation. */
+export function breathAt(t: number, b: BreathConfig): number {
+  const cycle = b.inhale + b.hold + b.exhale + b.rest;
+  const n = Math.floor(t / cycle);
+  let u = t - n * cycle;
+  const amp = 1 + (hash(n) * 2 - 1) * b.variation;
+  let v: number;
+  if (u < b.inhale) v = smooth(u / b.inhale);
+  else if ((u -= b.inhale) < b.hold) v = 1;
+  else if ((u -= b.hold) < b.exhale) v = 1 - smooth(u / b.exhale);
+  else v = 0;
+  return v * amp;
 }

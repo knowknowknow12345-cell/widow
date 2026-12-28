@@ -14,6 +14,9 @@ export interface DialogueLine {
   portraitId: string;
   /** Unknown ids fall back to the portrait's default expression (neutral). */
   expressionId?: string;
+  /** Standing illustration of another time or in another outfit (config/Standings); left out: the character's default. */
+  era?: string;
+  body?: string;
   portraitPosition?: 'left' | 'right';
   text: string;
   /** Characters per second (default 35). */
@@ -62,6 +65,9 @@ export interface DialogueView {
   speakerName: string;
   portraitId: string;
   expressionId: string;
+  /** '' = the character's default. */
+  era: string;
+  body: string;
   portraitPosition: 'left' | 'right';
   text: string;
   shown: number;
@@ -86,7 +92,7 @@ export class DialogueRunner {
   blocking = false;
   private onDone: (() => void) | null = null;
   readonly view: DialogueView = {
-    box: 0, portrait: 0, speakerName: '', portraitId: '', expressionId: 'neutral', portraitPosition: 'left',
+    box: 0, portrait: 0, speakerName: '', portraitId: '', expressionId: 'neutral', era: '', body: '', portraitPosition: 'left',
     text: '', shown: 0, waiting: false, fade: 0,
   };
   /** Camera request of the running sequence (undefined: unchanged). */
@@ -158,6 +164,8 @@ export class DialogueRunner {
     v.speakerName = l.speakerName;
     v.portraitId = l.portraitId;
     v.expressionId = l.expressionId ?? 'neutral';
+    v.era = l.era ?? '';
+    v.body = l.body ?? '';
     v.portraitPosition = l.portraitPosition ?? 'left';
     v.text = l.text;
     v.shown = 0;

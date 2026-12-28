@@ -109,7 +109,7 @@ export class StoryRenderer {
     const k = target === g ? 1 : target.canvas.width / VIEW_W;
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
-    if (d instanceof HideoutDirector && d.menu) drawCustomizeBack(target, d.menu, this.portrait.widow, this.clock, k);
+    if (d instanceof HideoutDirector && d.menu) drawCustomizeBack(target, d.menu, this.portrait.standing, this.clock, k);
     this.portrait.draw(target, v, this.clock, dt, this.portraitScale);
     this.portraitDrawn = this.portrait.drawn !== '';
     target.imageSmoothingEnabled = false;
