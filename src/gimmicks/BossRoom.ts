@@ -113,6 +113,11 @@ export class BossRoom {
   get brain(): VictorState | null { const e = this.boss; return e && victorState(e); }
   get cx(): number { return (this.x0 + this.x1) / 2; }
   get cy(): number { return (this.ceil + this.floor) / 2; }
+  /**
+   * Torn hoist cables in the middle of the wrecked room (2페이즈): the wire (420 px) does not reach from wall to wall
+   * any more (614), so it finds a hold there, at every height. Nothing else touches them.
+   */
+  get cable(): { x: number; y0: number; y1: number } { return { x: this.cx, y0: this.ceil, y1: this.floor }; }
   /** Heights between the tips of the spikes. */
   get free(): { y0: number; y1: number } { return { y0: this.ceil + this.spec.spike, y1: this.floor - this.spec.spike }; }
   contains(x: number, y: number): boolean { return x > this.x0 && x < this.x1 && y > this.ceil && y < this.floor; }
@@ -136,6 +141,7 @@ export class BossRoom {
     this.setSpikes(false);
     this.spikeK = 0;
     w.movement.field = null;
+    w.thread.posts = [];
     this.t = 0;
     this.seed = (this.seed % 9973) + 20;
     this.crates = this.spec.crates.map((c) => ({
@@ -230,7 +236,7 @@ export class BossRoom {
     this.debrisFall(this.cx, this.floor - 8, 260);
     this.chunks = V.debris.sizes.slice(0, V.debris.count).map((r, i) => {
       const n = V.debris.count, x = this.x0 + 46 + ((this.x1 - this.x0 - 92) * i) / (n - 1), y = this.floor - 20;
-      return { r, x, y, prevX: x, prevY: y, angle: i * 50, spin: (i % 2 ? 1 : -1) * 40, state: 'scrap', t: -0.4 - i * 0.05, from: { x, y }, slot: { x, y: this.free.y0 + 44 + ((i * 67) % 190) }, dir: { x: 0, y: 0 }, end: { x, y } };
+      return { r, x, y, prevX: x, prevY: y, angle: i * 50, spin: (i % 2 ? 1 : -1) * 40, state: 'scrap', t: -0.4 - i * 0.05, from: { x, y }, slot: { x, y: this.free.y0 + 48 + ((i * 67) % (this.free.y1 - this.free.y0 - 96)) }, dir: { x: 0, y: 0 }, end: { x, y } };
     });
   }
 
@@ -248,7 +254,7 @@ export class BossRoom {
 
   private debrisFall(x: number, y: number, speed: number): void {
     const fx = this.w.fx;
-    for (let i = 0; i < 9; i++) fx.burst(x + (i - 4) * 42, y, 6, i % 3 ? '#7f95ab' : '#46566b', speed, 0.9, 520, 3);
+    for (let i = 0; i < 9; i++) fx.burst(x + ((i - 4) * (this.x1 - this.x0)) / 10, y, 6, i % 3 ? '#7f95ab' : '#46566b', speed, 0.9, 520, 3);
     fx.burst(x, y, 22, '#b48cff', 260, 0.5, 80, 2);
   }
 
@@ -271,6 +277,7 @@ export class BossRoom {
     this.mark = null;
     this.setSpikes(false);
     w.movement.field = null;
+    w.thread.posts = [];
     w.combatSys.clear();
     w.player.sceneSafe = true;
     for (const c of this.chunks) { w.fx.burst(c.x, c.y, 6, '#8ea6bd', 120, 0.6, 520, 2); }
@@ -431,6 +438,7 @@ export class BossRoom {
       this.t = 0;
       this.hold = false;
       w.movement.field = LOW_GRAVITY;
+      w.thread.posts = [this.cable];
       p.sceneSafe = false;
       p.invuln = Math.max(p.invuln, 30);
       w.events.push({ type: 'bossPhase', phase: 2 });

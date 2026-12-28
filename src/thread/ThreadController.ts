@@ -17,6 +17,8 @@ import type { Anchor, SocketName, WireAbortReason, WirePhase } from './ThreadTyp
 export const WIRE_FIRE_FRAMES = 3;
 /** The thread leaves the body this many px above its centre. */
 export const WIRE_ORIGIN_UP = 6;
+/** A cable this near (px) is not a target: from it the wire goes on to the wall. */
+const POST_NEAR = 24;
 const BLOCKED_STATES = new Set(['dead', 'hurt', 'locked']);
 const WIRE_STATES = new Set(['wireFire', 'wire', 'wireSpin']);
 
@@ -74,6 +76,9 @@ export class ThreadController implements ThreadMovementHooks {
   spins = 0;
   lastAbort: WireAbortReason | null = null;
   lastResult: 'terrain' | 'enemy' | 'miss' | null = null;
+
+  /** Upright cables a side wire takes hold of (BossRoom); no body in the collision world, so nothing else meets them. */
+  posts: { x: number; y0: number; y1: number }[] = [];
 
   constructor(private w: GameWorld) {
     w.movement.thread = this;
@@ -140,6 +145,12 @@ export class ThreadController implements ThreadMovementHooks {
     if (best) {
       const p = { x: origin.x + dir.x * best.t, y: origin.y + dir.y * best.t };
       return { target: { kind: 'enemy', enemy: best.e, point: p }, end: p };
+    }
+    // an enemy in the line comes first; a cable she hangs at already is behind her
+    const post = dir.x === 0 ? null : this.posts.find((q) => { const d = (q.x - origin.x) * dir.x; return d > POST_NEAR && d <= terrainDist && origin.y > q.y0 && origin.y < q.y1; });
+    if (post) {
+      const at = { x: post.x, y: origin.y };
+      return { target: { kind: 'terrain', anchor: { ...at, nx: -dir.x, ny: 0, solidId: -1 } }, end: at };
     }
     const end = hit ? hit.point : { x: origin.x + dir.x * range, y: origin.y + dir.y * range };
     if (!hit || hit.solid.noThread) return { target: null, end };

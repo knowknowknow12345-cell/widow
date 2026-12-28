@@ -32,8 +32,8 @@ describe('low gravity (명세 31, 36–40, 60)', () => {
     const tap = rise(2), full = rise(80);
     expect(tap).toBeGreaterThan(60);
     expect(tap).toBeLessThan(140);
-    expect(full).toBeGreaterThan(160);
-    expect(LOW_GRAVITY.jumpHeight).toBeLessThan(320 - 16 - 16 - 80); // from the very floor her head stays under the tips
+    expect(full).toBeGreaterThan(175);
+    expect(LOW_GRAVITY.jumpHeight).toBeLessThan(336 - 16 - 16 - 80); // from the very floor her head stays under the tips
     const a = alone(second());
     a.put(200, a.room.ceil + 130);
     a.p.grounded = false;
@@ -75,6 +75,9 @@ describe('low gravity (명세 31, 36–40, 60)', () => {
     expect(200 - a.her.y).toBeCloseTo(90, -1);
     const y = a.her.y;
     a.go(2); a.go(1, ['left'], ['wire']);
+    a.until(() => !a.w.thread.active, 60); // to the cables in the middle…
+    expect(Math.abs(a.p.cx - a.room.cx)).toBeLessThan(16);
+    a.go(1, ['left'], ['wire']);              // …and from there to the other wall
     a.until(() => a.p.move === 'wallCling' && a.her.x < 40, 90);
     expect(a.her.x).toBeLessThan(12);
     expect(a.her.y).toBeCloseTo(y, 0);
@@ -93,8 +96,11 @@ describe('low gravity (명세 31, 36–40, 60)', () => {
       a.go(17 + i * 5);
       const y = a.her.y;
       a.go(1, ['left'], ['wire']);
+      a.until(() => !a.w.thread.active, 60);
+      expect(Math.abs(a.her.y - y)).toBeLessThan(2);
+      a.go(1, ['left'], ['wire']);
       expect(a.until(() => a.p.move === 'wallCling' && a.her.x < 40, 60)).toBe(true);
-      expect(Math.abs(a.her.y - y)).toBeLessThan(1);
+      expect(Math.abs(a.her.y - y)).toBeLessThan(2);
     }
   });
 });
@@ -196,7 +202,7 @@ describe('phase 2 patterns (명세 36–40, 60)', () => {
     const a = second();
     a.w.flags.god = true;
     a.mode('airDash', 900);
-    a.until(() => a.s.step === 'recover', 200);
+    a.until(() => a.s.step === 'recover' && a.s.t > 0.9, 300); // from the far wall, in one wire
     a.w.flags.god = false;
     const side = a.e.cx > a.room.cx ? -1 : 1;
     cling(a, a.e.cy - a.room.ceil, side);
@@ -276,7 +282,7 @@ describe('beaten (명세 51–53, 61)', () => {
 describe('again (명세 48–50, 55, 61)', () => {
   const whole = (a: Arena): void => {
     expect(a.room.stage).toBe('open');
-    expect(a.e.hp).toBe(300);
+    expect(a.e.hp).toBe(600);
     expect(a.e.phase).toBe(0);
     expect(a.w.movement.field).toBeNull();
     expect(a.room.spikesOn).toBe(false);

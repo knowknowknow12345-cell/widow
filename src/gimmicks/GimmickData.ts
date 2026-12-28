@@ -251,6 +251,8 @@ export const ZONE_DROP = {
 export interface BossRoomSpec extends Base {
   kind: 'bossRoom';
   rect: Rect;
+  /** Where the camera looks while she is in it. */
+  view: { x: number; y: number };
   door: string;
   seal: Rect;
   /** Steel platforms (one-way), broken in the change of phase. */

@@ -227,10 +227,10 @@ export class GameWorld {
     this.fx.update(FIXED_DT);
     this.updateFrame();
     const f = this.cameraFocus;
-    if (f) { this.camera.update(f.x, f.y, 0, 0, this.tuning, FIXED_DT, false); return; }
+    if (f) { this.camera.update(f.x, f.y, 0, 0, this.tuning, FIXED_DT, false, !!this.frame?.fixed); return; }
     const c = this.cameraTarget();
     // no look-ahead along an axis a frame holds
-    this.camera.update(c.x, c.y, this.frame?.x === undefined ? p.vel.x : 0, this.frame?.y === undefined ? p.vel.y : 0, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'ceilingDash' || p.move === 'airDash');
+    this.camera.update(c.x, c.y, this.frame?.x === undefined ? p.vel.x : 0, this.frame?.y === undefined ? p.vel.y : 0, this.tuning, FIXED_DT, this.thread.active || p.move === 'dash' || p.move === 'ceilingDash' || p.move === 'airDash', !!this.frame?.fixed);
   }
 
   /** Camera frame she is in, the way still to go to the current look-at point, and the ease (0..1, 1 = there). */

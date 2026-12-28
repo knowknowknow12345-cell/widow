@@ -21,7 +21,7 @@ describe('the scene in front of the fight (명세 12–15, 56)', () => {
       if (a.w.combat.attack?.weapon === 'sword') rushed = true;
       if (a.room.cigarette) cig = true;
       top = Math.min(top, a.e.feetY);
-      expect(a.e.hp).toBe(300);
+      expect(a.e.hp).toBe(600);
       expect(a.p.hp).toBe(100);
     }
     return { a, said, start, cut, rushed, dashed, top, waiting, cig };
@@ -64,7 +64,7 @@ describe('the scene in front of the fight (명세 12–15, 56)', () => {
     expect(b.d.phase).toBe('play');
     expect(b.e.cx).toBeLessThan(b.room.cx);
     expect(b.p.cx).toBeGreaterThan(b.room.cx);
-    expect(b.e.hp).toBe(300);
+    expect(b.e.hp).toBe(600);
     expect([b.e.immune, b.e.noContact, b.p.sceneSafe, b.room.hold]).toEqual([false, false, false, false]);
     expect(b.d.dialogue.view.box).toBe(0);
     expect(fightPhase(b.e)).toBe('PHASE_1');
@@ -215,17 +215,17 @@ describe('phase 1 (명세 23–27, 58)', () => {
 });
 
 describe('change of phase (명세 28–34, 59)', () => {
-  it('at 150, once, however hard the blow; needles count too', () => {
+  it('at 300, once, however hard the blow; needles count too', () => {
     const a = arena().fight();
-    a.e.hp = 160;
+    a.e.hp = 310;
     a.w.combatSys.hitEnemy(a.e, ATTACKS.needle1, 1, 100); // a needle this strong does not exist: the threshold holds even so
-    expect(a.e.hp).toBe(150);
+    expect(a.e.hp).toBe(300);
     a.go(2);
     expect(a.s.mode).toBe('shift');
     expect(fightPhase(a.e)).toBe('PHASE_TRANSITION');
     expect(victorAction(a.e)).toBe('PHASE_TRANSITION');
     a.until(() => a.room.stage === 'wreck', 400);
-    expect(a.e.hp).toBe(150);
+    expect(a.e.hp).toBe(300);
     a.w.flags.god = true;
     a.go(60 * 20);
     expect(a.s.used.shift).toBe(1);
@@ -248,7 +248,7 @@ describe('change of phase (명세 28–34, 59)', () => {
       set(a);
       if (a.p.dead) continue;
       a.p.hp = 5;
-      a.e.hp = 150;
+      a.e.hp = 300;
       a.go(2);
       expect(a.s.mode, name).toBe('shift');
       expect(a.room.waves.length + (a.room.mark ? 1 : 0), name).toBe(0);
@@ -267,7 +267,7 @@ describe('change of phase (명세 28–34, 59)', () => {
 
   it('ceiling, then floor: platforms and crates gone, pieces afloat, both rows of spikes out, gravity low', () => {
     const a = arena().fight();
-    a.e.hp = 150;
+    a.e.hp = 300;
     a.go(2);
     a.until(() => a.room.ceilBroken !== null, 200);
     expect(a.room.floorBroken).toBeNull();

@@ -34,14 +34,15 @@ export class BossRoomArt {
     g.drawImage((this.wall ??= backWall(r)), r.x0 - 4, r.ceil);
     // lamps: they sway once the room is broken, and one of them fails
     const wild = r.ceilBroken !== null && r.stage !== 'calm';
-    [0.2, 0.5, 0.8].forEach((k, i) => {
+    [0.1, 0.3, 0.5, 0.7, 0.9].forEach((k, i) => {
       const x = r.x0 + (r.x1 - r.x0) * k + (wild ? Math.sin(t * 2.1 + i * 2) * 5 : 0), y = r.ceil + 22;
-      const on = r.ceilBroken === null || (i !== 1 && (!wild || hash(Math.floor(t * 9), i) > 0.18));
+      const on = r.ceilBroken === null || (i % 3 !== 1 && (!wild || hash(Math.floor(t * 9), i) > 0.18));
       line(g, INK, r.x0 + (r.x1 - r.x0) * k, r.ceil, x, y, 2);
       F(g, INK, x - 13, y - 1, 26, 8); F(g, '#33506c', x - 12, y, 24, 5); F(g, on ? '#d6f0f4' : '#24384e', x - 10, y + 5, 20, 2);
       if (on) cone(g, x, y + 7, 9, 54, 150, '150,205,220', 0.13);
     });
     if (r.floorBroken !== null || r.ceilBroken !== null) this.drawWreck(g, r);
+    if (r.spikeK > 0 && r.stage !== 'calm') this.cable(g, r, t);
     for (const c of r.cracks) this.crack(g, c.x, r.floor, Math.min(1, c.t * 8));
     for (const p of r.platforms) if (!p.broken) platform(g, p.spec.x, p.spec.y, p.spec.w, r.ceil);
     for (const c of r.crates) if (c.state !== 'gone') this.crate(g, c, t);
@@ -148,6 +149,19 @@ export class BossRoomArt {
     if (r.floorBroken !== null && r.stage !== 'calm') g.drawImage(im, 0, h, im.width, h, r.x0, r.floor - h, im.width, h);
   }
 
+  /** The torn hoist cables in the middle, drawn tight by his gravity: lamps along them say where her wire holds. */
+  private cable(g: G, r: BossRoom, t: number): void {
+    const { x, y0, y1 } = r.cable, k = r.spikeK, end = y0 + (y1 - y0) * k;
+    for (const [o, col] of [[-3, '#5a7691'], [2, '#8ea6bd']] as const) {
+      F(g, INK, x + o - 1, y0, 3, end - y0); F(g, col, x + o, y0, 1, end - y0);
+      for (let y = y0 + 2 + (o > 0 ? 3 : 0); y < end; y += 6) F(g, '#2a4058', x + o, y, 1, 2);
+    }
+    for (let y = y0 + 40, i = 0; y < end - 20; y += 32, i++) {
+      F(g, INK, x - 6, y - 3, 12, 7); F(g, '#33506c', x - 5, y - 2, 10, 5);
+      glow(g, x, y, 11, '79,214,232', 0.22 + 0.08 * Math.sin(t * 3 + i)); F(g, '#9df3f5', x - 2, y - 1, 4, 3);
+    }
+  }
+
   /** They come out of the broken steel, and once he is beaten they sink back into it and plates close over them. */
   private risingSpikes(g: G, r: BossRoom): void {
     const d = r.spec.spike, k = r.spikeK;
@@ -247,8 +261,9 @@ function brokenEdge(w: number): HTMLCanvasElement {
     const f = Math.round((b + (a - b) * t) * 8 + 3);
     F(g, INK, x, H * 2 - f - 2, 1, f + 2); F(g, '#1b2d41', x, H * 2 - f, 1, f); F(g, '#7d9ab3', x, H * 2 - f - 1, 1, 1);
   }
-  for (let i = 0; i < 9; i++) { // bent bars, hanging and standing out
-    const x = 20 + i * (w / 9) + hash(i, 9) * 14, l = 8 + hash(i, 2) * 14, s = (hash(i, 5) - 0.5) * 12;
+  const bars = Math.round(w / 46);
+  for (let i = 0; i < bars; i++) { // bent bars, hanging and standing out
+    const x = 20 + i * (w / bars) + hash(i, 9) * 14, l = 8 + hash(i, 2) * 14, s = (hash(i, 5) - 0.5) * 12;
     line(g, INK, x, 0, x + s, l, 4); line(g, '#8ea6bd', x + 1, 0, x + s + 1, l);
     line(g, INK, x + 9, H * 2, x + 9 + s, H * 2 - l, 4); line(g, '#8ea6bd', x + 10, H * 2, x + 10 + s, H * 2 - l);
   }
@@ -262,26 +277,36 @@ function backWall(r: BossRoom): HTMLCanvasElement {
   const g = c.getContext('2d')!, D = '#0a1420', S = '#13233a', L = '#1e3550', E = '#2f4e6c';
   g.fillStyle = 'rgba(6,11,22,0.55)'; g.fillRect(0, 0, w, h);
   const wide = Math.ceil(w / 53);
-  for (let i = 0; i <= wide; i++) for (let j = 0; j < 7; j++) { F(g, D, i * 53, j * 46, 1, 46); F(g, D, i * 53, j * 46, 53, 1); F(g, '#101d2f', i * 53 + 3, j * 46 + 3, 2, 2); }
+  for (let i = 0; i <= wide; i++) for (let j = 0; j * 46 < h; j++) { F(g, D, i * 53, j * 46, 1, 46); F(g, D, i * 53, j * 46, 53, 1); F(g, '#101d2f', i * 53 + 3, j * 46 + 3, 2, 2); }
+  // ducts to both sides of the ventilator, and a smaller one at the end of each
+  const cx = w / 2, cy = 112;
+  F(g, D, 118, cy - 17, w - 236, 34); F(g, S, 118, cy - 16, w - 236, 32); F(g, E, 118, cy - 16, w - 236, 1); F(g, L, 118, cy + 8, w - 236, 1);
+  for (let x = 130; x < w - 124; x += 38) F(g, L, x, cy - 18, 5, 36);
+  for (const x of [150, w - 150]) {
+    for (const [q, col] of [[41, D], [39, E], [37, S], [32, '#060c16']] as const) { g.fillStyle = col; g.beginPath(); g.arc(x, cy, q, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + 0.5; for (let k = 5; k < 31; k++) F(g, k % 2 ? S : '#0f1c2e', x + Math.cos(a + k * 0.01) * k - 3, cy + Math.sin(a + k * 0.01) * k - 3, 6, 6); }
+    for (const [q, col] of [[8, D], [6, L], [3, E]] as const) { g.fillStyle = col; g.beginPath(); g.arc(x, cy, q, 0, Math.PI * 2); g.fill(); }
+  }
   // ventilator
-  const cx = w / 2, cy = 108;
   for (const [q, col] of [[66, D], [63, E], [60, S], [54, '#060c16']] as const) { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, q, 0, Math.PI * 2); g.fill(); }
   for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 + 0.2; for (let k = 8; k < 53; k++) F(g, k % 2 ? S : '#0f1c2e', cx + Math.cos(a + k * 0.006) * k - 5, cy + Math.sin(a + k * 0.006) * k - 5, 10, 10); }
   for (const [q, col] of [[13, D], [11, L], [5, E]] as const) { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, q, 0, Math.PI * 2); g.fill(); }
   for (let i = 0; i < 12; i++) F(g, '#4d6a86', cx + Math.cos((i * Math.PI) / 6) * 61.5 - 1, cy + Math.sin((i * Math.PI) / 6) * 61.5 - 1, 2, 2);
-  // columns with cross bracing, left and right
-  for (const x of [34, w - 62]) {
+  // columns with cross bracing
+  for (const x of [34, 204, w - 232, w - 62]) {
     F(g, D, x - 1, 0, 30, h); F(g, S, x, 0, 6, h); F(g, S, x + 22, 0, 6, h); F(g, E, x, 0, 1, h); F(g, E, x + 22, 0, 1, h);
     for (let y = 0; y < h; y += 40) { line(g, L, x + 6, y, x + 22, y + 40, 2); line(g, L, x + 22, y, x + 6, y + 40, 2); F(g, S, x, y, 28, 4); F(g, E, x, y, 28, 1); }
   }
   // gallery along the back, its rail and brackets
-  const gy = 224;
+  const gy = h - 96;
   F(g, D, 0, gy - 1, w, 9); F(g, S, 0, gy, w, 7); F(g, E, 0, gy, w, 1);
   for (let x = 8; x < w; x += 24) { F(g, L, x, gy - 20, 2, 20); line(g, S, x, gy + 7, x + 10, gy + 18, 2); }
   F(g, L, 0, gy - 21, w, 2); F(g, S, 0, gy - 11, w, 1);
   // pipes under the ceiling and switch boxes near the floor
   for (const [y, k] of [[8, 7], [17, 4]] as const) { F(g, D, 0, y - 1, w, k + 2); F(g, S, 0, y, w, k); F(g, E, 0, y + 1, w, 1); for (let x = 26; x < w; x += 74) { F(g, L, x, y - 2, 6, k + 4); } }
-  for (const x of [84, 116, w - 132, w - 100]) { F(g, D, x - 1, 262, 26, 36); F(g, S, x, 263, 24, 34); F(g, L, x + 2, 265, 20, 1); F(g, '#0c1826', x + 4, 270, 16, 9); F(g, '#2c8f92', x + 6, 273, 7, 1); F(g, '#2c8f92', x + 6, 276, 4, 1); F(g, '#7a3340', x + 16, 274, 2, 2); line(g, D, x + 11, 298, x + 11, h, 3); }
+  g.save(); g.translate(0, h - 320); // (their places count from a room 320 high)
+  for (const x of [84, 116, 262, w - 288, w - 132, w - 100]) { F(g, D, x - 1, 262, 26, 36); F(g, S, x, 263, 24, 34); F(g, L, x + 2, 265, 20, 1); F(g, '#0c1826', x + 4, 270, 16, 9); F(g, '#2c8f92', x + 6, 273, 7, 1); F(g, '#2c8f92', x + 6, 276, 4, 1); F(g, '#7a3340', x + 16, 274, 2, 2); line(g, D, x + 11, 298, x + 11, 320, 3); }
+  g.restore();
   // skirting with worn stripes
   F(g, D, 0, h - 14, w, 14); F(g, '#101d2f', 0, h - 13, w, 12);
   for (let x = 0; x < w; x += 58) { g.globalAlpha = 0.35; hazard(g, x, h - 9, 22, 4, 8); g.globalAlpha = 1; }

@@ -324,7 +324,36 @@ export class Renderer {
     g.fillText(boss.def.name, x, y - 3);
   }
 
+  /**
+   * The boss room of STAGE 02 fills the whole screen: there the HUD lies in the strip of floor under it, left and
+   * right of his bar, and covers nothing of the fight.
+   */
+  private drawStripHud(): void {
+    const g = this.g, w = this.world, p = w.player, t = w.tuning, th = w.thread, c = w.combat, y = VIEW_H - 16;
+    const box = (x: number, wd: number): void => { g.fillStyle = 'rgba(10,6,18,0.9)'; g.fillRect(x, y, wd, 16); g.fillStyle = '#3a2440'; g.fillRect(x, y, wd, 1); };
+    g.font = '8px monospace'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    box(1, 98);
+    g.fillStyle = '#3a1020'; g.fillRect(5, y + 3, 90, 4);
+    g.fillStyle = '#ff5a7a'; g.fillRect(5, y + 3, Math.round((90 * Math.max(0, p.hp)) / t.maxHp), 4);
+    g.fillStyle = PAL.ui; g.fillText(`HP ${Math.ceil(p.hp)}`, 5, y + 14);
+    g.textAlign = 'right'; g.fillStyle = PAL.thread; g.fillText(WEAPON_LABELS[c.weapon], 95, y + 14);
+    box(541, 98);
+    g.textAlign = 'left';
+    if (w.abilities.wire) {
+      const k = th.cooldownTotal > 0 ? Math.max(0, th.cooldown) / th.cooldownTotal : 0;
+      g.fillStyle = '#20103a'; g.fillRect(545, y + 3, 48, 4);
+      g.fillStyle = k > 0 ? '#7a6a90' : PAL.threadBright; g.fillRect(545, y + 3, Math.round(48 * (1 - k)), 4);
+      g.fillStyle = th.readyFlash > 0 && th.readyFlash % 6 < 3 ? '#ffffff' : k > 0 ? '#9a8ab0' : PAL.thread;
+      g.fillText(k > 0 ? `V ${th.cooldown.toFixed(1)}s` : 'V 와이어', 545, y + 14);
+    }
+    const n = Math.max(1, t.airDashCount);
+    for (let i = 0; i < n; i++) { g.fillStyle = w.flags.infiniteAirDash || i < p.airDashesLeft ? '#80e0ff' : '#303048'; g.fillRect(600 + i * 8, y + 3, 6, 4); }
+    g.fillStyle = PAL.ui; g.fillText('공중대시', 600, y + 14);
+  }
+
   private drawHud(): void {
+    const arena = this.world.gimmicks.bossRoom;
+    if (arena && arena.stage !== 'open' && arena.contains(this.world.player.cx, this.world.player.cy)) { this.drawStripHud(); return; }
     const g = this.g, w = this.world, p = w.player, t = w.tuning, th = w.thread, c = w.combat;
     g.font = '8px monospace';
     // HP / MP
