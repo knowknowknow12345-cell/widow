@@ -1,5 +1,6 @@
 import { bs, es } from '../config/CharacterScale';
 import type { EnemyKind } from '../stages/StageData';
+import type { HumanoidBossDef } from './HumanoidBoss';
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -49,6 +50,10 @@ export interface EnemyDef {
   atBoss?: boolean;
   /** STAGE 02: harbour soldier and his weapon (PortAI; 'melee' uses the ordinary melee AI). */
   port?: 'melee' | 'rifle' | 'shotgun' | 'bomber';
+  /** Humanoid boss: phases, boss bar and the sword guard (HumanoidBoss.ts). */
+  humanoid?: HumanoidBossDef;
+  /** `w` / `h` are final px (not scaled by bs / es). */
+  finalSize?: boolean;
 }
 
 const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
@@ -83,10 +88,16 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   portRifle: { kind: 'portRifle', name: '항만 전투원 (연발 사격)', w: 16, h: 50, hp: 24, port: 'rifle', speed: 60, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 380, sightAngle: 75, contactDamage: 20, color: '#1d2a44', ai: true },
   portShotgun: { kind: 'portShotgun', name: '항만 전투원 (샷건)', w: 17, h: 51, hp: 40, port: 'shotgun', speed: 80, bindResist: 1, assassinate: 'kill', weight: 0.9, sightRange: 280, sightAngle: 70, contactDamage: 20, color: '#1d2a44', ai: true },
   portBomber: { kind: 'portBomber', name: '항만 전투원 (폭탄)', w: 16, h: 50, hp: 24, port: 'bomber', speed: 55, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 340, sightAngle: 80, contactDamage: 20, color: '#1d2a44', ai: true },
+  // The boss of STAGE 02: about 205 cm next to her 96 px (= 168 cm)
+  victorCross: {
+    kind: 'victorCross', name: '빅터 크로스', w: 46, h: 112, finalSize: true, hp: 300, boss: true, speed: 120, bindResist: 0, assassinate: 'none', weight: 0,
+    sightRange: 4000, sightAngle: 180, contactDamage: 30, color: '#7b46d8', ai: true,
+    humanoid: { title: 'VICTOR CROSS', grade: 'GRADE 03', phaseHp: 150, swordGuard: 0.8 },
+  },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };
 
 /** Body sizes scaled for the 96px heroine (ENEMY_SCALE); everything else unchanged. */
 export const ENEMY_DEFS: Record<EnemyKind, EnemyDef> = Object.fromEntries(
-  Object.entries(RAW_DEFS).map(([k, d]) => [k, d.atBoss ? d : d.boss ? { ...d, w: bs(d.w), h: bs(d.h) } : { ...d, w: es(d.w), h: es(d.h) }]),
+  Object.entries(RAW_DEFS).map(([k, d]) => [k, d.atBoss || d.finalSize ? d : d.boss ? { ...d, w: bs(d.w), h: bs(d.h) } : { ...d, w: es(d.w), h: es(d.h) }]),
 ) as Record<EnemyKind, EnemyDef>;

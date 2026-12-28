@@ -93,7 +93,7 @@ const STAGE02_SECTIONS: readonly Section[] = [
     ['gate', '컨테이너 야적장', ''], ['yard', '화물 하역 시설', ''], ['unload', '폐쇄된 하역 통로', '와이어 해금 직전'],
     ['crane', '대형 크레인 구역', '와이어 사용 가능'], ['craneMid', '크레인 구역 중간', ''], ['craneLate', '크레인 구역 후반', ''],
     ['waterIn', '침수된 항만 시설', ''], ['waterMid', '파손된 선박', '수중 구간 중간'], ['waterEnd', '항만 부두', '화물선 앞'],
-    ['deck', '화물선 갑판', ''], ['hold', '화물선 내부', '비밀 수용 시설 앞'], ['control', '중앙 통제 시설', '현재 스테이지의 끝'],
+    ['deck', '화물선 갑판', ''], ['hold', '화물선 내부', '비밀 수용 시설 앞'], ['control', '중앙 통제 시설', ''], ['bossGate', '보스전 직전', 'VICTOR CROSS'],
   ] as const).map(([id, label, note]): Section => ({ id: `s2${id}`, group: 'STAGE 02', label, note, save: () => stage02Save(id) })),
 ];
 

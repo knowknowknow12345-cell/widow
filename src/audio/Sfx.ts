@@ -24,10 +24,16 @@ const BGM_STYLES: Record<string, BgmStyle> = {
   flooded: { bass: [36.7, 0.01, 43.7, 0.01, 41.2, 0.01, 32.7, 0.01], step: 0.3, cutoff: 240, gain: 0.9, hats: false, kick: 64, lead: [293.7, 0.01, 0.01, 0.01, 349.2, 0.01, 0.01, 0.01] },
   ship: { bass: [43.7, 43.7, 43.7, 51.9, 43.7, 43.7, 58.3, 49], step: 0.155, cutoff: 560, gain: 0.95, hats: true, kick: 4 },
   control: { bass: [38.9, 0.01, 38.9, 0.01, 46.2, 0.01, 36.7, 0.01], step: 0.22, cutoff: 380, gain: 0.9, hats: false, kick: 64, lead: [311.1, 0.01, 0.01, 0.01, 293.7, 0.01, 0.01, 0.01] },
+  /** STAGE 02 boss: heavy and swaggering; in his second phase faster, higher and with the lead never resting. */
+  victor: { bass: [36.7, 36.7, 43.7, 36.7, 36.7, 55, 51.9, 43.7], step: 0.135, cutoff: 820, gain: 1.15, hats: true, kick: 4, lead: [293.7, 0.01, 349.2, 311.1, 293.7, 0.01, 261.6, 277.2] },
+  victor2: { bass: [38.9, 46.2, 38.9, 58.3, 38.9, 46.2, 55, 61.7], step: 0.112, cutoff: 1050, gain: 1.2, hats: true, kick: 2, lead: [311.1, 370, 466.2, 440, 311.1, 370, 554.4, 523.3] },
 };
 
 /** Low-pass corner of the output, in the air and with her head under water. */
 const OPEN_HZ = 20000, UNDER_WATER_HZ = 620;
+
+/** Seconds the music takes to die away ('bgmFade'). */
+const BGM_FADE = 2.6;
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -192,6 +198,9 @@ export class Sfx {
       case 'bgmFlooded': this.startBgm('flooded'); break;
       case 'bgmShip': this.startBgm('ship'); break;
       case 'bgmControl': this.startBgm('control'); break;
+      case 'bgmVictor': this.startBgm('victor'); break;
+      case 'bgmVictor2': this.startBgm('victor2'); break;
+      case 'bgmFade': this.bgmFadeAt = c.currentTime; break;
       case 'seaAmbience': this.startAmbience('sea'); break;
       case 'deepAmbience': this.startAmbience('deep'); break;
       case 'hullAmbience': this.startAmbience('hull'); break;
@@ -236,6 +245,8 @@ export class Sfx {
   private bgm: number | null = null;
   private bgmStyle = '';
   private bgmStep = 0;
+  /** The music has been dying away since this time (null: full). */
+  private bgmFadeAt: number | null = null;
   /**
    * Generated BGM: a bass ostinato with hats, scheduled a bar ahead. One style plays at a time; asking
    * for another style switches. 'raid' is the opening's battle loop (unchanged); STAGE 01 adds
@@ -254,18 +265,20 @@ export class Sfx {
       if (!c || !m) return;
       if (next < c.currentTime) next = c.currentTime + 0.05; // after a hidden tab: no burst of late notes
       while (next < c.currentTime + 0.4) {
+        const level = this.bgmFadeAt === null ? 1 : 1 - (next - this.bgmFadeAt) / BGM_FADE;
+        if (level <= 0.02) { this.stopBgm(); return; }
         const i = this.bgmStep++ % 32;
         const f = bass[Math.floor(i / 2) % bass.length] * 1;
         if (i % 2 === 0 && f > 20) {
           const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
           o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = st.cutoff;
-          g.gain.setValueAtTime(0.05 * st.gain, next); g.gain.exponentialRampToValueAtTime(0.0001, next + stepDur * 1.8);
+          g.gain.setValueAtTime(0.05 * st.gain * level, next); g.gain.exponentialRampToValueAtTime(0.0001, next + stepDur * 1.8);
           o.connect(lp); lp.connect(g); g.connect(m); o.start(next); o.stop(next + stepDur * 2);
         }
         if (st.lead && i % 4 === 0 && st.lead[(i / 4) % st.lead.length] > 20) { // thin lead pulse (boss / power)
           const o = c.createOscillator(), g = c.createGain();
           o.type = 'square'; o.frequency.value = st.lead[(i / 4) % st.lead.length];
-          g.gain.setValueAtTime(0.012, next); g.gain.exponentialRampToValueAtTime(0.0001, next + stepDur * 3);
+          g.gain.setValueAtTime(0.012 * level, next); g.gain.exponentialRampToValueAtTime(0.0001, next + stepDur * 3);
           o.connect(g); g.connect(m); o.start(next); o.stop(next + stepDur * 3.2);
         }
         if (!st.hats) { next += stepDur; continue; }
@@ -275,12 +288,12 @@ export class Sfx {
         const d = buf.getChannelData(0);
         for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / len);
         const src = c.createBufferSource(), hp = c.createBiquadFilter(), hg = c.createGain();
-        src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 6000; hg.gain.value = i % 4 === 2 ? 0.03 : 0.012;
+        src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 6000; hg.gain.value = (i % 4 === 2 ? 0.03 : 0.012) * level;
         src.connect(hp); hp.connect(hg); hg.connect(m); src.start(next);
         if (i % st.kick === 0) { // kick
           const o = c.createOscillator(), g = c.createGain();
           o.type = 'sine'; o.frequency.setValueAtTime(120, next); o.frequency.exponentialRampToValueAtTime(40, next + 0.12);
-          g.gain.setValueAtTime(0.12, next); g.gain.exponentialRampToValueAtTime(0.0001, next + 0.15);
+          g.gain.setValueAtTime(0.12 * level, next); g.gain.exponentialRampToValueAtTime(0.0001, next + 0.15);
           o.connect(g); g.connect(m); o.start(next); o.stop(next + 0.2);
         }
         next += stepDur;
@@ -293,6 +306,7 @@ export class Sfx {
   private stopBgm(): void {
     if (this.bgm !== null) window.clearInterval(this.bgm);
     this.bgm = null;
+    this.bgmFadeAt = null;
     this.bgmStyle = '';
   }
 

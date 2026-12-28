@@ -34,6 +34,9 @@ export const CH = {
   down: 2,
 } as const;
 
+/** Free inside of the boss room (tiles). */
+export const ARENA = { x0: 1630, x1: 1656.5, ceil: 80, floor: 100 } as const;
+
 /** Prop kinds the 천항그룹 renderer draws (rendering/cheonhang/HarborProps). */
 export type CheonhangPropKind =
   // the quay, the yard, the unloading line
@@ -643,13 +646,30 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
   room(1564, 82, 8, 42, 'bilge');
   g.push({ id: 'ctrlLift', kind: 'movingPlatform', w: T(6), path: [{ x: T(1568), y: T(124) }, { x: T(1568), y: T(100) }], speed: 90, wait: 1.2 });
   mass(1572, 100, 112, 'control');
-  r(1564, 78, 120, 4, 'control');
+  r(1564, 78, 66, 4, 'control');
   r(1560, 78, 4, 26, 'control');
-  room(1564, 82, 112, 18, 'control');
+  room(1564, 82, 66, 18, 'control');
   beacon('control', 1580, 100, '중앙 통제 시설', 18);
   r(1628, 82, 2, 8, 'control');
-  door('bossDoor', 1628, 2, 90, 100, 'bulkhead');
-  r(1676, 78, 8, 22, 'control');
+  beacon('bossGate', 1616, 100, '통제 시설 심부', 18);
+  door('bossDoor', 1628, 2, 90, 100, 'bulkhead', 62);
+  // --- 보스전 공간 (STAGE 02 보스전 명세 9–11): 26 × 20 tiles. From wall to wall 420 px, so one wire reaches across
+  // (430, measured), and the whole of it is on the screen. Closed on every side by the ship's own steel.
+  {
+    const { x0, x1, ceil, floor } = ARENA, X0 = x0 + 0.25;
+    r(x0, ceil - 4, 1684 - x0, 4, 'control');
+    r(x1, ceil, 1684 - x1, floor - ceil, 'control');
+    room(x0, ceil, x1 - x0, floor - ceil, 'control');
+    frames.push({ rect: { x: T(x0), y: T(ceil), w: T(x1) - T(x0), h: T(floor) - T(ceil) }, x: (T(X0) + T(x1)) / 2, y: (T(ceil) + T(floor)) / 2 });
+    enemies.push({ kind: 'victorCross', x: T(1647.5), y: T(floor), facing: -1 });
+    g.push({
+      id: 'bossRoom', kind: 'bossRoom', door: 'bossDoor', spike: 16,
+      rect: { x: T(X0), y: T(ceil), w: T(x1) - T(X0), h: T(floor) - T(ceil) },
+      seal: { x: T(x0 - 2), y: T(ceil), w: T(X0) - T(x0 - 2), h: T(floor) - T(ceil) },
+      platforms: [{ x: T(1634.5), y: T(floor - 8), w: T(5) }, { x: T(1647), y: T(floor - 8), w: T(5) }],
+      crates: [[1632.4, 46, 34], [1637.6, 40, 32], [1642.6, 46, 34], [1649.8, 40, 32], [1654.4, 46, 34]].map(([x, w, h]) => ({ x: T(x), w, h })),
+    });
+  }
 
   // ================================================================== upper edge of the map (명세 42–46)
   lid(2, 110, 66);
@@ -807,11 +827,13 @@ export function buildCheonhangStage(): StageData & { gates: WireGate[] } {
     { id: 'wireSpikes', x: T(436), y: T(88) },
     { id: 'wireWall', x: T(446), y: T(88) },
     { id: 'bossDoor', x: T(1620), y: T(100) },
+    { id: 'bossRoom', x: T(1632.6), y: T(100) }, // inside, clear of the gate: he is waiting
+    { id: 'lastDoor', x: T(1654.6), y: T(100) }, // in front of the door in the far wall
   ];
 
   return {
     id: 'cheonhang', width: T(CH.width), height: T(H), killY: T(H + 10), tile: TILE,
-    solids, zones, enemies, interactables: [], markers: [], bossArena: { x0: T(1630), x1: T(1676), floorY: T(100) },
+    solids, zones, enemies, interactables: [], markers: [], bossArena: { x0: T(ARENA.x0), x1: T(ARENA.x1), floorY: T(100) },
     props, points, gimmicks: g, rooms, frames, gates, enemiesReturn: true,
   };
 }

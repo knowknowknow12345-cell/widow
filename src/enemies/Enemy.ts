@@ -4,6 +4,7 @@ import type { Hurtbox } from '../combat/Hurtbox';
 import type { EnemySpawn } from '../stages/StageData';
 import type { Severed } from './Sever';
 import { ENEMY_DEFS, type EnemyDef } from './EnemyDefs';
+import { SwordGuard } from './HumanoidBoss';
 
 export type AlertState = 'calm' | 'suspicious' | 'searching' | 'alert' | 'combat' | 'down';
 
@@ -84,9 +85,19 @@ export class Enemy {
   vulnerable = false;
   /** Gravity disabled (boss rising). */
   floating = false;
+  /** One-way platforms do not hold him (a boss coming down through them). */
+  dropThrough = false;
+  /** Knockback of his body contact (default: the ordinary one). */
+  contactKnock: { knockbackX: number; knockbackY: number } | null = null;
   /** Boss: last pattern used (avoid immediate repeats). */
   lastPattern = '';
   patternIndex = 0;
+  /** Humanoid boss: his invulnerability to swords after a sword attack (HumanoidBoss.ts). */
+  readonly guard: SwordGuard | null;
+  /** Nothing hurts him at all (cutscene, change of phase). Separate from `guard`. */
+  immune = false;
+  /** Called once, in the very tick he is beaten. */
+  onDefeat: (() => void) | null = null;
   readonly hurtbox: Hurtbox;
 
   sizeScale = 1;
@@ -97,6 +108,7 @@ export class Enemy {
     this.hp = this.def.hp;
     this.lastPattern = '';
     this.patternIndex = 0;
+    this.guard = this.def.humanoid ? new SwordGuard(this.def.humanoid.swordGuard) : null;
     this.hurtbox = { id: this.id, team: 'enemy', rect: this.box, active: true };
     this.reset();
   }
@@ -148,12 +160,16 @@ export class Enemy {
     this.phase = 0;
     this.vulnerable = false;
     this.floating = false;
+    this.dropThrough = false;
+    this.contactKnock = null;
     this.hurtbox.active = !this.def.untargetable;
     this.noContact = false;
     this.dropping = false;
     this.landGrace = false;
     this.severed = null;
     this.scriptLift = 0;
+    this.immune = false;
+    this.guard?.reset();
   }
 
   /** Puts the enemy out of the fight. */

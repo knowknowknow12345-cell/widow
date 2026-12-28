@@ -110,6 +110,17 @@ export class DialogueRunner {
   /** Jump straight to the end state of the fade (e.g. a scene that starts black). */
   setFade(v: number): void { this.view.fade = v; }
 
+  /** Break the sequence off: nothing of it is left on the screen, and `onDone` is not called. */
+  stop(): void {
+    this.steps = [];
+    this.onDone = null;
+    this.line = null;
+    this.cond = null;
+    this.blocking = false;
+    this.phase = 'idle';
+    Object.assign(this.view, { box: 0, portrait: 0, text: '', shown: 0, waiting: false, fade: 0 });
+  }
+
   private next(): void {
     if (this.index >= this.steps.length) {
       // sequence over: an open box closes first

@@ -14,6 +14,12 @@ export interface ThreadMovementHooks {
   stepWire(input: InputState): void;
 }
 
+/**
+ * Gravity of a place (STAGE 02 보스전 2페이즈): replaces her own while it is set. Speeds along the ground, dashes,
+ * the wire and holding on to walls are not touched. Whoever sets it takes it away again (gimmicks/BossRoom).
+ */
+export interface GravityField { gravity: number; maxFall: number; jumpHeight: number; jumpCut: number }
+
 /** Test switches that change movement rules (debug panel). */
 export interface MovementFlags {
   infiniteAirDash: boolean;
@@ -50,6 +56,8 @@ export class MovementController {
   flags: MovementFlags = { infiniteAirDash: false, ceilingCling: true };
   /** AT part REVERSE: may a running dash be turned around? (GameWorld asks the loadout.) */
   canTurnDash: () => boolean = () => false;
+  /** Gravity of the place she is in (null: the ordinary one). */
+  field: GravityField | null = null;
   /** Wall / ceiling movement and corner transitions. */
   readonly surface: SurfaceClimbController;
 
@@ -155,9 +163,14 @@ export class MovementController {
 
   private applyGravity(scale = 1): void {
     const p = this.p, t = this.t;
-    p.vel.y += t.gravity * scale * this.dt;
-    if (p.vel.y > t.maxFallSpeed) p.vel.y = t.maxFallSpeed;
+    p.vel.y += (this.field?.gravity ?? t.gravity) * scale * this.dt;
+    const max = this.field?.maxFall ?? t.maxFallSpeed;
+    if (p.vel.y > max) p.vel.y = max;
   }
+
+  /** Upward speed of a jump here. */
+  get jumpSpeed(): number { return this.field ? launchVelocity(this.field.gravity, this.field.jumpHeight) : jumpVelocity(this.t); }
+  private get wallJumpSpeed(): number { return this.field ? this.jumpSpeed : wallJumpVelocity(this.t); }
 
   /** Knockback / death physics: no control. */
   private stepPassive(friction: number): void {
@@ -180,7 +193,7 @@ export class MovementController {
 
   doJump(): void {
     const p = this.p;
-    p.vel.y = -jumpVelocity(this.t);
+    p.vel.y = -this.jumpSpeed;
     p.jumpBuffer = 0;
     p.coyote = 0;
     p.grounded = false;
@@ -269,7 +282,7 @@ export class MovementController {
     const dashKick = input.held('dash');
     const speedX = dashKick ? Math.max(t.dashJumpSpeed, t.wallJumpSpeedX) : t.wallJumpSpeedX;
     p.vel.x = -wallDir * speedX;
-    p.vel.y = p.swimming ? -t.waterRiseSpeed : -wallJumpVelocity(t); // under water: just a push off the wall
+    p.vel.y = p.swimming ? -t.waterRiseSpeed : -this.wallJumpSpeed; // under water: just a push off the wall
     p.dashJump = dashKick && !p.swimming;
     p.facing = wallDir > 0 ? -1 : 1;
     p.wallJumpLock = frames(t.wallJumpLock);
@@ -337,7 +350,7 @@ export class MovementController {
       this.tryWallJump(input);
     }
     if (p.jumpCutArmed && p.vel.y < 0 && !input.held('jump')) {
-      p.vel.y *= t.jumpCut;
+      p.vel.y *= this.field?.jumpCut ?? t.jumpCut;
       p.jumpCutArmed = false;
     }
     if (p.vel.y >= 0) p.jumpCutArmed = false;

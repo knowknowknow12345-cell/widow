@@ -81,14 +81,14 @@ describe('STAGE 02 map data', () => {
 
   it('all four kinds of soldiers take part, and fewer where the holding area is (명세 36)', () => {
     const kinds = (x0: number, x1: number, y0 = 0, y1 = 1e9): string[] => S.enemies.filter((e) => e.x >= x0 * T && e.x < x1 * T && e.y >= y0 * T && e.y < y1 * T).map((e) => e.kind);
-    expect(new Set(kinds(0, 1684))).toEqual(new Set(['portMelee', 'portRifle', 'portShotgun', 'portBomber']));
+    expect(new Set(kinds(0, 1684).filter((k) => k !== 'victorCross'))).toEqual(new Set(['portMelee', 'portRifle', 'portShotgun', 'portBomber']));
     expect(new Set(kinds(1350, 1488, 0, 90))).toEqual(new Set(['portMelee', 'portRifle', 'portShotgun', 'portBomber'])); // the deck
-    expect(kinds(1478, 1684, 90).length).toBeLessThanOrEqual(1);
-    expect(kinds(1564, 1684).length).toBe(0);           // nobody in the control centre: the boss is not made yet
+    expect(kinds(1478, 1600, 90).length).toBeLessThanOrEqual(1);
+    expect(kinds(1564, 1684)).toEqual(['victorCross']);  // nobody in the control centre but the one who waits at its end
   });
 
-  it('the control centre ends at a closed door: no boss, no clear', () => {
-    expect(S.enemies.some((e) => ENEMY_DEFS[e.kind].boss)).toBe(false);
+  it('the control centre ends at a closed door; behind it the boss of the stage, and only he', () => {
+    expect(S.enemies.filter((e) => ENEMY_DEFS[e.kind].boss).map((e) => e.kind)).toEqual(['victorCross']);
     expect(w.gimmicks.door('bossDoor')!.open).toBe(false);
   });
 });

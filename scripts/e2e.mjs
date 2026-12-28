@@ -893,7 +893,36 @@ async function stage02() {
   const a5 = await st();
   check('STAGE 02: head out of the water: the air comes back and the gauge goes away', a5.air === 100 && !a5.under && !a5.gauge && a5.hp === 100, JSON.stringify({ air: a5.air, gauge: a5.gauge }));
 
-  await enter('control');
+  // The boss (보스전 명세): the door opens for her, his scene line by line, the card, the fight, a real hit, low gravity
+  await enter('bossGate');
+  await holding('ArrowRight', () => phase('boss'));
+  const boss = () => p.evaluate(() => { const w = window.__game.world, r = w.gimmicks.bossRoom, d = window.__game.stage02; return { phase: d.phase, stage: r.stage, hp: r.boss?.hp ?? 0, her: w.player.hp, down: !!r.boss?.down, bar: d.bossBar && { name: d.bossBar.name, max: r.boss.def.maxHp }, x: w.player.cx, him: r.boss?.cx }; });
+  const said = [];
+  for (let i = 0; i < 10; i++) {
+    await until(() => { const d = window.__game.stage02; return d.phase !== 'boss' || (d.dialogue.view.waiting && d.dialogue.view.portrait === 1); }, 20000);
+    const t = await p.evaluate(() => { const d = window.__game.stage02; return d.phase === 'boss' ? [d.dialogue.view.text, d.canSkipBoss] : null; });
+    if (!t) break;
+    said.push(t); await p.keyboard.press('KeyZ'); await p.waitForTimeout(120);
+  }
+  await phase('bossCard'); await p.waitForTimeout(700); await p.screenshot({ path: 'screenshots/e2e-boss-card.png' });
+  await phase('play'); await p.waitForTimeout(100);
+  const b1 = await boss();
+  check('VICTOR CROSS: his scene plays line by line (no skip the first time), the card, then the fight: he left, she right, nobody hurt', said.length >= 4 && said.every(([, skip]) => !skip) && b1.stage === 'fight' && b1.hp === 300 && b1.her === 100 && b1.him < b1.x && b1.bar?.name === 'VICTOR CROSS', JSON.stringify({ lines: said.length, b1 }));
+  await p.evaluate(() => { const w = window.__game.world, r = w.gimmicks.bossRoom; w.flags.god = true; w.flags.aiStop = true; w.player.box.x = r.boss.cx + 50; w.player.facing = -1; });
+  for (let i = 0; i < 9; i++) { await p.keyboard.press('KeyX'); await p.waitForTimeout(110); }
+  const b2 = await boss();
+  await p.screenshot({ path: 'screenshots/e2e-boss-fight.png' });
+  check('VICTOR CROSS: one sword combo lands whole (60), then the sword finds nothing for a while', b2.hp === 240, JSON.stringify(b2));
+  await p.evaluate(() => { const w = window.__game.world; w.flags.aiStop = false; w.gimmicks.bossRoom.boss.hp = 150; });
+  await until(() => window.__game.world.gimmicks.bossRoom.stage === 'wreck', 12000);
+  const b3 = await boss();
+  await p.screenshot({ path: 'screenshots/e2e-boss-phase2.png' });
+  await p.evaluate(() => { const w = window.__game.world; w.combatSys.defeat(w.gimmicks.bossRoom.boss); });
+  await until(() => window.__game.world.gimmicks.bossRoom.stage === 'calm' && window.__game.world.player.grounded, 12000); await p.waitForTimeout(300);
+  const b4 = await boss();
+  check('VICTOR CROSS: at half his strength the second phase; beaten, the room is calm, she stands, alive', b3.stage === 'wreck' && b3.hp === 150 && b4.down && !b4.bar === true && b4.her === 100, JSON.stringify([b3, b4]));
+
+  await until(() => window.__game.world.gimmicks.door('bossDoor').open, 12000);
   await holding('ArrowRight', () => phase('end')); await p.waitForTimeout(200);
   const e1 = await st();
   await holding('ArrowLeft', () => p.waitForTimeout(300));
@@ -905,7 +934,7 @@ async function stage02() {
   await p.keyboard.press('KeyZ');
   await until(() => window.__game.world?.stage.id === 'hideoutBase');
   const e4 = await st();
-  check('STAGE 02: the last door only shows the development notice: stay = free again, go back = the hideout; a dev entry saves nothing', e1.phase === 'end' && e2.x === e1.x && e3.x < e1.x - 5 && e4.stage === 'hideoutBase' && e4.save === null, JSON.stringify({ x: [e1.x, e2.x, e3.x], stage: e4.stage }));
+  check('STAGE 02: past the boss the far door only shows the development notice: stay = free again, go back = the hideout; a dev entry saves nothing', e1.phase === 'end' && e2.x === e1.x && e3.x < e1.x - 5 && e4.stage === 'hideoutBase' && e4.save === null, JSON.stringify({ x: [e1.x, e2.x, e3.x], stage: e4.stage }));
 }
 
 try {

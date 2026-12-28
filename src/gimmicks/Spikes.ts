@@ -26,6 +26,8 @@ export class Spikes {
   constructor(private w: GameWorld) {}
 
   add(spec: SpikesSpec): void { this.list.push({ spec, hit: spikeHitRect(spec) }); }
+  /** Takes rows away again (a boss room that turns safe). */
+  remove(ids: readonly string[]): void { for (let i = this.list.length - 1; i >= 0; i--) if (ids.includes(this.list[i].spec.id)) this.list.splice(i, 1); }
 
   /** Some row's lethal part reaches into this area (enemies keep out of it). */
   at(r: AABB): boolean { return this.list.some((s) => overlaps(s.hit, r)); }
@@ -57,7 +59,7 @@ export class Spikes {
       }
     }
     for (const e of w.enemies) {
-      if (e.down || e.def.stationary) continue;
+      if (e.down || e.def.stationary || e.def.humanoid) continue; // a humanoid boss knows his own room
       if (!this.touched(e.prevX, e.prevY, e.box)) continue;
       e.hp = 0;
       e.incapacitate();

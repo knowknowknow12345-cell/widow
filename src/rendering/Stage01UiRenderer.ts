@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { GameWorld } from '../core/GameWorld';
-import { DOC_TIMING, type Stage01Director, type Toast } from '../story/Stage01Director';
+import { DOC_TIMING, type BossBarView, type Stage01Director, type Toast } from '../story/Stage01Director';
 import { FINAL_REVIEW, SEARCH_CATEGORIES, SEARCH_NONE, SEARCH_TERM } from '../story/Stage01Text';
 import { FONT, FONT_BOLD } from './Fonts';
 import { SEUNGSA, SeungsaRenderer } from './SeungsaRenderer';
@@ -45,40 +45,7 @@ export class Stage01UiRenderer {
   }
 
   /** Long bar at the bottom: black / dark purple frame, pink → red fill, damage trail, 50 % mark (명세 35). */
-  private drawBossBar(g: CanvasRenderingContext2D, s: Stage01Director, now: number): void {
-    const b = s.bossBar!;
-    const W = 440, H = 8, x = Math.round((VIEW_W - W) / 2), y = VIEW_H - 22;
-    g.save();
-    g.globalAlpha = b.alpha;
-    // frame
-    g.fillStyle = 'rgba(6,2,10,0.9)'; g.fillRect(x - 6, y - 16, W + 12, H + 22);
-    g.fillStyle = '#2a1238'; g.fillRect(x - 6, y - 16, W + 12, 1); g.fillRect(x - 6, y + H + 5, W + 12, 1);
-    g.fillRect(x - 6, y - 16, 1, H + 22); g.fillRect(x + W + 5, y - 16, 1, H + 22);
-    const p2 = b.phase === 2;
-    if (p2) { // phase 2: the frame glows red
-      g.fillStyle = `rgba(255,40,70,${0.35 + 0.25 * Math.sin(now * 6)})`;
-      g.fillRect(x - 6, y - 17, W + 12, 1); g.fillRect(x - 6, y + H + 6, W + 12, 1);
-    }
-    g.fillStyle = '#1a0a22'; g.fillRect(x - 1, y - 1, W + 2, H + 2);
-    g.fillStyle = '#12060e'; g.fillRect(x, y, W, H);
-    // damage trail, then the fill
-    g.fillStyle = '#f0d0e0'; g.fillRect(x, y, Math.round(W * b.trail), H);
-    const fw = Math.round(W * b.hp);
-    const grad = g.createLinearGradient(x, 0, x + W, 0);
-    grad.addColorStop(0, p2 ? '#ff2a4a' : '#ff4fa8'); grad.addColorStop(1, p2 ? '#c0102a' : '#e0305a');
-    g.fillStyle = grad; g.fillRect(x, y, fw, H);
-    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x, y, fw, 2);
-    if (b.flash > 0) { g.fillStyle = `rgba(255,255,255,${b.flash * 0.7})`; g.fillRect(x, y, W, H); }
-    // 50 % marker (phase line)
-    g.fillStyle = p2 ? '#ff8ca0' : '#d8c8e8'; g.fillRect(x + W / 2, y - 3, 1, H + 6);
-    // names
-    g.textAlign = 'left'; g.font = FONT_BOLD; g.fillStyle = '#f3e6ef';
-    g.fillText(b.name, x, y - 4);
-    g.font = '8px monospace'; g.fillStyle = '#a890b8';
-    g.textAlign = 'right';
-    g.fillText(p2 ? 'PHASE 2 · ' + b.nameEn : b.nameEn, x + W, y - 5);
-    g.restore();
-  }
+  private drawBossBar(g: CanvasRenderingContext2D, s: Stage01Director, now: number): void { drawLongBossBar(g, s.bossBar!, now); }
 
   // ------------------------------------------------------------------ document terminal
 
@@ -277,4 +244,46 @@ export function wrap(g: CanvasRenderingContext2D, text: string, width: number): 
   }
   if (line) out.push(line);
   return out;
+}
+
+/** Colours of a long boss bar; `notch`: a small mark over the line at which the second phase begins. */
+export interface BossBarLook { frame: string; glow: string; fill1: readonly [string, string]; fill2: readonly [string, string]; notch?: boolean; /** One line at the very bottom, names beside the bar: the floor above it stays in sight. */ slim?: boolean }
+const AT_BAR: BossBarLook = { frame: '#2a1238', glow: '255,40,70', fill1: ['#ff4fa8', '#e0305a'], fill2: ['#ff2a4a', '#c0102a'] };
+
+/** Long bar at the bottom: dark frame, fill, damage trail, mark at the half (명세 35; also the STAGE 02 boss). */
+export function drawLongBossBar(g: CanvasRenderingContext2D, b: BossBarView, now: number, c: BossBarLook = AT_BAR): void {
+  const slim = !!c.slim, W = slim ? 236 : 440, H = slim ? 7 : 8, x = Math.round((VIEW_W - W) / 2), y = VIEW_H - (slim ? 11 : 22);
+  const side = slim ? 102 : 6, over = slim ? 5 : 16, full = H + (slim ? 9 : 22), fx = x - side, fw0 = W + side * 2;
+  g.save();
+  g.globalAlpha = b.alpha;
+  // frame
+  g.fillStyle = 'rgba(6,2,10,0.9)'; g.fillRect(fx, y - over, fw0, full);
+  g.fillStyle = c.frame; g.fillRect(fx, y - over, fw0, 1); g.fillRect(fx, y - over + full - 1, fw0, 1);
+  g.fillRect(fx, y - over, 1, full); g.fillRect(fx + fw0 - 1, y - over, 1, full);
+  const p2 = b.phase === 2;
+  if (p2) { // phase 2: the frame glows
+    g.fillStyle = `rgba(${c.glow},${0.35 + 0.25 * Math.sin(now * 6)})`;
+    g.fillRect(fx, y - over - 1, fw0, 1); g.fillRect(fx, y - over + full, fw0, 1);
+  }
+  g.fillStyle = '#1a0a22'; g.fillRect(x - 1, y - 1, W + 2, H + 2);
+  g.fillStyle = '#12060e'; g.fillRect(x, y, W, H);
+  // damage trail, then the fill
+  g.fillStyle = '#f0d0e0'; g.fillRect(x, y, Math.round(W * b.trail), H);
+  const fw = Math.round(W * b.hp);
+  const grad = g.createLinearGradient(x, 0, x + W, 0);
+  const [from, to] = p2 ? c.fill2 : c.fill1;
+  grad.addColorStop(0, from); grad.addColorStop(1, to);
+  g.fillStyle = grad; g.fillRect(x, y, fw, H);
+  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x, y, fw, 2);
+  if (b.flash > 0) { g.fillStyle = `rgba(255,255,255,${b.flash * 0.7})`; g.fillRect(x, y, W, H); }
+  // 50 % marker (phase line)
+  if (c.notch) { g.fillStyle = p2 ? '#5b4a7a' : '#f3e6ef'; for (let i = 0; i < 3; i++) g.fillRect(x + W / 2 - 2 + i, y - 4 + i, 5 - i * 2, 1); }
+  g.fillStyle = p2 ? '#ff8ca0' : '#d8c8e8'; g.fillRect(x + W / 2, y - (slim ? 1 : 3), 1, H + (slim ? 2 : 6));
+  // names
+  g.textAlign = 'left'; g.font = FONT_BOLD; g.fillStyle = '#f3e6ef';
+  if (slim) { g.textBaseline = 'middle'; g.fillText(b.name, fx + 6, y + 4); } else g.fillText(b.name, x, y - 4);
+  g.font = '8px monospace'; g.fillStyle = '#a890b8';
+  g.textAlign = 'right';
+  if (slim) { g.textAlign = 'left'; g.fillText(p2 ? b.nameEn + ' · II' : b.nameEn, x + W + 9, y + 4); } else g.fillText(p2 ? 'PHASE 2 · ' + b.nameEn : b.nameEn, x + W, y - 5);
+  g.restore();
 }

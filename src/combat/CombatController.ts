@@ -97,6 +97,8 @@ export class CombatController {
   ensureWeaponUnlocked(): void {
     if (!weaponUnlocked(this.world.abilities, this.weapon)) this.weaponIndex = 0;
   }
+  /** Combo hit whose next one may still follow (null: the combo is over). */
+  get comboOpenFrom(): string | null { return this.comboTimer > 0 ? this.comboFrom?.id ?? null : null; }
   get chargeMax(): number { return frames(this.world.tuning.chargeTime); }
   get charged(): boolean { return this.charging && this.chargeFrames >= this.chargeMax; }
   /** 0..1 charge progress. */

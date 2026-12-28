@@ -51,5 +51,18 @@ export const CARGO_RECORDS: Record<string, CargoRecord> = {
   recCells: { title: '운송 기록', no: 'CH-0431', rows: [['화물 명단', '01 – 24, 전량 인도'], ['다음 운송', '중단'], ['재개 일정', '없음'], ['수용 구역', '비워 둘 것']] },
 };
 
-/** Behind the closed door of the control centre nothing exists yet: a plain development notice, no story. */
-export const STAGE02_END = { text: '[개발 중] 이 문 너머는 아직 준비 중입니다.', options: ['아지트로 돌아간다.', '이 자리에 남는다.'] } as const;
+/** 보스전 직전 이벤트 (STAGE 02 보스전 명세 13), word for word, in the order they are spoken by each. */
+export const BOSS_LINES = {
+  victor: [
+    '오. 왔구나!', '우리 고용주님이 잡아달라고 하는 그... 위도우?', '키야... 앙칼지네! 마음에 드는 성격이야.',
+    '잠깐... 가만보니 너...', '꽤나 예쁜데?', '너... 나한테 한 번만 해주면...',
+    '워우. 순순히 잡혀줄 생각은 없나보네.', '때려 눕혀서 즐기는 수 밖에.',
+  ],
+  widow: ['비켜.', '...'],
+} as const;
+/** Boss card (명세 15) and the control note while a scene she has seen is running (명세 50). */
+export const BOSS_CARD = { grade: '암시장 3등급 용병', name: ['VICTOR', 'CROSS'], korean: '빅터 크로스', power: 'GRAVITY MANIPULATOR' } as const;
+export const BOSS_SKIP = 'C — 건너뛰기';
+
+/** Past the boss room nothing exists yet: a plain development notice, no story. */
+export const STAGE02_END = { text: '[개발 중] 이 뒤는 아직 준비 중입니다.', options: ['아지트로 돌아간다.', '이 자리에 남는다.'] } as const;

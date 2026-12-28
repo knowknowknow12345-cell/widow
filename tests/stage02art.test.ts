@@ -36,7 +36,7 @@ describe('harbour soldiers: sheets (명세 21)', () => {
   }
 
   it('every soldier of the stage has a sheet of its own, the divers too', () => {
-    const used = new Set(buildCheonhangStage().enemies.map((e) => portRole(new Enemy(e))));
+    const used = new Set(buildCheonhangStage().enemies.filter((e) => !ENEMY_DEFS[e.kind].boss).map((e) => portRole(new Enemy(e))));
     expect([...used].sort()).toEqual([...ROLES].sort());
   });
 

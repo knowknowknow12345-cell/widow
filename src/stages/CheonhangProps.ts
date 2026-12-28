@@ -120,7 +120,6 @@ export function cheonhangProps(): Prop[] {
   // 10 중앙 통제 시설
   P('server', 1575, 100); P('chLogo', 1589, 87.4, { w: 9, text: '#5f9fb4' });
   P('ctrlDesk', 1588.6, 100); P('mapScreen', 1603, 93); P('ctrlDesk', 1603, 100); P('cargoPc', 1613.2, 100);
-  P('server', 1618.6, 100); P('server', 1622.2, 100); P('redLamp', 1626.4, 91); P('fan', 1579.6, 88);
-  P('server', 1633.4, 100); P('ctrlScreen', 1642, 93); P('ctrlDesk', 1642, 100); P('mapScreen', 1656, 93); P('ctrlDesk', 1656, 100); P('server', 1666, 100); P('server', 1669.6, 100); P('chLogo', 1649, 87.4, { w: 6, text: '#5f9fb4' });
+  P('server', 1621.4, 100); P('server', 1624.6, 100); P('redLamp', 1626.4, 91); P('fan', 1579.6, 88);
   return out;
 }

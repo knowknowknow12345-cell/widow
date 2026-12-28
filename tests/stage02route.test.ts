@@ -83,8 +83,8 @@ function detour(x: number, row: number, way: (b: Bot) => Play): { w: GameWorld; 
 const ORDER = buildCheonhangStage().gimmicks!.flatMap((g) => (g.kind === 'checkpoint' ? [g.id] : []));
 
 describe('STAGE 02 route: played with keys only', () => {
-  it('from the gate to the control centre in one go, without dying (no soldiers)', () => {
-    const t = play(stage02(null, false), 'control', { deaths: 0, seconds: 400 });
+  it('from the gate to the door of the boss in one go, without dying (no soldiers)', () => {
+    const t = play(stage02(null, false), 'bossGate', { deaths: 0, seconds: 400 });
     expect(t.error).toBeNull();
     expect(t.deaths).toBe(0);
     expect(t.reached).toEqual(ORDER);
@@ -95,20 +95,20 @@ describe('STAGE 02 route: played with keys only', () => {
   it('the same with every part that changes how she moves put on (AT 파츠 명세 46)', () => {
     const w = stage02(null, false);
     w.parts = new Set<PartId>(['refresh', 'release', 'reverse', 'gill', 'repeater', 'ricochet', 'deflector']);
-    const t = play(w, 'control', { deaths: 0, seconds: 400 });
+    const t = play(w, 'bossGate', { deaths: 0, seconds: 400 });
     expect([t.error, t.deaths, t.stuck]).toEqual([null, 0, []]);
     expect(t.reached).toEqual(ORDER);
   });
   it('and with none of them', () => {
     const w = stage02(null, false);
     w.parts = new Set<PartId>();
-    const t = play(w, 'control', { deaths: 0, seconds: 400 });
+    const t = play(w, 'bossGate', { deaths: 0, seconds: 400 });
     expect([t.error, t.deaths, t.stuck]).toEqual([null, 0, []]);
     expect(t.reached).toEqual(ORDER);
   });
 
   it('and with every soldier fighting back (deaths restart at the last checkpoint)', () => {
-    const t = play(stage02(null, true), 'control', { deaths: 12, seconds: 700 });
+    const t = play(stage02(null, true), 'bossGate', { deaths: 12, seconds: 700 });
     expect(t.error).toBeNull();
     expect(t.reached).toEqual(ORDER);
     expect(t.deaths).toBeLessThanOrEqual(8);

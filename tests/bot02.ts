@@ -283,7 +283,8 @@ export class Bot {
       waterEnd: () => this.legBoom(),
       deck: () => this.legShip(),
       hold: () => this.legCells(),
-      control: () => this.go(1616),
+      control: () => this.go(1617),
+      bossGate: () => this.go(1617),
     };
     yield* (legs[from ?? 'start'] ?? legs.start)();
   }

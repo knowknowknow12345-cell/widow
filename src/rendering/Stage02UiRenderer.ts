@@ -1,10 +1,10 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
-import { CARD_MIN, RECORD_MIN, THREAD_SHOW, type Stage02Director } from '../story/Stage02Director';
-import { CARGO_RECORDS, STAGE02_END, STAGE02_TITLE, WIRE_CARD } from '../story/Stage02Text';
+import { BOSS_CARD_SECONDS, CARD_MIN, RECORD_MIN, THREAD_SHOW, type Stage02Director } from '../story/Stage02Director';
+import { BOSS_CARD, BOSS_SKIP, CARGO_RECORDS, STAGE02_END, STAGE02_TITLE, WIRE_CARD } from '../story/Stage02Text';
 import { CHEONHANG as C, drawChMark } from './CheonhangMark';
 import { FONT, FONT_BOLD } from './Fonts';
 import { drawChoiceBox, type FrameFn } from './HideoutUiRenderer';
-import { drawToast } from './Stage01UiRenderer';
+import { drawLongBossBar, drawToast, type BossBarLook } from './Stage01UiRenderer';
 
 /**
  * STAGE 02 screen UI (read only): the thread at her hand, the NEW ABILITY card, cargo papers, the notice at
@@ -47,9 +47,85 @@ export function drawHandThread(g: G, d: Stage02Director, hand: { x: number; y: n
 /** UI buffer, under the dialogue. `clock`: seconds, for blinking. */
 export function drawStage02Ui(g: G, d: Stage02Director, clock: number, frame: FrameFn): void {
   if (d.toast && d.phase === 'play') drawToast(g, d.toast, '#ff8cc6', C.white);
+  if (d.bossBar && (d.phase === 'play' || d.phase === 'end')) drawLongBossBar(g, d.bossBar, clock, VICTOR_BAR);
+  if (d.canSkipBoss) drawSkip(g, clock);
+  if (d.phase === 'bossCard') drawBossCard(g, d.phaseTime);
   if (d.phase === 'card') drawAbilityCard(g, d, clock);
   if (d.phase === 'record' && d.record) drawPaper(g, d.record, d.phaseTime, clock);
   if (d.phase === 'end') drawChoiceBox(g, frame, STAGE02_END.text, STAGE02_END.options, d.choice);
+}
+
+/** His bar: purple, and once gravity breaks a paler, hotter purple in a glowing frame. */
+const VICTOR_BAR: BossBarLook = { frame: '#3a1f6e', glow: '180,140,255', fill1: ['#6d3fd0', '#a877ff'], fill2: ['#c23cff', '#ff5ad8'], notch: true, slim: true };
+
+/** Scene she has watched before (명세 50). */
+function drawSkip(g: G, clock: number): void {
+  g.save();
+  g.font = FONT; g.textBaseline = 'middle'; g.textAlign = 'right';
+  const w = Math.ceil(g.measureText(BOSS_SKIP).width) + 16;
+  g.fillStyle = 'rgba(8,6,16,0.75)'; g.fillRect(VIEW_W - w - 8, 8, w, 18);
+  g.fillStyle = '#7a4fd8'; g.fillRect(VIEW_W - w - 8, 8, 1, 18); g.fillRect(VIEW_W - 9, 8, 1, 18);
+  g.fillStyle = Math.floor(clock * 1.6) % 2 ? '#d9c8ff' : '#ffffff';
+  g.fillText(BOSS_SKIP, VIEW_W - 16, 18);
+  g.restore();
+}
+
+/** Letters `h` px tall out of the bold pixel font (12 px, whole steps), leaning like everything on this card. */
+function bigText(g: G, s: string, x: number, y: number, k: number, color: string, shade: string): void {
+  g.save();
+  g.translate(Math.round(x), Math.round(y));
+  g.transform(k, 0, -0.22 * k, k, 0, 0);
+  g.font = FONT_BOLD; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#05020b'; for (const [dx, dy] of [[1, 1], [0.6, 0.6], [-0.4, 0]]) g.fillText(s, dx, dy);
+  g.fillStyle = shade; g.fillText(s, 0.35, 0.35);
+  g.fillStyle = color; g.fillText(s, 0, 0);
+  g.restore();
+}
+
+/** 보스 소개 (명세 15): black and deep purple, everything on the slant; gravity pulls the bands of the picture apart. */
+function drawBossCard(g: G, t: number): void {
+  const T = BOSS_CARD_SECONDS, ease = (a: number, d: number): number => 1 - (1 - Math.max(0, Math.min(1, (t - a) / d))) ** 4;
+  const out = Math.max(0, (t - (T - 0.32)) / 0.32), open = ease(0, 0.24) * (1 - out ** 2), cx = VIEW_W / 2, cy = VIEW_H / 2 - 4;
+  g.save();
+  g.fillStyle = `rgba(4,1,10,${0.72 * open})`; g.fillRect(0, 0, VIEW_W, VIEW_H);
+  const slab = (y: number, h: number, shift: number, color: string): void => { // a band across the screen, on the slant
+    const s = 0.2, x0 = -40 + shift, x1 = VIEW_W + 40 + shift;
+    g.fillStyle = color; g.beginPath();
+    g.moveTo(x0, y + (cx - x0) * s); g.lineTo(x1, y + (cx - x1) * s); g.lineTo(x1, y + (cx - x1) * s + h); g.lineTo(x0, y + (cx - x0) * s + h); g.closePath(); g.fill();
+  };
+  const go = (1 - ease(0.02, 0.3)) * 760 + out * out * 700;
+  slab(cy - 78 * open, 156 * open, 0, '#0a0416');
+  slab(cy - 96 * open, 10, -go, '#4a1fa0'); slab(cy - 84 * open, 3, go, '#b48cff');
+  slab(cy + 80 * open, 14, go, '#4a1fa0'); slab(cy + 99 * open, 3, -go, '#b48cff');
+  g.save();
+  g.beginPath(); g.rect(0, 0, VIEW_W, VIEW_H); g.clip();
+  g.globalAlpha = 0.5 * open;
+  for (let i = 0; i < 26; i++) { const u = (t * (0.5 + (i % 5) * 0.13) + i * 0.137) % 1, x = (i * 97 + 31) % VIEW_W; g.fillStyle = i % 3 ? '#5b2fb8' : '#b48cff'; g.fillRect(x, VIEW_H * (1 - u), 1 + (i % 2), 5 + (i % 4) * 4); }
+  // the pull: rings about the middle of the name
+  g.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { const u = 1 - ((t * 0.55 + i / 5) % 1); g.globalAlpha = (1 - u) * 0.5 * open; g.strokeStyle = i % 2 ? '#7a4fd8' : '#3b1f78'; g.beginPath(); g.ellipse(cx, cy, 60 + u * 300, 26 + u * 150, -0.2, 0, Math.PI * 2); g.stroke(); }
+  g.restore();
+  const slide = (a: number, dir: number): number => (1 - ease(a, 0.34)) * 620 * dir + out * out * 700 * dir;
+  const jolt = t < 0.62 ? Math.round(Math.sin(t * 90) * (0.62 - t) * 9) : 0;
+  g.globalAlpha = open;
+  bigText(g, BOSS_CARD.name[0], cx - 226 + slide(0.1, -1) + jolt, cy + 6, 5, '#ffffff', '#b48cff');
+  bigText(g, BOSS_CARD.name[1], cx + 6 + slide(0.2, 1) - jolt, cy + 40, 5, '#d9c8ff', '#7a4fd8');
+  const late = ease(0.5, 0.3) * open;
+  g.globalAlpha = late;
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left'; g.font = FONT_BOLD;
+  const gw = Math.ceil(g.measureText(BOSS_CARD.grade).width) + 20, gx = cx - 224 - (1 - late) * 30, gy = cy - 68;
+  g.fillStyle = '#6d3fd0'; g.beginPath(); g.moveTo(gx + 6, gy); g.lineTo(gx + gw + 6, gy); g.lineTo(gx + gw, gy + 20); g.lineTo(gx, gy + 20); g.closePath(); g.fill();
+  g.fillStyle = '#ffffff'; g.fillText(BOSS_CARD.grade, gx + 13, gy + 15);
+  g.font = BIG; g.fillStyle = '#ffffff'; g.fillText(BOSS_CARD.korean, cx - 210 - (1 - late) * 30, cy + 42);
+  g.textAlign = 'right'; g.font = FONT_BOLD; g.fillStyle = '#b48cff';
+  g.fillText(BOSS_CARD.power.split('').join('\u200a'), cx + 236 + (1 - late) * 30, cy + 66);
+  g.fillStyle = '#7a4fd8'; g.fillRect(cx + 40 + (1 - late) * 30, cy + 72, 196, 1);
+  // bands of the finished picture slip sideways, strongest when the name lands
+  const pull = open * (t < 1 ? (1 - t) * 13 : 1.6 + out * 22);
+  g.globalAlpha = 1;
+  if (pull > 0.8) for (let y = 40; y < VIEW_H - 40; y += 4) { const dx = Math.round(Math.sin(y * 0.055 + t * 7) * pull * Math.exp(-(((y - cy) / 90) ** 2))); if (dx) g.drawImage(g.canvas, 0, y, VIEW_W, 4, dx, y, VIEW_W, 4); }
+  g.restore();
 }
 
 const closeKey = (g: G, x: number, y: number, clock: number, color: string): void => {

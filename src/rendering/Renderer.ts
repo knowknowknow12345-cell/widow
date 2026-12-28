@@ -158,7 +158,7 @@ export class Renderer {
     if (w.flags.showBones) this.drawBones(pos.x, feetY);
     this.inspector.draw(g, this.anim, pos.x, feetY);
     g.restore();
-    if (!(this.stageR instanceof StageRenderer)) this.stageR.drawOverlay(g, cx);
+    if (!(this.stageR instanceof StageRenderer)) this.stageR.drawOverlay(g, cx, cy);
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
     const base = w.director instanceof HideoutDirector ? w.director : null;
@@ -314,7 +314,7 @@ export class Renderer {
 
   private drawBossBar(g: CanvasRenderingContext2D): void {
     const boss = this.world.enemies.find((e) => e.def.boss);
-    if (!boss || boss.down || !this.world.inBossArena()) return;
+    if (!boss || boss.def.humanoid || boss.down || !this.world.inBossArena()) return;
     const w = 300, x = (VIEW_W - w) / 2, y = VIEW_H - 18;
     g.fillStyle = 'rgba(10,6,18,0.8)'; g.fillRect(x - 4, y - 12, w + 8, 20);
     g.fillStyle = '#2a1840'; g.fillRect(x, y, w, 5);
@@ -393,7 +393,7 @@ export class Renderer {
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
     const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector || w.director instanceof Stage02Director;
-    const bossBar = w.director instanceof RaidDirector && !!w.director.s1.bossBar;
+    const bossBar = (w.director instanceof RaidDirector && !!w.director.s1.bossBar) || (w.director instanceof Stage02Director && !!w.director.bossBar);
     if (bossBar) {
       // the STAGE 01 boss bar takes the bottom line: no key guide under it
     } else if (this.showKeyGuide && story) {

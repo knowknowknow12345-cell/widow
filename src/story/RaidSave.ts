@@ -73,13 +73,16 @@ export interface Stage02Progress {
   wireEvent: boolean;
   /** Lessons and control hints learned. */
   hints: string[];
-  /** She stood at the last door. Not a clear: the boss and the end of the stage do not exist yet (명세 37). */
+  /** She stood at the last door. Not a clear: the end of the stage does not exist yet (명세 37). */
   reachedEnd: boolean;
   /** The opening on the quay was played (or she was past it before there was one): it never plays again. */
   openingSeen: boolean;
+  /** Boss of the stage: his scene was watched to the end (it can be skipped from then on), and he was beaten. */
+  bossIntroSeen: boolean;
+  bossDefeated: boolean;
 }
 
-export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false, openingSeen: false });
+export const newStage02 = (): Stage02Progress => ({ active: false, zone: '', beacon: null, beacons: [], levers: [], dropped: [], records: [], wireEvent: false, hints: [], reachedEnd: false, openingSeen: false, bossIntroSeen: false, bossDefeated: false });
 
 /** Missing / wrong fields read as the defaults. */
 export function parseStage02(v: unknown): Stage02Progress {
@@ -94,13 +97,15 @@ export function parseStage02(v: unknown): Stage02Progress {
     reachedEnd: d.reachedEnd === true,
     // out on the mission before there was an opening: nothing is played in the middle of it
     openingSeen: d.openingSeen === true || (d.openingSeen === undefined && (d.active === true)),
+    bossIntroSeen: d.bossIntroSeen === true,
+    bossDefeated: d.bossDefeated === true,
   };
 }
 
 /** Setting out from the hideout: the stage from its beginning. What she learned and read stays with her. */
 export function departStage02(s: RaidSave): RaidSave {
-  const { records, wireEvent, hints, reachedEnd, openingSeen } = s.stage02;
-  return { ...s, stage02: { ...newStage02(), active: true, records, wireEvent, hints, reachedEnd, openingSeen } };
+  const { records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated } = s.stage02;
+  return { ...s, stage02: { ...newStage02(), active: true, records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated } };
 }
 
 /**

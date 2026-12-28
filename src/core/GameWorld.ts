@@ -192,6 +192,7 @@ export class GameWorld {
   update(input: InputState = InputState.EMPTY): void {
     if (this.director) input = this.director.update(input, this.events);
     this.events = [];
+    if (this.gimmicks.bossRoom?.hold) input = InputState.EMPTY; // the room moves her (change of phase)
     this.lastInput = input;
     this.handleSystemInput(input);
     const p = this.player;

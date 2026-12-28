@@ -1,6 +1,7 @@
 import type { GameWorld } from '../core/GameWorld';
 import type { StageData } from '../stages/StageData';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
+import { BossRoomArt } from './cheonhang/BossRoomArt';
 import { HarborBackdrop } from './cheonhang/HarborBackdrop';
 import { HarborGimmicks } from './cheonhang/HarborGimmicks';
 import { HarborTerrain } from './cheonhang/HarborTerrain';
@@ -22,6 +23,7 @@ export class CheonhangRenderer {
   private terrain: HarborTerrain;
   private water: HarborWater;
   private gimmicks: HarborGimmicks;
+  private bossRoom: BossRoomArt;
   private live: { p: NonNullable<StageData['props']>[number]; b: ReturnType<typeof propBounds> }[];
   /** 0..1: how far the picture has turned to its underwater look, and its clock. */
   private under = 0;
@@ -32,6 +34,7 @@ export class CheonhangRenderer {
     this.terrain = new HarborTerrain(stage);
     this.water = new HarborWater(w);
     this.gimmicks = new HarborGimmicks(w);
+    this.bossRoom = new BossRoomArt(w);
     this.live = (stage.props ?? []).filter((p) => LIVE.has(p.kind)).map((p) => ({ p, b: propBounds(p) }));
   }
 
@@ -48,6 +51,8 @@ export class CheonhangRenderer {
     const d = this.w.director;
     if (d instanceof Stage02Director && camX < 1100) { drawOpeningBox(g, d); drawAlarmLamps(g, d); drawOpeningActors(g, d, this.alpha); }
     this.water.drawBack(g, v, t);
+    this.bossRoom.alpha = this.alpha;
+    this.bossRoom.drawBack(g, camX, viewW, t);
     this.gimmicks.alpha = this.alpha;
     this.gimmicks.draw(g, t);
   }
@@ -57,9 +62,11 @@ export class CheonhangRenderer {
     const t = this.t;
     this.water.drawFront(g, { x: camX, y: camY, w: viewW, h: viewH }, t, this.w.camera.zoom);
     this.gimmicks.drawSpikes(g, t);
+    this.bossRoom.drawFront(g, camX, viewW, t);
   }
 
-  drawOverlay(g: G, _camX: number): void {
+  drawOverlay(g: G, camX: number, camY = 0): void {
+    this.bossRoom.drawBend(g, camX, camY);
     const t = this.t, dt = Math.min(0.05, Math.max(0, t - this.last));
     this.last = t;
     this.under += ((this.w.player.submerged ? 1 : 0) - this.under) * Math.min(1, dt * 5);

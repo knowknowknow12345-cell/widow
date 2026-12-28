@@ -243,10 +243,28 @@ export const ZONE_DROP = {
   maxFall: 2,
 } as const;
 
+/**
+ * Room of a humanoid boss (STAGE 02 보스전): what belongs to the fight and changes with its phases. `rect` is
+ * the free inside. The gate behind her becomes a wall (`seal`: as far as it reaches into the room), which can
+ * be held on to and wired to like any other.
+ */
+export interface BossRoomSpec extends Base {
+  kind: 'bossRoom';
+  rect: Rect;
+  door: string;
+  seal: Rect;
+  /** Steel platforms (one-way), broken in the change of phase. */
+  platforms: { x: number; y: number; w: number }[];
+  /** Small containers lying about: middle of the base, size. */
+  crates: { x: number; w: number; h: number }[];
+  /** Depth of the spikes that come out of floor and ceiling. */
+  spike: number;
+}
+
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
-  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec;
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 
