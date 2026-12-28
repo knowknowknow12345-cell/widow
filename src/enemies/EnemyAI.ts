@@ -38,7 +38,7 @@ export function stealthFactor(w: GameWorld, e: Enemy): number {
   let f = 1;
   if (p.sneaking) f *= 0.4;
   if (p.crouching) f *= 0.5;
-  if (p.move === 'ceilingCling' || p.move === 'ceilingMove') f *= p.feetY < e.box.y + 4 ? 0.25 : 0.6;
+  if (p.move === 'ceilingCling' || p.move === 'ceilingMove' || p.move === 'ceilingDash') f *= p.feetY < e.box.y + 4 ? 0.25 : 0.6;
   return f;
 }
 

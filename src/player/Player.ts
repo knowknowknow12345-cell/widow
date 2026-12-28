@@ -155,7 +155,12 @@ export class Player {
   get cy(): number { return this.box.y + this.box.h / 2; }
   get feetY(): number { return this.box.y + this.box.h; }
   get dead(): boolean { return this.move === 'dead'; }
-  get invulnerable(): boolean { return this.invuln > 0 || this.spinInvuln > 0; }
+  /** A sword attack is under way: the hurt invulnerability does not protect her meanwhile (set by CombatController). */
+  swordOpen = false;
+  /** A cutscene keeps her unhurt whatever she does in it. */
+  sceneSafe = false;
+
+  get invulnerable(): boolean { return this.sceneSafe || this.spinInvuln > 0 || (this.invuln > 0 && !this.swordOpen); }
 
   /** Place feet at (x, y). */
   placeAt(x: number, y: number): void {
@@ -214,6 +219,8 @@ export class Player {
     this.mp = t.maxMp;
     this.invuln = 0;
     this.spinInvuln = 0;
+    this.swordOpen = false;
+    this.sceneSafe = false;
     this.hurtFrames = 0;
     this.deadFrames = 0;
     this.lockFrames = 0;

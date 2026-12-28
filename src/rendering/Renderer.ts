@@ -280,7 +280,7 @@ export class Renderer {
     if (!SURFACE_STATES.has(p.move) || (n.x === 0 && n.y === 0)) return;
     const g = this.g, feetY = pos.y + p.box.h / 2, f = this.anim.facing;
     const left = pos.x - p.box.w / 2, right = pos.x + p.box.w / 2, top = pos.y - p.box.h / 2;
-    const moving = p.move === 'wallClimb' || p.move === 'ceilingMove' || p.move === 'corner';
+    const moving = p.move === 'wallClimb' || p.move === 'ceilingMove' || p.move === 'ceilingDash' || p.move === 'corner';
     for (const [bone, len] of [['HandNear', 4], ['HandFar', 4], ['FootNear', 5], ['FootFar', 5]] as const) {
       const pt = CharacterRig.toWorld(this.anim.rig.bone(bone).pointAt(len), pos.x, feetY, f);
       const tx = n.x < -0.3 ? right : n.x > 0.3 ? left : pt.x;
@@ -306,7 +306,7 @@ export class Renderer {
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
     this.charR.paint(this.anim, pos.x, feetY, this.anim.facing, { flash });
     const dir = this.world.director, staged = dir instanceof Stage02Director && dir.cutscene; // unhurtable in a scene: that is not shown
-    const blink = !staged && p.spinInvuln <= 0 && p.invuln > 0 && !flash && Math.floor(p.invuln / 3) % 2 === 0;
+    const blink = !staged && p.spinInvuln <= 0 && p.invuln > 0 && p.invulnerable && !flash && Math.floor(p.invuln / 3) % 2 === 0;
     const sc = this.anim.display.scale;
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1, sc);
     if (this.anim.display.showReference) this.charR.drawReference(this.g, pos.x, feetY, sc);
@@ -408,7 +408,7 @@ export class Renderer {
       g.textAlign = 'left'; g.fillStyle = 'rgba(233,227,245,0.55)';
       const m = w.player.move;
       const guide = isWallMove(m) ? '벽: ↑ 오르기  ↓ 내려가기  벽 반대 방향 떨어지기  Z 벽차기  X 공격(멈췄을 때)  V 와이어(↑·앞)'
-        : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 떨어지기  X 공격  V 와이어  (끝에서 모서리를 돌아 벽으로)'
+        : isCeilingMove(m) ? '천장: ←→ 이동  ↓/Z 떨어지기  X 공격  C 대시  V 와이어  (끝에서 모서리를 돌아 벽으로)'
         : '←→↑↓ 이동/방향  Z 점프  X 공격(홀드 차지)  C 대시  V 와이어  A/S 무기  ESC 일시정지  ·  점프 중 천장 ↑ / 벽 방향 → 매달리기';
       g.fillText(guide, 6, VIEW_H - 5);
       g.fillStyle = 'rgba(255,226,122,0.45)';

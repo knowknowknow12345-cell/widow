@@ -508,6 +508,14 @@ async function play() {
   const h1s = await st();
   check('ceiling: jump + ↑ hangs (no gravity)', hung && h1s.move === 'ceilingCling' && h1s.y === h0s.y, `move=${h1s.move}`);
   await page.keyboard.down('ArrowRight');
+  await page.keyboard.down('KeyC');
+  const upside = await sawDuring(400, (w) => w.player.move === 'ceilingDash' && window.__game.renderer.anim.baseClip === 'ceilingDash');
+  await page.keyboard.up('KeyC');
+  await page.keyboard.up('ArrowRight');
+  await wait(150);
+  const h2s = await st();
+  check('ceiling: C dashes along it upside down and she stays on it', upside && h2s.move === 'ceilingCling' && h2s.y === h1s.y, `move=${h2s.move}`);
+  await page.keyboard.down('ArrowRight');
   const wrapped = await sawDuring(4000, (w) => w.player.move === 'wallCling');
   await page.keyboard.up('ArrowRight');
   check('ceiling: moving past the end wraps around the corner onto the outer wall', wrapped);

@@ -170,7 +170,7 @@ describe('animation controller', () => {
     expect(pick({ move: 'wireFire', wireDir: { x: 0, y: -1 } })).toBe('wireFireUp');
     expect(pick({ move: 'wireFire', wireDir: { x: 0.7, y: -0.7 } })).toBe('wireFireUp');
     expect(pick({ move: 'idle', wireArriveFrames: 5 })).toBe('wireArrive');
-    for (const m of ['idle', 'run', 'jump', 'fall', 'dash', 'airDash', 'wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'corner', 'crouch', 'sneak', 'wireFire', 'wire', 'wireSpin', 'hurt', 'dead'] as const) {
+    for (const m of ['idle', 'run', 'jump', 'fall', 'dash', 'airDash', 'wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'ceilingDash', 'corner', 'crouch', 'sneak', 'wireFire', 'wire', 'wireSpin', 'hurt', 'dead'] as const) {
       expect(CLIPS[pick({ move: m })], m).toBeDefined();
     }
   });

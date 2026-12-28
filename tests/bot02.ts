@@ -135,6 +135,17 @@ export class Bot {
     return null;
   }
 
+  /** Hit a moment ago and still against a soldier: which way is out (a sword attack is never protected). */
+  private clinch(): Action | null {
+    const p = this.p, b = p.box;
+    if (p.invuln <= 0) return null;
+    const near = this.w.enemies.filter((e) => !e.down && !e.dropping && e.box.x < b.x + b.w + 10 && e.box.x + e.box.w > b.x - 10 && e.box.y < b.y + b.h && e.box.y + e.box.h > b.y);
+    if (!near.length) return null;
+    const left = near.reduce((n, e) => n + (e.cx < p.cx ? 1 : -1), 0) < 0, order: number[] = left ? [-1, 1] : [1, -1];
+    for (const d of order) if (this.floorTo(p.cx + d * 70)) return d > 0 ? 'right' : 'left';
+    return null;
+  }
+
   /** Attack key once, then hands off until the attack is over (or she is hit). */
   private *strike(keys: Keys): Play {
     yield [...keys, 'attack'];
@@ -159,6 +170,8 @@ export class Bot {
         continue;
       }
       if (this.incoming()) { for (let k = 0; k < 16; k++) yield [dir, 'jump']; continue; }
+      const out = this.clinch();
+      if (out) { yield [out]; continue; } // just hit and still touching him: a cut would cost the protection
       const away = this.blastAway();
       if (away && adx > 90) { yield [away]; continue; }
       if (adx > 185) { yield [dir]; continue; }
