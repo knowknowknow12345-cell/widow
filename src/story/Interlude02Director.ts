@@ -2,7 +2,7 @@ import { FIXED_DT } from '../core/GameTime';
 import type { InputState } from '../core/Actions';
 import { DialogueRunner, type SequenceStep } from './Dialogue';
 import { setPose, stepActor, walkActor, type InterludeActor, type InterludePose } from './Interlude01Director';
-import { BAR02, DREAM02, NAMES02, VOICE02, WARD02, type Speaker02 } from './Interlude02Text';
+import { BAR02, DREAM02, DREAM_FACES, NAMES02, VOICE02, WARD02, type Speaker02 } from './Interlude02Text';
 import { advanceInterlude02, type Interlude02State, type RaidSave } from './RaidSave';
 import { SkipHold } from './SkipHold';
 
@@ -16,8 +16,8 @@ export const LAYOUT02 = {
   floorY: 266,
   bar: { from: -40, widow: 207, speed: 74, informant: 404, papers: 252, papersHis: 372 },
   home: { her: 268, him: 316, herNear: 280, himStand: 330, herStand: 289, crib: 356, cribY: 188 },
-  /** What the picture shows of the room: middle and enlargement. */
-  view: { room: { x: 340, y: 201, k: 1.25 }, close: { x: 330, y: 214, k: 1.6 }, crib: { x: 414, y: 220, k: 1.9 }, pair: { x: 372, y: 208, k: 1.45 } },
+  /** What the picture shows of the room: middle and enlargement. While they talk both stand clear of her illustration (left, to x 230). */
+  view: { room: { x: 306, y: 201, k: 1.25 }, close: { x: 296, y: 214, k: 1.6 }, wish: { x: 324, y: 215, k: 1.6 }, crib: { x: 414, y: 220, k: 1.9 }, pair: { x: 325, y: 208, k: 1.45 } },
   ward: { bed: 222, bedY: 230, informant: 458, door: 592, seatH: 32 },
 } as const;
 
@@ -154,19 +154,21 @@ export class Interlude02Director {
   private pose(a: InterludeActor, p: InterludePose): SequenceStep { return this.ev(() => setPose(a, p)); }
 
   /**
-   * Lines. `start` / `end`: what the speaker does while saying line n and falls back to (by index). Her
-   * standing illustration is for the coat she wears now, so only the bar shows it; giving the dream one later
-   * takes an id here (`portrait`).
+   * Lines. `start` / `end`: what the speaker does while saying line n and falls back to (by index).
+   * `portrait`: her standing illustration, as she is now (the bar); lines of the dream bring the one of the past.
    */
   private say(lines: readonly (readonly [Speaker02, string])[], o: { start?: (i: number, who: Speaker02) => void; end?: (i: number, who: Speaker02) => void; portrait?: boolean; speed?: number } = {}): SequenceStep[] {
-    return lines.map(([who, text], i) => ({
-      type: 'line',
-      line: {
-        speakerId: who, speakerName: NAMES02[who], portraitId: o.portrait && who === 'widow' ? 'widow' : '', expressionId: 'neutral', text, typingSpeed: o.speed,
-        onStart: () => { this.speaking = who; this.linesShown.push(`${NAMES02[who]}: ${text}`); o.start?.(i, who); },
-        onComplete: () => { this.speaking = null; o.end?.(i, who); },
-      },
-    }));
+    return lines.map((line, i) => {
+      const [who, text] = line, past = PAST_FACE.get(line);
+      return {
+        type: 'line',
+        line: {
+          speakerId: who, speakerName: NAMES02[who], portraitId: (o.portrait || past) && who === 'widow' ? 'widow' : '', expressionId: past ?? 'neutral', era: past ? 'past' : undefined, text, typingSpeed: o.speed,
+          onStart: () => { this.speaking = who; this.linesShown.push(`${NAMES02[who]}: ${text}`); o.start?.(i, who); },
+          onComplete: () => { this.speaking = null; o.end?.(i, who); },
+        },
+      };
+    });
   }
   /** Lines of the dream: she and he each with a clip that moves while they speak ('<clip>Talk'). */
   private talk(lines: readonly (readonly [Speaker02, string])[], her: string | string[], him: string | string[], face: { her?: 1 | -1; him?: 1 | -1 } = {}): SequenceStep[] {
@@ -282,7 +284,7 @@ export class Interlude02Director {
       this.ev(() => { this.set(her, 'rise'); this.set(him, 'rise'); }), this.wait(0.24),
       this.ev(() => { this.set(her, 'cheer'); this.set(him, 'look'); her.x = L.herStand; him.x = L.himStand; }), this.sound('cloth'),
       ...this.talk(DREAM02.done.slice(1), 'cheer', 'look'), this.close, this.wait(0.7),
-      this.clip(her, 'look'), this.wait(1.1), this.look('crib', 5.5), this.wait(5),
+      this.clip(her, 'look'), this.wait(1.1), this.look('wish', 5.5), this.wait(5),
       ...this.talk(DREAM02.wish, 'look', 'look'), this.close,
       this.look('pair', 3), this.wait(2), this.clip(him, 'reach'), this.wait(0.45), this.ev(() => { this.set(him, 'hand'); this.set(her, 'hand'); }), this.sound('cloth'), this.wait(1.2),
       ...this.talk(DREAM02.three, ['handLook', 'hand'], 'hand'), this.close,
@@ -334,7 +336,12 @@ export class Interlude02Director {
   }
 }
 
-/** Clips of the dream with a '<clip>Talk' twin. */
 /** What she and he do with their hands, once or for a while: it goes on without a line. */
 const ACTS = new Set(['take', 'give', 'rise', 'reach', 'try', 'turn', 'scratch']);
+/** Clips of the dream with a '<clip>Talk' twin. */
 const TALKS = new Set(['watch', 'puzzled', 'hush', 'protest', 'lean', 'proud', 'hug', 'hugTease', 'hold', 'look', 'hand', 'handLook', 'read', 'sit', 'work', 'shy', 'ask']);
+/** Her lines of the dream -> the expression of the past. */
+const PAST_FACE = new Map<readonly [Speaker02, string], string>();
+for (const k of Object.keys(DREAM02) as (keyof typeof DREAM02)[]) {
+  (DREAM02[k] as readonly (readonly [Speaker02, string])[]).filter(([who]) => who === 'widow').forEach((line, i) => PAST_FACE.set(line, DREAM_FACES[k][i]));
+}

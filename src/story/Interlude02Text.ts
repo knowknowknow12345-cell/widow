@@ -30,6 +30,19 @@ export const DREAM02 = {
   love: [[W, '사랑해, 여보.'], [H, '나도 사랑해.']],
 } as const satisfies Record<string, readonly Line[]>;
 
+/** Her standing illustration in the dream (긴 머리, `era: 'past'`): one expression for each of her own lines, in order. */
+export const DREAM_FACES: Record<keyof typeof DREAM02, readonly string[]> = {
+  plan: ['laughing', 'playful', 'confident'],
+  try: ['surprised', 'pout', 'pout'],
+  made: ['gentle', 'gentle', 'confident'],
+  which: ['playful', 'pout', 'surprised'],
+  like: ['confident', 'playful', 'laughing'],
+  done: ['confident'],
+  wish: ['gentle'],
+  three: ['gentle'],
+  love: ['gentle'],
+};
+
 /** Out of the black, before the hospital. */
 export const VOICE02 = [[I, '...위도우.'], [I, '어이, 일어나 봐.'], [I, '들려?']] as const satisfies readonly Line[];
 

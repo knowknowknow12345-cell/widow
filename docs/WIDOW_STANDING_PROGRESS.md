@@ -35,7 +35,7 @@ lineFromData({ speaker: 'widow', era: 'past', body: 'default', expression: 'play
 ```
 `era`·`body`·`expression`을 쓰지 않은 기존 위도우 대사는 모두 현재·기본 표정이다. 앞줄의 값은 다음 줄로 이어지지 않는다.
 
-**기존 대사에는 새 표정이나 과거 머리를 지정하지 않았다.** 어느 대사에 어떤 표정을 쓸지는 사용자가 정한다.
+실제 사용: INTERLUDE 02 꿈 장면의 위도우 대사 19줄이 과거 스탠딩을 쓴다(사용자 요청, 흑백, `Interlude02Text.ts`의 `DREAM_FACES`). 현재의 짜증·분노는 아직 어느 대사에도 지정하지 않았다.
 
 ## 3. 확장
 - 표정: 원본을 `source/`에 넣고 `scripts/build_widow_standing.py`의 `PAST`/`PRESENT` 표에 한 줄(이동·회전·배율, 눈·눈썹 영역)을 더한 뒤 다시 실행한다. 표정을 임의로 그리지 않는다.

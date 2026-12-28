@@ -4,8 +4,10 @@ import people from '../assets/characters/interlude02/people.json';
 import anims from '../assets/characters/protagonist/animations.json';
 import { InputState } from '../src/core/Actions';
 import { MemoryStorage } from '../src/config/Storage';
-import { Interlude02Director, sceneOf, type Scene02 } from '../src/story/Interlude02Director';
+import { Interlude02Director, LAYOUT02, sceneOf, type Scene02 } from '../src/story/Interlude02Director';
 import { missionList } from '../src/story/Missions';
+import { STANDINGS } from '../src/config/Standings';
+import { DREAM02, DREAM_FACES } from '../src/story/Interlude02Text';
 import { afterStage02Save } from '../src/story/PresetSaves';
 import { advanceInterlude02, INTERLUDE02_ORDER, loadRaidSave, writeRaidSave, type RaidSave } from '../src/story/RaidSave';
 
@@ -58,6 +60,31 @@ describe('INTERLUDE 02 — 지쳐버린 실', () => {
     for (const p of s.seen) { if (p.shown === 'dream') expect(p.tape).toBe(true); if (p.shown === 'bar' || p.shown === 'ward') expect(p.tape).toBe(false); }
     // whoever speaks is heard over a clean picture
     for (const p of s.seen) if (p.shown === 'dream' && p.line) expect(p.noise).toBeLessThan(0.15);
+  });
+
+  it('in the dream she speaks with the head of the past, one of its expressions per line; he has no illustration', () => {
+    const past = Object.keys(STANDINGS.widow.eras.past.expressions);
+    for (const k of Object.keys(DREAM02) as (keyof typeof DREAM02)[]) {
+      expect(DREAM_FACES[k]).toHaveLength((DREAM02[k] as readonly (readonly [string, string])[]).filter(([who]) => who === 'widow').length);
+      for (const f of DREAM_FACES[k]) expect(past).toContain(f);
+    }
+    const s = open(), got: Record<string, string[]> = { bar: [], dream: [], ward: [] }, his: string[] = [];
+    let last = '';
+    s.play(8, () => {
+      const v = s.d.dialogue.view, id = `${s.d.scene}${v.text}`;
+      if (v.box >= 1 && s.d.speaking && id !== last) {
+        last = id;
+        if (s.d.speaking === 'widow') got[s.d.scene].push(`${v.portraitId}/${v.era || 'present'}/${v.expressionId}`); else his.push(v.portraitId);
+        // both of them stand to the right of her illustration (the hands fill the picture at the end)
+        if (s.d.scene === 'dream' && s.d.closeup.v === 0) for (const f of [s.d.her, s.d.him]) expect(320 + (f.x - s.d.view.x) * s.d.view.k).toBeGreaterThan(255);
+      }
+      return false;
+    });
+    expect(got.dream).toEqual(Object.values(DREAM_FACES).flat().map((f) => `widow/past/${f}`));
+    expect(new Set([...got.bar])).toEqual(new Set(['widow/present/neutral', '/present/neutral']));
+    expect(new Set(got.ward)).toEqual(new Set(['/present/neutral']));
+    expect(new Set(his)).toEqual(new Set(['']));
+    for (const v of Object.values(LAYOUT02.view)) { expect(v.x - 320 / v.k).toBeGreaterThanOrEqual(0); expect(v.x + 320 / v.k).toBeLessThanOrEqual(640); }
   });
 
   it('the crib is built step by step, the rings are shown, both of them go and the finished crib stays a while', () => {
