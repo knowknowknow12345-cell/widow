@@ -19,7 +19,9 @@ export const OPENING = {
 /** px/s: the clerk backing away / running for it; guards; reinforcements. */
 const SPEED = { back: 125, flee: 165, guard: 70, backup: 190 } as const;
 
-export type ClerkPose = 'listen' | 'talk' | 'shock' | 'back' | 'gape' | 'turn' | 'run' | 'shout';
+export type ClerkPose = 'listen' | 'talk' | 'shock' | 'back' | 'gape' | 'turn' | 'run' | 'shout'
+  // in his office, afterwards
+  | 'pack' | 'packTalk' | 'lookBack' | 'startle' | 'speak' | 'afraid' | 'retreat' | 'flinch' | 'point' | 'pointTalk' | 'plead' | 'fear' | 'dead';
 export interface Clerk { x: number; prevX: number; facing: 1 | -1; pose: ClerkPose; /** Ticks in this pose. */ t: number }
 
 /**

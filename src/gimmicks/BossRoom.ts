@@ -41,6 +41,9 @@ export interface Chunk {
   end: { x: number; y: number };
 }
 
+/** Wreckage that was in the air when he went down: it only falls and lies there. `rest`: seconds on the floor. */
+export interface Fallen { r: number; x: number; y: number; prevX: number; prevY: number; angle: number; spin: number; vy: number; bits: boolean; rest: number | null }
+
 export interface Wave { x: number; prevX: number; dir: 1 | -1; t: number; hit: boolean }
 export interface RoomPlatform { spec: { x: number; y: number; w: number }; solid: Solid; broken: boolean; /** Seconds since it broke. */ t: number }
 
@@ -60,10 +63,12 @@ export class BossRoom {
   t = 0;
   readonly x0: number; readonly x1: number; readonly ceil: number; readonly floor: number;
   readonly seal: Solid;
+  readonly far: Solid;
   readonly platforms: RoomPlatform[];
   crates: Crate[] = [];
   chunks: Chunk[] = [];
   waves: Wave[] = [];
+  fallen: Fallen[] = [];
   /** The place his plunge will hit (null: none). */
   mark: { x: number; w: number } | null = null;
   /** Floor cracks of this fight (x), newest last. */
@@ -83,6 +88,10 @@ export class BossRoom {
   cigarette: { x: number; y: number; vy: number; angle: number; down: boolean; t: number } | null = null;
   /** He was beaten, for good (also set from a save). */
   beaten = false;
+  /** He is dead (story layer, also from a save): what is left of him lies there and the far door is open. */
+  executed = false;
+  /** A scene runs in the room: its door, its door locks and her safety are the scene's business. */
+  scene = false;
   /** Called in the tick he is beaten (story layer). */
   onBeaten: (() => void) | null = null;
   private glide: { x0: number; y0: number; x: number; y: number; dir: 1 | -1 } | null = null;
@@ -95,6 +104,8 @@ export class BossRoom {
     // Its number is its own: what a wire is tied to follows the solid of that number (ThreadController.shiftAnchor)
     this.seal = { id: 960000, ...spec.seal, disabled: true, skin: 'control' };
     w.collision.dynamic.push(this.seal);
+    this.far = { id: 960010, ...spec.far, skin: 'control' };
+    w.collision.dynamic.push(this.far);
     this.platforms = spec.platforms.map((p, i) => {
       const solid: Solid = { id: 960001 + i, x: p.x, y: p.y, w: p.w, h: 6, oneWay: true };
       w.collision.addDynamic(solid);
@@ -137,6 +148,8 @@ export class BossRoom {
     this.mark = null;
     this.waves = [];
     this.chunks = [];
+    this.fallen = [];
+    this.scene = false;
     this.cracks = [];
     this.setSpikes(false);
     this.spikeK = 0;
@@ -156,6 +169,8 @@ export class BossRoom {
       for (const c of this.crates) c.state = 'gone';
       if (e) layDown(e, this);
       this.setDoor(this.spec.door, true);
+      this.far.disabled = this.executed;
+      this.setDoor(this.spec.exit, this.executed);
       return;
     }
     this.stage = 'open';
@@ -163,6 +178,8 @@ export class BossRoom {
     for (const p of this.platforms) { p.broken = false; p.t = 0; p.solid.disabled = false; }
     if (e) { e.reset(w.tuning.enemySizeScale); resetVictor(e); e.onDefeat = () => this.defeated(); }
     this.setDoor(this.spec.door, false);
+    this.far.disabled = false;
+    this.setDoor(this.spec.exit, false);
   }
 
   /** Behind her: the gate shuts and is a wall from now on. */
@@ -280,11 +297,41 @@ export class BossRoom {
     w.thread.posts = [];
     w.combatSys.clear();
     w.player.sceneSafe = true;
-    for (const c of this.chunks) { w.fx.burst(c.x, c.y, 6, '#8ea6bd', 120, 0.6, 520, 2); }
+    // his gravity lets go of everything: it comes down, and hurts nobody
+    this.fallen = this.chunks.map((c, i) => ({ r: c.r, x: c.x, y: c.y, prevX: c.x, prevY: c.y, angle: c.angle, spin: (i % 2 ? 1 : -1) * (60 + i * 9), vy: -20 - (i % 3) * 16, bits: c.state === 'scrap', rest: null }));
+    for (const c of this.crates) if (c.state === 'lift' || c.state === 'drop') { c.state = 'drop'; c.hit = true; c.land = { x: c.x, y: this.floor }; }
     this.chunks = [];
     if (e) { e.floating = false; e.vel.set(0, 0); e.noContact = true; }
     w.sounds.push('victorDown');
     this.onBeaten?.();
+  }
+
+  /** Dead (the scene after the fight, or a skipped one): both ways out are open. */
+  finish(): void {
+    this.executed = true;
+    this.scene = false;
+    this.locked = false;
+    this.seal.disabled = this.far.disabled = true;
+    this.setDoor(this.spec.door, true);
+    this.setDoor(this.spec.exit, true);
+  }
+
+  private updateFallen(): void {
+    const dt = FIXED_DT, w = this.w;
+    for (const c of this.fallen) {
+      c.prevX = c.x; c.prevY = c.y;
+      if (c.rest !== null) { c.rest += dt; continue; }
+      c.vy += 900 * dt;
+      c.y += c.vy * dt;
+      c.angle += c.spin * dt;
+      const low = this.floor - c.r * 0.5;
+      if (c.y < low) continue;
+      c.y = low; c.rest = 0; c.vy = 0;
+      w.sounds.push('debrisHit');
+      w.camera.shake(1.2 * w.tuning.shakeScale, 6);
+      for (const s of [-1, 1]) w.fx.dust(c.x + s * c.r * 0.5, this.floor, s, 4);
+      w.fx.burst(c.x, c.y, 5, '#8ea6bd', 120, 0.4, 520, 2);
+    }
   }
 
   // ------------------------------------------------------------------ his tools
@@ -400,9 +447,11 @@ export class BossRoom {
     this.updateCrates();
     this.updateWaves();
     this.updateChunks();
+    this.updateFallen();
     if (this.stage === 'shift') this.updateShift();
     if (this.stage === 'calm') {
       this.spikeK = Math.max(0, this.spikeK - dt / 0.5);
+      if (this.scene) return; // the timing below is for a room without a story
       if (this.t >= 1.5 && this.t - dt < 1.5) p.sceneSafe = false;
       if (this.t >= V.doorAfter && this.t - dt < V.doorAfter) { this.seal.disabled = true; this.locked = false; this.setDoor(this.spec.door, true); }
     }

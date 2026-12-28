@@ -46,6 +46,7 @@ export class BossRoomArt {
     for (const c of r.cracks) this.crack(g, c.x, r.floor, Math.min(1, c.t * 8));
     for (const p of r.platforms) if (!p.broken) platform(g, p.spec.x, p.spec.y, p.spec.w, r.ceil);
     for (const c of r.crates) if (c.state !== 'gone') this.crate(g, c, t);
+    for (const c of r.fallen) this.shardAt(g, c, c.bits);
     const c = r.cigarette;
     if (c) { g.save(); g.translate(Math.round(c.x), Math.round(c.y)); g.rotate((c.angle * Math.PI) / 180); F(g, '#e8e2d4', -3, -1, 5, 2); F(g, '#c98a4a', -4, -1, 2, 2); F(g, c.down && c.t > 5 ? '#6b5a54' : '#ff7a3a', 2, -1, 1, 2); g.restore(); if (c.down && c.t < 4) F(g, `rgba(170,178,186,${0.4 - c.t * 0.1})`, c.x + 2 + Math.sin(t * 3), c.y - 4 - ((t * 9) % 8), 1, 2); }
   }
@@ -128,17 +129,23 @@ export class BossRoomArt {
     if (c.state === 'fly') for (let i = 1; i < 6; i++) { g.globalAlpha = 0.4 - i * 0.07; const s = c.r * (1.5 - i * 0.14); F(g, i % 2 ? P2 : P3, x - c.dir.x * i * 11 - s / 2, y - c.dir.y * i * 11 - s / 2, s, s); }
     g.globalAlpha = 1;
     if (held) glow(g, x, y, c.r * (c.state === 'aim' ? 2.1 : 1.7), '122,79,216', c.state === 'aim' ? 0.65 : 0.42);
+    this.shardAt(g, c, !held, Math.min(1, Math.max(0, c.t) * 5));
+    if (c.state === 'gather') { g.globalAlpha = 0.5; const e = this.w.gimmicks.bossRoom?.boss; if (e) for (let i = 1; i < 9; i++) { const k = (i + ((t * 6) % 1)) / 9; F(g, P2, x + (e.cx - x) * k, y + (e.cy - 20 - y) * k + Math.sin(k * 9 + t * 5) * 3, 1, 1); } g.globalAlpha = 1; }
+  }
+
+  /** The piece itself; `bits`: broken in three, `open` 0..1 apart. */
+  private shardAt(g: G, c: { r: number; x: number; y: number; prevX: number; prevY: number; angle: number }, bits: boolean, open = 1): void {
+    const a = this.alpha, x = c.prevX + (c.x - c.prevX) * a, y = c.prevY + (c.y - c.prevY) * a;
     let im = this.pieces.get(c.r);
     if (!im) this.pieces.set(c.r, (im = shard(c.r)));
     g.save();
     g.translate(Math.round(x), Math.round(y));
     g.rotate((c.angle * Math.PI) / 180);
-    if (!held) { // in bits: the same plate, broken in three
-      const d = Math.min(1, Math.max(0, c.t) * 5) * c.r * 0.55, q = im.width;
+    if (bits) { // in bits: the same plate, broken in three
+      const d = open * c.r * 0.55, q = im.width;
       for (const [k, sx, sy, sw, sh] of [[0, 0, 0, q, q * 0.4], [2.2, 0, q * 0.4, q * 0.5, q * 0.6], [4.3, q * 0.5, q * 0.4, q * 0.5, q * 0.6]] as const) g.drawImage(im, sx, sy, sw, sh, sx - q / 2 + Math.cos(k) * d, sy - q / 2 + Math.sin(k) * d, sw, sh);
     } else g.drawImage(im, -im.width / 2, -im.height / 2);
     g.restore();
-    if (c.state === 'gather') { g.globalAlpha = 0.5; const e = this.w.gimmicks.bossRoom?.boss; if (e) for (let i = 1; i < 9; i++) { const k = (i + ((t * 6) % 1)) / 9; F(g, P2, x + (e.cx - x) * k, y + (e.cy - 20 - y) * k + Math.sin(k * 9 + t * 5) * 3, 1, 1); } g.globalAlpha = 1; }
   }
 
   // ------------------------------------------------------------------ the broken room

@@ -45,7 +45,10 @@ export class ThreadSwordRenderer {
     // a new attack takes over a whole sword when the previous one was still fully formed (combo)
     const carried = prev.attackId === id ? this.carried : (prev.visible && prev.reveal >= 1);
     this.carried = carried;
-    const now = swordVisual(c, this.w.tuning, this.w.time.hitstopFrames > 0 ? 0 : sub, carried);
+    let now = swordVisual(c, this.w.tuning, this.w.time.hitstopFrames > 0 ? 0 : sub, carried);
+    const held = this.w.player.scriptSword; // a scene has her hold it
+    if (held > now.reveal) now = { visible: true, reveal: held, phase: held >= 1 ? 'hold' : this.held <= held ? 'form' : 'dissolve', attackId: now.visible ? now.attackId : id };
+    this.held = held;
     // cut off (hit, death, cancel, state change): unravel at once into motes, nothing stays drawn
     // (a finished unravel leaves only a few motes at the grip)
     if (prev.visible && !now.visible && this.lastPlaced) this.burst(this.lastPlaced, prev.reveal, prev.reveal > 0.3 ? 12 : 3);
@@ -54,6 +57,7 @@ export class ThreadSwordRenderer {
     if (!now.visible) this.lastPlaced = null;
   }
   private carried = false;
+  private held = 0;
 
   get visual(): SwordVisualState { return this.state; }
 

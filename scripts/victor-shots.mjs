@@ -122,7 +122,7 @@ const G = {
     await h.run(() => { const w = window.__game.world; w.combatSys.defeat(w.gimmicks.bossRoom.boss); });
     let last = 0;
     for (const t of [3, 20, 45, 80, 130, 200]) { await h.wait(t - last); last = t; await h.shot(`80-defeat${String(t).padStart(3, '0')}`); }
-    await h.until("d.phase === 'end'", 500, ['ArrowDown']); await h.wait(20); await h.shot('81-notice');
+    // what follows: scripts/stage02-after-shots.mjs
     await h.page.close();
   },
 };

@@ -46,12 +46,14 @@ export interface VictorState {
   /** Where he floats to. */
   goal: { x: number; y: number };
   used: Record<string, number>;
+  /** Down, and a scene says how he looks. */
+  scripted: boolean;
 }
 
 const STATE = new WeakMap<Enemy, VictorState>();
 const fresh = (): VictorState => ({
   mode: 'scene', step: 'prepare', t: 0, clip: 'smoke', clipT: 0, dir: -1, locked: false, aim: { x: 1, y: 0 }, to: { x: 0, y: 0 }, from: { x: 0, y: 0 },
-  grace: 0, hit: false, bag: [], last: '', gap: V.firstGap, next: 0, goal: { x: 0, y: 0 }, used: {},
+  grace: 0, hit: false, bag: [], last: '', gap: V.firstGap, next: 0, goal: { x: 0, y: 0 }, used: {}, scripted: false,
 });
 
 export function victorState(e: Enemy): VictorState {
@@ -83,10 +85,10 @@ export function startVictor(e: Enemy): void {
   e.phase = 0;
 }
 
-/** Beaten on an earlier visit (or before she died elsewhere): he sits where the fight ended. */
+/** Beaten on an earlier visit (or before she died elsewhere): he sits where the fight ended, or lies there dead. */
 export function layDown(e: Enemy, room: BossRoom): void {
   const s = victorState(e);
-  Object.assign(s, { mode: 'beaten', clip: 'defeated', clipT: 0 });
+  Object.assign(s, { mode: 'beaten', clip: room.executed ? 'dead' : 'defeated', clipT: 0, scripted: room.executed });
   e.hp = 0;
   e.incapacitate();
   e.floating = false;
@@ -94,6 +96,7 @@ export function layDown(e: Enemy, room: BossRoom): void {
   e.vel.set(0, 0);
   e.box.x = e.prevX = room.cx + 60 - e.box.w / 2;
   e.box.y = e.prevY = room.floor - e.box.h;
+  if (room.executed) e.facing = -1;
 }
 
 export function fightPhase(e: Enemy): FightPhase {
@@ -115,7 +118,7 @@ export function tickVictorClip(e: Enemy, dt: number): void {
   s.clipT += dt;
   if (!e.down) return;
   s.mode = 'beaten';
-  if (s.clip === 'defeated') return;
+  if (s.scripted || s.clip === 'defeated') return;
   if (!e.grounded) setClip(s, 'hit');
   else if (s.clip !== 'defeat') setClip(s, 'defeat');
   else if (s.clipT > 1.1) setClip(s, 'defeated');

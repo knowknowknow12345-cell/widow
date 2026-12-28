@@ -13,7 +13,7 @@ import { OPENING_LINES, STAGE02_TITLE } from '../src/story/Stage02Text';
 const T = 16;
 function start(save: RaidSave = stage02Save('')) {
   const w = new GameWorld(createTuning(), buildCheonhangStage()), saves: RaidSave[] = [];
-  const d = new Stage02Director(w, save, { save: (s) => saves.push(structuredClone(s)), leave: () => {} });
+  const d = new Stage02Director(w, save, { save: (s) => saves.push(structuredClone(s)), cleared: () => {} });
   const lines: string[] = [];
   let n = 0;
   const step = (held: Action[] = [], pressed: Action[] = []): void => {

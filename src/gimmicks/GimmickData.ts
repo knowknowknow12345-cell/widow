@@ -254,6 +254,10 @@ export interface BossRoomSpec extends Base {
   /** Where the camera looks while she is in it. */
   view: { x: number; y: number };
   door: string;
+  /** Door in the far wall: opens once he is dead. */
+  exit: string;
+  /** The far wall of the fight, flush in front of that door; gone once he is dead. */
+  far: Rect;
   seal: Rect;
   /** Steel platforms (one-way), broken in the change of phase. */
   platforms: { x: number; y: number; w: number }[];
