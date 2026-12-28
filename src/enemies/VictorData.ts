@@ -10,6 +10,8 @@ export const VICTOR = {
   walk: { speed: 105, max: 0.8, near: 150 },
   /** No body contact for this long after one of his attacks has hit. */
   grace: 0.6,
+  /** Nor while she spins on her wire, and this long after it: the approach by wire is an attack, not a collision. */
+  wireGrace: 0.55,
 
   // ---- phase 1
   /** 컨테이너 낙하: they rise, the lanes are chosen (warning), they fall one after another. */
@@ -22,9 +24,9 @@ export const VICTOR = {
   // ---- phase 2
   air: { speed: 150, settle: 0.9, edge: 34 },
   /** 중력 파편 난사: gathered from the wreckage, one after another; the line is fixed `aim` before it flies. */
-  debris: { count: 6, gather: 0.95, aim: 0.5, every: 0.62, speed: 430, far: 135, sizes: [13, 17, 11, 15, 19, 12] },
+  debris: { count: 6, gather: 0.95, aim: 0.52, every: 0.7, speed: 430, far: 135, sizes: [13, 17, 11, 15, 19, 12] },
   /** 중력 공중 돌진: aim, direction fixed (path shown), dash to the edge of the room, opening. */
-  airDash: { prepare: 0.5, lock: 0.42, speed: 880, margin: 6, away: 62, recover: 1.75 },
+  airDash: { prepare: 0.5, lock: 0.58, speed: 820, margin: 6, away: 62, recover: 1.75 },
 
   /** Change of phase: seconds from its start. */
   shift: { burst: 0.45, leap: 1.0, ceiling: 1.45, dive: 1.8, floor: 2.05, glide: [1.0, 2.0], spikes: 2.55, spikesOn: 3.05, floatUp: 2.75, end: 3.85 },

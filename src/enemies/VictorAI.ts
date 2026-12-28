@@ -136,6 +136,7 @@ export function updateVictor(e: Enemy, w: GameWorld): void {
   if (!room || s.mode === 'scene') return;
   s.t += FIXED_DT;
   if (s.grace > 0) s.grace -= FIXED_DT;
+  if (w.thread.phase === 'spin') s.grace = Math.max(s.grace, V.wireGrace);
   if (e.phase === 0 && s.mode !== 'shift' && e.hp <= e.def.humanoid!.phaseHp) startShift(e, s, w, room);
   if (p.dead) { // it is over for now: he does not go on
     if (s.mode === 'grab') s.mode = 'idle';
@@ -148,7 +149,9 @@ export function updateVictor(e: Enemy, w: GameWorld): void {
   else if (s.mode === 'shift') shift(e, s, w, room);
   else phase2(e, s, w, room);
   const striking = s.step === 'active' && (s.mode === 'charge' || s.mode === 'plunge' || s.mode === 'airDash');
-  e.noContact = striking || s.mode === 'grab' || s.mode === 'shift' || s.grace > 0;
+  // over her head, still looking for the place: whoever stands on a platform is not touched by that
+  const above = s.mode === 'plunge' && s.step === 'prepare' && e.floating;
+  e.noContact = striking || above || s.mode === 'grab' || s.mode === 'shift' || s.grace > 0;
   e.contactKnock = e.phase === 1 ? room.airKnock() : null;
 }
 
@@ -460,8 +463,8 @@ function shootPose(s: VictorState, room: BossRoom): void {
   if (room.chunks.some((c) => c.state === 'fly' && c.t < 0.05)) { s.clip = 'shoot'; s.clipT = 0; }
 }
 
-/** Body of an air dash (a little more than his box: arms first). */
-export function airDashRect(e: Enemy): AABB { return { x: e.box.x - 5, y: e.box.y + 10, w: e.box.w + 10, h: e.box.h - 24 }; }
+/** Body of an air dash (he lies in the air: longer than his box, and lower). */
+export function airDashRect(e: Enemy): AABB { return { x: e.box.x - 5, y: e.box.y + 22, w: e.box.w + 10, h: e.box.h - 48 }; }
 
 /** 중력 공중 돌진 */
 function airDash(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {

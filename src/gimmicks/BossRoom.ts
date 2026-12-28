@@ -91,11 +91,12 @@ export class BossRoom {
   constructor(private w: GameWorld, readonly spec: BossRoomSpec, private setDoor: (id: string, open: boolean) => void) {
     const r = spec.rect;
     this.x0 = r.x; this.x1 = r.x + r.w; this.ceil = r.y; this.floor = r.y + r.h;
-    // a plain wall when it is down: held on to, wired to, and needles come back from it (so not flagged `dynamic`)
-    this.seal = { id: 930000, ...spec.seal, disabled: true, skin: 'control' };
+    // a plain wall when it is down: held on to, wired to, and needles come back from it (so not flagged `dynamic`).
+    // Its number is its own: what a wire is tied to follows the solid of that number (ThreadController.shiftAnchor)
+    this.seal = { id: 960000, ...spec.seal, disabled: true, skin: 'control' };
     w.collision.dynamic.push(this.seal);
     this.platforms = spec.platforms.map((p, i) => {
-      const solid: Solid = { id: 930001 + i, x: p.x, y: p.y, w: p.w, h: 6, oneWay: true };
+      const solid: Solid = { id: 960001 + i, x: p.x, y: p.y, w: p.w, h: 6, oneWay: true };
       w.collision.addDynamic(solid);
       return { spec: p, solid, broken: false, t: 0 };
     });

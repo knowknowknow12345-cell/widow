@@ -265,7 +265,7 @@ export class Stage02Director implements WorldDirector {
     }
     const room = this.w.gimmicks.bossRoom;
     if (room && !room.beaten) {
-      if (room.stage === 'open' && p.grounded && p.cx >= this.point('bossRoom').x) this.startBoss();
+      if (room.stage === 'open' && room.boss && p.grounded && p.cx >= this.point('bossRoom').x) this.startBoss();
       return;
     }
     const door = this.point('lastDoor');

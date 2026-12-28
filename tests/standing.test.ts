@@ -10,7 +10,8 @@ const ids = Object.keys(STANDINGS);
 
 describe('standing illustrations (body + head parts)', () => {
   it('한소율 is registered; Widow keeps her own renderer', () => {
-    expect(ids).toEqual(['han_soyul']);
+    expect(ids).toEqual(['han_soyul', 'victor_cross']);
+    expect(STANDINGS.victor_cross.displayName).toBe('빅터');
     expect(STANDINGS.han_soyul.displayName).toBe('한소율');
   });
 
