@@ -1,4 +1,5 @@
 import { acquire, type AtItemId } from '../config/AtParts';
+import { STANDINGS } from '../config/Standings';
 import { FIXED_DT } from '../core/GameTime';
 import { InputState } from '../core/Actions';
 import { ACQUIRE } from './AcquireText';
@@ -21,7 +22,7 @@ import {
 export type InterludeScene = 'black' | 'office' | 'hallway' | 'bar';
 
 /**
- * Poses of the temporary characters (code-drawn, `TempActors`). Widow's poses are her real rig in the bar:
+ * Poses of the scene characters (rigs `HanSoyul`, `Informant`; the superior is code-drawn, `TempActors`). Widow's poses are her real rig in the bar:
  * 'sit' / 'reach' (near arm IK to the table) / 'stand' / 'walk'.
  */
 export type InterludePose =
@@ -199,14 +200,14 @@ export class Interlude01Director {
 
   private line(id: Interlude01LineId, extra: Partial<DialogueLine> = {}): SequenceStep {
     const [who, text] = INTERLUDE01_LINES[id];
-    const portraitId = who === 'widow' ? 'widow' : who === 'soyul' ? 'han_soyul' : '';
+    const portraitId = who === 'widow' ? 'widow' : who === 'soyul' ? 'han_soyul' : who === 'informant' ? 'informant' : '';
     const { onStart, onComplete, ...rest } = extra;
     return {
       type: 'line',
       line: {
         speakerId: who, speakerName: INTERLUDE01_NAMES[who],
-        // standing illustrations exist for Widow and 한소율; the others speak from the box alone
-        portraitId, expressionId: 'neutral',
+        // standing illustrations exist for Widow, 한소율 and 정보상; the superior speaks from the box alone
+        portraitId, portraitPosition: STANDINGS[portraitId]?.screen.side, expressionId: 'neutral',
         text,
         ...rest,
         onStart: () => { this.speaking = who; this.linesShown.push(id); onStart?.(); },

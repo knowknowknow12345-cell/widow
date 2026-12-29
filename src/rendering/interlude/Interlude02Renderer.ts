@@ -9,7 +9,8 @@ import { drawSkipHold } from '../Stage02UiRenderer';
 import { sheet } from '../StageArt';
 import { StoryRenderer } from '../StoryRenderer';
 import { BAR_TABLE, drawBarLight, drawBarTable, drawTumbler, interludeBackground } from './InterludeBackgrounds';
-import { paintActor, type ActorFrame } from './TempActors';
+import { InformantRenderer } from './InformantRenderer';
+import type { ActorFrame } from './TempActors';
 import { drawVhs } from './Vhs';
 import { WidowRig } from './WidowRig';
 
@@ -34,6 +35,8 @@ const layer = (): HTMLCanvasElement => { const c = document.createElement('canva
 export class Interlude02Renderer {
   private readonly story = new StoryRenderer(null);
   private readonly widow = new WidowRig();
+  private informant = new InformantRenderer();
+  private lastScene = '';
   private readonly pic = layer();
   private readonly ui = layer();
   private readonly one = layer();
@@ -47,9 +50,10 @@ export class Interlude02Renderer {
     p.globalAlpha = 1;
     p.imageSmoothingEnabled = false;
     R(p, 0, 0, VIEW_W, VIEW_H, '#000');
+    if (this.lastScene !== d.scene) { this.lastScene = d.scene; this.informant = new InformantRenderer(); }
     if (d.shown === 'bar') this.bar(p, d, dt);
     else if (d.shown === 'dream') this.dream(p, d);
-    else if (d.shown === 'ward') this.ward(p, d);
+    else if (d.shown === 'ward') this.ward(p, d, dt);
 
     const u = this.ui.getContext('2d')!;
     u.setTransform(1, 0, 0, 1, 0, 0);
@@ -103,7 +107,7 @@ export class Interlude02Renderer {
     o.globalAlpha = 1;
     o.drawImage(interludeBackground('bar'), 0, 0);
     drawBarLight(o, d.time);
-    const f = paintActor(o, d.informant, FLOOR, d.time, this.talking(d, 'informant'));
+    const f = this.informant.draw(o, d.informant, FLOOR, dt, this.talking(d, 'informant'));
     const w = d.widow, t = w.poseT;
     const hand = { x: w.x + 30, y: BAR_TABLE.top - 3 };
     const upper: AnimInput['upper'] =
@@ -142,8 +146,8 @@ export class Interlude02Renderer {
     if (p.papers === 'hand') { const h = this.widow.hand('handL', d.widow.x, FLOOR); R(g, h.x - 6, h.y - 3, 13, 17, '#5b564c'); R(g, h.x - 5, h.y - 2, 11, 15, '#f1ece0'); for (let i = 0; i < 4; i++) R(g, h.x - 3, h.y + i * 3, 7 - (i % 2) * 2, 1, '#8b8577'); R(g, h.x - 5, h.y - 2, 11, 2, '#7fb7c0'); return; }
     if (p.papers === 'hers') { flat(L.papers); return; }
     if (d.informant.pose !== 'leaf') { flat(L.papersHis - 2); return; }
-    // he leafs through them: the sheaf upright in his far hand, one sheet turning over
-    const x = Math.round(inf.farHand.x), y = Math.round(inf.farHand.y), k = (d.time * 0.9) % 1;
+    // he leafs through them: the sheaf upright in his hand, one sheet turning over
+    const x = Math.round(inf.nearHand.x), y = Math.round(inf.nearHand.y), k = (d.time * 0.9) % 1;
     R(g, x - 4, y - 15, 6, 18, '#5b564c'); R(g, x - 3, y - 14, 4, 16, '#f1ece0'); R(g, x - 2, y - 14, 1, 16, '#c7c0ae');
     const s = Math.round(Math.sin(k * Math.PI) * 9);
     R(g, x + 1, y - 14 - (s >> 2), Math.max(1, s), 15, '#ffffff'); for (let i = 0; i < 4; i++) if (s > 4) R(g, x + 3, y - 11 + i * 3 - (s >> 2), s - 4, 1, '#a8a294');
@@ -210,7 +214,7 @@ export class Interlude02Renderer {
 
   // ------------------------------------------------------------------ the hospital
 
-  private ward(p: G, d: Interlude02Director): void {
+  private ward(p: G, d: Interlude02Director, dt: number): void {
     const L = LAYOUT02.ward, t = d.time;
     for (const i of hospital.items) {
       if ('front' in i) continue;
@@ -225,7 +229,7 @@ export class Interlude02Renderer {
     p.strokeStyle = '#8fb4c0'; p.lineWidth = 1; p.beginPath(); p.moveTo(134.5, 112); p.bezierCurveTo(140, 190, 176, 176, 222, 226); p.stroke();
     const k = (t % 1.6) / 1.6; if (k < 0.3) R(p, 134, 112 + k * 30, 1, 2, '#ffffff');
     const inf = d.informant;
-    if (inf.visible) paintActor(p, inf, FLOOR, t, this.talking(d, 'informant'));
+    if (inf.visible) this.informant.draw(p, inf, FLOOR, dt, this.talking(d, 'informant'));
     this.figure(p, 'gown', d.patient, L.bedY);
     const c = hospital.items.find((i) => i.id === 'cover')!;
     p.drawImage(sheet(c.src), c.x, c.y);

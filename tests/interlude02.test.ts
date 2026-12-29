@@ -68,13 +68,13 @@ describe('INTERLUDE 02 — 지쳐버린 실', () => {
       expect(DREAM_FACES[k]).toHaveLength((DREAM02[k] as readonly (readonly [string, string])[]).filter(([who]) => who === 'widow').length);
       for (const f of DREAM_FACES[k]) expect(past).toContain(f);
     }
-    const s = open(), got: Record<string, string[]> = { bar: [], dream: [], ward: [] }, his: string[] = [];
+    const s = open(), got: Record<string, string[]> = { bar: [], dream: [], ward: [] }, his: Record<string, string[]> = { bar: [], dream: [], ward: [] };
     let last = '';
     s.play(8, () => {
       const v = s.d.dialogue.view, id = `${s.d.scene}${v.text}`;
       if (v.box >= 1 && s.d.speaking && id !== last) {
         last = id;
-        if (s.d.speaking === 'widow') got[s.d.scene].push(`${v.portraitId}/${v.era || 'present'}/${v.expressionId}`); else his.push(v.portraitId);
+        if (s.d.speaking === 'widow') got[s.d.scene].push(`${v.portraitId}/${v.era || 'present'}/${v.expressionId}`); else his[s.d.scene].push(v.portraitId);
         // both of them stand to the right of her illustration (the hands fill the picture at the end)
         if (s.d.scene === 'dream' && s.d.closeup.v === 0) for (const f of [s.d.her, s.d.him]) expect(320 + (f.x - s.d.view.x) * s.d.view.k).toBeGreaterThan(255);
       }
@@ -83,7 +83,11 @@ describe('INTERLUDE 02 — 지쳐버린 실', () => {
     expect(got.dream).toEqual(Object.values(DREAM_FACES).flat().map((f) => `widow/past/${f}`));
     expect(new Set([...got.bar])).toEqual(new Set(['widow/present/neutral', '/present/neutral']));
     expect(new Set(got.ward)).toEqual(new Set(['/present/neutral']));
-    expect(new Set(his)).toEqual(new Set(['']));
+    expect(new Set(his.dream)).toEqual(new Set(['']));
+    // 정보상 has his own; not while her consciousness slips (…위도우? 어이! 위도우!!) nor as the voice in the black
+    expect(new Set(his.bar)).toEqual(new Set(['informant', '']));
+    expect(his.bar.slice(-3)).toEqual(['', '', '']);
+    expect(new Set(his.ward)).toEqual(new Set(['informant', '']));
     for (const v of Object.values(LAYOUT02.view)) { expect(v.x - 320 / v.k).toBeGreaterThanOrEqual(0); expect(v.x + 320 / v.k).toBeLessThanOrEqual(640); }
   });
 

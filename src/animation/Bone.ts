@@ -11,7 +11,9 @@ export const BONE_NAMES = [
   'ShoulderNear', 'UpperArmNear', 'ForearmNear', 'HandNear', 'ShoulderFar', 'UpperArmFar', 'ForearmFar', 'HandFar',
   'ThighNear', 'ShinNear', 'FootNear', 'ThighFar', 'ShinFar', 'FootFar',
 ] as const;
-export type BoneName = (typeof BONE_NAMES)[number];
+/** Joints only a scene character's own rig has (정보상: hat, loose coat with an empty sleeve, strap). */
+export const SCENE_BONES = ['Hat', 'HairNear', 'HairFar', 'CoatBack', 'CoatNear', 'CoatFar', 'Sleeve', 'Strap', 'Tie'] as const;
+export type BoneName = (typeof BONE_NAMES)[number] | (typeof SCENE_BONES)[number];
 
 /**
  * A joint in the hierarchy. Each bone extends along its local +x axis by `length`.

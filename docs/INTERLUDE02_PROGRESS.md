@@ -39,7 +39,7 @@
 | 사무실 | `assets/scenes/office/` | `build_scene_office.py` |
 | 처형·비틀거림·실신 등 위도우 클립 | `animations.json` | `author_anim_v11.py` |
 
-공용 픽셀 도구는 `scripts/scene_pixels.py`다. 정보상은 INTERLUDE 01의 임시 그림 그대로이고 자세만 늘렸다.
+공용 픽셀 도구는 `scripts/scene_pixels.py`다. 정보상은 사용자가 준 그림의 [관절 리그와 스탠딩](INFORMANT_RIG.md)이다. 위도우의 의식이 흐려지는 술집 마지막 세 줄과 검은 화면의 목소리에는 스탠딩을 띄우지 않는다(웃는 표정 하나뿐이다).
 
 ## 4. 명세에 없어서 정한 것 (확인 필요)
 - 파일 01·02·03·05의 표 안 숫자, 운송 번호, 경유지 이름은 채움 자료다. 파일의 제목·종류·취지는 명세대로다. 목적지는 지워져 있다.

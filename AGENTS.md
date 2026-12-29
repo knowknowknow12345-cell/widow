@@ -83,7 +83,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 저장 키 `wft.save.v1`(이전 은신처 저장)은 지우거나 덮어쓰지 않는다. 현재 저장은 `wft.save.v2`다.
 - 네 번째 조직은 STAGE 01 명세로 승사전자(陞巳電子)로 정해졌다(전기세 절감용 AT 에너지 발전 연구, 위도우가 찾는 것과 무관). 고정 문장은 `src/story/Stage01Text.ts`에만 있고 고치지 않는다.
 - 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적. INTERLUDE 02 꿈의 명세 원문만 예외), STAGE 02 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
-- INTERLUDE 01(STAGE 01 클리어 뒤 막간): 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 그림은 `src/rendering/interlude/`(인물 3명·배경은 임시 그림, 정식 디자인 아님). 저장 `RaidSave.interlude01`. 기준 문서 `docs/INTERLUDE01_PROGRESS.md`.
+- INTERLUDE 01(STAGE 01 클리어 뒤 막간): 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 그림은 `src/rendering/interlude/`(한소율·정보상은 사용자가 준 그림의 관절 리그: `docs/HAN_SOYUL_RIG.md`, `docs/INFORMANT_RIG.md`. 상관·사무실·복도는 임시 그림, 정식 디자인 아님). 저장 `RaidSave.interlude01`. 기준 문서 `docs/INTERLUDE01_PROGRESS.md`.
 - **비공개 스토리 설정**은 `docs/dev/STORY_SETTINGS_DEV.md`에만 둔다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다(`tests/interlude01.test.ts`가 검사). 그 문서에 '미정'인 것은 정하지 않는다.
 - 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
 
@@ -183,6 +183,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 위도우(`assets/portraits/widow_v3/`, 기준 문서 `docs/WIDOW_STANDING_PROGRESS.md`)는 몸 하나 + 시대별 머리 베이스(`present` 포니테일, `past` 긴 머리) + 표정 파츠다. 표정은 현재 `neutral`/`irritated`/`rage`, 과거 `gentle`/`surprised`/`playful`/`confident`/`laughing`/`pout`이고 시대끼리 섞지 않는다. 대사의 `era`/`body`/`expression`으로 고르고, 없으면 현재·neutral이다. 파츠는 `scripts/build_widow_standing.py`로만 만들고 `scripts/check_widow_standing.py`(표정 영역 밖 0px)로 확인한다. 원본 `source/`를 덮어쓰지 않는다. `widow_v2`와 `PortraitRenderer.ts`는 쓰지 않는 백업이다. 어느 대사에 새 표정을 쓸지는 사용자가 정한다.
 - 표정 추가(머리 통짜 그림 인물) = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
 - 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
+- 정보상(`informant`)의 원본은 `assets/portraits/informant/source/`(덮어쓰지 않는다)이고 `python3 scripts/build_standing_informant.py`가 목 경계만 다듬는다. 표정은 사용자가 준 `default` 하나뿐이라, 없는 표정은 `default`로 나온다. 화면 오른쪽에 서서 왼쪽을 본다(원본 방향 그대로).
 - 빅터(`victor_cross`)는 코드로 그린 그림이다: `scripts/build_standing_victor.mjs`(스탠딩), `scripts/build_victor.py`(전투 시트).
 - 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
 - 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.

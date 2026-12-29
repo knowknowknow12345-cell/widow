@@ -1,0 +1,40 @@
+{
+  "walkSpeed": 62,
+  "blendTime": 0.18,
+  "breath": { "seconds": 3.6, "lift": 0.6, "shift": 0.7 },
+  "seats": {
+    "bench": { "ThighNear": -92, "ShinNear": 112, "FootNear": -20, "ThighFar": -88, "ShinFar": 112, "FootFar": -24 },
+    "chair": { "ThighNear": -94, "ShinNear": 84, "FootNear": 10, "ThighFar": -90, "ShinFar": 92, "FootFar": -2, "CoatNear": 13, "CoatFar": 16, "CoatBack": 17 }
+  },
+  "seatedOrder": { "coat_tail_left": 0.2, "coat_tail_right": 0.4 },
+  "hands": {
+    "sit": [[0, 16, -29], [1, 16, -29]],
+    "sitTalk": [[0, 17, -30], [0.25, 20, -32], [0.5, 17, -30], [0.72, 19, -33], [1, 17, -30]],
+    "laugh": [[0, 15, -30], [0.5, 15, -31], [1, 15, -30]],
+    "setGlass": [[0, 23, -29], [1, 23, -29]],
+    "drink": [[0, 13, -45], [1, 13, -45]],
+    "handEnvelope": [[0, 26, -28], [1, 26, -28]],
+    "fingerPrice": [[0, 16, -52], [0.5, 17, -53], [1, 16, -52]],
+    "leaf": [[0, 18, -31], [0.5, 19, -33], [1, 18, -31]],
+    "gaze": [[0, 18, -29], [1, 18, -29]],
+    "startle": [[0, 24, -66], [1, 24, -66]],
+    "lap": [[0, 12, -34], [1, 12, -34]],
+    "lapTalk": [[0, 13, -36], [0.25, 17, -41], [0.5, 14, -37], [0.72, 17, -43], [1, 13, -36]]
+  },
+  "clips": {
+    "idle": { "duration": 3.6, "loop": true, "keys": [[0, {}], [0.42, { "Spine": -0.8, "Head": 1.4, "UpperArmNear": -1.4, "ForearmNear": -1.8, "CoatNear": 0.7, "CoatFar": -0.6, "CoatBack": 0.4 }], [0.6, { "Spine": -0.5, "Head": 1, "UpperArmNear": -0.8, "ForearmNear": -1.6, "Strap": 1.2, "CoatNear": 1, "CoatFar": -0.8 }], [1, {}]] },
+    "talk": { "duration": 2.6, "loop": true, "keys": [[0, { "Spine": 0.5, "Head": -1, "ShoulderNear": -2, "UpperArmNear": -8, "ForearmNear": -64, "HandNear": -6 }], [0.28, { "Spine": 1.4, "Head": 2, "ShoulderNear": -4, "UpperArmNear": -18, "ForearmNear": -84, "HandNear": -16 }], [0.52, { "Spine": 0.4, "Head": -2, "ShoulderNear": -2, "UpperArmNear": -10, "ForearmNear": -66, "HandNear": 6 }], [0.76, { "Spine": 1.2, "Head": 1.4, "ShoulderNear": -4, "UpperArmNear": -15, "ForearmNear": -76, "HandNear": -12 }], [1, { "Spine": 0.5, "Head": -1, "ShoulderNear": -2, "UpperArmNear": -8, "ForearmNear": -64, "HandNear": -6 }]] },
+    "walk": {"duration": 1.0, "loop": true, "keys": [[0, {"Spine": 3, "Head": -2, "ForearmNear": -12, "CoatNear": 4, "CoatFar": 4, "ThighNear": -35.5, "ShinNear": 3.5, "FootNear": 19.9, "ThighFar": 15.6, "ShinFar": 15.4, "FootFar": -13.0, "UpperArmNear": 10.2}], [0.25, {"Spine": 3, "Head": -2, "ForearmNear": -12, "CoatNear": 4, "CoatFar": 4, "ThighNear": -10.5, "ShinNear": 4.5, "FootNear": 5.9, "ThighFar": -14.4, "ShinFar": 41.4, "FootFar": -25.0, "UpperArmNear": 0.0}], [0.5, {"Spine": 3, "Head": -2, "ForearmNear": -12, "CoatNear": 4, "CoatFar": 4, "ThighFar": -30.4, "ShinFar": 8.4, "FootFar": 10.0, "ThighNear": 10.5, "ShinNear": 10.5, "FootNear": -3.1, "UpperArmNear": -10.2}], [0.75, {"Spine": 3, "Head": -2, "ForearmNear": -12, "CoatNear": 4, "CoatFar": 4, "ThighFar": -5.4, "ShinFar": 9.4, "FootFar": -4.0, "ThighNear": -19.5, "ShinNear": 36.5, "FootNear": -15.1, "UpperArmNear": 0.0}], [1, {"Spine": 3, "Head": -2, "ForearmNear": -12, "CoatNear": 4, "CoatFar": 4, "ThighNear": -35.5, "ShinNear": 3.5, "FootNear": 19.9, "ThighFar": 15.6, "ShinFar": 15.4, "FootFar": -13.0, "UpperArmNear": 10.2}]]},
+    "turn": { "duration": 0.3, "loop": false, "keys": [[0, {}], [0.5, { "Spine": 3, "Head": -5, "UpperArmNear": -6, "ThighNear": -7, "ShinNear": 14, "FootNear": -7 }], [1, {}]] },
+    "sit": { "duration": 3.6, "loop": true, "keys": [[0, { "Spine": 1 }], [0.42, { "Head": 1.4 }], [1, { "Spine": 1 }]] },
+    "sitTalk": { "duration": 2.6, "loop": true, "keys": [[0, { "Spine": 2, "Head": -1 }], [0.28, { "Spine": 3.4, "Head": 2 }], [0.52, { "Spine": 2, "Head": -2 }], [0.76, { "Spine": 3, "Head": 1.4 }], [1, { "Spine": 2, "Head": -1 }]] },
+    "laugh": { "duration": 0.7, "loop": true, "keys": [[0, { "Spine": -5, "Head": -5 }], [0.5, { "Spine": -3.4, "Head": -2.5 }], [1, { "Spine": -5, "Head": -5 }]] },
+    "setGlass": { "duration": 1, "loop": false, "keys": [[0, { "Spine": 6, "Head": 2 }], [1, { "Spine": 6, "Head": 2 }]] },
+    "drink": { "duration": 1.3, "loop": false, "order": { "hand_right": 28, "forearm_right": 29 }, "keys": [[0, { "Head": -2 }], [0.45, { "Spine": -3, "Head": -9 }], [1, { "Spine": -4, "Head": -11 }]] },
+    "handEnvelope": { "duration": 1, "loop": false, "keys": [[0, { "Spine": 9, "Head": -4 }], [1, { "Spine": 9, "Head": -4 }]] },
+    "fingerPrice": { "duration": 2, "loop": true, "order": { "hand_right": 28, "forearm_right": 29 }, "keys": [[0, { "Spine": -1, "Head": 3 }], [0.5, { "Spine": 0, "Head": 4.4 }], [1, { "Spine": -1, "Head": 3 }]] },
+    "leaf": { "duration": 1.1, "loop": true, "keys": [[0, { "Spine": 6, "Head": 9 }], [0.5, { "Spine": 6.4, "Head": 11 }], [1, { "Spine": 6, "Head": 9 }]] },
+    "gaze": { "duration": 3.6, "loop": true, "keys": [[0, { "Spine": 6, "Head": -3 }], [0.42, { "Spine": 5.2, "Head": -2 }], [1, { "Spine": 6, "Head": -3 }]] },
+    "startle": { "duration": 0.6, "loop": false, "order": { "hand_right": 28, "forearm_right": 29 }, "keys": [[0, { "Spine": 4 }], [0.4, { "Spine": 13, "Head": -6, "ThighFar": -14, "ShinFar": 16, "FootFar": -2 }], [1, { "Spine": 11, "Head": -4, "ThighFar": -10, "ShinFar": 12, "FootFar": -2 }]] }
+  }
+}

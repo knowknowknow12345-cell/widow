@@ -1,5 +1,6 @@
 import { FIXED_DT } from '../core/GameTime';
 import type { InputState } from '../core/Actions';
+import { STANDINGS } from '../config/Standings';
 import { DialogueRunner, type SequenceStep } from './Dialogue';
 import { setPose, stepActor, walkActor, type InterludeActor, type InterludePose } from './Interlude01Director';
 import { BAR02, DREAM02, DREAM_FACES, NAMES02, VOICE02, WARD02, type Speaker02 } from './Interlude02Text';
@@ -155,15 +156,17 @@ export class Interlude02Director {
 
   /**
    * Lines. `start` / `end`: what the speaker does while saying line n and falls back to (by index).
-   * `portrait`: her standing illustration, as she is now (the bar); lines of the dream bring the one of the past.
+   * `portrait`: the standing illustrations of the two, as they are now (`false`: voices out of the dark or slipping
+   * away from her); lines of the dream bring hers of the past.
    */
-  private say(lines: readonly (readonly [Speaker02, string])[], o: { start?: (i: number, who: Speaker02) => void; end?: (i: number, who: Speaker02) => void; portrait?: boolean; speed?: number } = {}): SequenceStep[] {
+  private say(lines: readonly (readonly [Speaker02, string])[], o: { start?: (i: number, who: Speaker02) => void; end?: (i: number, who: Speaker02) => void; portrait?: boolean; him?: boolean; speed?: number } = {}): SequenceStep[] {
     return lines.map((line, i) => {
       const [who, text] = line, past = PAST_FACE.get(line);
+      const portraitId = who === 'widow' ? (o.portrait || past ? 'widow' : '') : who === 'informant' && (o.portrait || o.him) ? 'informant' : '';
       return {
         type: 'line',
         line: {
-          speakerId: who, speakerName: NAMES02[who], portraitId: (o.portrait || past) && who === 'widow' ? 'widow' : '', expressionId: past ?? 'neutral', era: past ? 'past' : undefined, text, typingSpeed: o.speed,
+          speakerId: who, speakerName: NAMES02[who], portraitId, portraitPosition: STANDINGS[portraitId]?.screen.side, expressionId: past ?? 'neutral', era: past ? 'past' : undefined, text, typingSpeed: o.speed,
           onStart: () => { this.speaking = who; this.linesShown.push(`${NAMES02[who]}: ${text}`); o.start?.(i, who); },
           onComplete: () => { this.speaking = null; o.end?.(i, who); },
         },
@@ -320,14 +323,14 @@ export class Interlude02Director {
       this.sound('beepFar'), this.wait(1.05), this.sound('beepFar'), this.wait(1.05), this.sound('beepNear'), this.wait(1.05), this.sound('beepNear'), this.wait(0.6),
       this.sound('wardAmbience'), this.ev(() => { this.shown = 'ward'; }), this.fade(0, 2.4), this.wait(0.8),
       this.clip(p, 'wake'), this.wait(1.3), this.clip(p, 'lie'), this.wait(0.8),
-      ...this.say(WARD02.wake, { start: (_, who) => lying(who), end: () => this.set(p, 'lie') }), this.close,
+      ...this.say(WARD02.wake, { him: true, start: (_, who) => lying(who), end: () => this.set(p, 'lie') }), this.close,
       this.clip(p, 'getUp'), this.sound('cloth'), this.wait(0.62), this.clip(p, 'sit'), this.wait(0.5),
-      ...this.say(WARD02.up.slice(0, 5), { start: (i, who) => { sitting(who); setPose(inf, i === 1 ? 'sit' : 'gaze'); }, end: () => this.set(p, 'sit') }),
-      ...this.say(WARD02.up.slice(5, 9), { start: (_, who) => this.set(p, who === 'widow' ? 'quietTalk' : 'quiet'), end: () => this.set(p, 'quiet') }),
-      ...this.say(WARD02.up.slice(9), { start: (_, who) => sitting(who), end: () => this.set(p, 'sit') }), this.close,
+      ...this.say(WARD02.up.slice(0, 5), { him: true, start: (i, who) => { sitting(who); setPose(inf, i === 1 ? 'sit' : 'gaze'); }, end: () => this.set(p, 'sit') }),
+      ...this.say(WARD02.up.slice(5, 9), { him: true, start: (_, who) => this.set(p, who === 'widow' ? 'quietTalk' : 'quiet'), end: () => this.set(p, 'quiet') }),
+      ...this.say(WARD02.up.slice(9), { him: true, start: (_, who) => sitting(who), end: () => this.set(p, 'sit') }), this.close,
       // a small laugh, and he gets up
       this.pose(inf, 'laugh'), this.wait(0.8), this.ev(() => { setPose(inf, 'idle'); inf.x = L.informant - 14; }), this.sound('chairStand'), this.wait(0.6),
-      ...this.say(WARD02.leave, { start: (_, who) => sitting(who), end: () => this.set(p, 'sit') }), this.close,
+      ...this.say(WARD02.leave, { him: true, start: (_, who) => sitting(who), end: () => this.set(p, 'sit') }), this.close,
       this.ev(() => walkActor(inf, L.door, 62)), this.sound('footsteps'), this.wait(1.2), this.ev(() => { this.door = true; }), this.sound('door'),
       { type: 'until', cond: () => inf.target === null, timeout: 6 }, this.wait(0.25), this.ev(() => { inf.visible = false; }), this.wait(0.4), this.ev(() => { this.door = false; }), this.sound('door'), this.wait(1.1),
       this.clip(p, 'layDown'), this.sound('cloth'), this.wait(0.5), this.clip(p, 'lie'), this.wait(3), this.clip(p, 'sleep'), this.wait(1.6),

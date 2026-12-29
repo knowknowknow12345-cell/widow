@@ -6,12 +6,13 @@ import { FONT, FONT_BOLD } from '../Fonts';
 import { INTERLUDE01_LAYOUT, type Interlude01Director, type InterludeActor } from '../../story/Interlude01Director';
 import { INTERLUDE01_FILE_LABEL } from '../../story/Interlude01Text';
 import { BAR_TABLE, drawBarLight, drawBarTable, drawTumbler, interludeBackground } from './InterludeBackgrounds';
+import { InformantRenderer } from './InformantRenderer';
 import { SoyulRenderer } from './SoyulRenderer';
 import { paintActor, type ActorFrame } from './TempActors';
 import { WidowRig } from './WidowRig';
 
 /**
- * INTERLUDE 01 view (read-only): scene background, Soyul and Widow's rigs, temporary chief and informant,
+ * INTERLUDE 01 view (read-only): scene background, Soyul's, the informant's and Widow's rigs, the temporary chief,
  * props, the 'WIDOW' close-up, captions, then the shared dialogue box / Widow's hi-res portrait (the same
  * `StoryRenderer` pieces as the raid, so the box, fades and breathing portrait are identical).
  */
@@ -28,6 +29,7 @@ export class InterludeRenderer {
   private readonly story = new StoryRenderer(null);
   private readonly widow = new WidowRig();
   private soyul = new SoyulRenderer();
+  private informant = new InformantRenderer();
   private lastScene?: Interlude01Director['scene'];
   private buf: HTMLCanvasElement | null = null;
   private clock = 0;
@@ -62,6 +64,7 @@ export class InterludeRenderer {
     const t = d.time;
     if (this.lastScene !== d.scene) {
       this.soyul = new SoyulRenderer();
+      this.informant = new InformantRenderer();
       this.lastScene = d.scene;
     }
     const frames: Partial<Record<string, ActorFrame>> = {};
@@ -71,7 +74,9 @@ export class InterludeRenderer {
       if ((d.scene === 'bar') !== (id === 'informant')) continue;
       frames[id] = id === 'soyul'
         ? this.soyul.draw(g, a, FLOOR, dt, this.talking(d, a), d.props.file === 'soyul')
-        : paintActor(g, a, FLOOR, t, this.talking(d, a));
+        : id === 'informant'
+          ? this.informant.draw(g, a, FLOOR, dt, this.talking(d, a))
+          : paintActor(g, a, FLOOR, t, this.talking(d, a));
     }
     // case file in a hand
     if (d.scene === 'office' || d.scene === 'hallway') {
