@@ -356,7 +356,7 @@ export class MovementController {
     if (p.vel.y >= 0) p.jumpCutArmed = false;
 
     this.applyGravity();
-    if ((p.forceVelX !== null && p.rushHover) || p.attackHover) p.vel.y = 0; // air dash / air charge attack: no drop
+    if (p.forceVelX !== null && p.rushHover) p.vel.y = 0; // air dash: no drop
     this.integrate();
 
     // state selection
@@ -414,7 +414,7 @@ export class MovementController {
     let pull = want < 0 ? t.waterRiseAccel : t.waterGravity * (dive ? 3 : 1);
     if (!dive && below < FLOAT_ZONE) { want = Math.max(-t.waterRiseSpeed, Math.min(t.waterRiseSpeed, -below * 9)); pull = t.waterDrag; } // afloat
     if (Math.abs(p.vel.y) > Math.abs(want) && Math.sign(p.vel.y) === Math.sign(want || p.vel.y)) pull = t.waterDrag; // a plunge is slowed
-    p.vel.y = p.attackHover ? 0 : approach(p.vel.y, want, pull * this.dt);
+    p.vel.y = approach(p.vel.y, want, pull * this.dt);
     if (p.forceVelX !== null && p.rushHover) p.vel.y = 0;
     this.integrate();
 

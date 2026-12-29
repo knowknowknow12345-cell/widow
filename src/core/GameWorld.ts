@@ -9,6 +9,7 @@ import type { CameraFrame, StageData, Zone } from '../stages/StageData';
 import { Player } from '../player/Player';
 import { MovementController } from '../player/MovementController';
 import { ThreadController } from '../thread/ThreadController';
+import { isMelee } from '../combat/AttackData';
 import { CombatController } from '../combat/CombatController';
 import { CombatSystem } from '../combat/CombatSystem';
 import { EnemyManager } from '../enemies/EnemyManager';
@@ -286,7 +287,7 @@ export class GameWorld {
       this.combat.chargeFrames = 0;
     }
     if (this.combat.charging && !input.held('attack')) {
-      if (this.combat.chargeFrames >= this.combat.chargeMax) this.combat.chargeRelease = 10;
+      if (this.combat.chargeFrames >= this.combat.chargeMax && (p.grounded || !isMelee(this.combat.weapon))) this.combat.chargeRelease = 10;
       this.combat.charging = false;
       this.combat.chargeFrames = 0;
     }

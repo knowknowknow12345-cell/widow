@@ -5,7 +5,9 @@ import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
 import { BASE_SPOTS, type BaseSpot } from '../stages/HideoutBaseStage';
 import { ACQUIRE } from './AcquireText';
 import { CustomizeMenu } from './CustomizeMenu';
-import { DialogueRunner } from './Dialogue';
+import { DialogueRunner, type SequenceStep } from './Dialogue';
+import { FIRST_REST, openPeriod } from './Memories';
+import { MEMORIES_TEXT, TEMP_REST_END, TEMP_REST_START } from './MemoriesText';
 import { missionList, type MissionEntry } from './Missions';
 import type { HideoutProgress, RaidSave } from './RaidSave';
 import { lineFromData } from './Speakers';
@@ -37,6 +39,8 @@ export interface HideoutCallbacks {
    * The returned function is called after the fade out.
    */
   outing?(save: RaidSave): (() => void) | null;
+  /** Her rest begins (MEMORIES): opens the choice of the places, after the fade out. Absent: nothing happens. */
+  rest?(): void;
 }
 
 /** enter: fade in · acquire: a part handed in late · talk: a line of Widow's · customize: the sofa · missions: mission screen · ask / notice: box over it. */
@@ -70,6 +74,7 @@ export class HideoutDirector implements WorldDirector {
     w.director = this;
     w.abilities = { ...save.abilities };
     w.parts = new Set(save.atParts.equipped);
+    w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
     this.missions = missionList(save);
     this.mark({ entered: true });
@@ -88,7 +93,18 @@ export class HideoutDirector implements WorldDirector {
 
   /** First visit since the parts: she looks at the thing she was given. */
   private arrive(late: boolean): void {
-    const h = this.save.hideout;
+    const h = this.save.hideout, m = this.save.memories;
+    if (this.cb.rest && this.save.resting && openPeriod(this.save, FIRST_REST)) {
+      this.cb.save(this.save);
+      this.talk([{ type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.2 }, ...TEMP_REST_START.map((d): SequenceStep => ({ type: 'line', line: lineFromData(d) }))], () => this.fadeOut(() => this.cb.rest!()));
+      return;
+    }
+    if (m.state === 'done' && !m.returned) { // the rest is over: back in the main story
+      this.save.memories = { ...m, returned: true };
+      this.cb.save(this.save);
+      this.talk([{ type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.2 }, ...TEMP_REST_END.map((d): SequenceStep => ({ type: 'line', line: lineFromData(d) }))], () => { this.phase = 'free'; });
+      return;
+    }
     if (this.save.atParts.tutorialDone) { if (h.readySeen) this.phase = 'free'; else this.ready(); return; }
     if (h.arrivalSeen && !late) { this.phase = 'free'; return; }
     this.phase = 'talk';
@@ -96,6 +112,11 @@ export class HideoutDirector implements WorldDirector {
       { type: 'wait', seconds: late ? 0.3 : BASE_CAPTION_SECONDS - 1.7 }, // the place name goes first
       { type: 'line', line: lineFromData({ speaker: 'widow', text: BASE_TEXT.arrive }) },
     ], () => { this.mark({ arrivalSeen: true }); this.phase = 'free'; });
+  }
+
+  private talk(steps: SequenceStep[], then: () => void): void {
+    this.phase = 'talk';
+    this.dialogue.play(steps, then);
   }
 
   /** The part is on: ready to go, and on to the case board (명세 31). */
@@ -115,7 +136,7 @@ export class HideoutDirector implements WorldDirector {
 
   /** Spot the guide points at: the sofa until a part was put on, then the board until it was opened. */
   get guideSpot(): 'sofa' | 'board' | null {
-    if (this.phase !== 'free') return null;
+    if (this.phase !== 'free' || this.save.memories.state === 'select') return null;
     return !this.save.atParts.tutorialDone ? 'sofa' : !this.save.hideout.missionTutorialDone ? 'board' : null;
   }
   get guiding(): boolean { return this.guideSpot !== null; }
@@ -123,6 +144,7 @@ export class HideoutDirector implements WorldDirector {
   /** Top-centre guide text of the first visit. */
   get objective(): string | null {
     const g = this.guideSpot;
+    if (this.phase === 'free' && this.save.memories.state === 'select') return this.spot?.id === 'exit' ? `Z — ${MEMORIES_TEXT.outing}` : MEMORIES_TEXT.toDoor;
     if (!g) return null;
     return this.spot?.id === g ? `Z — ${this.spot.label}` : g === 'sofa' ? BASE_TEXT.sofaGuide : BASE_TEXT.guide;
   }

@@ -166,7 +166,7 @@ describe('INTERLUDE 01 keeps the undisclosed story out of the game', () => {
     for (const f of files) {
       const text = readFileSync(f, 'utf8');
       // the one exception (STAGE 02 클리어 후 시나리오 28–32): his role is named as the speaker of the dream, in its text file only
-      for (const b of banned) if (!(b === '남편' && f === 'src/story/Interlude02Text.ts')) expect(text.includes(b) ? `${f}: ${b}` : '').toBe('');
+      for (const b of banned) if (!(b === '남편' && (f === 'src/story/Interlude02Text.ts' || f === 'src/story/MemoriesText.ts'))) expect(text.includes(b) ? `${f}: ${b}` : '').toBe('');
     }
   });
 });

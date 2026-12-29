@@ -61,7 +61,8 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - ←→↑↓ 이동·방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기 순환, ESC 일시정지.
   - Enter는 대화와 메뉴에만 쓴다. 예외: STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키).
   - 마우스를 게임플레이에 쓰지 않는다.
-- **폐기된 시스템을 다시 넣지 않는다:** 웹스윙, 진자, 로프 길이·장력, 가드, 방어, 패링, 방패, 마우스 조준, 채찍, 창, 아래 방향·대각선 와이어(와이어는 ←, →, ↑ 세 방향뿐이다).
+- **폐기된 시스템을 다시 넣지 않는다:** 웹스윙, 진자, 로프 길이·장력, 가드, 방어, 패링, 방패, 마우스 조준, 채찍, 아래 방향·대각선 와이어(와이어는 ←, →, ↑ 세 방향뿐이다).
+- 무기는 근거리 한 칸(실 검/실 창), 원거리 한 칸(실 바늘/실 총), 보조 구속 폭탄이다(MEMORIES 명세, 이전의 "창은 다시 넣지 않는다"는 이 명세로 폐기됐다. 채찍은 여전히 넣지 않는다). A/S는 장착한 칸만 돈다. 장착은 ESC → WEAPONS에서 하고 전투·공격 중에는 거부한다. 데이터는 `src/config/Weapons.ts`, 수치와 확인 방법은 `docs/MEMORIES_PROGRESS.md`다. 쿨타임은 무기별로 흐르고 어떤 조작으로도 초기화되지 않는다. 차지 근거리 공격은 `abilities.chargedSword` 하나로 실 검과 실 창에 공통이고 지상에서만 모이고 나간다(공중 차지 베기는 명세 12.3으로 없앴다). 실 총과 폭탄은 차지가 없다. 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 실 검은 전용 자세가 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시). 창·총 클립은 `scripts/author_anim_v12.py`(v5를 다시 돌리면 이것도 다시 돌린다), 그림은 `scripts/build_thread_weapons.py`로만 만든다.
 - 미확정 시스템(암살, 잠입)은 `[테스트]` 입력으로만 둔다. 정식 기능으로 확정하지 않는다.
 - 피해량, 차지 시간, 이동 속도, 점프 높이, 와이어 사거리는 요청 없이 바꾸지 않는다.
   - 검 공격 중 무적 없음(사용자 요청): 검 공격 자체에는 무적이 없고, 앞서 맞아서 남은 피격 무적(`player.invuln`)도 검 공격이 이어지는 동안(`player.swordOpen`, `CombatController`가 매 틱 설정)은 보호하지 않는다. 공격이 끝나면 남은 시간은 다시 유효하다. 예외는 와이어 회전 베기(`spinInvuln`)뿐이다. 바늘·폭탄은 이전 그대로다. 무적 여부는 `player.invulnerable`로만 판단한다. 컷신 보호는 `player.sceneSafe`다. 테스트: `tests/swordopen.test.ts`.
@@ -162,11 +163,19 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 ## STAGE 02 이후 · INTERLUDE 02 (STAGE 02 클리어 후 시나리오)
 - 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다(흐름, 저장 값, 자산, 확인 방법). 바꾸면 같이 고친다.
 - 대사는 명세 원문이고 고치거나 더하지 않는다. `Stage02AfterText.ts`, `Interlude02Text.ts`에만 있고, 테스트가 `tests/fixtures/after-stage02-lines.txt`와 한 글자씩 비교한다.
-- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에만 쓴다(`tests/interlude01.test.ts`의 유일한 예외). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
+- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에, MEMORIES 카드의 명세 원문으로 `MemoriesText.ts`에만 쓴다(`tests/interlude01.test.ts`의 예외는 이 두 파일뿐). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
 - 꿈은 대화창까지 완전한 흑백이다(`Vhs.ts`). 말하는 동안 잡음을 올리지 않고, 화면을 빠르게 번쩍이지 않는다. 병원에는 흑백이 남지 않는다.
 - 건너뛰기는 C 길게 누르기(`SkipHold`)이고 그 장면이 남길 값을 모두 저장한다. 거래 기록 조사는 자동 완료하지 않는다.
 - 장면 그림은 `assets/scenes/`, `assets/characters/interlude02/`의 파일 하나씩이고 `scripts/build_scene_*.py`, `build_interlude02_people.py`로만 만든다. 위도우의 새 클립은 `scripts/author_anim_v11.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
 - 화면 확인: `npm run build && node scripts/interlude02-shots.mjs [outDir] [bar,dream,ward] [배율]`, `node scripts/stage02-after-shots.mjs [outDir] [finale,office,pc]`. 테스트: `tests/stage02after.test.ts`, `tests/interlude02.test.ts`.
+
+## MEMORIES — 자유행동 (MEMORIES 자유행동 및 무기 확장 시스템)
+- 기준 문서는 `docs/MEMORIES_PROGRESS.md`다(흐름, 저장, 자산, 임시 대사, 확인 방법). 바꾸면 같이 고친다.
+- 흐름: 휴식 기간(`resting`)에 아지트 도착 → `Game.startMemories`(선택 화면) → `startMemory`(장소 두 곳, 고른 순서) → 아지트. 규칙은 `src/story/Memories.ts`의 순수 함수에만 있다. 능력은 회상이 끝나고 습득 카드가 열리는 틱에 한 번만 주고 바로 저장한다. 다음 휴식 기간은 `openPeriod(save, '<새 id>')`로 연다.
+- 장소 안에서는 ←/→와 Z(조사)만 통한다. 전투·점프·대시·와이어를 넣지 않는다. 호감도, 신뢰도, 아르바이트, 행동력, 날짜, 수치화된 피로도를 만들지 않는다.
+- 카드 문구는 명세 원문이다. `TEMP_*` 대사는 임시 독백이고 `src/story/MemoriesText.ts`에만 있다. 남편의 외형, 이름, 경위를 정하지 않는다. 회상의 인물 그림은 `cast`에 데이터로 넣는다(지금은 비어 있음).
+- 배경은 `scripts/build_memory_*.py`(공용 `memory_pixels.py`)로만 만든다 → `assets/memories/<장소>/`. 맵 데이터는 `src/stages/MemoryStages.ts`, 그리기는 `MemoryRenderer`/`MemoriesRenderer`다.
+- 개발용 진입 `?stage=memories[&place=shooting_range|breakwater|mountain_observatory]`(저장 안 함). 확인: `npm run build && node scripts/memories-shots.mjs [outDir] [select,<장소>,flow,fight]`(실제 키). 테스트: `tests/memories.test.ts`, `tests/weapons.test.ts`.
 
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.

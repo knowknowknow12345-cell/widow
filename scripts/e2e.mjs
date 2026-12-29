@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = ['play', 'raid', 'home', 'stage02'], part = process.argv[2];
+const PARTS = ['play', 'raid', 'home', 'stage02', 'memories'], part = process.argv[2];
 if (!part) {
   const runs = await Promise.all(PARTS.map((name) => new Promise((ok) => {
     const c = spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'pipe' });
@@ -837,6 +837,31 @@ async function home() {
   check('STAGE 02: continue from the menu comes back at its last checkpoint', s2note.startsWith('STAGE 02 밤의 항구 · 화물 하역 시설') && o3.stage === 'cheonhang' && Math.abs(o3.x - 278 * 16) < 4 && o3.hp === 100, JSON.stringify({ s2note, x: o3.x }));
 }
 
+/** MEMORIES (dev entry, never saved): two places by hand, a visit up to the card, the new weapon worn from the ESC menu. */
+async function memories() {
+  const p = await openPage();
+  const until = (f, arg) => p.waitForFunction(f, arg, { timeout: 20000 }), key = async (k) => { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(90); };
+  await p.goto(`${base}?stage=memories`); await until(() => window.__game?.mode === 'memories' && window.__game.memories.time > 1); await p.locator('canvas').first().focus();
+  await key('ArrowDown'); await key('KeyZ');
+  const none = await p.evaluate(() => window.__game.memories.crossing);
+  await key('ArrowRight'); await key('KeyZ'); await key('ArrowLeft'); await key('ArrowLeft'); await key('KeyZ'); await key('ArrowRight'); await key('KeyZ');
+  await p.screenshot({ path: 'screenshots/e2e-memories.png' });
+  const m = await p.evaluate(() => [...window.__game.memories.chosen]);
+  await key('ArrowDown'); await key('KeyZ');
+  await until(() => window.__game.memory?.phase === 'free');
+  const at = await p.evaluate(() => window.__game.memory.id);
+  check('MEMORIES: nothing is confirmed without two places, a third is refused, the first chosen is the first visited', none === null && m.length === 2 && at === m[0], JSON.stringify({ none, m, at }));
+  await p.keyboard.down('ArrowRight');
+  for (const k of ['KeyX', 'KeyC', 'KeyV']) await key(k);
+  await until(() => window.__game.memory.spot?.main); await p.keyboard.up('ArrowRight');
+  const w0 = await p.evaluate(() => { const w = window.__game.world; return { move: w.player.move, fired: w.thread.fired, sprites: w.fx.sprites.length, owned: [...w.combat.loadout.melee, ...w.combat.loadout.ranged].join(), charge: w.abilities.chargedSword }; });
+  await key('KeyZ');
+  for (let i = 0; i < 400 && await p.evaluate(() => window.__game.memory.phase !== 'card'); i++) { if (await p.evaluate(() => window.__game.memory.dialogue.view.waiting)) await key('KeyZ'); else await p.waitForTimeout(60); }
+  await until(() => window.__game.memory.t > 2); await p.screenshot({ path: 'screenshots/e2e-memory-card.png' });
+  const w1 = await p.evaluate(() => { const w = window.__game.world; return { owned: [...w.combat.loadout.melee, ...w.combat.loadout.ranged].join(), charge: w.abilities.chargedSword, saved: localStorage.getItem('wft.save.v2') }; });
+  check('MEMORIES: only walking works there; the recollection gives the ability with its card; a dev entry saves nothing', w0.fired === 0 && w0.sprites === 0 && !w0.charge && w0.owned === 'sword,needle' && (w1.charge || w1.owned !== w0.owned) && w1.saved === null, JSON.stringify({ w0, w1 }));
+}
+
 /** STAGE 02 from its checkpoints (dev entry, never saved): the wire event, spikes, the wire, the air gauge, the last door. */
 async function stage02() {
   const p = await openPage();
@@ -977,7 +1002,7 @@ async function stage02() {
 }
 
 try {
-  await { play, raid, home, stage02 }[part]();
+  await { play, raid, home, stage02, memories }[part]();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('e2e run', false, String(e && e.stack || e));

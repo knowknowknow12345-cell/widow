@@ -52,6 +52,8 @@ export interface SpriteFx {
   attackId: number;
   /** One-shot callback when the frame index reaches `onFrame.frame` (0-based); runs once even if frames are skipped. */
   onFrame?: { frame: number; fired: boolean; run: (fx: SpriteFx) => void };
+  /** Thrusts and the gun's line: length in world px (the picture ends there). */
+  reach?: number;
   /** Skip the advance of the tick it was spawned on (frame 1 is shown first). */
   fresh: boolean;
 }

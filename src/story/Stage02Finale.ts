@@ -1,4 +1,3 @@
-import { WEAPONS } from '../combat/AttackData';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld } from '../core/GameWorld';
@@ -22,7 +21,6 @@ const STRIKE_AT = 62;
  */
 export class Stage02Finale {
   private act: (() => InputState | null) | null = null;
-  private readonly weapon: number;
   private readonly e: Enemy;
   /** Seconds since he was cut (null: not yet). */
   cutT: number | null = null;
@@ -34,7 +32,6 @@ export class Stage02Finale {
   /** `late`: he was beaten on an earlier visit, so nothing is in the air any more. */
   constructor(private w: GameWorld, private room: BossRoom, private sounds: string[], private late: boolean) {
     this.e = room.boss!;
-    this.weapon = w.combat.weaponIndex;
     room.scene = true;
     room.locked = true;
     w.combat.cancel();
@@ -110,7 +107,7 @@ export class Stage02Finale {
     setClip(s, 'pant');
     this.room.fallen = this.room.fallen.filter((c) => Math.abs(c.x - this.e.cx) > 74 + c.r && Math.abs(c.x - p.cx) > 34 + c.r); // none in front of either
     this.sword = p.scriptSword = 1;
-    w.combat.weaponIndex = WEAPONS.indexOf('sword');
+    w.combat.sceneWeapon = 'sword'; // whatever she wears
   }
 
   private stand(x: number): void {
@@ -178,8 +175,7 @@ export class Stage02Finale {
     p.scriptSword = 0;
     p.sceneSafe = false;
     p.facing = 1;
-    w.combat.weaponIndex = this.weapon;
-    w.combat.ensureWeaponUnlocked();
+    w.combat.sceneWeapon = null;
     this.room.finish();
     this.sounds.push('doorOpen');
   }

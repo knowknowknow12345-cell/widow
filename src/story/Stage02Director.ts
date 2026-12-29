@@ -131,6 +131,7 @@ export class Stage02Director implements WorldDirector {
     if (s.wireEvent || this.pastWire(s.beacon)) w.abilities.wire = w.abilities.ceilingHang = true; // opened for good
     w.parts = new Set(save.atParts.equipped);
     for (const it of w.gimmicks.atItems) it.taken = hasItem(save.atParts, it.item); // hers for good, on every visit
+    w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
     w.gimmicks.restore(s.beacons, [], s.levers, s.dropped, s.records);
     if (s.beacon) w.gimmicks.useCheckpoint(s.beacon);

@@ -1,10 +1,12 @@
+import { MemoryDirector } from '../story/MemoryDirector';
+import { MemoryRenderer, drawMemoryWorld } from './MemoryRenderer';
 import type { GameWorld } from '../core/GameWorld';
 import { StageRenderer } from './StageRenderer';
 import { PAL } from './Palette';
 import { VIEW_H, VIEW_W, snapView } from '../camera/Camera';
 import { ThreadRenderer } from './ThreadRenderer';
 import { CharacterRig } from '../animation/CharacterRig';
-import { WEAPON_LABELS } from '../combat/AttackData';
+import { ATTACKS, WEAPON_LABELS, WEAPON_MOVES } from '../combat/AttackData';
 import { ACTION_LABELS } from '../core/Actions';
 import { AnimationController, type AnimInput } from '../animation/AnimationController';
 import { WIRE_ORIGIN_UP, wireDirection } from '../thread/ThreadController';
@@ -13,7 +15,12 @@ import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState
 import { CharacterRenderer } from './CharacterRenderer';
 import { EnemyRenderer } from './EnemyRenderer';
 import { CombatRenderer, preloadSlashFx } from './CombatRenderer';
-import { ThreadSwordRenderer, preloadThreadSword } from './ThreadSwordRenderer';
+import { ThreadSwordRenderer } from './ThreadSwordRenderer';
+import { drawPauseMenu } from './PauseRenderer';
+import { preloadWeaponIcons } from './WeaponIcons';
+import type { PauseMenu } from '../story/PauseMenu';
+import { preloadHeldWeapons } from './HeldWeapons';
+import { drawStraightFx, preloadStraightFx } from './StraightFx';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
 import { SCANNER } from '../config/AtParts';
@@ -36,7 +43,7 @@ import { drawHandThread, drawStage02World } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
+  private stageR: MemoryRenderer | StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -68,7 +75,7 @@ export class Renderer {
    */
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld, private ui: CanvasRenderingContext2D | null = null) {
     g.imageSmoothingEnabled = false;
-    this.stageR = world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
+    this.stageR = world.director instanceof MemoryDirector ? new MemoryRenderer(world) : world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
       : world.stage.id === 'lab' ? new LabRenderer(world.stage, world)
       : world.stage.id === 'cheonhang' ? new CheonhangRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
@@ -78,7 +85,9 @@ export class Renderer {
     this.combatR = new CombatRenderer(world);
     preloadSlashFx();
     this.swordR = new ThreadSwordRenderer(world);
-    preloadThreadSword();
+    preloadHeldWeapons();
+    preloadStraightFx();
+    preloadWeaponIcons();
     this.debugR = new DebugRenderer(world);
     this.inspector = new MotionInspector(world);
     this.stealthR = new StealthRenderer(world);
@@ -86,7 +95,8 @@ export class Renderer {
     this.upperProvider = () => world.player.scriptUpper ?? world.combat.upperAnim();
   }
 
-  render(alpha: number): void {
+  /** @param pause what ESC opened; drawn over everything */
+  render(alpha: number, pause: PauseMenu | null = null): void {
     const g = this.g, w = this.world, cam = w.camera;
     g.imageSmoothingEnabled = false;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -137,11 +147,14 @@ export class Renderer {
     if (spinTicks !== null) this.swordR.update(this.anim, alpha); // hidden in the spin (no sword drawn)
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
     harbor?.drawFront(g, cx, cy, cam.viewW, cam.viewH);
+    if (this.stageR instanceof MemoryRenderer) this.stageR.drawFront(g);
+    if (w.director instanceof MemoryDirector) drawMemoryWorld(g, w.director, performance.now() / 1000, pos.x, pos.y);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawBlasts(g);
     this.combatR.drawSlashes(g);
     this.combatR.drawSpriteFx(g, pos.x, feetY);
+    drawStraightFx(g, w, pos.x, feetY);
     this.swordR.drawMotes(g);
     this.drawParticles();
     this.combatR.drawTexts(g);
@@ -165,19 +178,20 @@ export class Renderer {
     const base = w.director instanceof HideoutDirector ? w.director : null;
     const s2 = w.director instanceof Stage02Director ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
-    const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
+    const mem = w.director instanceof MemoryDirector ? w.director : null;
+    const hudOff = mem ? true : dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
       : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
       : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
-    if (w.time.paused) this.drawPaused();
     if (this.ui) {
       const u = this.ui;
       u.setTransform(1, 0, 0, 1, 0, 0);
       u.clearRect(0, 0, u.canvas.width, u.canvas.height);
     }
     if (raid) this.s1Ui.drawScreen(g, raid.s1, performance.now() / 1000); // toast, boss bar, document terminal
-    if (dir || raid || base || s2) this.storyR.draw(g, (dir ?? raid ?? base ?? s2)!, performance.now(), this.ui);
+    if (dir || raid || base || s2 || mem) this.storyR.draw(g, (dir ?? raid ?? base ?? s2 ?? mem)!, performance.now(), this.ui);
     if (raid) this.s1Ui.drawClear(g, raid.s1, performance.now() / 1000);
+    if (pause) drawPauseMenu(g, this.ui, pause);
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
   }
 
@@ -193,7 +207,7 @@ export class Renderer {
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
     if (!w.abilities.wire || th.active || p.move === 'dead') return;
-    if (w.director instanceof Stage02Director && w.director.cutscene) return;
+    if (w.director instanceof MemoryDirector || w.director instanceof Stage02Director && w.director.cutscene) return;
     const dir = wireDirection(w.lastInput, p);
     const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);
@@ -338,6 +352,7 @@ export class Renderer {
     g.fillStyle = '#ff5a7a'; g.fillRect(5, y + 3, Math.round((90 * Math.max(0, p.hp)) / t.maxHp), 4);
     g.fillStyle = PAL.ui; g.fillText(`HP ${Math.ceil(p.hp)}`, 5, y + 14);
     g.textAlign = 'right'; g.fillStyle = PAL.thread; g.fillText(WEAPON_LABELS[c.weapon], 95, y + 14);
+    this.drawGunCooldown(5, y + 8, 90);
     box(541, 98);
     g.textAlign = 'left';
     if (w.abilities.wire) {
@@ -350,6 +365,14 @@ export class Renderer {
     const n = Math.max(1, t.airDashCount);
     for (let i = 0; i < n; i++) { g.fillStyle = w.flags.infiniteAirDash || i < p.airDashesLeft ? '#80e0ff' : '#303048'; g.fillRect(600 + i * 8, y + 3, 6, 4); }
     g.fillStyle = PAL.ui; g.fillText('공중대시', 600, y + 14);
+  }
+
+  /** The weapon in hand cannot fire yet: how far it is. */
+  private drawGunCooldown(x: number, y: number, w: number): void {
+    const c = this.world.combat, total = (ATTACKS[WEAPON_MOVES[c.weapon].ground].cooldown ?? 0) * 60, left = c.cooldownLeft();
+    if (left <= 0 || total <= 0) return;
+    this.g.fillStyle = '#20103a'; this.g.fillRect(x, y, w, 2);
+    this.g.fillStyle = PAL.thread; this.g.fillRect(x, y, Math.round(w * (1 - left / total)), 2);
   }
 
   private drawHud(): void {
@@ -382,6 +405,7 @@ export class Renderer {
       g.fillStyle = k >= 1 ? (this.frame % 6 < 3 ? '#ffffff' : PAL.threadBright) : PAL.threadDark;
       g.fillRect(10, 54, Math.round(100 * k), 2);
     }
+    else this.drawGunCooldown(10, 54, 100);
     // wire cooldown (hidden while the wire is locked)
     const wx = 130, wy = 8;
     if (w.abilities.wire) {
@@ -445,18 +469,5 @@ export class Renderer {
       g.fillText(`[테스트] ${ACTION_LABELS.testSneak.replace('[테스트] ', '')} D · ${ACTION_LABELS.testAssassinate.replace('[테스트] ', '')} F · ↓ 웅크리기 · F1 디버그`, 6, VIEW_H - 15);
     }
     this.drawBossBar(g);
-  }
-
-  /** Also over a cutscene, where the HUD is away. */
-  private drawPaused(): void {
-    const g = this.g;
-    g.fillStyle = 'rgba(0,0,0,0.5)';
-    g.fillRect(0, 0, VIEW_W, VIEW_H);
-    g.textAlign = 'center';
-    g.fillStyle = '#fff';
-    g.font = '16px monospace';
-    g.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2);
-    g.font = '8px monospace';
-    g.fillText('ESC 재개', VIEW_W / 2, VIEW_H / 2 + 14);
   }
 }

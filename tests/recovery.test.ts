@@ -13,7 +13,7 @@ describe('sword recovery table', () => {
   it('the table (60 FPS frames): stiffness is part of the recovery; walking / air attacks have none (request)', () => {
     const spec: Record<string, [number, number]> = {
       sword1: [4, 6], sword2: [4, 6], sword3: [8, 12], swordWalk: [0, 8], swordAir: [0, 10],
-      swordDashAttack: [6, 12], swordSpin: [0, 12], swordCharge: [10, 18], swordChargeAir: [10, 18],
+      swordDashAttack: [6, 12], swordSpin: [0, 12], swordCharge: [10, 18],
     };
     for (const [id, [stiff, rec]] of Object.entries(spec)) {
       expect(SWORD_RECOVERY[id], id).toEqual({ stiff, recovery: rec });
@@ -175,24 +175,9 @@ describe('air attacks', () => {
     expect(ticks - 1).toBe(totalFrames(a));
   });
 
-  it('air charged slash keeps its stiffness: no horizontal motion, gravity keeps working', () => {
-    const w = makeWorld(); settle(w, 2);
-    w.tuning.hitstopScale = 0;
-    step(w, [], ['attack']);
-    for (let i = 0; i < 60; i++) step(w, ['attack']);
-    step(w, ['attack', 'jump'], ['jump']);
-    run(w, 3, ['attack', 'jump']);
-    step(w, ['jump'], [], ['attack']);
-    run(w, 1, ['jump']);
-    expect(w.combat.attack?.id).toBe('swordChargeAir');
-    while (!w.combat.stiffened) run(w, 1, ['right']);
-    const vys: number[] = [];
-    while (w.combat.stiffened) {
-      run(w, 1, ['right']);
-      if (w.combat.stiffened && !w.player.grounded) { expect(w.player.vel.x).toBe(0); vys.push(w.player.vel.y); }
-    }
-    expect(vys.length).toBeGreaterThan(2);
-    for (let i = 1; i < vys.length; i++) expect(vys[i]).toBeGreaterThan(vys[i - 1]); // gravity on
+  it('there is no charged slash in the air any more (차지 근거리 공격 12.3)', () => {
+    expect(ATTACKS.swordChargeAir).toBeUndefined();
+    expect(SWORD_RECOVERY.swordChargeAir).toBeUndefined();
   });
 });
 

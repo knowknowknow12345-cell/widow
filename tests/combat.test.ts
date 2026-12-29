@@ -23,11 +23,10 @@ const xHold = (w: GameWorld, n: number, held: ('left' | 'right' | 'up' | 'down')
 };
 
 describe('weapons A/S', () => {
-  it('three weapons (no whip, no spear) in order, S next / A previous, wrapping around', () => {
+  it('melee slot, ranged slot, bomb (no whip) in order, S next / A previous, wrapping around', () => {
     const w = makeWorld();
     expect(WEAPONS).toEqual(['sword', 'needle', 'bind']);
-    expect(WEAPONS as string[]).not.toContain('spear');
-    expect(Object.values(ATTACKS).some((a) => (a.weapon as string) === 'spear')).toBe(false);
+    expect(w.combat.slots).toEqual(WEAPONS); // the spear and the gun take their slot's place, never one of their own
     expect(WEAPONS as string[]).not.toContain('whip');
     expect(Object.values(ATTACKS).some((a) => (a.weapon as string) === 'whip')).toBe(false);
     expect(w.combat.weapon).toBe('sword');
@@ -121,17 +120,25 @@ describe('X attack and charge', () => {
     expect(charge).toBe(false);
   });
 
-  it('charging works while running, jumping, dashing, and during the wire', () => {
-    const w = makeWorld([{ x: 520, y: 100, w: 20, h: 300 }]);
+  it('the charge is kept while running, jumping, dashing and on the wire; a melee weapon gathers it on the ground only (차지 근거리 공격 12.3)', () => {
+    const w = makeWorld([{ x: 760, y: 100, w: 20, h: 300 }]);
     step(w, ['right'], ['attack']);
     for (let i = 0; i < 6; i++) step(w, ['right', 'attack']);
+    const ground = w.combat.chargeFrames;
+    expect(ground).toBeGreaterThan(4);
     step(w, ['right', 'attack'], ['jump']);
+    const left = w.combat.chargeFrames;
     for (let i = 0; i < 6; i++) step(w, ['right', 'attack', 'jump']);
+    expect(w.player.grounded).toBe(false);
+    expect(w.combat.chargeFrames).toBe(left); // waits in the air
     step(w, ['right', 'attack'], ['dash']);
     for (let i = 0; i < 6; i++) step(w, ['right', 'attack']);
     expect(w.combat.charging).toBe(true);
     step(w, ['attack'], ['wire']);
-    for (let i = 0; i < 30; i++) step(w, ['attack']);
+    for (let i = 0; i < 6; i++) step(w, ['attack']);
+    expect(w.combat.charging).toBe(true);
+    expect(w.combat.chargeFrames).toBe(left);
+    for (let i = 0; i < 200; i++) step(w, ['attack', 'down']); // down again: it goes on from there
     expect(w.combat.charging).toBe(true);
     expect(w.combat.charged).toBe(true);
   });
@@ -292,20 +299,15 @@ describe('weapon specifics', () => {
     step(w, ['jump'], [], ['attack']);
   };
 
-  it('air charged sword: released in the air, holds the height through wind-up and hit, then falls', () => {
-    const w = makeWorld();
-    airRelease(w);
-    run(w, 1, ['jump']);
-    const a = w.combat.attack!;
-    expect(a.id).toBe('swordChargeAir');
-    const y0 = w.player.box.y;
-    while (w.combat.state === 'attack' && w.combat.frame < a.startup + a.active - 1) {
-      run(w, 1, ['jump']);
-      expect(w.player.box.y).toBeCloseTo(y0, 5);
+  it('no charged attack in the air (차지 근거리 공격 12.3): released there, a full charge is dropped', () => {
+    for (const melee of ['sword', 'spear'] as const) {
+      const w = makeWorld();
+      w.combat.loadout.equipped.melee = melee;
+      airRelease(w);
+      for (let i = 0; i < 70; i++) { run(w, 1, ['jump']); expect(w.combat.attack?.kind ?? 'none').not.toBe('charge'); }
+      expect(w.player.grounded).toBe(true); // nor after landing
+      expect(w.combat.charging).toBe(false);
     }
-    run(w, 30);
-    expect(w.player.box.y).toBeGreaterThan(y0 + 5); // falls afterwards
-    expect(a.damage).toBe(ATTACKS.swordCharge.damage);
   });
 
   it('no air charge for the needle (and none for the bomb)', () => {
@@ -314,8 +316,8 @@ describe('weapon specifics', () => {
     airRelease(w);
     run(w, 2, ['jump']);
     expect(w.combat.attack?.kind ?? 'none').not.toBe('charge');
-    expect(WEAPON_MOVES.needle.chargeAir).toBeNull();
-    expect(WEAPON_MOVES.bind.chargeAir).toBeNull();
+    expect(WEAPON_MOVES.needle).not.toHaveProperty('chargeAir');
+    expect(WEAPON_MOVES.bind).not.toHaveProperty('chargeAir');
   });
 
   it('sword combo: three distinct hits, each damages once', () => {

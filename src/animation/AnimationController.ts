@@ -47,8 +47,9 @@ export interface AnimInput {
    * Overlay from the combat layer (upper body, or the whole body for `full` clips).
    * t = frame / total frames; startupT = startup / total frames (hit-pose sync, `Clip.impact`).
    */
-  /** combat overlay; `twoHand`: the near hand grips the weapon too (sword) */
-  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null;
+  /** combat overlay; `twoHand`: the near hand grips the weapon too, this many px behind the front hand (true: the sword's 4);
+   * `now`: the pose is taken in the same tick (the gun has no wind-up) */
+  upper: { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean | number; now?: boolean } | null;
   /** Cutscene slow walk (`player.scriptSlowWalk`): the slow walk clip instead of the run. */
   walk?: boolean;
   /** Scripted face (cutscenes, e.g. the interlude bar): replaces the default face; hurt / dead still win. */
@@ -63,6 +64,11 @@ const SWIM_PITCH = 20;
 
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
 const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'ceilingDash', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
+
+/** The far shoulder in the rest pose, px from the feet. */
+const SHOULDER = (() => { const r = new CharacterRig(); r.resetPose(); r.update(); const b = r.bone('UpperArmFar'); return { x: b.worldX, y: b.worldY }; })();
+/** Sword: the near hand grips this far (px) behind the front one. */
+const SWORD_GRIP = 4;
 
 /** Cross-fade between movement clips (s): short, so state changes read at once (no long interpolation). */
 export const CLIP_BLEND = 0.05;
@@ -272,7 +278,7 @@ export class AnimationController {
       const wasFull = this.lastUpperFull;
       this.lastUpperFull = !!uc.full && !LEGS_BUSY.has(s.move);
       // the attack pose is taken at once (one tick) so the swing is never behind the hit
-      this.upperWeight = Math.min(1, this.upperWeight + dt / (this.lastUpperFull && !wasFull ? 1 / 60 : 0.04));
+      this.upperWeight = s.upper.now ? 1 : Math.min(1, this.upperWeight + dt / (this.lastUpperFull && !wasFull ? 1 / 60 : 0.04));
     } else {
       this.upperWeight = Math.max(0, this.upperWeight - dt / 0.08);
     }
@@ -340,9 +346,23 @@ export class AnimationController {
     }
     // ground attacks keep both feet on the floor: never a hop, never a lifted foot
     if (s.upper && this.lastUpperFull && this.upperWeight > 0 && s.grounded && !LEGS_BUSY.has(s.move) && !pv.clip) this.plantFeetOnFloor();
+    // attacks that name the place of the weapon hand: on a wall, a ceiling or the wire it goes along with the shoulder
+    if (s.upper && over.handX !== undefined && over.handY !== undefined && this.upperWeight > 0) {
+      const u = rig.bone('UpperArmFar'), t = { x: over.handX, y: over.handY };
+      if (LEGS_BUSY.has(s.move)) { t.x += u.worldX - SHOULDER.x; t.y += u.worldY - SHOULDER.y; }
+      rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
+      if (this.upperWeight >= 1) { // the IK brings the fingertips there; the weapon is held in the palm: once more by the difference
+        const h = rig.socket('handR');
+        rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', { x: 2 * t.x - h.x, y: 2 * t.y - h.y }, -1, 1);
+      }
+    }
     // two-handed sword: the near hand grips the hilt just below the front hand
     this.weaponRot = null;
-    if (s.upper?.twoHand && this.upperWeight > 0) this.gripWithBothHands();
+    if (s.upper?.twoHand && this.upperWeight > 0) {
+      const by = s.upper.twoHand === true ? SWORD_GRIP : s.upper.twoHand, uc = CLIPS[s.upper.clip];
+      const level = uc ? sampleExtras(uc, this.upperU)?.weapon?.level : undefined;
+      this.gripWithBothHands(by, level === undefined ? undefined : level * D);
+    }
 
     // hands / feet planted on the wall or ceiling (IK onto the surface plane); the key says which limbs stay free
     this.plantOnSurface(s, sampleExtras(c, this.baseU)?.free ?? [], WALL_FACING_CLIPS.has(clip));
@@ -433,7 +453,7 @@ export class AnimationController {
    * the front arm is stretched beyond what the near arm can reach (3/4 view: the near shoulder is on the
    * far side of the body), the grip is pulled in until both hands reach it.
    */
-  private gripWithBothHands(): void {
+  private gripWithBothHands(by = SWORD_GRIP, level?: number): void {
     const rig = this.rig, w = this.upperWeight;
     const hf = rig.bone('HandFar'), ff = rig.bone('ForearmFar');
     const un = rig.bone('UpperArmNear'), fn = rig.bone('ForearmNear'), hn = rig.bone('HandNear');
@@ -441,13 +461,22 @@ export class AnimationController {
     let g = hf.pointAt(hf.length);
     const sx = un.worldX, sy = un.worldY;
     const reach = (Math.hypot(fn.localX, fn.localY) + Math.hypot(hn.localX, hn.localY) + hn.length) * 0.92;
+    const long = level !== undefined, along = level ?? 0;
+    // sword: both hands at the hilt, so the front hand must be in the near arm's reach. A shaft is held further back
+    // instead: the front arm stays stretched and the near hand slides along it to where it can hold it.
     const d = Math.hypot(g.x - sx, g.y - sy);
-    if (d > reach) {
+    if (d > reach && !long) {
       g = { x: sx + (g.x - sx) * (reach / d), y: sy + (g.y - sy) * (reach / d) };
       rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', g, 0, w);
     }
+    if (long) {
+      let b = by;
+      while (b < 60 && Math.hypot(g.x - Math.cos(along) * b - sx, g.y - Math.sin(along) * b - sy) > reach) b += 2;
+      rig.solveTwoBoneIK('UpperArmNear', 'ForearmNear', { x: g.x - Math.cos(along) * b, y: g.y - Math.sin(along) * b }, 0, w);
+      return;
+    }
     const back = ff.worldRotation;
-    rig.solveTwoBoneIK('UpperArmNear', 'ForearmNear', { x: g.x - Math.cos(back) * 4, y: g.y - Math.sin(back) * 4 }, 0, w);
+    rig.solveTwoBoneIK('UpperArmNear', 'ForearmNear', { x: g.x - Math.cos(back) * by, y: g.y - Math.sin(back) * by }, 0, w);
   }
 
   private plantOnSurface(s: AnimInput, free: readonly string[], facingWall = false): void {

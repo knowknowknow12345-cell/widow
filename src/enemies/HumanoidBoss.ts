@@ -1,4 +1,4 @@
-import type { AttackData } from '../combat/AttackData';
+import { isMelee, type AttackData } from '../combat/AttackData';
 import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from './Enemy';
 
@@ -17,8 +17,8 @@ export interface HumanoidBossDef {
   swordGuard: number;
 }
 
-/** Every attack with a blade: combo, dash slash, air slash, air spin, and the wire's spin. */
-export const isSwordHit = (a: AttackData): boolean => a.weapon === 'sword' || a.kind === 'wire';
+/** Every attack with a melee weapon (sword or spear: combo, dash, air, charge), and the wire's spin. */
+export const isSwordHit = (a: AttackData): boolean => isMelee(a.weapon) || a.kind === 'wire';
 
 /**
  * Sword invulnerability of a humanoid boss. It belongs to him, not to his behaviour: whatever he does, he

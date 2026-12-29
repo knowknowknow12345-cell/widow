@@ -2,7 +2,11 @@ import type { InputState } from '../core/Actions';
 import type { GameWorld } from '../core/GameWorld';
 import type { AABB } from '../physics/Collision';
 import { frames } from '../config/Tuning';
-import { ATTACKS, WEAPONS, WEAPON_MOVES, buildDashAttack, canCharge, totalFrames, type AttackData, type WeaponId } from './AttackData';
+import { ATTACKS, WEAPON_MOVES, buildDashAttack, canCharge, isMelee, totalFrames, type AttackData, type WeaponId } from './AttackData';
+import { allWeapons, ownsWeapon, slotOf, type WeaponsSave } from '../config/Weapons';
+import { GUN_LINE, GUN_MUZZLE, THRUST_FX } from '../config/WeaponFx';
+import { raycast } from '../physics/Raycast';
+import type { SpriteFx } from '../core/Effects';
 import { clipSocket } from '../animation/PoseQuery';
 import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
@@ -14,6 +18,13 @@ import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, GROUND_MARK_W, SLASH_FX, SLA
 export type CombatState = 'none' | 'attack' | 'assassinate';
 
 const WIRE_MOVES = new Set(['wireFire', 'wire', 'wireSpin']);
+const DASH_MOVES = new Set(['dash', 'airDash', 'ceilingDash']);
+/** Where the held spear can be drawn back while a charge builds (visual). */
+const HOLD_MOVES = new Set(['idle', 'run', 'skid']);
+/** Ticks X is held before the spear is drawn back: tapping never shows it. */
+const HOLD_POSE_FROM = 12;
+/** How far behind the front hand the near hand grips (px along the weapon). */
+const GRIP_SWORD = 4, GRIP_SPEAR = 13;
 
 /**
  * Combat layer (spec 12-13). Runs alongside the movement layer:
@@ -21,7 +32,8 @@ const WIRE_MOVES = new Set(['wireFire', 'wire', 'wireSpin']);
  *   dash attack during a ground / air dash (once per dash; a dash jump uses the air attack).
  * - X held: charge builds (independently of attacks and movement). Releasing
  *   after `chargeTime` fires the weapon's charge attack; an early release does nothing.
- * - A / S: previous / next weapon, any time; resets the charge (temporary rule).
+ * - A / S: previous / next of melee slot, ranged slot, bomb, any time; resets the charge (temporary rule).
+ *   What is in the slots is changed in the WEAPONS menu (`equip`).
  * - Attack, charge, weapon and movement states are separate fields.
  * The only couplings to movement: `player.speedMul` (ground attacks slow the
  * run) and `player.actionLock` (jump/dash/wire wait for the attack's cancel frame).
@@ -32,7 +44,14 @@ export class CombatController {
   frame = 0;
   dir: 1 | -1 = 1;
   readonly hitbox = new Hitbox('player');
+  /** Place in the cycle: 0 = melee slot, 1 = ranged slot, 2 = bomb. */
   weaponIndex = 0;
+  /** What she owns and wears; the directors put the save's own object here. Unit tests / test map: everything. */
+  loadout: WeaponsSave = allWeapons();
+  /** A scene has her use this one, whatever she wears (null: none). */
+  sceneWeapon: WeaponId | null = null;
+  /** Ticks until a weapon may fire again. Runs down through every state; nothing resets it. */
+  private readonly cooling = new Map<WeaponId, number>();
   attackBuffer = 0;
   /** Frames X has been held since the press (charge). */
   chargeFrames = 0;
@@ -75,25 +94,47 @@ export class CombatController {
 
   constructor(private world: GameWorld) {}
 
-  get weapon(): WeaponId { return WEAPONS[this.weaponIndex]; }
-  get prevWeapon(): WeaponId { return WEAPONS[this.cycleIndex(-1)]; }
-  get nextWeapon(): WeaponId { return WEAPONS[this.cycleIndex(1)]; }
+  /** What A / S go round. */
+  get slots(): WeaponId[] { return [this.loadout.equipped.melee, this.loadout.equipped.ranged, 'bind']; }
+  get weapon(): WeaponId { return this.sceneWeapon ?? this.slots[this.weaponIndex]; }
+  get prevWeapon(): WeaponId { return this.slots[this.cycleIndex(-1)]; }
+  get nextWeapon(): WeaponId { return this.slots[this.cycleIndex(1)]; }
   /** Weapons that may be selected (locked ones are skipped by A/S and hidden from the HUD). */
-  get availableWeapons(): WeaponId[] { return WEAPONS.filter((wp) => weaponUnlocked(this.world.abilities, wp)); }
+  get availableWeapons(): WeaponId[] { return this.slots.filter((wp) => weaponUnlocked(this.world.abilities, wp)); }
+  /** Ticks left before this weapon may fire again. */
+  cooldownLeft(w: WeaponId = this.weapon): number { return this.cooling.get(w) ?? 0; }
+
+  /**
+   * Puts a weapon in its slot (WEAPONS menu). Never in the middle of an attack, its recovery, or with a locked
+   * weapon; cooldowns run on, so changing gives nothing back.
+   */
+  equip(id: WeaponId): 'ok' | 'same' | 'locked' | 'busy' {
+    const slot = slotOf(id);
+    if (slot === 'aux' || !ownsWeapon(this.loadout, id)) return 'locked';
+    if (this.loadout.equipped[slot] === id) return 'same';
+    if (this.state !== 'none' || this.lockout > 0) return 'busy';
+    (this.loadout.equipped as Record<string, WeaponId>)[slot] = id;
+    this.resetCharge();
+    this.attackBuffer = 0;
+    this.comboFrom = null;
+    this.comboTimer = 0;
+    return 'ok';
+  }
+
   /** Can the current weapon charge (has a charge move and it is unlocked)? */
   get chargeAllowed(): boolean { return canCharge(this.weapon) && chargeUnlocked(this.world.abilities, this.weapon); }
 
   /** Index of the next unlocked weapon in direction `delta` (the current one when none other). */
   private cycleIndex(delta: number): number {
-    const n = WEAPONS.length;
+    const slots = this.slots, n = slots.length;
     for (let k = 1; k < n; k++) {
       const i = (this.weaponIndex + delta * k + n * n) % n;
-      if (weaponUnlocked(this.world.abilities, WEAPONS[i])) return i;
+      if (weaponUnlocked(this.world.abilities, slots[i])) return i;
     }
     return this.weaponIndex;
   }
 
-  /** A locked weapon (e.g. the save locked the bomb again) falls back to the sword. */
+  /** A locked weapon (e.g. the save locked the bomb again) falls back to the melee slot. */
   ensureWeaponUnlocked(): void {
     if (!weaponUnlocked(this.world.abilities, this.weapon)) this.weaponIndex = 0;
   }
@@ -106,7 +147,6 @@ export class CombatController {
 
   cancel(): void {
     this.world.player.forceVelX = null;
-    this.world.player.attackHover = false;
     this.world.player.attackHold = false;
     this.world.player.swordOpen = false;
     this.state = 'none';
@@ -139,6 +179,7 @@ export class CombatController {
 
   update(input: InputState): void {
     const w = this.world, p = w.player;
+    for (const [id, n] of this.cooling) if (n > 0) this.cooling.set(id, n - 1);
     if (p.dead || p.move === 'hurt') {
       this.cancel();
       p.speedMul = 1;
@@ -162,15 +203,18 @@ export class CombatController {
       this.chargedFrames = 0;
     } else if (this.attackBuffer > 0 && p.move !== 'wireSpin' && !this.recovering) this.attackBuffer--;
     if (this.charging) {
+      // melee weapons gather only with the feet on the floor: in the air the charge waits, and letting go there drops it
+      const gathers = !isMelee(this.weapon) || p.grounded;
       if (input.held('attack')) {
-        this.chargeFrames++;
-        if (this.chargeFrames === this.chargeMax) {
+        if (gathers) this.chargeFrames++;
+        if (gathers && this.chargeFrames === this.chargeMax) {
+          w.sounds.push('chargeReady');
           w.fx.ring(p.cx, p.cy - 4, 26, 0.25);
           w.fx.burst(p.cx, p.cy - 4, 10, '#ff8cc6', 90, 0.3, 0, 2);
         }
         if (this.charged) this.chargedFrames++;
       } else {
-        if (this.chargeFrames >= this.chargeMax) this.chargeRelease = 10;
+        if (this.chargeFrames >= this.chargeMax && gathers) this.chargeRelease = 10;
         this.charging = false;
         this.chargeFrames = 0;
         this.chargedFrames = 0;
@@ -192,7 +236,7 @@ export class CombatController {
 
     // a ground attack is cancelled once movement leaves the ground (jump / dash / wire)
     const a0 = this.attack;
-    if (a0 && this.state === 'attack' && (a0.kind === 'ground' || (a0.kind === 'charge' && !a0.lunge && !a0.hover))) {
+    if (a0 && this.state === 'attack' && !a0.free && (a0.kind === 'ground' || a0.kind === 'charge')) {
       if (!p.grounded || p.move === 'dash' || WIRE_MOVES.has(p.move)) this.endAttack();
     }
     // the wire spin replaces weapon attacks while it lasts
@@ -210,18 +254,15 @@ export class CombatController {
     if (climbing) this.attackBuffer = this.chargeRelease = 0;
     if (!blocked && !climbing && canChain) {
       if (this.chargeRelease > 0) {
-        // ground charge on the floor; in the air only the sword has one (none on a
-        // wall / ceiling / wire, none for the bind bomb)
-        const air = !p.grounded;
-        const ok = !SURFACE_STATES.has(p.move) && p.move !== 'wire';
-        const c = ok ? this.chargeAttack(air) : null;
+        // on the floor only: none in the air, on a wall / ceiling / wire, none for the bomb and the gun
+        const c = p.grounded && !SURFACE_STATES.has(p.move) && p.move !== 'wire' ? this.chargeAttack() : null;
         if (c && this.canShoot(c) && this.spendMp(c)) this.start(c);
         this.chargeRelease = 0;
         this.attackBuffer = 0;
       } else if (this.attackBuffer > 0) {
         const next = this.choose();
         if (next && this.canShoot(next) && this.spendMp(next)) { this.attackBuffer = 0; this.start(next); }
-        else if (!next) { /* wait for the combo window */ }
+        else if (!next || this.cooldownLeft(next.weapon as WeaponId) > 0) { /* wait: the combo window, the dash, the cooldown (the press fades meanwhile) */ }
         else this.attackBuffer = 0;
       }
     }
@@ -238,15 +279,14 @@ export class CombatController {
       p.rushHover = false;
       p.vel.x = 0;
     }
-    // air charge attacks hold the height through the wind-up and the hit, then she falls normally
-    p.attackHover = !!atk && atk.kind === 'charge' && !!atk.hover && !p.grounded && this.frame < atk.startup + atk.active;
     p.attackHold = !!atk;
-    p.swordOpen = atk?.weapon === 'sword'; // no invulnerability while she cuts (the wire's spin is no weapon attack)
+    p.swordOpen = !!atk && isMelee(atk.weapon); // no invulnerability while she cuts (the wire's spin is no weapon attack)
     w.thread.handsBusy = !!atk;
   }
 
-  /** Projectile attacks start only while their live limit has room (no motion without a shot). */
+  /** Projectile attacks start only while their live limit has room, the gun only after its cooldown (no motion without a shot). */
   private canShoot(a: AttackData): boolean {
+    if (a.cooldown && this.cooldownLeft(a.weapon as WeaponId) > 0) return false;
     return !a.projectile || this.world.combatSys.shotsAvailable(a) > 0;
   }
 
@@ -267,7 +307,13 @@ export class CombatController {
     const moves = WEAPON_MOVES[this.weapon];
     const a = this.state === 'attack' ? this.attack : null;
     // dash attack: X during a ground or air dash, once per dash (a dash jump is jump/fall: air attack)
-    if ((p.move === 'dash' || p.move === 'airDash' || p.move === 'ceilingDash') && !p.dashAttackUsed) return this.dashAttack();
+    if (DASH_MOVES.has(p.move)) {
+      if (moves.dash) { // laid over the dash: a thrust once per dash, shots as the cooldown allows
+        const d = ATTACKS[moves.dash];
+        return isMelee(d.weapon) && p.dashAttackUsed ? null : d;
+      }
+      if (!p.dashAttackUsed) return this.dashAttack();
+    }
     if (!p.grounded || p.move === 'wire') {
       // free air (also on the wire): the sword spins like the wire spin; walls / ceilings keep the plain air slash
       if (moves.airSpin && !SURFACE_STATES.has(p.move) && p.move !== 'corner') return this.spinAirAttack(ATTACKS[moves.airSpin]);
@@ -282,10 +328,9 @@ export class CombatController {
     return ATTACKS[moves.ground];
   }
 
-  /** The charge attack of the equipped weapon (null: the bind bomb). */
-  chargeAttack(air = false): AttackData | null {
-    const m = WEAPON_MOVES[this.weapon];
-    const id = air ? m.chargeAir : m.charge;
+  /** The charge attack of the weapon in hand (null: the bind bomb, the gun). */
+  chargeAttack(): AttackData | null {
+    const id = WEAPON_MOVES[this.weapon].charge;
     return id ? ATTACKS[id] : null;
   }
 
@@ -311,10 +356,10 @@ export class CombatController {
     return this.state === 'attack' && this.attack?.spin && this.frame < this.spinVisualFrames ? this.frame : null;
   }
 
-  /** A sword combo hit is reserved for the end of this attack (the sword sprite stays formed into it; visual only). */
+  /** A melee combo hit is reserved for the end of this attack (the sword sprite stays formed into it; visual only). */
   get swordComboQueued(): boolean {
     const a = this.attack;
-    return this.state === 'attack' && !!a && a.weapon === 'sword' && !!a.next && this.attackBuffer > 0;
+    return this.state === 'attack' && !!a && isMelee(a.weapon) && !!a.next && this.attackBuffer > 0;
   }
 
   /** In a sword attack's recovery or its lockout: new attacks wait, presses stay reserved. */
@@ -330,7 +375,7 @@ export class CombatController {
     return this.frame >= end && this.frame < end + a.stiff;
   }
 
-  /** The dash attack of the equipped weapon; the rush runs at the speed of the dash it came from. */
+  /** The built dash attack of a weapon without one of its own; the rush runs at the speed of the dash it came from. */
   dashAttack(): AttackData {
     const w = this.world, p = w.player, t = w.tuning;
     const air = p.move === 'airDash' || !p.grounded;
@@ -367,7 +412,11 @@ export class CombatController {
     if (isWallMove(p.move)) this.dir = p.clingDir > 0 ? -1 : 1;
     else this.dir = p.facing;
     p.facing = this.dir;
+    if (DASH_MOVES.has(p.move)) { this.dir = p.dashDir; p.facing = this.dir; if (isMelee(a.weapon)) p.dashAttackUsed = true; }
     if (a.kind === 'charge') w.fx.ring(p.cx, p.cy, 30, 0.25);
+    this.thrustFx = null;
+    if (a.cooldown) this.cooling.set(a.weapon as WeaponId, Math.round(a.cooldown * 60));
+    if (a.hitscan) this.fire(a);
     if (a.spin) {
       // the wire spin's slash (frame 1 now, one frame per tick), on the body centre, following it
       const t = w.tuning;
@@ -429,7 +478,9 @@ export class CombatController {
         if (a.kind === 'charge') { w.fx.ring(h.x, h.y, 16, 0.22); w.fx.burst(h.x, h.y, 8, '#ff8cc6', 120, 0.2, 0, 1); }
       }
       if (a.bindRadius && w.combatSys.areaBind(p.cx, p.cy, a.bindRadius) > 0) this.playScripted('bindTighten', 20);
-      if (SWORD_ATTACK_FX[a.id]) this.spawnSwordFx(a);
+      if (a.sound && !a.hitscan) w.sounds.push(a.sound);
+      if (a.thrust) this.spawnThrustFx(a);
+      else if (SWORD_ATTACK_FX[a.id]) this.spawnSwordFx(a);
       else if (a.arc) {
         const life = Math.max(0.1, (a.active / 60) / w.tuning.attackSpeed + 0.06);
         w.fx.slash(0, -6, a.arc.from, a.arc.to, a.arc.r, this.dir, a.arc.width, life, '#ff4fa8', true);
@@ -441,6 +492,7 @@ export class CombatController {
         if (slot !== this.lastRehitSlot) { this.lastRehitSlot = slot; this.hitbox.reset(); }
       }
       this.hitbox.rects = this.hitRects();
+      if (this.thrustFx && this.hitbox.rects[0]) this.thrustFx.reach = this.hitbox.rects[0].w;
       if (a.stopOnHit && this.rushStopped) this.hitbox.rects = []; // no pierce: one enemy only
       let hits = this.hitbox.collect(w.hurtboxes());
       if (a.spin) hits = hits.filter((h) => this.inSpinCircle(h.id));
@@ -484,6 +536,60 @@ export class CombatController {
     const feetY = p.box.y + p.box.h;
     if (SURFACE_STATES.has(p.move)) return { x: p.cx + this.dir * 12, y: p.cy - 14 };
     return { x: p.cx + s.x * this.dir, y: feetY + s.y };
+  }
+
+  /** The slash of a thrust while it is out: it is drawn exactly as far as the hit area reaches. */
+  private thrustFx: SpriteFx | null = null;
+  private spawnThrustFx(a: AttackData): void {
+    const w = this.world, p = w.player, t = w.tuning, def = THRUST_FX[a.thrust!.fx], box = this.hitRects()[0];
+    if (!box) return;
+    const oy = box.y + box.h / 2 - (p.box.y + p.box.h);
+    this.thrustFx = w.fx.sprite({
+      kind: a.thrust!.fx, x: p.cx, y: p.box.y + p.box.h + oy, ox: 0, oy,
+      followTicks: Math.ceil(a.active / Math.max(0.01, t.attackSpeed)) + 1,
+      facing: this.dir, scale: 1, flipY: false, fps: t.slashFxFps, frames: def.frames, group: 'playerSword', attackId: this.attacksStarted, reach: box.w,
+    });
+  }
+
+  /** Where the shot leaves the gun: the end of the barrel in the clip's hit pose (the same data the picture uses). */
+  muzzle(a: AttackData): { x: number; y: number } {
+    const h = this.handAtHit(a);
+    return { x: h.x + this.dir * GUN_MUZZLE.x, y: h.y + GUN_MUZZLE.y };
+  }
+
+  /** The last shot: muzzle, where the line ended, enemies hit (picture, tests). */
+  lastShot: { x: number; y: number; endX: number; hits: number } | null = null;
+
+  /**
+   * Hitscan (실 총): everything on the line is hit in this very tick, once; nothing flies and nothing stays. The line
+   * runs from the muzzle to `range`, or to the first solid wall. An enemy so close that the barrel is already in it
+   * is hit too (the piece between her body and the muzzle).
+   */
+  private fire(a: AttackData): void {
+    const w = this.world, p = w.player, h = a.hitscan!, m = this.muzzle(a), dir = this.dir;
+    const max = h.range * w.tuning.attackRangeScale, barrel = Math.abs(m.x - p.cx);
+    const wall = raycast(w.collision, { x: p.cx, y: m.y }, { x: dir, y: 0 }, barrel + max);
+    const len = wall ? wall.distance : barrel + max;
+    const span = (from: number, to: number): AABB => ({ x: dir > 0 ? p.cx + from : p.cx - to, y: m.y - h.height / 2, w: to - from, h: h.height });
+    this.hitbox.rects = len > barrel ? [span(barrel, len), span(0, barrel)] : [span(0, len)];
+    const near = (id: number): number => { const e = w.enemies.find((q) => q.id === id); return e ? (dir > 0 ? e.box.x - p.cx : p.cx - e.box.x - e.box.w) : Infinity; };
+    const hits = this.hitbox.collect(w.hurtboxes()).sort((q, r) => near(q.id) - near(r.id)).slice(0, 1 + h.pierce);
+    let end = len;
+    hits.forEach((q, i) => {
+      const e = w.enemies.find((en) => en.id === q.id);
+      if (!e) return;
+      if (i === h.pierce) end = Math.min(len, Math.max(barrel, near(e.id) + e.box.w / 2));
+      w.combatSys.hitEnemy(e, a, dir);
+      this.hitsLanded++;
+    });
+    this.hitbox.rects = [];
+    const endX = p.cx + dir * end;
+    this.lastShot = { x: m.x, y: m.y, endX, hits: hits.length };
+    if (a.sound) w.sounds.push(a.sound);
+    const base = { y: m.y, facing: dir, scale: 1, flipY: false, fps: 60, frames: GUN_LINE.frames, attackId: this.attacksStarted, followTicks: 0, ox: 0, oy: 0 };
+    if (end > barrel) w.fx.sprite({ ...base, kind: 'gunLine', x: m.x, group: 'world', reach: end - barrel });
+    w.fx.sprite({ ...base, kind: 'gunFlash', x: m.x, ox: m.x - p.cx, oy: m.y - (p.box.y + p.box.h), followTicks: GUN_LINE.frames, group: 'world' });
+    if (wall && !hits.length) w.fx.burst(endX, m.y, 5, '#ffb3dc', 90, 0.14, 0, 1);
   }
 
   /**
@@ -579,7 +685,12 @@ export class CombatController {
     // debug multiplier (1 = AttackData values); scales the box about the player centre
     const k = this.world.tuning.attackRangeScale;
     return a.hitboxes.map((b) => {
-      const bx = b.x * k, bw = b.w * k;
+      const bx = b.x * k;
+      let bw = b.w * k;
+      if (a.thrust) { // a thrust ends at a wall: the spear does not go through it
+        const wall = raycast(this.world.collision, { x: p.cx, y: p.cy + (b.y + b.h / 2) * k }, { x: this.dir, y: 0 }, bw);
+        if (wall) bw = wall.distance;
+      }
       return {
         x: a.omni ? p.cx + bx : this.dir > 0 ? p.cx + bx : p.cx - bx - bw,
         y: p.cy + b.y * k,
@@ -589,14 +700,23 @@ export class CombatController {
     });
   }
 
-  /** Upper-body animation request for the animation layer. */
+  /** The spear is drawn back for a charged thrust (visual). */
+  get spearHeld(): boolean {
+    const p = this.world.player;
+    return this.charging && this.weapon === 'spear' && this.state === 'none' && this.chargeFrames >= HOLD_POSE_FROM && p.grounded && HOLD_MOVES.has(p.move);
+  }
+
+  /** Ticks the spear has been drawn back. */
+  get spearHeldFor(): number { return this.chargeFrames - HOLD_POSE_FROM; }
+
   /** Short visual upper-body clip that does not block input (bind hold / tighten). */
   playScripted(clip: string, frames: number): void {
     if (this.world.player.move === 'locked') return;
     this.scriptedClip = { clip, frames, total: frames };
   }
 
-  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: boolean } | null {
+  /** Upper-body animation request for the animation layer. */
+  upperAnim(): { clip: string; t: number; startupT?: number; ik?: { x: number; y: number }; ikArm?: 'near' | 'far'; twoHand?: number; now?: boolean } | null {
     const p = this.world.player;
     if (this.scriptedClip) {
       const s = this.scriptedClip;
@@ -613,9 +733,11 @@ export class CombatController {
       // startupT lets the animation put the clip's hit pose (Clip.impact) on the active-start frame,
       // the same frame the hitbox and the slash effect appear
       // every sword attack is swung with both hands (the near hand grips below the front hand)
-      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik, ikArm: a.weapon === 'needle' ? 'near' : 'far', twoHand: a.weapon === 'sword' };
+      return { clip, t: this.frame / totalFrames(a), startupT: a.startup / totalFrames(a), ik, ikArm: a.weapon === 'needle' ? 'near' : 'far', twoHand: a.weapon === 'sword' ? GRIP_SWORD : a.weapon === 'spear' ? GRIP_SPEAR : undefined, now: a.startup === 0 };
     }
-    // holding X has NO pose of its own (the movement pose stays); the charge shows as an effect / HUD
+    // holding X has NO pose of its own for the sword and the needle (the movement pose stays; an effect / the HUD
+    // show the charge). The spear is drawn back to her side (upper body only: she walks on as before).
+    if (this.spearHeld) return { clip: 'thrustHold', t: Math.min(1, (this.chargeFrames - HOLD_POSE_FROM) / 14), twoHand: GRIP_SPEAR };
     if (this.switchFrames > 0) return { clip: 'weaponSwitch', t: 1 - this.switchFrames / 12 };
     return null;
   }
