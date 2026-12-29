@@ -31,7 +31,7 @@ STAGE 01(승사전자) 클리어 직후의 스토리 막간. 특수 사건 형�
 ## 파일
 | 파일 | 내용 |
 |---|---|
-| `src/story/Interlude01Text.ts` | 고정 대사 44줄·자막·파일 라벨. 명세 원문 그대로, 고치지 않는다. |
+| `src/story/Interlude01Text.ts` | 고정 대사 52줄·자막·파일 라벨. 명세 원문 그대로, 고치지 않는다. |
 | `src/story/Interlude01Director.ts` | 장면 진행(DOM 없음). 위치·시간 데이터 `INTERLUDE01_LAYOUT`. |
 | `src/rendering/interlude/InterludeRenderer.ts` | 장면·인물·소품·클로즈업·자막 + 기존 대화창/초상화(`StoryRenderer` 재사용). |
 | `src/rendering/interlude/InterludeBackgrounds.ts` | 배경 3종(코드 그림, 캐시). |
@@ -52,11 +52,18 @@ STAGE 01(승사전자) 클리어 직후의 스토리 막간. 특수 사건 형�
 - **위도우**는 새 그림이 없다: 기존 리그 그대로 앉고(테이블에 가림), 기존 `grabCollar` 클립 + 가까운 팔 IK로 봉투를 집고, 기존 느린 걷기로 나간다. 스탠딩 일러스트·호흡도 기존 그대로.
 - 교체 방법: 인물은 `paintActor`(반환값: 손·입 위치)만 바꾸면 디렉터는 그대로다. 색·키는 `LOOKS`, 자세별 손 위치는 `handTargets`. 배경은 `interludeBackground(scene)`이 640×360 캔버스를 돌려주면 된다.
 
+## 지하 바
+
+- 두 막간은 [같은 술집 배경과 테이블](../assets/scenes/bar/)을 쓴다. `python3 scripts/build_scene_bar.py`가 기존 장면 도구로 640×360 배경과 212×26 테이블을 만든다. 선택 인자로 미리보기 PNG 경로를 받는다.
+- 창이 달린 계단 문, 글자 없는 칵테일 네온, 황동 아치와 붉은 가죽 부스, 병과 잔을 둔 진열장, 나무 바닥의 반사광을 그렸다. 장면 시간에 맞춰 조명의 먼지와 네온 밝기가 바뀐다. 잔의 위치와 남은 양은 각 막간의 연출을 따른다.
+- 첫 만남에서는 테이블이 위도우 앞에 온다. 두 번째 방문에서는 위도우가 테이블 앞으로 쓰러지도록 그리는 순서가 다르다. `tests/barArt.test.ts`에서 두 그림의 크기, 바닥선, 소품 위치를 확인한다.
+- 개발용 주소는 `?stage=interlude01&scene=bar`와 `?stage=interlude02&scene=bar`다.
+
 ## 검증
 - ✅ 단위 테스트 9개(전체 466), tsc, 빌드.
 - ✅ e2e 63/63: 오래된 클리어 세이브 이어하기 → 막간 시작·저장 `detective`·v1 보존, ESC 일시정지/재개, `informant` 세이브 → 바부터, `stage02Ready` → STAGE 02 안내 화면.
 - ✅ 실제 STAGE 01 클리어(`stage01-story-shots.mjs data`: 단말 조사 → 엔딩 → 클리어 화면 → Enter) → 막간 자막.
-- ✅ `interlude01-shots.mjs`: 실제 키 입력으로 44줄 전부 재생, STAGE 02 안내 화면 도착, 페이지 오류 0. 캡처를 사람 눈(개발자)으로 장면마다 확인.
+- ✅ `interlude01-shots.mjs`: 실제 키 입력으로 52줄 전부 재생, 스캐너 획득 확인 후 아지트 자유 조작 상태 도착, 페이지 오류 0.
 - 🟡 사람의 직접 플레이(소리 포함)는 미검증. 효과음·BGM은 브라우저에서 재생되지만 귀로 확인하지 않았다.
 
 ## 알려진 문제·남은 일

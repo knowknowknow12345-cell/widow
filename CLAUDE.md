@@ -6,6 +6,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 이 저장소는 ACTORS 프로젝트와 무관한 신규 프로젝트다. ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 원격 저장소가 없으면 임의로 만들지 않는다. 원격이 있을 때만 push한다.
   - 원격: `origin` = https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`(사용자 요청으로 연결). 강제 푸시하지 않는다. Codex 등 다른 에이전트용 같은 규칙은 `AGENTS.md`에 있다. 규칙을 바꾸면 둘 다 고친다.
+  - 사용자가 달리 요청하지 않는 한 Widow 작업은 검증 후 최신 `master`에 병합하고 `origin/master`에 푸시한 뒤 반영을 확인한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
 - 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v3/source/`, 한소율은 `assets/portraits/han_soyul/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)뿐이다. 아지트의 상호작용은 Z다(아래 '아지트' 절).

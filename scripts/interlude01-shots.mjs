@@ -23,7 +23,7 @@ const wrap = page.locator('#stage-wrap');
 const shot = async (name) => { await wrap.screenshot({ path: `${OUT}/${name}.png` }); console.log('shot', name); };
 const state = () => page.evaluate(() => {
   const g = window.__game, d = g.interlude, v = d.dialogue.view;
-  return { fade: v.fade, mode: g.mode, scene: d.scene, full: v.shown >= v.text.length, waiting: v.waiting, text: v.text, box: v.box, caption: d.caption.alpha, insert: d.insert.alpha,
+  return { card: d.acquired?.t ?? 0, fade: v.fade, mode: g.mode, scene: d.scene, full: v.shown >= v.text.length, waiting: v.waiting, text: v.text, box: v.box, caption: d.caption.alpha, insert: d.insert.alpha,
     ip: d.actors.informant.pose, sp: d.actors.soyul.pose, wp: d.actors.widow.pose, file: d.props.file, env: d.props.envelope, glass: d.props.glass, lines: d.linesShown.length, portrait: g.interludeR?.portraitDrawn };
 });
 await page.goto(`http://127.0.0.1:${PORT}/?stage=interlude01`);
@@ -54,6 +54,10 @@ while (Date.now() - t0 < 300000) {
   await once('leave', 'i15-widow-leaves', s.wp === 'walk');
   await once('drink', 'i16-informant-drinks', s.glass === 'mouth');
   if (s.box >= 1 && s.full && s.text && s.text !== last) { last = s.text; await shot(`l${String(++n).padStart(2, '0')}`); }
+  if (s.card >= 1.6) {
+    await once('scanner', 'i13-scanner', true);
+    await page.keyboard.press('KeyZ');
+  }
   if (s.waiting && s.text !== pressed) { pressed = s.text; await sleep(80); await page.keyboard.press('Enter'); }
   await sleep(50);
 }
@@ -69,4 +73,4 @@ const fin = await page.evaluate(() => ({ mode: window.__game.mode, stage: window
 console.log(JSON.stringify(fin));
 console.log('errors', errors.length ? errors : 'none');
 await browser.close();
-process.exit(fin.mode === 'play' && fin.stage === 'hideoutBase' && fin.lines === 44 && !errors.length ? 0 : 1);
+process.exit(fin.mode === 'play' && fin.stage === 'hideoutBase' && fin.lines === 52 && taken.has('scanner') && !errors.length ? 0 : 1);

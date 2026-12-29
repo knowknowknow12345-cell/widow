@@ -11,6 +11,7 @@ TypeScript + Canvas 2D(내부 해상도 640×360, 정수 배율) + Vite로 만�
 ## 저장소
 
 - GitHub: https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`.
+- 사용자가 달리 요청하지 않는 한 Widow 작업은 검증 후 최신 `master`에 병합하고 `origin/master`에 푸시한 뒤 반영을 확인한다.
 - **ACTORS 프로젝트와 무관한 신규 게임이다.** ACTORS 저장소를 수정하거나 그곳에 커밋하지 않는다.
 - 강제 푸시(`--force`)를 쓰지 않는다. API 키, 비밀번호, 토큰을 커밋하지 않는다.
 

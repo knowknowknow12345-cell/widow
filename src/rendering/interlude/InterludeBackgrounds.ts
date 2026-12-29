@@ -1,3 +1,5 @@
+import barArt from '../../../assets/scenes/bar/bar.json';
+import { sheet } from '../StageArt';
 import { VIEW_H, VIEW_W } from '../../camera/Camera';
 import { INTERLUDE01_LAYOUT } from '../../story/Interlude01Director';
 
@@ -115,74 +117,49 @@ function hallway(g: G): void {
   R(g, 0, FLOOR, VIEW_W, 2, '#666b68');
 }
 
+/** The booth is behind both actors. The table is a separate layer for the two different seating arrangements. */
 function bar(g: G): void {
-  // brick wall, low warm light
-  R(g, 0, 0, VIEW_W, FLOOR, '#2e1f1c');
-  for (let y = 0; y < FLOOR; y += 8) {
-    const off = (y / 8) % 2 ? 0 : 10;
-    for (let x = -off; x < VIEW_W; x += 20) {
-      const v = hash(x, y);
-      R(g, x + 1, y + 1, 18, 6, v < 0.33 ? '#3d2824' : v < 0.66 ? '#432c27' : '#382521');
-    }
-  }
-  R(g, 0, 0, VIEW_W, 16, '#1a1312'); // low ceiling
-  for (let x = 0; x < VIEW_W; x += 64) R(g, x, 16, 6, 6, '#241a18'); // beams
-  // stairs up to the street door (left; Widow leaves this way)
-  R(g, 0, FLOOR - 170, 96, 170, '#1d1615');
-  for (let i = 0; i < 9; i++) R(g, 0, FLOOR - 18 - i * 18, 96 - i * 9, 18, i % 2 ? '#2a201d' : '#30241f');
-  for (let i = 0; i < 9; i++) R(g, 0, FLOOR - 18 - i * 18, 96 - i * 9, 2, '#4a3a30');
-  R(g, 8, FLOOR - 236, 44, 70, '#120d0c'); R(g, 10, FLOOR - 234, 40, 66, '#3a2c22'); // door at the top
-  R(g, 12, FLOOR - 230, 36, 12, '#6d5a3a');
-  R(g, 96, FLOOR - 172, 4, 172, '#3a2a24'); // railing post
-  // back bar: shelves of bottles (right)
-  R(g, 470, 54, 170, 150, '#24181a');
-  for (const sy of [86, 128, 170]) {
-    R(g, 470, sy, 170, 4, '#5a3b2a');
-    for (let bx = 476; bx < 634; bx += 11) {
-      const v = hash(bx, sy), h = 18 + Math.floor(v * 12);
-      const c = v < 0.25 ? '#2f5a3a' : v < 0.5 ? '#7a4a1e' : v < 0.75 ? '#5a2a3a' : '#a08a4a';
-      R(g, bx, sy - h, 7, h, c); R(g, bx + 2, sy - h - 5, 3, 5, c); R(g, bx + 1, sy - h + 3, 1, h - 6, 'rgba(255,240,210,0.25)');
-    }
-  }
-  // counter in front of the shelves
-  R(g, 456, FLOOR - 62, 184, 8, '#6a4630'); R(g, 456, FLOOR - 54, 184, 54, '#3b2619');
-  for (let x = 470; x < 640; x += 34) R(g, x, FLOOR - 50, 2, 46, '#2c1c13');
-  // stools
-  for (const sx of [478, 532, 586]) { R(g, sx, FLOOR - 40, 22, 5, '#7a2e2e'); R(g, sx + 9, FLOOR - 35, 4, 35, '#2a2a2a'); }
-  // neon (a glass outline, no letters)
-  g.fillStyle = 'rgba(255,90,170,0.16)'; g.fillRect(150, 50, 60, 62);
-  for (const [x, y, w, h] of [[160, 60, 40, 3], [160, 60, 3, 18], [197, 60, 3, 18], [163, 77, 34, 3], [178, 80, 3, 18], [168, 98, 24, 3]] as const) R(g, x, y, w, h, '#ff6fb8');
-  // the corner booth: bench backs behind the table (dark red leather)
-  R(g, BAR_TABLE.x0 - 26, FLOOR - 74, BAR_TABLE.x1 - BAR_TABLE.x0 + 52, 8, '#5e1f24');
-  R(g, BAR_TABLE.x0 - 26, FLOOR - 66, BAR_TABLE.x1 - BAR_TABLE.x0 + 52, 66, '#4a171b');
-  for (let x = BAR_TABLE.x0 - 20; x < BAR_TABLE.x1 + 24; x += 22) R(g, x, FLOOR - 62, 1, 36, '#3a1115');
-  R(g, BAR_TABLE.x0 - 26, FLOOR - 28, BAR_TABLE.x1 - BAR_TABLE.x0 + 52, 4, '#6b2a2e'); // seat edge
-  // pendant lamp over the table + warm cone
-  const lx = (BAR_TABLE.x0 + BAR_TABLE.x1) / 2;
-  R(g, lx - 1, 16, 2, 118, '#111');
-  R(g, lx - 14, 134, 28, 8, '#2b2b2b'); R(g, lx - 10, 142, 20, 2, '#ffd58a');
-  const cone = g.createLinearGradient(0, 142, 0, FLOOR);
-  cone.addColorStop(0, 'rgba(255,200,120,0.28)'); cone.addColorStop(1, 'rgba(255,200,120,0.04)');
-  g.fillStyle = cone;
-  g.beginPath(); g.moveTo(lx - 12, 142); g.lineTo(lx + 12, 142); g.lineTo(BAR_TABLE.x1 + 40, FLOOR); g.lineTo(BAR_TABLE.x0 - 40, FLOOR); g.closePath(); g.fill();
-  // floor: dark planks
-  R(g, 0, FLOOR, VIEW_W, VIEW_H - FLOOR, '#2a1d17');
-  for (let y = FLOOR + 6; y < VIEW_H; y += 9) R(g, 0, y, VIEW_W, 1, '#22160f');
-  for (let x = 0; x < VIEW_W; x += 57) R(g, x + ((x / 57) % 2) * 20, FLOOR, 1, VIEW_H - FLOOR, '#22160f');
-  R(g, 0, FLOOR, VIEW_W, 2, '#1a110c');
+  for (const item of barArt.items) if (!item.front) g.drawImage(sheet(item.src), item.x, item.y);
 }
 
-/** The table drawn over the seated characters (its top surface and front). */
+const table = barArt.items.find(item => item.id === 'table')!;
+
 export function drawBarTable(g: G): void {
-  const t = BAR_TABLE;
-  R(g, t.x0, t.top, t.x1 - t.x0, 4, '#7a5236');
-  R(g, t.x0, t.top, t.x1 - t.x0, 1, '#9a6c48');
-  R(g, t.x0, t.front, t.x1 - t.x0, FLOOR - t.front, '#3e2618');
-  R(g, t.x0 + 4, t.front + 3, t.x1 - t.x0 - 8, 1, '#4e321f');
-  R(g, t.x0, t.front, t.x1 - t.x0, 1, '#2a180f');
-  // warm light on the table top
-  g.fillStyle = 'rgba(255,210,140,0.18)';
-  g.fillRect(t.x0 + 30, t.top, t.x1 - t.x0 - 60, 3);
+  g.drawImage(sheet(table.src), BAR_TABLE.x0, BAR_TABLE.top);
+}
+
+/** Small motes in the cone and a slow neon pulse. Both use scene time, frozen by pause. */
+export function drawBarLight(g: G, t: number): void {
+  g.save();
+  g.globalAlpha = 0.10 + Math.sin(t * 1.8) * 0.055;
+  const bloom = g.createRadialGradient(160, 98, 6, 160, 98, 66);
+  bloom.addColorStop(0, '#ff469e');
+  bloom.addColorStop(1, '#ff469e00');
+  g.fillStyle = bloom;
+  g.fillRect(94, 32, 132, 132);
+  g.fillStyle = '#ffe5a0';
+  for (let i = 0; i < 23; i++) {
+    const f = (hash(i, 13) + t * (0.035 + hash(4, i) * 0.054)) % 1;
+    const dx = (hash(8, i) - 0.5) * (46 + f * 118) + Math.sin(i + t * 0.7) * 4;
+    g.globalAlpha = Math.sin(f * Math.PI) * (0.24 + 0.13 * Math.cos(i + t * 2));
+    g.fillRect(Math.round(322 + dx), Math.round(142 + 93 * f), 1, 1);
+  }
+  g.restore();
+}
+
+export function drawTumbler(g: G, x: number, y: number, fill: number): void {
+  R(g, x - 4, y - 9, 9, 10, '#1f1325');
+  R(g, x - 3, y - 8, 7, 8, '#806579');
+  if (fill > 0) {
+    const h = Math.max(1, Math.round(6 * fill));
+    R(g, x - 3, y - 1 - h, 7, h, '#bd5722');
+    R(g, x - 2, y - 1 - h, 5, 1, '#ffce6b');
+    R(g, x + 1, y - 1 - h, 2, Math.min(2, h), '#ffe6a2');
+  }
+  R(g, x - 3, y - 9, 7, 1, '#fff5cd');
+  R(g, x - 3, y - 7, 1, 5, '#ffe5bf');
+  R(g, x + 3, y - 8, 1, 6, '#aab8da');
+  R(g, x - 3, y - 1, 7, 1, '#ffdba4');
 }
 
 const cache = new Map<string, HTMLCanvasElement>();
