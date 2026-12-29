@@ -837,26 +837,27 @@ async function home() {
   check('STAGE 02: continue from the menu comes back at its last checkpoint', s2note.startsWith('STAGE 02 밤의 항구 · 화물 하역 시설') && o3.stage === 'cheonhang' && Math.abs(o3.x - 278 * 16) < 4 && o3.hp === 100, JSON.stringify({ s2note, x: o3.x }));
 }
 
-/** MEMORIES (dev entry, never saved): two places by hand, a visit up to the card, the new weapon worn from the ESC menu. */
+/** MEMORIES (dev entry, never saved): one place by hand, a visit up to the card, the new weapon worn from the ESC menu. */
 async function memories() {
   const p = await openPage();
   const until = (f, arg) => p.waitForFunction(f, arg, { timeout: 20000 }), key = async (k) => { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(90); };
   await p.goto(`${base}?stage=memories`); await until(() => window.__game?.mode === 'memories' && window.__game.memories.time > 1); await p.locator('canvas').first().focus();
   await key('ArrowDown'); await key('KeyZ');
-  const none = await p.evaluate(() => window.__game.memories.crossing);
-  await key('ArrowRight'); await key('KeyZ'); await key('ArrowLeft'); await key('ArrowLeft'); await key('KeyZ'); await key('ArrowRight'); await key('KeyZ');
-  await p.screenshot({ path: 'screenshots/e2e-memories.png' });
-  const m = await p.evaluate(() => [...window.__game.memories.chosen]);
-  await key('ArrowDown'); await key('KeyZ');
+  const none = await p.evaluate(() => window.__game.memories.ask ?? window.__game.memories.crossing);
+  await key('ArrowUp'); await key('KeyZ'); await key('ArrowRight'); await key('KeyZ'); // the second takes the place of the first
+  const one = await p.evaluate(() => window.__game.memories.chosen);
+  await key('ArrowDown'); await key('KeyZ'); await key('ArrowDown'); await key('KeyZ'); // asks; thinks again
+  const again = await p.evaluate(() => [window.__game.memories.ask, window.__game.memories.crossing]);
+  await key('KeyZ'); await p.screenshot({ path: 'screenshots/e2e-memories.png' }); await key('KeyZ');
   await until(() => window.__game.memory?.phase === 'free');
-  const at = await p.evaluate(() => window.__game.memory.id);
-  check('MEMORIES: nothing is confirmed without two places, a third is refused, the first chosen is the first visited', none === null && m.length === 2 && at === m[0], JSON.stringify({ none, m, at }));
+  const at = await p.evaluate(() => [window.__game.memory.id, window.__game.memory.crew.all.length]);
+  check('MEMORIES: one place at a time, a question before it is for good, and people are there', none === null && one === 'breakwater' && again.every((q) => q === null) && at[0] === one && at[1] >= 6, JSON.stringify({ none, one, again, at }));
   await p.keyboard.down('ArrowRight');
   for (const k of ['KeyX', 'KeyC', 'KeyV']) await key(k);
   await until(() => window.__game.memory.spot?.main); await p.keyboard.up('ArrowRight');
   const w0 = await p.evaluate(() => { const w = window.__game.world; return { move: w.player.move, fired: w.thread.fired, sprites: w.fx.sprites.length, owned: [...w.combat.loadout.melee, ...w.combat.loadout.ranged].join(), charge: w.abilities.chargedSword }; });
   await key('KeyZ');
-  for (let i = 0; i < 400 && await p.evaluate(() => window.__game.memory.phase !== 'card'); i++) { if (await p.evaluate(() => window.__game.memory.dialogue.view.waiting)) await key('KeyZ'); else await p.waitForTimeout(60); }
+  for (let i = 0; i < 1600 && await p.evaluate(() => window.__game.memory.phase !== 'card'); i++) { if (await p.evaluate(() => window.__game.memory.dialogue.view.waiting)) await key('KeyZ'); else await p.waitForTimeout(60); }
   await until(() => window.__game.memory.t > 2); await p.screenshot({ path: 'screenshots/e2e-memory-card.png' });
   const w1 = await p.evaluate(() => { const w = window.__game.world; return { owned: [...w.combat.loadout.melee, ...w.combat.loadout.ranged].join(), charge: w.abilities.chargedSword, saved: localStorage.getItem('wft.save.v2') }; });
   check('MEMORIES: only walking works there; the recollection gives the ability with its card; a dev entry saves nothing', w0.fired === 0 && w0.sprites === 0 && !w0.charge && w0.owned === 'sword,needle' && (w1.charge || w1.owned !== w0.owned) && w1.saved === null, JSON.stringify({ w0, w1 }));

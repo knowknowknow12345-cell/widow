@@ -65,6 +65,15 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
   bombThrow: (k) => { k.band(0.2, 900, 1, 0.12, 0, 0.06); k.sweep(280, 520, 0, 0.16, 0.025, 'triangle'); },
   bombLand: (k) => { k.noise(0.05, 900, 0.24); k.tone(310, 0, 0.06, 0.05); k.tone(233, 0.09, 0.05, 0.03); },
   bombBlast: (k) => { k.noise(0.9, 420, 0.65); k.sweep(110, 27, 0, 0.85, 0.34, 'sine'); k.noise(0.16, 5200, 0.18); k.noise(1.3, 160, 0.4, 0.05); },
+  // ---- MEMORIES: a shot in another booth, far behind the wall · the memory itself
+  rangeShot: (k) => { k.noise(0.1, 900, 0.09); k.sweep(150, 60, 0, 0.12, 0.022, 'sine'); k.noise(0.5, 260, 0.05, 0.05); },
+  pastShot: (k) => { k.noise(0.08, 1700, 0.13); k.sweep(210, 70, 0, 0.12, 0.035, 'sine'); k.noise(0.5, 420, 0.05, 0.05); },
+  glitch: (k) => { k.band(0.55, 2600, 0.8, 0.07, 0, 0.12); k.band(0.09, 5200, 3, 0.09, 0.08); k.band(0.13, 1400, 4, 0.09, 0.27); k.sweep(118, 96, 0, 0.6, 0.02, 'sawtooth'); },
+  glitchSmall: (k) => { k.band(0.22, 3000, 1.2, 0.045, 0, 0.05); k.band(0.05, 1500, 4, 0.05, 0.09); },
+  waves: (k) => { k.band(3.4, 520, 0.5, 0.2, 0, 1.3); k.band(2.6, 1500, 0.6, 0.07, 0.9, 1); },
+  splash: (k) => { k.band(0.3, 1700, 0.8, 0.13); k.noise(0.3, 520, 0.12, 0.03); blips(k, 4, 0.1, 0.3, 0.018); },
+  reel: (k) => { for (let i = 0; i < 9; i++) k.band(0.018, 3800, 6, 0.1, i * 0.055); },
+  breath: (k) => { k.band(1.1, 1300, 0.7, 0.05, 0, 0.7); k.band(1.3, 850, 0.7, 0.05, 1.5, 0.2); },
   // ---- AT parts
   scanPing: (k) => { k.tone(1480, 0, 0.07, 0.045, 'sine'); k.tone(2217, 0.012, 0.05, 0.016, 'sine'); },
   deflect: (k) => { k.band(0.09, 4200, 5, 0.3); k.tone(2093, 0, 0.12, 0.045, 'triangle'); k.tone(3136, 0.01, 0.09, 0.02, 'triangle'); },

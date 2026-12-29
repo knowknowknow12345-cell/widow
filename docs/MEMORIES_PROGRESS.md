@@ -11,7 +11,10 @@
 | 05 | 차지 근거리 공격 | 완료 |
 | 06 | MEMORIES 시스템(선택 화면, 회상, 습득, 저장) | 완료 |
 | 07 | 맵 3곳과 배경 | 완료 |
-| 08 | 통합 검증·배포 | 로컬 검증 완료, 배포는 아래 '배포' 참고 |
+| 08 | 통합 검증·배포 | 완료 |
+| 09 | 한 번에 한 곳만 방문하는 진행 방식, 저장 구조 변경 | 완료 |
+| 10 | 엑스트라 NPC(방파제 7, 산 7, 사격장 6)와 관절 동작 | 완료 |
+| 11 | 회상 MEMORY 01–03(대사 전문, 글리치 연출) | 완료 |
 
 ## 무기 (PHASE 02–05)
 - 데이터: `src/config/Weapons.ts`(이름·설명·분류·특징·테크닉, 저장 형식 `WeaponsSave`), `src/combat/AttackData.ts`(판정·프레임·쿨타임), `src/config/WeaponFx.ts`(이펙트).
@@ -30,13 +33,28 @@
 - 그림은 전부 코드로 만든 원본이다: `scripts/build_thread_weapons.py` → `assets/weapons/`, 동작은 `scripts/author_anim_v12.py`.
 - 확인: `npm run build && node scripts/weapon-shots.mjs [outDir] [boxes] [이름,...]`, `node scripts/pause-shots.mjs [outDir]`. 테스트 `tests/weapons.test.ts`.
 
-## 흐름 (PHASE 06)
-STAGE 02 → INTERLUDE 02 → 아지트(휴식 기간) → 임시 독백 → 선택 화면 → 첫 장소 → 둘째 장소 → 아지트(휴식 종료).
-- 선택 화면(`MemoriesMenu`, `MemoriesRenderer`): ←/→ 카드, Z 선택·해제, ↓ 확정 버튼, ESC 아지트로. 아지트로 돌아가도 개방 상태는 남고 오른쪽 출입구에서 다시 연다. 확정 전에는 저장하지 않고, 확정하면 바꿀 수 없다.
-- 장소(`MemoryDirector`): enter → free ⇄ look → recall(카메라가 풍경으로, 음악 전환, 따뜻한 색, 독백, 현재로) → weave(실이 모임) → card(능력 해금·저장) → free → ask → leaving. 떠나기는 회상 뒤 입구나 중심 지점에서 한다.
-- 규칙(`Memories.ts`): 두 곳, 중복 없음, 한 기간 한 번, 능력은 한 번. 남은 장소가 하나면 다음 기간에는 한 곳만 고른다. 선택하지 않은 장소는 다음 기간에 그대로 나온다. 다음 기간을 여는 시점은 정해지지 않아서 연결하지 않았다(`openPeriod`).
-- 저장(`RaidSave.memories`): opened, period, finished, state, chosen(순서), events, visited, rewards, returnTo, returned. 없는 저장은 기본값이고, 이미 가진 능력은 그대로다. 방문 중 끄면 그 장소의 입구에서 이어진다.
-- 구간 선택 "MEMORIES": 장소 선택, 세 장소, 획득 무기 전투(STAGE 02 진입로에서 실 창·실 총·차지 공격), 휴식 기간 종료.
+## 흐름 (PHASE 06, 09)
+휴식 기간이 열림 → 아지트 → 선택 화면(한 곳) → 장소 → 회상 → 능력 하나 → 자유롭게 둘러봄 → 돌아감(기간 소비) → 아지트, 메인 스토리.
+
+- **규칙**(`src/story/Memories.ts`): 휴식 기간 하나 = 장소 하나 = 능력 하나. 확정하면 바꿀 수 없다. 방문한 장소는 다시 나오지 않고, 남은 장소는 다음 기간에 그대로 나온다. 기간의 수는 코드에서 제한하지 않는다.
+- **다음 기간을 여는 법**: 휴식으로 끝나는 스토리 장면이 `save.resting = true`로 저장하고 아지트로 보낸다. 아지트에 도착하면 `HideoutDirector`가 `openNextPeriod`를 부른다. 돌아가면 `resting`이 꺼지므로 저절로 이어서 열리지 않는다. **두 번째 기간을 여는 장면은 아직 쓰이지 않았다**(시나리오 미확정). 지금은 구간 선택 "두 번째 자유행동"으로만 확인한다.
+- 선택 화면(`MemoriesMenu`, `MemoriesRenderer`): ←/→ 카드, Z 선택(다른 카드를 고르면 옮겨 간다), ↓ 또는 고른 카드에서 Z → 확인 질문. ESC 아지트로. 카드 상태는 방문 가능 / 선택 중 / COMPLETED / 잠김(`PlaceInfo.from`).
+- 장소(`MemoryDirector`): enter → free ⇄ look → recall → weave → card(능력 해금·저장) → free → ask → leaving. 회상 전에는 돌아갈 수 없다. 회상 뒤 중심 지점은 '추억을 다시 본다'(보상 없음), 입구와 '돌아가기' 지점이 돌아가는 질문이다.
+- 저장(`RaidSave.memories`): opened(열린 횟수), period, state, place(하나), consumed, finished, visited, recalled, rewards, returnTo, returned. 선택 배열은 없다. 두 곳을 고르던 이전 저장은 `fromTwoPlaces`가 옮긴다: 이미 얻은 능력 하나를 기간 하나로 센다.
+- 구간 선택 "MEMORIES": 첫 번째 자유행동, 세 장소, 두 번째 자유행동(시험용), 획득 무기 전투, 휴식 기간 종료.
+
+## 엑스트라 (PHASE 10)
+- 그림: `scripts/build_memory_people.py` → `assets/characters/memories/extras/{parts.png,rig.json}`(20명, 무채색). 동작: `assets/characters/memories/animations.json`(손으로 고친다). 관절: `src/animation/MemoryActor.ts`(클립, 0.28초 연결, 손 IK, 앉기, 경사에 발 맞춤, 걸음은 이동 거리에 맞음).
+- 배치와 반복 동작: `src/story/MemoryPeople.ts`의 `EXTRAS`. 판정, 충돌, 대화가 없다. 시작 시점(`ahead`)이 서로 다르다. 화면 밖에서는 관절을 계산하지 않고 그리지 않는다.
+- 사격장의 엑스트라는 발사체 없이 섬광, 연기, 표적의 작은 자국, 먼 총성(`rangeShot`)만 낸다.
+
+## 회상 (PHASE 11)
+- 대사와 연출은 `src/story/MemoryScenes.ts` 하나에 있다. **대사는 사용자 원문이다**(`tests/fixtures/memory_dialogue.json`과 한 글자씩 비교). 사이의 동작, 카메라, 글리치, 소리는 바꿔도 된다.
+- 순서: 위도우가 자리로 걸어감 → 독백 → 카메라 이동, 엑스트라 흐려짐, 환경음·음악 줄어듦 → 노이즈 → 과거의 두 사람 → 노이즈와 함께 사라짐 → 독백 → 실이 모임 → 카드 → 환경음과 엑스트라가 돌아옴.
+- 글리치는 `MemoryPeopleRenderer.ts`다: 과거의 인물(`disturbed`), 배경(`disturbPlace`), 대화창 틀과 스탠딩(`disturbLayer`). 현재의 위도우와 글자에는 걸지 않는다. 화면을 번쩍이지 않는다.
+- 위도우의 앉기와 손 보기 클립은 `scripts/author_anim_v13.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
+- C 길게 누르면 건너뛴다. 능력은 그대로 한 번 받는다. 자동 진행 기능은 게임에 없어서 넣지 않았다.
+- **임시 외형 교체**: 게임 속 인물은 `assets/characters/memories/past/husband/`, `past/past_widow/`의 `parts.png`와 `rig.json`(옆모습, `_back`, 귀마개를 쓴 `_range`), 남편 스탠딩은 `assets/portraits/husband/`(실루엣, `scripts/build_standing_husband_temp.py`)의 그림과 `portrait_config.json`을 바꾼다. 코드는 고치지 않는다.
 
 ## 맵과 그림 (PHASE 07)
 | 장소 | 크기 | 움직이는 것 |
@@ -50,7 +68,7 @@ STAGE 02 → INTERLUDE 02 → 아지트(휴식 기간) → 임시 독백 → 선
 - 소리: 장소별 환경음 `rangeAmbience`/`pierAmbience`/`peakAmbience`, 음악 `bgmRest`/`bgmMemory`(Web Audio 합성, 교체 지점 `Sfx.play`).
 
 ## 임시이거나 자료가 필요한 것
-- `MemoriesText.ts`의 `TEMP_*` 독백은 전부 임시다. 최종 문장은 사용자가 정한다.
-- 필요한 자료: 긴 머리 위도우의 게임 내 걷기·대기 스프라이트(지금은 기존 포니테일 스프라이트의 느린 걷기), 회상용 과거 위도우·남편의 게임 내 스프라이트와 스탠딩. 들어갈 자리는 `cast`와 대사의 `era`/`speaker`다.
+- `MemoriesText.ts`의 `TEMP_*` 독백(주변 조사, 휴식 시작과 끝)은 전부 임시다. 최종 문장은 사용자가 정한다.
+- 필요한 자료: 긴 머리 위도우의 게임 내 걷기·대기 스프라이트(지금은 기존 포니테일 스프라이트의 느린 걷기), 회상용 과거 위도우·남편의 정식 게임 내 스프라이트와 남편 스탠딩(지금은 임시, 위 '임시 외형 교체').
 - 휴식이 끝난 뒤의 메인 임무(STAGE 03)는 아직 없다. 얻은 무기로 싸우는 확인은 구간 선택의 "획득 무기 전투"로 한다.
 - 미검증: 사람이 본 느낌, 실제 스피커로 들은 소리, Safari·Firefox, 저사양 기기.

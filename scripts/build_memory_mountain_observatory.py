@@ -227,7 +227,7 @@ P.thing('sun', sun(), 452, 330, .03, 'sky', rise=[80, 0])
 for i, (x, h, cw, ch, s) in enumerate(((40, 150, 170, 130, 2), (236, 190, 190, 150, 5), (560, 176, 180, 140, 9), (752, 150, 150, 120, 12), (1128, 128, 140, 104, 15))):
     y = round(gy(x)) + 4; P.thing(f'trunk{i}', trunk(h, 13, s), x, y, 1, 'mist_near'); P.thing(f'crown{i}', leaves(cw, ch, s), x + 4, y - h + 56, 1, 'mist_near', sway=2.2)
 for i, (x, w, h, s) in enumerate(((184, 60, 34, 21), (322, 70, 40, 22), (596, 54, 32, 23), (812, 66, 38, 24), (1206, 60, 34, 25), (1330, 46, 26, 26))): P.thing(f'bush{i}', leaves(w, h, s), x, round(gy(x)) + 5, 1, 'mist_near', sway=1.2)
-P.thing('bench', bench(), 736, round(gy(736)) + 3)
+P.thing('bench', bench(), 736, round(gy(736)) + 3); P.thing('bench_deck', bench(), 1350, round(gy(1350)) + 2)
 P.label('정상 전망대', 126, round(gy(128)) - 88, '#fff1cf', True); P.label('입구', 128, round(gy(128)) - 61, '#f0dcb4'); P.label('전망대', 1466, 218, '#fff1cf', True)
 P.extra = dict(path=PATH)
 P.done((1160, 76, (180, 104, 376, 176)), sys.argv[1] if len(sys.argv) > 1 else None, ((0, 280), (430, 194), (760, 180), (1160, 76)))
