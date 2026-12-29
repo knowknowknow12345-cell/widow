@@ -8,7 +8,7 @@ import { LAYOUT02, type Figure, type Interlude02Director } from '../../story/Int
 import { drawSkipHold } from '../Stage02UiRenderer';
 import { sheet } from '../StageArt';
 import { StoryRenderer } from '../StoryRenderer';
-import { BAR_TABLE, drawBarTable, interludeBackground } from './InterludeBackgrounds';
+import { BAR_TABLE, drawBarLight, drawBarTable, drawTumbler, interludeBackground } from './InterludeBackgrounds';
 import { paintActor, type ActorFrame } from './TempActors';
 import { drawVhs } from './Vhs';
 import { WidowRig } from './WidowRig';
@@ -102,6 +102,7 @@ export class Interlude02Renderer {
     o.setTransform(1, 0, 0, 1, 0, 0);
     o.globalAlpha = 1;
     o.drawImage(interludeBackground('bar'), 0, 0);
+    drawBarLight(o, d.time);
     const f = paintActor(o, d.informant, FLOOR, d.time, this.talking(d, 'informant'));
     const w = d.widow, t = w.poseT;
     const hand = { x: w.x + 30, y: BAR_TABLE.top - 3 };
@@ -135,9 +136,7 @@ export class Interlude02Renderer {
   private barProps(g: G, d: Interlude02Director, inf: ActorFrame): void {
     const p = d.props, top = BAR_TABLE.top, L = LAYOUT02.bar;
     const gx = p.glass === 'table' ? L.informant - 32 : Math.round(inf.nearHand.x), gy = p.glass === 'table' ? top + 1 : Math.round(inf.nearHand.y + 4);
-    R(g, gx - 3, gy - 8, 7, 8, 'rgba(210,230,240,0.55)');
-    if (p.glassFill > 0) { const h = Math.max(1, Math.round(6 * p.glassFill)); R(g, gx - 2, gy - 1 - h, 5, h, '#c9852f'); }
-    R(g, gx - 3, gy - 8, 7, 1, '#e8f4fa'); R(g, gx - 3, gy - 1, 7, 1, '#a9c0cc');
+    drawTumbler(g, gx, gy, p.glassFill);
     if (p.papers === 'none') return;
     const flat = (x: number): void => { R(g, x - 13, top - 3, 26, 4, '#8f8a7c'); R(g, x - 12, top - 3, 24, 1, '#ffffff'); R(g, x - 12, top - 2, 25, 1, '#d8d2c2'); R(g, x - 11, top - 1, 24, 1, '#f1ece0'); };
     if (p.papers === 'hand') { const h = this.widow.hand('handL', d.widow.x, FLOOR); R(g, h.x - 6, h.y - 3, 13, 17, '#5b564c'); R(g, h.x - 5, h.y - 2, 11, 15, '#f1ece0'); for (let i = 0; i < 4; i++) R(g, h.x - 3, h.y + i * 3, 7 - (i % 2) * 2, 1, '#8b8577'); R(g, h.x - 5, h.y - 2, 11, 2, '#7fb7c0'); return; }

@@ -32,6 +32,7 @@
 | 자산 | 파일 | 만드는 스크립트 |
 |---|---|---|
 | 과거의 위도우 · 남편 · 환자복 | `assets/characters/interlude02/{widow_home,husband,widow_gown}.png`, `people.json` | `build_interlude02_people.py` |
+| [지하 바와 테이블](INTERLUDE01_PROGRESS.md#지하-바) | `assets/scenes/bar/` | `build_scene_bar.py` |
 | 신혼집 거실, 맞잡은 손 | `assets/scenes/home/` | `build_scene_home.py` |
 | 아기 침대 4단계 | `assets/scenes/crib/` | `build_scene_home.py` |
 | 병실 | `assets/scenes/hospital/` | `build_scene_hospital.py` |

@@ -5,7 +5,7 @@ import { StoryRenderer, wrap } from '../StoryRenderer';
 import { FONT, FONT_BOLD } from '../Fonts';
 import { INTERLUDE01_LAYOUT, type Interlude01Director, type InterludeActor } from '../../story/Interlude01Director';
 import { INTERLUDE01_FILE_LABEL } from '../../story/Interlude01Text';
-import { BAR_TABLE, drawBarTable, interludeBackground } from './InterludeBackgrounds';
+import { BAR_TABLE, drawBarLight, drawBarTable, drawTumbler, interludeBackground } from './InterludeBackgrounds';
 import { paintActor, type ActorFrame } from './TempActors';
 import { WidowRig } from './WidowRig';
 
@@ -43,6 +43,7 @@ export class InterludeRenderer {
     R(g, 0, 0, VIEW_W, VIEW_H, '#000');
     if (d.scene !== 'black') {
       g.drawImage(interludeBackground(d.scene), 0, 0);
+      if (d.scene === 'bar') drawBarLight(g, d.time);
       this.drawActors(g, d, d.paused ? 0 : dt);
     }
     g.restore();
@@ -103,15 +104,10 @@ export class InterludeRenderer {
 
   private drawBarProps(g: G, d: Interlude01Director, inf: ActorFrame | undefined): void {
     const p = d.props, top = BAR_TABLE.top;
-    const glassAt = (x: number, y: number) => {
-      R(g, x - 3, y - 8, 7, 8, 'rgba(210,230,240,0.55)');
-      if (p.glassFill > 0) { const h = Math.max(1, Math.round(6 * p.glassFill)); R(g, x - 2, y - 1 - h, 5, h, '#c9852f'); }
-      R(g, x - 3, y - 8, 7, 1, '#e8f4fa');
-      R(g, x - 3, y - 1, 7, 1, '#a9c0cc');
-    };
+    const glassAt = (x: number, y: number) => drawTumbler(g, x, y, p.glassFill);
     if (p.glass === 'table') glassAt(d.actors.informant.x - 24, top + 1);
     else if (inf) glassAt(Math.round(inf.nearHand.x), Math.round(inf.nearHand.y + 4));
-    if (p.envelope === 'table') { const ex = d.actors.widow.x + INTERLUDE01_LAYOUT.bar.envelopeDx - 8; R(g, ex, top - 2, 16, 3, '#b8925a'); R(g, ex, top - 2, 16, 1, '#d6b078'); }
+    if (p.envelope === 'table') { const ex = d.actors.widow.x + INTERLUDE01_LAYOUT.bar.envelopeDx - 8; R(g, ex - 1, top - 4, 18, 6, '#3b1c23'); R(g, ex, top - 3, 16, 4, '#de9953'); R(g, ex, top - 3, 16, 1, '#ffdda1'); R(g, ex + 6, top - 2, 4, 2, '#913336'); }
     if (p.money) { const mx = INTERLUDE01_LAYOUT.bar.widow + 26; R(g, mx, top - 2, 12, 3, '#7d9a7a'); R(g, mx, top - 2, 12, 1, '#a6c2a2'); }
     if (p.part === 'table') drawPartIcon(g, 'scanner', d.actors.widow.x + 54, top - 5 + Math.sin(this.clock * 2) * 0.6, 0.36);
     if (p.envelope === 'widow') {
