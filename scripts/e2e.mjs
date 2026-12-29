@@ -32,12 +32,13 @@ try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = req
 
 mkdirSync('screenshots', { recursive: true });
 const PORT = 4179 + PARTS.indexOf(part);
-const base = `http://127.0.0.1:${PORT}/`;
+const ROOT = process.env.E2E_BASE || '/'; // E2E_BASE=/widow/: under a sub-path, as on GitHub Pages
+const base = `http://127.0.0.1:${PORT}${ROOT}`;
 const url = `${base}?stage=test`;
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); };
 
-const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--base', ROOT, '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], { stdio: 'pipe' });
 await new Promise((res, rej) => {
   const to = setTimeout(() => rej(new Error('preview did not start')), 20000);
   server.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) { clearTimeout(to); res(); } });

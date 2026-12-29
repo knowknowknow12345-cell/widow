@@ -188,6 +188,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 이동 수치나 지형을 바꾸면 `stage`, `hideout`, `raid` 테스트를 돌린다.
 - 물리를 바꾸면 무작위 입력 견고성 테스트(`enemies`, `phase7`: NaN 없음, 지형 겹침 없음)를 통과시킨다.
 - 브라우저 동작이 바뀌면 `npm run build && npm run e2e`를 돌린다.
+- GitHub Pages 배포는 `.github/workflows/pages.yml`이 `master` 푸시마다 한다(`dist/`만 배포, 저장소 Settings > Pages > Source는 "GitHub Actions"). Vercel은 따로 배포한다. 자산 경로는 상대 경로를 유지한다(`base: './'`, 코드에 `/assets/…` 금지). 확인: `npm run build && node scripts/pages-check.mjs [배포 주소]`, `E2E_BASE=/widow/ npm run e2e`.
 
 ## 커밋
 

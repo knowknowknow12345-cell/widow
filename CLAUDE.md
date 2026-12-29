@@ -238,6 +238,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - `npm run test` — Vitest. 변경 후 항상 실행한다.
 - `npm run build && npm run e2e` — 실제 Chromium E2E. 네 부분(`play`, `raid`, `home`, `stage02`)이 동시에 돌고, 하나만 돌리려면 `node scripts/e2e.mjs <부분>`. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
   - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
+- GitHub Pages 배포는 `.github/workflows/pages.yml`이 `master` 푸시마다 한다(`dist/`만 배포, 저장소 Settings > Pages > Source는 "GitHub Actions"). Vercel은 따로 배포한다. 자산 경로는 상대 경로를 유지한다(`base: './'`, 코드에 `/assets/…` 금지). 확인: `npm run build && node scripts/pages-check.mjs [배포 주소]`, `E2E_BASE=/widow/ npm run e2e`.
 - `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다(dev 서버 사용).
 - `python3 scripts/build_4head_ref.py` — 파츠·rig 재생성. 휴지 자세와 원본의 불일치 픽셀 수를 출력한다. `screenshots/4head-labels.png`(파츠 경계)와 `4head-compare.png`(원본 | 조립 | 겹치기 | 불일치)도 만든다. `--map`은 색 분류 지도를 출력한다.
 

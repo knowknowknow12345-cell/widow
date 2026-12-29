@@ -4,6 +4,17 @@
 
 ---
 
+# GitHub Pages 자동 배포 (사용자 요청)
+
+- 원인: Pages가 `master` 루트를 그대로 내보내서 브라우저가 빌드 전의 `/src/main.ts`를 불렀다(흰 화면).
+- ✅ `.github/workflows/pages.yml`: `master` 푸시·수동 실행 → `npm ci` → tsc → vite build → `dist/` 배포 → 라이브 주소가 빌드한 파일을 내보내는지 검사.
+- ✅ 자산 경로 검수: 모두 Vite가 처리하는 상대 경로라 고칠 것이 없었다. 음원 파일은 없다(소리는 코드로 합성).
+- ✅ 게임 코드 변경 없음. Vercel 설정 변경 없음.
+- ✅ 로컬 `/widow/` 경로 검증: `scripts/pages-check.mjs`(파일 133개, 실패 0, 오류 0), e2e 88/88(`E2E_BASE=/widow/`), Vitest 819/819, tsc, build.
+- 라이브 주소의 결과는 Actions 실행 기록에 남는다. 미검증: Safari·Firefox.
+
+---
+
 # INTERLUDE 02 꿈 — 위도우의 과거 스탠딩 (브랜치 `interlude02-past-standing`, 사용자 요청)
 
 1. ✅ 꿈에서 위도우가 말할 때 과거 스탠딩이 줄마다 다른 표정으로 나온다(19줄, 과거 표정 6종 모두 사용). 대사는 그대로다.
