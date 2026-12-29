@@ -1,0 +1,905 @@
+{
+  "size": [
+    1122,
+    1402
+  ],
+  "alphaThreshold": 128,
+  "parts": [
+    {
+      "name": "coat_back",
+      "bone": "CoatBack",
+      "file": "parts/coat_back.png",
+      "z": 0,
+      "bounds": [
+        340,
+        440,
+        401,
+        734
+      ],
+      "pivot": [
+        530,
+        640
+      ],
+      "localPivot": [
+        190,
+        200
+      ],
+      "atlas": [
+        0,
+        0,
+        401,
+        726
+      ],
+      "source": [
+        340,
+        440
+      ],
+      "visiblePixels": 45958,
+      "hiddenPixels": 201592
+    },
+    {
+      "name": "boot_left",
+      "bone": "FootFar",
+      "file": "parts/boot_left.png",
+      "z": 1,
+      "bounds": [
+        541,
+        1204,
+        405,
+        166
+      ],
+      "pivot": [
+        600,
+        1236
+      ],
+      "localPivot": [
+        59,
+        32
+      ],
+      "atlas": [
+        403,
+        0,
+        175,
+        159
+      ],
+      "source": [
+        546,
+        1204
+      ],
+      "visiblePixels": 17947,
+      "hiddenPixels": 1254
+    },
+    {
+      "name": "shin_left",
+      "bone": "ShinFar",
+      "file": "parts/shin_left.png",
+      "z": 2,
+      "bounds": [
+        533,
+        960,
+        118,
+        289
+      ],
+      "pivot": [
+        604,
+        1002
+      ],
+      "localPivot": [
+        71,
+        42
+      ],
+      "atlas": [
+        580,
+        0,
+        109,
+        287
+      ],
+      "source": [
+        537,
+        960
+      ],
+      "visiblePixels": 21061,
+      "hiddenPixels": 3194
+    },
+    {
+      "name": "thigh_left",
+      "bone": "ThighFar",
+      "file": "parts/thigh_left.png",
+      "z": 3,
+      "bounds": [
+        553,
+        690,
+        140,
+        317
+      ],
+      "pivot": [
+        632,
+        752
+      ],
+      "localPivot": [
+        79,
+        62
+      ],
+      "atlas": [
+        691,
+        0,
+        140,
+        317
+      ],
+      "source": [
+        553,
+        690
+      ],
+      "visiblePixels": 20432,
+      "hiddenPixels": 9916
+    },
+    {
+      "name": "boot_right",
+      "bone": "FootNear",
+      "file": "parts/boot_right.png",
+      "z": 4,
+      "bounds": [
+        354,
+        1210,
+        114,
+        161
+      ],
+      "pivot": [
+        424,
+        1246
+      ],
+      "localPivot": [
+        70,
+        36
+      ],
+      "atlas": [
+        833,
+        0,
+        109,
+        158
+      ],
+      "source": [
+        357,
+        1210
+      ],
+      "visiblePixels": 11798,
+      "hiddenPixels": 2167
+    },
+    {
+      "name": "shin_right",
+      "bone": "ShinNear",
+      "file": "parts/shin_right.png",
+      "z": 5,
+      "bounds": [
+        368,
+        964,
+        147,
+        305
+      ],
+      "pivot": [
+        470,
+        1008
+      ],
+      "localPivot": [
+        102,
+        44
+      ],
+      "atlas": [
+        0,
+        728,
+        143,
+        299
+      ],
+      "source": [
+        372,
+        964
+      ],
+      "visiblePixels": 24608,
+      "hiddenPixels": 3507
+    },
+    {
+      "name": "thigh_right",
+      "bone": "ThighNear",
+      "file": "parts/thigh_right.png",
+      "z": 6,
+      "bounds": [
+        422,
+        690,
+        169,
+        323
+      ],
+      "pivot": [
+        522,
+        752
+      ],
+      "localPivot": [
+        100,
+        62
+      ],
+      "atlas": [
+        145,
+        728,
+        169,
+        323
+      ],
+      "source": [
+        422,
+        690
+      ],
+      "visiblePixels": 18342,
+      "hiddenPixels": 12957
+    },
+    {
+      "name": "pelvis",
+      "bone": "Pelvis",
+      "file": "parts/pelvis.png",
+      "z": 7,
+      "bounds": [
+        490,
+        640,
+        208,
+        187
+      ],
+      "pivot": [
+        590,
+        720
+      ],
+      "localPivot": [
+        100,
+        80
+      ],
+      "atlas": [
+        316,
+        728,
+        208,
+        187
+      ],
+      "source": [
+        490,
+        640
+      ],
+      "visiblePixels": 10536,
+      "hiddenPixels": 17764
+    },
+    {
+      "name": "belt",
+      "bone": "Pelvis",
+      "file": "parts/belt.png",
+      "z": 8,
+      "bounds": [
+        460,
+        645,
+        205,
+        132
+      ],
+      "pivot": [
+        590,
+        720
+      ],
+      "localPivot": [
+        130,
+        75
+      ],
+      "atlas": [
+        526,
+        728,
+        205,
+        132
+      ],
+      "source": [
+        460,
+        645
+      ],
+      "visiblePixels": 10460,
+      "hiddenPixels": 2197
+    },
+    {
+      "name": "belt_strap",
+      "bone": "Strap",
+      "file": "parts/belt_strap.png",
+      "z": 9,
+      "bounds": [
+        464,
+        696,
+        89,
+        183
+      ],
+      "pivot": [
+        540,
+        696
+      ],
+      "localPivot": [
+        76,
+        0
+      ],
+      "atlas": [
+        733,
+        728,
+        89,
+        183
+      ],
+      "source": [
+        464,
+        696
+      ],
+      "visiblePixels": 6837,
+      "hiddenPixels": 0
+    },
+    {
+      "name": "torso",
+      "bone": "Torso",
+      "file": "parts/torso.png",
+      "z": 10,
+      "bounds": [
+        492,
+        350,
+        199,
+        325
+      ],
+      "pivot": [
+        592,
+        660
+      ],
+      "localPivot": [
+        100,
+        310
+      ],
+      "atlas": [
+        824,
+        728,
+        199,
+        325
+      ],
+      "source": [
+        492,
+        350
+      ],
+      "visiblePixels": 39754,
+      "hiddenPixels": 12886
+    },
+    {
+      "name": "forearm_left",
+      "bone": "ForearmFar",
+      "file": "parts/forearm_left.png",
+      "z": 11,
+      "bounds": [
+        664,
+        590,
+        50,
+        111
+      ],
+      "pivot": [
+        692,
+        612
+      ],
+      "localPivot": [
+        28,
+        22
+      ],
+      "atlas": [
+        0,
+        1055,
+        50,
+        111
+      ],
+      "source": [
+        664,
+        590
+      ],
+      "visiblePixels": 2151,
+      "hiddenPixels": 2236
+    },
+    {
+      "name": "hand_left",
+      "bone": "HandFar",
+      "file": "parts/hand_left.png",
+      "z": 12,
+      "bounds": [
+        655,
+        664,
+        45,
+        73
+      ],
+      "pivot": [
+        684,
+        684
+      ],
+      "localPivot": [
+        29,
+        20
+      ],
+      "atlas": [
+        52,
+        1055,
+        45,
+        73
+      ],
+      "source": [
+        655,
+        664
+      ],
+      "visiblePixels": 1498,
+      "hiddenPixels": 845
+    },
+    {
+      "name": "wristwatch",
+      "bone": "ForearmFar",
+      "file": "parts/wristwatch.png",
+      "z": 13,
+      "bounds": [
+        658,
+        660,
+        58,
+        48
+      ],
+      "pivot": [
+        692,
+        612
+      ],
+      "localPivot": [
+        34,
+        -48
+      ],
+      "atlas": [
+        99,
+        1055,
+        58,
+        48
+      ],
+      "source": [
+        658,
+        660
+      ],
+      "visiblePixels": 1683,
+      "hiddenPixels": 0
+    },
+    {
+      "name": "upper_arm_left",
+      "bone": "UpperArmFar",
+      "file": "parts/upper_arm_left.png",
+      "z": 14,
+      "bounds": [
+        656,
+        450,
+        73,
+        193
+      ],
+      "pivot": [
+        682,
+        490
+      ],
+      "localPivot": [
+        26,
+        40
+      ],
+      "atlas": [
+        159,
+        1055,
+        73,
+        193
+      ],
+      "source": [
+        656,
+        450
+      ],
+      "visiblePixels": 4920,
+      "hiddenPixels": 2926
+    },
+    {
+      "name": "coat_tail_left",
+      "bone": "CoatFar",
+      "file": "parts/coat_tail_left.png",
+      "z": 15,
+      "bounds": [
+        664,
+        640,
+        316,
+        613
+      ],
+      "pivot": [
+        742,
+        680
+      ],
+      "localPivot": [
+        78,
+        40
+      ],
+      "atlas": [
+        234,
+        1055,
+        137,
+        598
+      ],
+      "source": [
+        664,
+        640
+      ],
+      "visiblePixels": 42743,
+      "hiddenPixels": 14898
+    },
+    {
+      "name": "coat_sleeve",
+      "bone": "Sleeve",
+      "file": "parts/coat_sleeve.png",
+      "z": 16,
+      "bounds": [
+        714,
+        630,
+        388,
+        347
+      ],
+      "pivot": [
+        762,
+        670
+      ],
+      "localPivot": [
+        48,
+        40
+      ],
+      "atlas": [
+        373,
+        1055,
+        112,
+        281
+      ],
+      "source": [
+        714,
+        630
+      ],
+      "visiblePixels": 17227,
+      "hiddenPixels": 1467
+    },
+    {
+      "name": "coat_tail_right",
+      "bone": "CoatNear",
+      "file": "parts/coat_tail_right.png",
+      "z": 17,
+      "bounds": [
+        59,
+        630,
+        320,
+        612
+      ],
+      "pivot": [
+        350,
+        680
+      ],
+      "localPivot": [
+        291,
+        50
+      ],
+      "atlas": [
+        487,
+        1055,
+        135,
+        609
+      ],
+      "source": [
+        244,
+        630
+      ],
+      "visiblePixels": 41344,
+      "hiddenPixels": 2698
+    },
+    {
+      "name": "neck",
+      "bone": "Neck",
+      "file": "parts/neck.png",
+      "z": 18,
+      "bounds": [
+        520,
+        300,
+        123,
+        121
+      ],
+      "pivot": [
+        578,
+        400
+      ],
+      "localPivot": [
+        58,
+        100
+      ],
+      "atlas": [
+        624,
+        1055,
+        123,
+        121
+      ],
+      "source": [
+        520,
+        300
+      ],
+      "visiblePixels": 3874,
+      "hiddenPixels": 3343
+    },
+    {
+      "name": "tie",
+      "bone": "Tie",
+      "file": "parts/tie.png",
+      "z": 19,
+      "bounds": [
+        588,
+        419,
+        49,
+        96
+      ],
+      "pivot": [
+        607,
+        428
+      ],
+      "localPivot": [
+        19,
+        9
+      ],
+      "atlas": [
+        749,
+        1055,
+        49,
+        96
+      ],
+      "source": [
+        588,
+        419
+      ],
+      "visiblePixels": 2758,
+      "hiddenPixels": 0
+    },
+    {
+      "name": "hand_right",
+      "bone": "HandNear",
+      "file": "parts/hand_right.png",
+      "z": 20,
+      "bounds": [
+        384,
+        760,
+        91,
+        131
+      ],
+      "pivot": [
+        424,
+        786
+      ],
+      "localPivot": [
+        40,
+        26
+      ],
+      "atlas": [
+        800,
+        1055,
+        91,
+        131
+      ],
+      "source": [
+        384,
+        760
+      ],
+      "visiblePixels": 7731,
+      "hiddenPixels": 1160
+    },
+    {
+      "name": "forearm_right",
+      "bone": "ForearmNear",
+      "file": "parts/forearm_right.png",
+      "z": 21,
+      "bounds": [
+        382,
+        580,
+        85,
+        207
+      ],
+      "pivot": [
+        430,
+        612
+      ],
+      "localPivot": [
+        48,
+        32
+      ],
+      "atlas": [
+        893,
+        1055,
+        85,
+        207
+      ],
+      "source": [
+        382,
+        580
+      ],
+      "visiblePixels": 13069,
+      "hiddenPixels": 1247
+    },
+    {
+      "name": "upper_arm_right",
+      "bone": "UpperArmNear",
+      "file": "parts/upper_arm_right.png",
+      "z": 22,
+      "bounds": [
+        391,
+        440,
+        132,
+        187
+      ],
+      "pivot": [
+        494,
+        478
+      ],
+      "localPivot": [
+        103,
+        38
+      ],
+      "atlas": [
+        0,
+        1666,
+        132,
+        187
+      ],
+      "source": [
+        391,
+        440
+      ],
+      "visiblePixels": 9713,
+      "hiddenPixels": 3835
+    },
+    {
+      "name": "coat_top",
+      "bone": "Torso",
+      "file": "parts/coat_top.png",
+      "z": 23,
+      "bounds": [
+        83,
+        347,
+        983,
+        368
+      ],
+      "pivot": [
+        592,
+        660
+      ],
+      "localPivot": [
+        509,
+        313
+      ],
+      "atlas": [
+        134,
+        1666,
+        463,
+        360
+      ],
+      "source": [
+        315,
+        355
+      ],
+      "visiblePixels": 42972,
+      "hiddenPixels": 0
+    },
+    {
+      "name": "hair_right",
+      "bone": "HairNear",
+      "file": "parts/hair_right.png",
+      "z": 24,
+      "bounds": [
+        400,
+        230,
+        136,
+        127
+      ],
+      "pivot": [
+        492,
+        268
+      ],
+      "localPivot": [
+        92,
+        38
+      ],
+      "atlas": [
+        599,
+        1666,
+        131,
+        127
+      ],
+      "source": [
+        405,
+        230
+      ],
+      "visiblePixels": 8159,
+      "hiddenPixels": 4229
+    },
+    {
+      "name": "head",
+      "bone": "Head",
+      "file": "parts/head.png",
+      "z": 25,
+      "bounds": [
+        427,
+        117,
+        304,
+        251
+      ],
+      "pivot": [
+        572,
+        345
+      ],
+      "localPivot": [
+        145,
+        228
+      ],
+      "atlas": [
+        0,
+        2028,
+        304,
+        251
+      ],
+      "source": [
+        427,
+        117
+      ],
+      "visiblePixels": 29800,
+      "hiddenPixels": 16772
+    },
+    {
+      "name": "hair_left",
+      "bone": "HairFar",
+      "file": "parts/hair_left.png",
+      "z": 26,
+      "bounds": [
+        664,
+        170,
+        332,
+        184
+      ],
+      "pivot": [
+        684,
+        210
+      ],
+      "localPivot": [
+        20,
+        40
+      ],
+      "atlas": [
+        306,
+        2028,
+        74,
+        147
+      ],
+      "source": [
+        664,
+        170
+      ],
+      "visiblePixels": 4847,
+      "hiddenPixels": 1100
+    },
+    {
+      "name": "fedora",
+      "bone": "Hat",
+      "file": "parts/fedora.png",
+      "z": 27,
+      "bounds": [
+        73,
+        22,
+        869,
+        325
+      ],
+      "pivot": [
+        575,
+        185
+      ],
+      "localPivot": [
+        502,
+        163
+      ],
+      "atlas": [
+        382,
+        2028,
+        397,
+        244
+      ],
+      "source": [
+        363,
+        24
+      ],
+      "visiblePixels": 48120,
+      "hiddenPixels": 0
+    }
+  ]
+}

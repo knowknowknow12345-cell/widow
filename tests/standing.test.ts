@@ -10,14 +10,14 @@ const size = (f: string) => { const b = readFileSync(f); return [b.readUInt32BE(
 const ids = Object.keys(STANDINGS);
 
 describe('standing illustrations (body + head parts)', () => {
-  it('한소율, 빅터 and 위도우 are registered in the one system', () => {
-    expect(ids).toEqual(['han_soyul', 'victor_cross', 'widow']);
+  it('한소율, 정보상, 빅터 and 위도우 are registered in the one system', () => {
+    expect(ids).toEqual(['han_soyul', 'informant', 'victor_cross', 'widow']);
     expect(STANDINGS.widow.displayName).toBe('위도우');
     expect(STANDINGS.victor_cross.displayName).toBe('빅터');
     expect(STANDINGS.han_soyul.displayName).toBe('한소율');
   });
 
-  it.each(['han_soyul', 'victor_cross'])('%s: every file exists on the canvas its config says', (id) => {
+  it.each(['han_soyul', 'informant', 'victor_cross'])('%s: every file exists on the canvas its config says', (id) => {
     const c = STANDINGS[id], dir = `assets/portraits/${id}`;
     expect(size(`${dir}/${c.body.file}`)).toEqual([c.body.width, c.body.height]);
     for (const f of Object.values(c.expressions)) {

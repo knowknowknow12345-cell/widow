@@ -1,5 +1,5 @@
 import { Transform2D } from '../math/Transform2D';
-import { Bone, BONE_NAMES, type BoneName } from './Bone';
+import { Bone, BONE_NAMES, SCENE_BONES, type BoneName } from './Bone';
 import type { SocketName } from '../thread/ThreadTypes';
 import rigJson from '../../assets/characters/protagonist/rig.json';
 
@@ -64,10 +64,11 @@ export class CharacterRig {
   static readonly PELVIS_HEIGHT = -(RIG_DATA.bones.find((b) => b.name === 'Pelvis')?.y ?? -26);
   static readonly HEIGHT = RIG_DATA.height;
 
-  constructor(data: RigData = RIG_DATA) {
+  /** `required`: joints the rig must have (a scene character brings its own list). */
+  constructor(data: RigData = RIG_DATA, required: readonly BoneName[] = BONE_NAMES) {
     const restAbs = new Map<string, Transform2D>();
     for (const d of data.bones) {
-      if (!(BONE_NAMES as readonly string[]).includes(d.name)) throw new Error(`rig.json: unknown bone ${d.name}`);
+      if (![...BONE_NAMES, ...SCENE_BONES].includes(d.name as BoneName)) throw new Error(`rig.json: unknown bone ${d.name}`);
       const parent = d.parent ? this.bones.get(d.parent as BoneName) : null;
       if (d.parent && !parent) throw new Error(`rig.json: parent ${d.parent} must come before ${d.name}`);
       const abs = Transform2D.fromTRS(d.x, d.y, d.angle * D);
@@ -83,7 +84,7 @@ export class CharacterRig {
       const bone = new Bone(d.name as BoneName, parent ?? null, lx, ly, lr, d.length);
       this.bones.set(bone.name, bone);
     }
-    for (const n of BONE_NAMES) if (!this.bones.has(n)) throw new Error(`rig.json: missing bone ${n}`);
+    for (const n of required) if (!this.bones.has(n)) throw new Error(`rig.json: missing bone ${n}`);
     this.root = this.bones.get('Root')!;
     this.update();
     for (const b of this.bones.values()) b.restWorld = b.world;

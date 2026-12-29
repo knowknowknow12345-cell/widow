@@ -1,0 +1,13 @@
+{
+  "system": "standing",
+  "id": "informant",
+  "displayName": "정보상",
+  "body": { "file": "body.png", "width": 1024, "height": 1536, "neck": [522, 86] },
+  "head": { "width": 1310, "height": 1200, "neck": [662, 1050], "scale": 0.235 },
+  "expressions": { "default": "default.png" },
+  "defaultExpression": "default",
+  "facing": "left",
+  "screen": { "side": "right", "scale": 1.27, "x": 1010, "hairTop": 58 },
+  "breath": { "enabled": true, "amplitude": 2.6, "inhale": 1.4, "hold": 0.2, "exhale": 1.6, "rest": 0.4, "variation": 0.06 },
+  "fade": { "enabled": true, "seconds": 0.25 }
+}

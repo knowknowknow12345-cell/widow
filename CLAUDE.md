@@ -177,7 +177,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - STAGE 01 클리어 화면 → `Game.startInterlude`(막간 미완료일 때만) → 'interlude' 모드(월드 없음) → 끝나면 아지트(아래 '아지트' 절). STAGE 02는 아지트의 게시판에서 출발한다(아래 STAGE 02 절).
 - 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 화자 표기는 '상관', '정보상' 그대로(이름을 지어내지 않는다). 막간의 '밀수 회사'는 천항그룹이지만(STAGE 02 명세) 막간 대사에는 이름이 나오지 않는다. 대사를 고치지 않는다.
 - 진행은 `Interlude01Director`(DOM 없음). 모든 동작은 `DialogueRunner` 단계(event/wait/until)라 연타로 중복 실행되지 않는다. 위치·시간은 `INTERLUDE01_LAYOUT`. 저장은 `RaidSave.interlude01`(none → detective → informant → complete → stage02Ready, 앞으로만).
-- 그림은 `src/rendering/interlude/`(막간 전용). 한소율은 사용자가 준 전신 그림의 파츠 리그다(`docs/HAN_SOYUL_RIG.md`, `python3 scripts/build_han_soyul.py`로만 만든다). 걷기는 위도우의 `walkSlow`를 옮긴 것이다(`scripts/author_han_soyul_walk.py`). 상관·정보상의 장면 속 그림과 사무실·복도 배경은 임시 그림이고 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
+- 그림은 `src/rendering/interlude/`(막간 전용). 한소율은 사용자가 준 전신 그림의 파츠 리그다(`docs/HAN_SOYUL_RIG.md`, `python3 scripts/build_han_soyul.py`로만 만든다). 걷기는 위도우의 `walkSlow`를 옮긴 것이다(`scripts/author_han_soyul_walk.py`). 정보상도 사용자가 준 그림의 파츠 리그다(`docs/INFORMANT_RIG.md`, `python3 scripts/build_informant.py`로만 만든다). 상관의 장면 속 그림과 사무실·복도 배경은 임시 그림이고 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
 - **비공개 설정**(정보상의 실제 소속, 아포크라파의 목적, 위도우의 과거, 한소율의 과거·가족, 밀수 회사의 실제 사업 등)은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다. `tests/interlude01.test.ts`가 비공개 단어를 검사한다.
 - 화면 확인: `npm run build && node scripts/interlude01-shots.mjs [outDir]`(실제 키 입력으로 끝까지 재생, 대사마다 캡처). 개발용 진입 `?stage=interlude01[&scene=bar]`(저장 안 함).
 
@@ -240,6 +240,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 표정 추가(머리 통짜 그림 인물) = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
 - 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
 - 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
+- 정보상(`informant`)의 원본은 `assets/portraits/informant/source/`(덮어쓰지 않는다)이고 `python3 scripts/build_standing_informant.py`가 목 경계만 다듬는다. 표정은 사용자가 준 `default` 하나뿐이라, 없는 표정은 `default`로 나온다. 화면 오른쪽에 서서 왼쪽을 본다(원본 방향 그대로).
 - 빅터(`victor_cross`)는 코드로 그린 그림이다: `scripts/build_standing_victor.mjs`가 스탠딩을, `scripts/build_victor.py`가 전투 시트를 만든다.
 - 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.
 - 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`, 위도우는 `node scripts/widow-standing-shots.mjs [outDir] [배율]`.

@@ -36,7 +36,8 @@ STAGE 01(승사전자) 클리어 직후의 스토리 막간. 특수 사건 형�
 | `src/rendering/interlude/InterludeRenderer.ts` | 장면·인물·소품·클로즈업·자막 + 기존 대화창/초상화(`StoryRenderer` 재사용). |
 | `src/rendering/interlude/InterludeBackgrounds.ts` | 배경 3종(코드 그림, 캐시). |
 | `src/animation/HanSoyul.ts`, `src/rendering/interlude/SoyulRenderer.ts` | 한소율의 관절 애니메이션과 양손 소품 위치. |
-| `src/rendering/interlude/TempActors.ts` | 상관·정보상 **임시** 그림. |
+| `src/rendering/interlude/TempActors.ts` | 상관 **임시** 그림. |
+| `src/animation/Informant.ts`, `src/rendering/interlude/InformantRenderer.ts` | 정보상의 관절 애니메이션과 손 소품 위치. |
 | `src/audio/Sfx.ts` | `paper`, `envelope`, `glassSet`, `chairStand`, `cash`, `sigh`, `barAmbience`, `bgmBar`(추가만). |
 | `tests/interlude01.test.ts` | 재생 순서·대사·저장·입력·일시정지·비공개 단어 검사. |
 | `scripts/interlude01-shots.mjs` | 실제 Chromium에서 Enter로 끝까지 재생, 대사마다 캡처. |
@@ -47,7 +48,7 @@ STAGE 01(승사전자) 클리어 직후의 스토리 막간. 특수 사건 형�
 - **한소율**은 사용자가 준 4등신 전신에서 분리한 [39개 파츠와 32개 관절](HAN_SOYUL_RIG.md)을 쓴다. 키는 90px이며 포니테일은 키에서 제외한다. 사무실과 복도에서 대기, 걷기, 대화, 자료 받기, 자료 확인, 당황, 불만, 한숨을 재생한다.
 - **한소율 대화 스탠딩**은 별도 일러스트(`assets/portraits/han_soyul/`)와 기존 표정 전환을 유지한다.
 - **상관**(임시): 회색 머리, 짙은 정장·넥타이, 96px. 상태: 대기, 대화(손짓), 자료 건네기.
-- **정보상**(임시): 넘긴 검은 머리·수염 자국, 짙은 재킷·깃 연 셔츠, 98px, 앉은 자세. 상태: 앉은 대기, 대화, 웃음, 잔 들어 마시기, 잔 내려놓기, 봉투 건네기, 손가락 가격.
+- **정보상**은 사용자가 준 도트 전신에서 분리한 [28개 파츠](INFORMANT_RIG.md)를 쓴다. 키 100px(모자 포함), 앉은 자세. 말할 때 화면 오른쪽에 스탠딩(`assets/portraits/informant/`)이 뜬다. 상태: 앉은 대기, 대화, 웃음, 잔 들어 마시기, 잔 내려놓기, 봉투 건네기, 손가락 가격.
 - **배경 3종**(막간 전용): 사무실(문, 캐비닛, 팀 책상, 블라인드 창, 코르크 보드, 상관 책상), 경찰서 복도(문·명판·게시판·벤치·정수기), 지하 바(벽돌, 계단·출입문, 술병 선반, 바 카운터, 의자, 네온 잔 모양, 구석 부스, 펜던트 조명). 글씨가 있는 곳은 모두 빈칸이다.
 - **소품**: 사건 파일(WIDOW 라벨 클로즈업), 잔(술 양), 서류 봉투, 지폐.
 - **위도우**는 새 그림이 없다: 기존 리그 그대로 앉고(테이블에 가림), 기존 `grabCollar` 클립 + 가까운 팔 IK로 봉투를 집고, 기존 느린 걷기로 나간다. 스탠딩 일러스트·호흡도 기존 그대로.
@@ -72,6 +73,6 @@ STAGE 01(승사전자) 클리어 직후의 스토리 막간. 특수 사건 형�
 - 🟡 사람의 직접 플레이(소리 포함)는 미검증. 효과음·BGM은 브라우저에서 재생되지만 귀로 확인하지 않았다.
 
 ## 알려진 문제·남은 일
-- 상관과 정보상은 여전히 임시 그림이다.
+- 상관은 여전히 임시 그림이다.
 - 바 장면은 640×360 전체를 그대로 보여 줘서 인물이 작다(카메라 확대 없음).
 - 위도우가 앉은 모습은 서 있는 리그를 내려 테이블로 가린 것이다(전용 앉기 클립 없음).

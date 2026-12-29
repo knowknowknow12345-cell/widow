@@ -1,0 +1,18 @@
+{
+  "fixedStep": 0.004166666666666667, "maxSteps": 24, "teleportDistance": 40,
+  "coat": {
+    "gravity": 700, "inertia": 0.42, "drag": 1.5, "hangSpeed": 8, "turnImpulse": 1.2,
+    "joints": [
+      { "bone": "CoatBack", "stiffness": 130, "damping": 15, "maxAngle": 9 },
+      { "bone": "CoatNear", "stiffness": 96, "damping": 12, "minAngle": -6, "maxAngle": 16 },
+      { "bone": "CoatFar", "stiffness": 118, "damping": 14, "minAngle": -5, "maxAngle": 12 },
+      { "bone": "Sleeve", "stiffness": 92, "damping": 10, "minAngle": -7, "maxAngle": 9 }
+    ]
+  },
+  "strap": { "gravity": 700, "inertia": 0.34, "drag": 0.7, "hangSpeed": 8, "turnImpulse": 1.4, "joints": [{ "bone": "Strap", "stiffness": 62, "damping": 7, "maxAngle": 12 }] },
+  "chest": { "gravity": 700, "inertia": 0.1, "drag": 0.2, "hangSpeed": 8, "joints": [{ "bone": "Tie", "stiffness": 110, "damping": 13, "maxAngle": 5 }] },
+  "hair": {
+    "gravity": 700, "inertia": 0.12, "drag": 0.35, "hangSpeed": 8, "turnImpulse": 0.8,
+    "joints": [{ "bone": "HairNear", "stiffness": 150, "damping": 15, "maxAngle": 6 }, { "bone": "HairFar", "stiffness": 150, "damping": 15, "maxAngle": 5 }]
+  }
+}

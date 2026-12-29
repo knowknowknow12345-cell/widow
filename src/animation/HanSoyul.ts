@@ -53,10 +53,10 @@ export interface SoyulInput {
   talking?: boolean;
   file?: boolean;
 }
-const smooth = (x: number) => x * x * (3 - 2 * x);
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const angleMix = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-const sine = (u: number) => Math.sin(2 * Math.PI * u);
+export const smooth = (x: number) => x * x * (3 - 2 * x);
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export const angleMix = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+export const sine = (u: number) => Math.sin(2 * Math.PI * u);
 
 /** Scene actor only. No player, actions, weapons, collision or story mutations. */
 export class HanSoyul {

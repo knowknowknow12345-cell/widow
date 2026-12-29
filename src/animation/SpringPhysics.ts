@@ -38,7 +38,7 @@ function wrap(a: number): number {
 }
 
 /** Tracks a rig-space point in world space and gives its velocity / acceleration (rig axes). */
-class PointTracker {
+export class PointTracker {
   x = 0; y = 0; vx = 0; vy = 0; ax = 0; ay = 0;
   private init = false;
   reset(x: number, y: number): void { this.x = x; this.y = y; this.vx = this.vy = this.ax = this.ay = 0; this.init = true; }
