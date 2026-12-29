@@ -1,0 +1,54 @@
+{
+  "walkSpeed": 72, "runSpeed": 163, "blendTime": 0.14,
+  "stride": {
+    "walk": {"stance":0.5,"lift":6.2,"heel":-6,"toe":14,"swing":12,"squat":3.7,"rise":2.6},
+    "run": {"stance":0.36,"lift":13.8,"heel":-9,"toe":26,"swing":35,"squat":5.4,"rise":6.3}
+  },
+  "props": {
+    "receive": [[22,-52],[29,-53]],
+    "read": [[9,-56],[21,-56]],
+    "surprise": [[7,-59],[19,-59]]
+  },
+  "clips":{
+    "idle":{"duration":3.1,"loop":true,"keys":[
+      [0,{}],[0.44,{"Spine":-1,"Head":1.6,"UpperArmNear":-1.7,"ForearmNear":-2,"UpperArmFar":1.4,"PonytailMiddle":1.6}],[1,{}]
+    ]},
+    "walk":{"duration":0.68,"loop":true,"keys":[
+      [0,{"Spine":3,"Head":-2,"UpperArmNear":7,"ForearmNear":-9,"UpperArmFar":-1,"ForearmFar":-13,"JacketTailNear":4,"JacketTailFar":10}],
+      [0.24,{"Spine":1,"Head":0,"UpperArmNear":-14,"ForearmNear":-7,"UpperArmFar":25,"ForearmFar":-10,"JacketTailNear":9,"JacketTailFar":5}],
+      [0.5,{"Spine":3,"Head":-2,"UpperArmNear":-36,"ForearmNear":-17,"UpperArmFar":44,"ForearmFar":-6,"JacketTailNear":11,"JacketTailFar":3}],
+      [0.74,{"Spine":1,"Head":0,"UpperArmNear":-11,"ForearmNear":-12,"UpperArmFar":23,"ForearmFar":-8,"JacketTailNear":7,"JacketTailFar":7}],
+      [1,{"Spine":3,"Head":-2,"UpperArmNear":7,"ForearmNear":-9,"UpperArmFar":-1,"ForearmFar":-13,"JacketTailNear":4,"JacketTailFar":10}]
+    ]},
+    "run":{"duration":0.46,"loop":true,"keys":[
+      [0,{"Spine":12,"Head":-9,"UpperArmNear":22,"ForearmNear":-47,"UpperArmFar":-18,"ForearmFar":-75,"JacketTailNear":21,"JacketTailFar":27,"PonytailMiddle":14,"PonytailTip":11}],
+      [0.23,{"Spine":15,"Head":-10,"UpperArmNear":-13,"ForearmNear":-60,"UpperArmFar":19,"ForearmFar":-62,"JacketTailNear":29,"JacketTailFar":24,"PonytailMiddle":20,"PonytailTip":16}],
+      [0.5,{"Spine":12,"Head":-9,"UpperArmNear":-53,"ForearmNear":-73,"UpperArmFar":54,"ForearmFar":-38,"JacketTailNear":26,"JacketTailFar":18,"PonytailMiddle":14,"PonytailTip":11}],
+      [0.73,{"Spine":15,"Head":-10,"UpperArmNear":-10,"ForearmNear":-57,"UpperArmFar":24,"ForearmFar":-65,"JacketTailNear":22,"JacketTailFar":29,"PonytailMiddle":20,"PonytailTip":16}],
+      [1,{"Spine":12,"Head":-9,"UpperArmNear":22,"ForearmNear":-47,"UpperArmFar":-18,"ForearmFar":-75,"JacketTailNear":21,"JacketTailFar":27,"PonytailMiddle":14,"PonytailTip":11}]
+    ]},
+    "turn":{"duration":0.30,"loop":false,"keys":[
+      [0,{}],[0.34,{"Head":-6,"Spine":-3,"UpperArmNear":-11,"ForearmNear":-13,"ThighNear":-8,"ShinNear":11,"JacketTailNear":9}],
+      [0.5,{"Head":-1,"Spine":2,"UpperArmNear":-16,"UpperArmFar":13,"ThighNear":-14,"ShinNear":14,"ThighFar":-8,"ShinFar":8,"JacketTailNear":13}],
+      [0.72,{"Head":5,"Spine":5,"UpperArmNear":-17,"UpperArmFar":21,"ThighFar":-15,"ShinFar":16,"JacketTailFar":15}],[1,{}]
+    ]},
+    "talk":{"duration":0.92,"loop":true,"keys":[
+      [0,{}],[0.26,{"Head":3,"Spine":1.2,"UpperArmFar":-5,"ForearmFar":-14}],[0.48,{"Head":-2,"UpperArmFar":-3,"ForearmFar":-8}],
+      [0.74,{"Head":1.5,"Spine":1,"ForearmFar":-6}],[1,{}]
+    ]},
+    "look":{"duration":1.8,"loop":true,"keys":[[0,{}],[0.32,{"Head":-8,"Spine":-1.4,"Neck":-2}],[0.57,{"Head":-7,"Neck":-2}],[0.8,{"Head":6,"Spine":2}],[1,{}]]},
+    "surprise":{"duration":0.68,"loop":false,"keys":[
+      [0,{}],[0.21,{"Spine":-10,"Head":-7,"UpperArmNear":-23,"ForearmNear":-54,"UpperArmFar":-12,"ForearmFar":-52,"Eyebrows":-3,"JacketTailNear":6}],
+      [0.56,{"Spine":-3,"Head":5,"UpperArmNear":-30,"ForearmNear":-62,"UpperArmFar":-6,"ForearmFar":-67}],[1,{"Spine":-4,"Head":2,"UpperArmNear":-15,"ForearmNear":-37,"ForearmFar":-24}]
+    ]},
+    "hurt":{"duration":0.64,"loop":false,"keys":[
+      [0,{}],[0.18,{"Spine":-15,"Head":-11,"ForearmNear":-34,"UpperArmFar":22,"ThighNear":-13,"ShinNear":21,"ThighFar":-8,"ShinFar":20}],
+      [0.44,{"Spine":12,"Head":9,"UpperArmNear":-29,"ForearmNear":-65,"ThighNear":-19,"ShinNear":32,"ThighFar":-14,"ShinFar":25}],
+      [0.78,{"Spine":7,"Head":4,"UpperArmNear":-15,"ForearmNear":-43}],[1,{}]
+    ]},
+    "receive":{"duration":0.72,"loop":false,"keys":[[0,{}],[0.36,{"Spine":11,"Head":-3,"ThighNear":-4,"ShinNear":7}],[1,{"Spine":8,"Head":1}]]},
+    "read":{"duration":2.6,"loop":true,"keys":[[0,{"Spine":5,"Head":12}],[0.47,{"Spine":4,"Head":15}],[1,{"Spine":5,"Head":12}]]},
+    "displeased":{"duration":1.7,"loop":true,"keys":[[0,{"Head":6,"Spine":3,"ForearmNear":-9}],[0.55,{"Head":3,"Spine":4,"ForearmNear":-15}],[1,{"Head":6,"Spine":3,"ForearmNear":-9}]]},
+    "sigh":{"duration":1.1,"loop":false,"keys":[[0,{"Spine":3,"Head":8}],[0.23,{"Spine":-2,"Head":-2}],[0.7,{"Spine":8,"Head":12,"UpperArmNear":-8}],[1,{"Spine":5,"Head":9}]]}
+  }
+}
