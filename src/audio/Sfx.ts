@@ -231,6 +231,8 @@ export class Sfx {
       case 'rangeAmbience': this.startAmbience('range'); break;
       case 'pierAmbience': this.startAmbience('pier'); break;
       case 'peakAmbience': this.startAmbience('peak'); break;
+      case 'duckOn': this.duck(0.22); break;
+      case 'duckOff': this.duck(1); break;
       case 'bgmRest': this.startBgm('rest'); break;
       case 'bgmMemory': this.startBgm('memory'); break;
       case 'muffleOn': this.underwater(true); break;
@@ -437,6 +439,12 @@ export class Sfx {
       const wait = (): void => { window.setTimeout(() => { if (run !== this.ambienceRun) return; if (!document.hidden) e.play(this.kit); wait(); }, (e.min + Math.random() * (e.max - e.min)) * 1000); };
       wait();
     }
+  }
+
+  /** The place goes quiet around a memory, and comes back. */
+  private duck(to: number): void {
+    const out = this.ambience[0];
+    if (this.ctx && out instanceof GainNode) { out.gain.cancelScheduledValues(this.ctx.currentTime); out.gain.setTargetAtTime(to, this.ctx.currentTime, 0.7); }
   }
 
   private stopAmbience(): void {

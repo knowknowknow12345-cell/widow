@@ -218,7 +218,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## STAGE 02 이후 · INTERLUDE 02 (STAGE 02 클리어 후 시나리오)
 - 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다(흐름, 저장 값, 자산, 확인 방법). 바꾸면 같이 고친다.
 - 대사는 명세 원문이고 고치거나 더하지 않는다. `Stage02AfterText.ts`, `Interlude02Text.ts`에만 있고, 테스트가 `tests/fixtures/after-stage02-lines.txt`와 한 글자씩 비교한다.
-- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에, MEMORIES 카드의 명세 원문으로 `MemoriesText.ts`에만 쓴다(`tests/interlude01.test.ts`의 예외는 이 두 파일뿐). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
+- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에, MEMORIES 카드의 명세 원문으로 `MemoriesText.ts`에, 회상 대사 원문으로 `MemoryScenes.ts`에만 쓴다(`tests/interlude01.test.ts`의 예외는 이 세 파일뿐). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
 - 꿈은 대화창까지 완전한 흑백이다(`Vhs.ts`). 말하는 동안 잡음을 올리지 않고, 화면을 빠르게 번쩍이지 않는다. 병원에는 흑백이 남지 않는다.
 - 건너뛰기는 C 길게 누르기(`SkipHold`)이고 그 장면이 남길 값을 모두 저장한다. 거래 기록 조사는 자동 완료하지 않는다.
 - 장면 그림은 `assets/scenes/`, `assets/characters/interlude02/`의 파일 하나씩이고 `scripts/build_scene_*.py`, `build_interlude02_people.py`로만 만든다. 위도우의 새 클립은 `scripts/author_anim_v11.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
@@ -226,9 +226,10 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 
 ## MEMORIES — 자유행동 (MEMORIES 자유행동 및 무기 확장 시스템)
 - 기준 문서는 `docs/MEMORIES_PROGRESS.md`다(흐름, 저장, 자산, 임시 대사, 확인 방법). 바꾸면 같이 고친다.
-- 흐름: 휴식 기간(`resting`)에 아지트 도착 → `Game.startMemories`(선택 화면) → `startMemory`(장소 두 곳, 고른 순서) → 아지트. 규칙은 `src/story/Memories.ts`의 순수 함수에만 있다. 능력은 회상이 끝나고 습득 카드가 열리는 틱에 한 번만 주고 바로 저장한다. 다음 휴식 기간은 `openPeriod(save, '<새 id>')`로 연다.
+- 흐름: 휴식 기간(`resting`)에 아지트 도착 → `Game.startMemories`(선택 화면) → `startMemory`(한 곳) → 아지트. **휴식 기간 하나에 장소 하나, 능력 하나**다. 한 기간에 여러 곳을 고르거나 이어서 방문하게 만들지 않는다. 규칙은 `src/story/Memories.ts`의 순수 함수에만 있다. 능력은 회상이 끝나고 습득 카드가 열리는 틱에 한 번만 주고 바로 저장한다. 다음 기간은 휴식으로 끝나는 스토리 장면이 `save.resting = true`로 연다(두 번째 기간의 장면은 미확정이라 아직 없다. 임의로 만들지 않는다).
 - 장소 안에서는 ←/→와 Z(조사)만 통한다. 전투·점프·대시·와이어를 넣지 않는다. 호감도, 신뢰도, 아르바이트, 행동력, 날짜, 수치화된 피로도를 만들지 않는다.
-- 카드 문구는 명세 원문이다. `TEMP_*` 대사는 임시 독백이고 `src/story/MemoriesText.ts`에만 있다. 남편의 외형, 이름, 경위를 정하지 않는다. 회상의 인물 그림은 `cast`에 데이터로 넣는다(지금은 비어 있음).
+- 카드 문구와 회상 대사(`src/story/MemoryScenes.ts`)는 사용자 원문이다. 고치거나 더하지 않는다(`tests/fixtures/memory_dialogue.json`). `TEMP_*` 대사는 임시 독백이고 `src/story/MemoriesText.ts`에만 있다. 남편의 이름, 얼굴, 경위를 정하지 않는다. 과거의 두 사람과 남편 스탠딩은 임시이고 `assets/characters/memories/past/`, `assets/portraits/husband/`의 파일만 바꿔 교체한다.
+- 엑스트라(`src/story/MemoryPeople.ts`)는 배경이다. 이름, 대화, 충돌, 판정을 넣지 않는다. 회상 중 현재의 위도우와 대사 글자에는 글리치를 걸지 않고, 화면을 번쩍이지 않는다.
 - 배경은 `scripts/build_memory_*.py`(공용 `memory_pixels.py`)로만 만든다 → `assets/memories/<장소>/`. 맵 데이터는 `src/stages/MemoryStages.ts`, 그리기는 `MemoryRenderer`/`MemoriesRenderer`다.
 - 개발용 진입 `?stage=memories[&place=shooting_range|breakwater|mountain_observatory]`(저장 안 함). 확인: `npm run build && node scripts/memories-shots.mjs [outDir] [select,<장소>,flow,fight]`(실제 키). 테스트: `tests/memories.test.ts`, `tests/weapons.test.ts`.
 

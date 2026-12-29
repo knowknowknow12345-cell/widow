@@ -40,8 +40,9 @@ describe('section saves (구간 선택)', () => {
       ['memRange', 'visit', 'shooting_range', false, 1, 1, false, false],
       ['memPier', 'visit', 'breakwater', false, 1, 1, false, false],
       ['memPeak', 'visit', 'mountain_observatory', false, 1, 1, false, false],
+      ['memSecond', 'select', null, false, 1, 2, false, false],
       ['memFight', 'done', null, true, 2, 2, false, false],
-      ['memDone', 'done', null, false, 2, 2, false, false],
+      ['memDone', 'done', null, false, 1, 2, false, false],
     ]);
   });
 

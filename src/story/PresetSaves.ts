@@ -1,4 +1,4 @@
-import { FIRST_REST, completeEvent, confirmPlaces, leavePlace, openPeriod } from './Memories';
+import { completeEvent, confirmPlace, leavePlace, openNextPeriod } from './Memories';
 import type { PlaceId } from './MemoriesText';
 import { acquire, togglePart } from '../config/AtParts';
 import type { KeyValueStorage } from '../config/Storage';
@@ -109,19 +109,21 @@ const STAGE02_SECTIONS: readonly Section[] = [
   ] as const).map(([id, label, note]): Section => ({ id: `s2${id}`, group: 'STAGE 02', label, note, save: () => stage02Save(id) })),
 ];
 
-/** The first rest period with `chosen` places; the first `seen` of them are behind her. All of them: the rest is over. */
-export function memoriesSave(chosen: readonly PlaceId[] = [], seen = 0): RaidSave {
+/** Rest periods behind her, one place each; then, with `next`, another one open (`next: null`: at the choice; a place: on the visit). */
+export function memoriesSave(past: readonly PlaceId[] = [], next?: PlaceId | null): RaidSave {
   const s = afterStage02Save('complete');
-  openPeriod(s, FIRST_REST);
-  if (chosen.length) confirmPlaces(s, chosen);
-  for (const p of chosen.slice(0, seen)) { completeEvent(s, p); leavePlace(s, p); }
+  for (const p of past) { s.resting = true; openNextPeriod(s); confirmPlace(s, p); completeEvent(s, p); leavePlace(s, p); }
+  if (next === undefined) return s;
+  if (past.length) s.memories = { ...s.memories, returned: true };
+  s.resting = true;
+  openNextPeriod(s);
+  if (next) confirmPlace(s, next);
   return s;
 }
 
 /** A fight with everything MEMORIES gives, worn: the harbour gate of STAGE 02 with the spear and the gun in hand, the charge learned. */
 export function memoriesFightSave(): RaidSave {
-  const s = stage02Save(), all = memoriesSave(['shooting_range', 'breakwater'], 2);
-  openPeriod(all, 'rest2'); confirmPlaces(all, ['mountain_observatory']); completeEvent(all, 'mountain_observatory'); leavePlace(all, 'mountain_observatory');
+  const s = stage02Save(), all = memoriesSave(['shooting_range', 'breakwater', 'mountain_observatory']);
   s.stage02.openingSeen = true;
   s.memories = { ...all.memories, returned: true };
   s.weapons = { ...all.weapons, equipped: { melee: 'spear', ranged: 'gun' } };
@@ -146,12 +148,13 @@ export const SECTIONS: readonly Section[] = [
   { id: 'i2dream', group: 'INTERLUDE 02', label: '꿈', note: '', save: () => afterStage02Save('fainted') },
   { id: 'i2ward', group: 'INTERLUDE 02', label: '병원', note: '', save: () => afterStage02Save('dreamt') },
   { id: 'rest', group: 'INTERLUDE 02', label: '휴식 기간', note: '아지트 · INTERLUDE 02 완료', save: () => afterStage02Save('complete') },
-  { id: 'memSelect', group: 'MEMORIES', label: '장소 선택', note: '아지트 오른쪽 출입구', save: () => memoriesSave() },
-  { id: 'memRange', group: 'MEMORIES', label: '사격장', note: '실 총 · 다음은 방파제', save: () => memoriesSave(['shooting_range', 'breakwater']) },
-  { id: 'memPier', group: 'MEMORIES', label: '바닷가 방파제', note: '실 창 · 다음은 전망대', save: () => memoriesSave(['breakwater', 'mountain_observatory']) },
-  { id: 'memPeak', group: 'MEMORIES', label: '산 정상 전망대', note: '차지 근거리 공격 · 다음은 사격장', save: () => memoriesSave(['mountain_observatory', 'shooting_range']) },
+  { id: 'memSelect', group: 'MEMORIES', label: '첫 번째 자유행동', note: '아지트 오른쪽 출입구 · 세 곳 중 한 곳', save: () => memoriesSave([], null) },
+  { id: 'memRange', group: 'MEMORIES', label: '사격장', note: '실 총', save: () => memoriesSave([], 'shooting_range') },
+  { id: 'memPier', group: 'MEMORIES', label: '바닷가 방파제', note: '실 창', save: () => memoriesSave([], 'breakwater') },
+  { id: 'memPeak', group: 'MEMORIES', label: '산 정상 전망대', note: '차지 근거리 공격', save: () => memoriesSave([], 'mountain_observatory') },
+  { id: 'memSecond', group: 'MEMORIES', label: '두 번째 자유행동', note: '시험용 · 사격장을 방문한 뒤, 남은 두 곳 중 한 곳', save: () => memoriesSave(['shooting_range'], null) },
   { id: 'memFight', group: 'MEMORIES', label: '획득 무기 전투', note: 'STAGE 02 진입로 · 실 창, 실 총, 차지 공격', save: () => memoriesFightSave() },
-  { id: 'memDone', group: 'MEMORIES', label: '휴식 기간 종료', note: '아지트 · 실 총과 실 창 보유', save: () => memoriesSave(['shooting_range', 'breakwater'], 2) },
+  { id: 'memDone', group: 'MEMORIES', label: '휴식 기간 종료', note: '아지트 · 실 총 보유', save: () => memoriesSave(['shooting_range']) },
 ];
 
 /** The player's own progress while a section save is in use. `wft.save.v1` is never touched. */

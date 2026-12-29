@@ -78,7 +78,7 @@ export class Game {
   /** The hideout as home base (after INTERLUDE 01). */
   base: HideoutDirector | null = null;
   stage02: Stage02Director | null = null;
-  /** MEMORIES: the choice of the places (its own mode, no world) and the place she is in. */
+  /** MEMORIES: the choice of the place (its own mode, no world) and the place she is in. */
   memories: MemoriesMenu | null = null;
   private memoriesR: MemoriesRenderer | null = null;
   memory: MemoryDirector | null = null;
@@ -134,10 +134,10 @@ export class Game {
     }
     else if (stage === 'stage02') this.startStage02(stage02Save(q.get('from')), false);
     else if (stage === 'memories') {
-      // dev entry (never saved): the choice of the places, or `&place=shooting_range|breakwater|mountain_observatory`
+      // dev entry (never saved): the choice of the places, `&rest=2` the second period, or `&place=shooting_range|breakwater|mountain_observatory`
       const at = PLACE_IDS.find((p) => p === q.get('place'));
-      if (at) this.startMemory(memoriesSave([at, PLACE_IDS.find((p) => p !== at)!]), false);
-      else this.startMemories(memoriesSave(), false);
+      if (at) this.startMemory(memoriesSave([], at), false);
+      else this.startMemories(memoriesSave(q.get('rest') === '2' ? ['shooting_range'] : [], null), false);
     }
     else if (stage === 'interlude01') {
       // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
@@ -305,7 +305,7 @@ export class Game {
     this.mode = 'interlude';
   }
 
-  /** MEMORIES: which places to visit. ESC goes back to the hideout (its right-hand door leads here again). */
+  /** MEMORIES: which place to visit. ESC goes back to the hideout (its right-hand door leads here again). */
   startMemories(save: RaidSave, persist = true): void {
     this.sfx.stopAll();
     this.memories = new MemoriesMenu(save, {
@@ -317,7 +317,7 @@ export class Game {
     this.mode = 'memories';
   }
 
-  /** The place whose turn it is; none left: the hideout, and the main story goes on. */
+  /** The place she chose; the period is used up: the hideout, and the main story goes on. */
   startMemory(save: RaidSave, persist = true): void {
     const id = currentPlace(save.memories);
     this.sfx.stopAll();

@@ -6,7 +6,7 @@ import { BASE_SPOTS, type BaseSpot } from '../stages/HideoutBaseStage';
 import { ACQUIRE } from './AcquireText';
 import { CustomizeMenu } from './CustomizeMenu';
 import { DialogueRunner, type SequenceStep } from './Dialogue';
-import { FIRST_REST, openPeriod } from './Memories';
+import { openNextPeriod } from './Memories';
 import { MEMORIES_TEXT, TEMP_REST_END, TEMP_REST_START } from './MemoriesText';
 import { missionList, type MissionEntry } from './Missions';
 import type { HideoutProgress, RaidSave } from './RaidSave';
@@ -94,7 +94,7 @@ export class HideoutDirector implements WorldDirector {
   /** First visit since the parts: she looks at the thing she was given. */
   private arrive(late: boolean): void {
     const h = this.save.hideout, m = this.save.memories;
-    if (this.cb.rest && this.save.resting && openPeriod(this.save, FIRST_REST)) {
+    if (this.cb.rest && openNextPeriod(this.save)) {
       this.cb.save(this.save);
       this.talk([{ type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.2 }, ...TEMP_REST_START.map((d): SequenceStep => ({ type: 'line', line: lineFromData(d) }))], () => this.fadeOut(() => this.cb.rest!()));
       return;

@@ -18,7 +18,7 @@ export interface MemoryScene {
 export const MEMORY_SCENES: Readonly<Record<PlaceId, MemoryScene>> = { shooting_range: RANGE as MemoryScene, breakwater: PIER as MemoryScene, mountain_observatory: PEAK as MemoryScene };
 
 /** Something to look at (Z). `main`: where the recollection begins; `way`: where she came in. */
-export interface MemorySpot { id: string; label: string; x: number; half: number; main?: boolean; way?: boolean; /** Prompt this far above the ground. */ up?: number }
+export interface MemorySpot { id: string; label: string; x: number; half: number; main?: boolean; way?: boolean; /** Only once the recollection was seen: back to the choice of going. */ back?: boolean; /** Prompt this far above the ground. */ up?: number }
 export interface MemoryPlace {
   spawn: number;
   /** Inner faces of the ends. */
@@ -26,7 +26,9 @@ export interface MemoryPlace {
   /** Ground: [x, y] points, straight in between. */
   path: readonly (readonly number[])[];
   spots: readonly MemorySpot[];
-  /** Where the camera looks during the recollection (one for each part of it). */
+  /** She of today stands here while it plays (`seat`: a bench is there). */
+  stand: number;
+  /** Where the camera looks during the recollection (one for each part of it, `MemoryScenes`: view). */
   views: readonly { x: number; y: number }[];
   /** She turns this way for it. */
   face: 1 | -1;
@@ -41,8 +43,9 @@ export const MEMORY_PLACES: Readonly<Record<PlaceId, MemoryPlace>> = {
       { id: 'chairs', label: '대기용 의자', x: 734, half: 52 },
       { id: 'targets', label: '표적지', x: 880, half: 44 },
       { id: 'booth', label: '사격 부스', x: 1136, half: 46, main: true },
+      { id: 'back', label: '돌아가기', x: 1290, half: 44, back: true },
     ],
-    views: [{ x: 1000, y: 180 }, { x: 1136, y: 180 }], face: 1, ambience: 'rangeAmbience',
+    stand: 1034, views: [{ x: 1140, y: 180 }, { x: 1186, y: 180 }], face: 1, ambience: 'rangeAmbience',
   },
   breakwater: {
     spawn: 66, x0: 40, x1: 1650, path: [[0, 303], [1720, 303]],
@@ -52,8 +55,9 @@ export const MEMORY_PLACES: Readonly<Record<PlaceId, MemoryPlace>> = {
       { id: 'port', label: '항구', x: 690, half: 42 },
       { id: 'tackle', label: '낚시 도구', x: 1422, half: 44 },
       { id: 'end', label: '방파제 끝', x: 1566, half: 44, main: true },
+      { id: 'back', label: '돌아가기', x: 1494, half: 26, back: true },
     ],
-    views: [{ x: 1240, y: 180 }, { x: 1400, y: 180 }], face: 1, ambience: 'pierAmbience',
+    stand: 1482, views: [{ x: 1400, y: 180 }, { x: 1390, y: 180 }], face: -1, ambience: 'pierAmbience',
   },
   mountain_observatory: {
     spawn: 62, x0: 20, x1: 1776, path: PEAK.path,
@@ -62,9 +66,10 @@ export const MEMORY_PLACES: Readonly<Record<PlaceId, MemoryPlace>> = {
       { id: 'sign', label: '등산로 표지판', x: 128, half: 40 },
       { id: 'bench', label: '휴식용 벤치', x: 736, half: 50 },
       { id: 'deck', label: '전망대', x: 1466, half: 56, main: true, up: 113 },
+      { id: 'back', label: '돌아가기', x: 1562, half: 36, back: true },
       { id: 'sunrise', label: '일출', x: 1650, half: 46 },
     ],
-    views: [{ x: 1300, y: 230 }, { x: 1480, y: 200 }], face: 1, ambience: 'peakAmbience',
+    stand: 1350, views: [{ x: 610, y: 400 }, { x: 736, y: 384 }, { x: 1480, y: 232 }], face: 1, ambience: 'peakAmbience',
   },
 };
 

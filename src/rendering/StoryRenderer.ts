@@ -1,4 +1,5 @@
 import { MemoryDirector } from '../story/MemoryDirector';
+import { disturbLayer } from './MemoryPeopleRenderer';
 import { drawMemoryUi } from './MemoryRenderer';
 import FRAME_URL from '../../assets/ui/dialogue/dialogue_frame.png?url';
 import PLATE_URL from '../../assets/ui/dialogue/dialogue_nameplate.png?url';
@@ -57,6 +58,8 @@ export class StoryRenderer {
   portraitScale = 1;
   /** 640x360 UI buffer: box, text, hints, fades, title (pixel art, nearest), composited over the portrait. */
   private buf: HTMLCanvasElement | null = null;
+  /** Someone of the past: drawn here first, then disturbed onto the picture. */
+  private side: HTMLCanvasElement | null = null;
   /** Last frame drew a portrait (tests / e2e). */
   portraitDrawn = false;
 
@@ -100,7 +103,8 @@ export class StoryRenderer {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
     }
-    this.drawDialogue(u, v);
+    const pastTalks = d instanceof MemoryDirector && d.pastTalks ? d.glitch : null;
+    this.drawDialogue(u, v, pastTalks);
     const fade = v.fade;
     if (fade > 0) { u.fillStyle = `rgba(0,0,0,${fade})`; u.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (d instanceof StoryDirector) {
@@ -116,7 +120,15 @@ export class StoryRenderer {
     target.save();
     target.setTransform(1, 0, 0, 1, 0, 0);
     if (d instanceof HideoutDirector && d.menu) drawCustomizeBack(target, d.menu, this.portrait.standing, this.clock, k);
-    this.portrait.draw(target, v, this.clock, dt, this.portraitScale);
+    if (pastTalks !== null && target !== g) {
+      const c = this.side ??= document.createElement('canvas');
+      if (c.width !== target.canvas.width || c.height !== target.canvas.height) { c.width = target.canvas.width; c.height = target.canvas.height; }
+      const q = c.getContext('2d')!;
+      q.setTransform(1, 0, 0, 1, 0, 0);
+      q.clearRect(0, 0, c.width, c.height);
+      this.portrait.draw(q, v, this.clock, dt, this.portraitScale);
+      if (this.portrait.drawn) disturbLayer(target, { x: v.portraitPosition === 'right' ? VIEW_W / 2 - 10 : 0, y: 0, w: VIEW_W / 2 + 10, h: VIEW_H }, k, pastTalks, this.clock, c);
+    } else this.portrait.draw(target, v, this.clock, dt, this.portraitScale);
     this.portraitDrawn = this.portrait.drawn !== '';
     target.imageSmoothingEnabled = false;
     target.drawImage(this.buf, 0, 0, VIEW_W * k, VIEW_H * k);
@@ -125,7 +137,7 @@ export class StoryRenderer {
 
   // ------------------------------------------------------------------ dialogue
 
-  drawDialogue(g: CanvasRenderingContext2D, v: DialogueView): void {
+  drawDialogue(g: CanvasRenderingContext2D, v: DialogueView, disturbed: number | null = null): void {
     if (v.box <= 0) return;
     const L = DIALOGUE_LAYOUT;
     const boxY = VIEW_H - L.boxBottom - L.boxH;
@@ -142,6 +154,7 @@ export class StoryRenderer {
     const pw = Math.max(UI.nameplate.w, nameW + 28);
     const plx = L.boxX + UI.layout.plateX, ply = by + UI.layout.plateY;
     this.drawPlate(g, plx, ply, pw);
+    if (disturbed !== null) { g.globalAlpha = 1; disturbLayer(g, { x: 0, y: by - 12, w: VIEW_W, h: L.boxH + 14 }, 1, disturbed * 0.6, this.clock); g.globalAlpha = kb; } // the frame only: the words stay clear
     g.fillStyle = UI.colors.name;
     g.textBaseline = 'middle';
     g.textAlign = 'center';

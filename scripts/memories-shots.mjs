@@ -24,13 +24,13 @@ async function open(url) {
 }
 const tap = async (p, k) => { await p.keyboard.press(k, { delay: 50 }); await p.waitForTimeout(140); };
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}.png` });
-const until = (p, f, a) => p.waitForFunction(f, a, { timeout: 25000 });
+const until = (p, f, a) => p.waitForFunction(f, a, { timeout: 40000 });
 const st = (p) => p.evaluate(() => { const g = window.__game, d = g.memory; return { mode: g.mode, id: d?.id, phase: d?.phase, x: Math.round(g.world?.player.cx ?? 0), y: Math.round(g.world?.player.box.y ?? 0) }; });
 
-async function talkTo(p, phase) { // Z through the lines until `phase`
-  for (let i = 0; i < 80; i++) {
-    const s = await p.evaluate(() => ({ phase: window.__game.memory?.phase, w: window.__game.memory?.dialogue.view.waiting }));
-    if (s.phase === phase) return;
+async function talkTo(p, phase) { // Z through the lines until `phase` (null: until the threads gather)
+  for (let i = 0; i < 1500; i++) {
+    const s = await p.evaluate(() => ({ phase: window.__game.memory?.phase, w: window.__game.memory?.dialogue.view.waiting, g: (window.__game.memory?.gather ?? null) !== null }));
+    if (phase ? s.phase === phase : s.g) return;
     if (s.w) await tap(p, 'z'); else await p.waitForTimeout(120);
   }
   throw new Error(`no ${phase}`);
@@ -52,7 +52,7 @@ async function visit(p, id, pics) {
   await p.keyboard.press('z', { delay: 30 }); await p.waitForTimeout(80);
   await talkTo(p, 'free');
   say((await st(p)).y === y0 && await p.evaluate(() => window.__game.world.combat.state === 'idle' || !window.__game.world.combat.attack), `${id}: X C V A S do nothing, Z at the entrance speaks`);
-  const spots = await p.evaluate(() => window.__game.memory.place.spots.map((s) => ({ id: s.id, x: s.x, main: !!s.main, way: !!s.way })));
+  const spots = await p.evaluate(() => window.__game.memory.place.spots.filter((s) => !s.back).map((s) => ({ id: s.id, x: s.x, main: !!s.main, way: !!s.way })));
   let n = 2;
   for (const s of [...spots.filter((q) => !q.main && !q.way && q.id !== 'sunrise'), spots.find((q) => q.main)]) {
     await goTo(p, s.x); await p.waitForTimeout(350);
@@ -66,13 +66,15 @@ async function visit(p, id, pics) {
   await p.waitForTimeout(3400); if (pics) await shot(p, `${id}-${n++}recall`);
   const before = await p.evaluate(() => JSON.stringify(window.__game.memory.save.memories.rewards));
   await until(p, () => window.__game.memory.dialogue.view.waiting); if (pics) await shot(p, `${id}-${n++}recall-line`);
-  await talkTo(p, 'weave'); await p.waitForTimeout(1900); if (pics) await shot(p, `${id}-${n++}weave`);
-  await until(p, () => window.__game.memory.phase === 'card'); if (pics) { await p.waitForTimeout(700); await shot(p, `${id}-${n++}card-a`); }
+  await talkTo(p, null); await p.waitForTimeout(1200); if (pics) await shot(p, `${id}-${n++}weave`); // the threads begin before the last lines
+  await talkTo(p, 'card'); if (pics) { await p.waitForTimeout(700); await shot(p, `${id}-${n++}card-a`); }
   await until(p, () => window.__game.memory.t > 2.2); if (pics) await shot(p, `${id}-${n++}card`);
   const after = await p.evaluate(() => { const s = window.__game.memory.save; return { r: s.memories.rewards, melee: s.weapons.melee ?? s.weapons, charge: s.abilities.chargedSword }; });
   say(after.r.includes(id) && !before.includes(id), `${id}: the ability is given with the card`, JSON.stringify(after));
   await tap(p, 'z'); await until(p, () => window.__game.memory.phase === 'free');
   if (pics) await shot(p, `${id}-${n++}after`);
+  await p.waitForTimeout(1800);
+  await goTo(p, await p.evaluate(() => window.__game.memory.place.spots.find((s) => s.back).x)); await p.waitForTimeout(200); if (pics) await shot(p, `${id}-${n++}back`);
   await tap(p, 'z'); await p.waitForTimeout(200); if (pics) await shot(p, `${id}-${n++}ask`);
   await tap(p, 'z');
   if (pics) { await p.waitForTimeout(250); await shot(p, `${id}-${n++}leave`); }
@@ -81,21 +83,25 @@ async function visit(p, id, pics) {
 async function select(p, picks, pics) {
   await until(p, () => window.__game.mode === 'memories' && window.__game.memories.time > 1.2);
   if (pics) await shot(p, 'select-1');
-  let at = 0;
+  let at = await p.evaluate(() => window.__game.memories.cursor);
   const go = async (i) => { while (at < i) { await tap(p, 'ArrowRight'); at++; } while (at > i) { await tap(p, 'ArrowLeft'); at--; } };
-  await go(picks[0]); await tap(p, 'z'); if (pics) await shot(p, 'select-2one');
-  await tap(p, 'ArrowDown'); await tap(p, 'z');
-  say(await p.evaluate(() => window.__game.memories.refused?.why === 'notYet' && window.__game.memories.crossing === null), 'one place cannot be confirmed'); if (pics) await shot(p, 'select-3refused');
-  await tap(p, 'ArrowLeft'); at = 0;
-  await go(picks[1]); await tap(p, 'z'); await go([0, 1, 2].find((i) => !picks.includes(i))); await tap(p, 'z');
-  say(await p.evaluate(() => window.__game.memories.refused?.why === 'full' && window.__game.memories.chosen.length === 2), 'a third place is refused'); if (pics) await shot(p, 'select-4two');
-  await tap(p, 'ArrowDown'); if (pics) await shot(p, 'select-5button');
-  await tap(p, 'z'); await p.waitForTimeout(420); if (pics) await shot(p, 'select-6thread');
+  const m = () => p.evaluate(() => { const q = window.__game.memories; return { chosen: q.chosen, ask: q.ask, why: q.refused?.why, go: q.crossing !== null }; });
+  await tap(p, 'ArrowDown'); await tap(p, 'z'); say((await m()).why === 'notYet', 'nothing chosen: refused'); if (pics) await shot(p, 'select-2refused'); await tap(p, 'ArrowUp');
+  const ids = ['shooting_range', 'breakwater', 'mountain_observatory'];
+  for (const i of picks) { await go(i); await tap(p, 'z'); say((await m()).chosen === ids[i], `only ${ids[i]} is chosen`); if (pics) await shot(p, `select-3${ids[i]}`); }
+  await tap(p, 'ArrowDown'); if (pics) await shot(p, 'select-4button');
+  await tap(p, 'z'); say((await m()).ask === 0, 'the question'); if (pics) { await p.waitForTimeout(250); await shot(p, 'select-5ask'); }
+  await tap(p, 'ArrowDown'); await tap(p, 'z'); say((await m()).ask === null && !(await m()).go, 'thinks again: still open');
+  await tap(p, 'z'); await tap(p, 'z'); say((await m()).go, 'goes'); await p.waitForTimeout(350); if (pics) await shot(p, 'select-6thread');
 }
 
-if (what.includes('select')) { const p = await open('?stage=memories'); await select(p, [1, 2], true); await until(p, () => window.__game.memory?.id === 'breakwater'); say(true, 'first the place chosen first'); await p.close(); }
+if (what.includes('select')) {
+  const p = await open('?stage=memories'); await select(p, [1, 2], true); await until(p, () => window.__game.memory?.id === 'mountain_observatory'); say(true, 'there'); await p.close();
+  const q = await open('?stage=memories&rest=2'); await until(q, () => window.__game.mode === 'memories' && window.__game.memories.time > 1.2); await shot(q, 'select-7second');
+  await tap(q, 'ArrowLeft'); await tap(q, 'z'); say(await q.evaluate(() => window.__game.memories.refused?.why === 'done' && window.__game.memories.chosen === null), 'a visited place is refused'); await shot(q, 'select-8done'); await q.close();
+}
 await Promise.all(what.filter((w) => w.includes('_') || w === 'breakwater').map(async (id) => { const p = await open(`?stage=memories&place=${id}`); await visit(p, id, true); await p.close(); }));
-if (what.includes('flow')) { // the menu's own section saves: the rest begins at the hideout, both places, back to the hideout
+if (what.includes('flow')) { // the menu's own section saves: the rest begins at the hideout, one place, back to the hideout for good; then the second one
   const p = await open('');
   await p.waitForFunction(() => window.__game?.mode === 'menu'); await p.waitForTimeout(600);
   const item = async (label) => { for (let i = 0; i < 60; i++) { const s = await p.evaluate(() => { const g = window.__game; return g.menuItems[g.menuIndex].label; }); if (s.includes(label)) { await tap(p, 'z'); return; } await tap(p, 'ArrowDown'); } throw new Error(label); };
@@ -109,16 +115,25 @@ if (what.includes('flow')) { // the menu's own section saves: the rest begins at
   await p.keyboard.down('ArrowRight'); await until(p, () => window.__game.base.spot?.id === 'exit'); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(150); await shot(p, 'flow-3door'); void door;
   await tap(p, 'z');
   await select(p, [2, 0], false);
-  await visit(p, 'mountain_observatory', false);
   await until(p, () => window.__game.memory?.id === 'shooting_range' && window.__game.memory.phase === 'free');
-  await p.reload(); await p.waitForFunction(() => window.__game?.mode === 'menu'); await p.waitForTimeout(600); await shot(p, 'flow-4menu'); // left in the middle of the second visit
+  await p.reload(); await p.waitForFunction(() => window.__game?.mode === 'menu'); await p.waitForTimeout(600); await shot(p, 'flow-4menu'); // left in the middle of the visit
   await item('이어'); await visit(p, 'shooting_range', false);
   await until(p, () => window.__game.mode === 'play' && window.__game.base?.phase === 'talk');
   for (let i = 0; i < 60 && await p.evaluate(() => window.__game.base.phase !== 'free'); i++) { if (await p.evaluate(() => window.__game.base.dialogue.view.waiting)) await tap(p, 'z'); await p.waitForTimeout(150); }
   await shot(p, 'flow-5back');
-  const s = await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('wft.save.v2')); return { m: d.memories, w: d.weapons, c: d.abilities.chargedSword, rest: d.resting }; });
-  say(s.m.state === 'done' && s.m.returned && s.m.rewards.length === 2 && s.c && !s.rest && JSON.stringify(s.w).includes('gun') && !JSON.stringify(s.w).includes('spear'), 'saved: rest over, thread gun and charged melee hers, no spear', JSON.stringify(s));
+  const saved = () => p.evaluate(() => { const d = JSON.parse(localStorage.getItem('wft.save.v2')); return { m: d.memories, w: d.weapons, c: d.abilities.chargedSword, rest: d.resting }; });
+  const s = await saved();
+  say(s.m.state === 'done' && s.m.consumed && s.m.returned && s.m.rewards.join() === 'shooting_range' && !s.c && !s.rest && JSON.stringify(s.w).includes('gun') && !JSON.stringify(s.w).includes('spear'), 'saved: rest over after one place, only the thread gun is hers', JSON.stringify(s));
+  await p.reload(); await p.waitForFunction(() => window.__game?.mode === 'menu'); await p.waitForTimeout(600); await item('이어');
+  await until(p, () => window.__game.mode === 'play' && window.__game.base?.phase === 'free'); await p.waitForTimeout(1200);
+  say(await p.evaluate(() => window.__game.mode === 'play') && (await saved()).m.opened === 1, 'loaded again: the second one does not open by itself');
   await p.close();
+  const q = await open(''); await q.waitForFunction(() => window.__game?.mode === 'menu'); await q.waitForTimeout(600);
+  const item2 = async (label) => { for (let i = 0; i < 60; i++) { const s = await q.evaluate(() => { const g = window.__game; return g.menuItems[g.menuIndex].label; }); if (s.includes(label)) { await tap(q, 'z'); return; } await tap(q, 'ArrowDown'); } throw new Error(label); };
+  await item2('구간'); await item2('두 번째 자유행동');
+  await until(q, () => window.__game.mode === 'play' && window.__game.base?.phase === 'free');
+  await q.keyboard.down('ArrowRight'); await until(q, () => window.__game.base.spot?.id === 'exit'); await q.keyboard.up('ArrowRight'); await q.waitForTimeout(150); await tap(q, 'z');
+  await select(q, [1], false); await until(q, () => window.__game.memory?.id === 'breakwater'); say(true, 'the second period leads to one of the places left'); await q.close();
 }
 if (what.includes('fight')) { // the new weapons on real enemies, real keys; then the hideout's WEAPONS page
   const p = await open('');

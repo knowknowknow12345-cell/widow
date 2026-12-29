@@ -1,8 +1,9 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { GameWorld } from '../core/GameWorld';
 import { MEMORY_CAPTION, MemoryDirector, WEAVE } from '../story/MemoryDirector';
-import { MEMORIES_TEXT, PLACE_INFO, TEMP_SCRIPTS, type MemoryCast, type PlaceId } from '../story/MemoriesText';
+import { MEMORIES_TEXT, PLACE_INFO, type PlaceId } from '../story/MemoriesText';
 import { MEMORY_SCENES, MEMORY_STAGE, groundAt, type MemoryLayer, type MemoryScene, type MemoryThing } from '../stages/MemoryStages';
+import { MemoryPeopleRenderer, disturbPlace } from './MemoryPeopleRenderer';
 import { FONT, FONT_BOLD } from './Fonts';
 import { drawChoiceBox, type FrameFn } from './HideoutUiRenderer';
 import { drawWeaponIcon } from './WeaponIcons';
@@ -26,17 +27,19 @@ export class MemoryRenderer {
   private s: MemoryScene;
   private d: MemoryDirector | null;
   private cx = 0; private cy = 0;
+  readonly people: MemoryPeopleRenderer | null;
 
   constructor(w: GameWorld) {
     this.id = w.stage.id!.slice(MEMORY_STAGE.length) as PlaceId;
     this.s = MEMORY_SCENES[this.id];
     this.d = w.director instanceof MemoryDirector ? w.director : null;
     for (const p of [...this.s.layers, ...this.s.things]) memoryImage(this.id, p.src);
+    this.people = this.d && new MemoryPeopleRenderer(this.d, () => (this.id === 'breakwater' ? memoryImage('breakwater', 'objects/chair.png') : null));
   }
 
   private get now(): number { return performance.now() / 1000; }
   /** How far up the mountain she is: the night goes as she climbs. */
-  private get dawn(): number { const d = this.d; return this.id === 'mountain_observatory' && d ? clamp((d.w.player.cx - 160) / 1240) : 1; }
+  private get dawn(): number { const d = this.d; return this.id === 'mountain_observatory' && d ? d.light ?? clamp((d.w.player.cx - 160) / 1240) : 1; }
 
   drawBackground(g: CanvasRenderingContext2D, cx: number, cy: number): void {
     this.cx = cx; this.cy = cy;
@@ -49,6 +52,13 @@ export class MemoryRenderer {
     }
     this.labels(g);
     if (this.id === 'shooting_range') this.rangeLight(g);
+    const d = this.d;
+    if (!d || !this.people) return;
+    this.people.draw(g, cx, cy, this.now);
+    // the past lies over the place, not over her
+    if (d.recall > 0) this.grade(g, d.recall);
+    disturbPlace(g, d.recall, d.phase === 'recall' ? d.glitch : 0, this.now);
+    this.people.drawPast(g, cx, cy, this.now);
   }
 
   drawMarkers(): void { /* none */ }
@@ -58,8 +68,6 @@ export class MemoryRenderer {
   drawFront(g: CanvasRenderingContext2D): void {
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const d = this.d;
-    if (d && d.recall > 0) for (const c of TEMP_SCRIPTS[this.id].cast) this.cast(g, c, d.recall);
     if (this.id === 'mountain_observatory') this.mountainAir(g);
     else if (this.id === 'breakwater') this.pierAir(g);
     else this.dust(g);
@@ -230,23 +238,20 @@ export class MemoryRenderer {
 
   // ------------------------------------------------------------------ the past
 
-  private cast(g: CanvasRenderingContext2D, c: MemoryCast, k: number): void {
-    const im = memoryImage(this.id, c.src);
-    if (!ready(im)) return;
-    const w = im.naturalWidth / c.cells, i = Math.floor(this.now * 60 / c.ticks) % c.cells;
-    g.save(); g.globalAlpha = k; g.translate(Math.round(c.x - this.cx), Math.round(c.y - this.cy)); if (c.flip) g.scale(-1, 1);
-    g.drawImage(im, i * w, 0, w, im.naturalHeight, Math.round(-w / 2), -im.naturalHeight, w, im.naturalHeight);
+  /** Warm: an old picture of the same place. */
+  private grade(g: CanvasRenderingContext2D, k: number): void {
+    g.save();
+    g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.6 * k; g.fillStyle = '#ffb45e'; g.fillRect(0, 0, VIEW_W, VIEW_H);
+    g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.16 * k; g.fillStyle = '#ff9a5a'; g.fillRect(0, 0, VIEW_W, VIEW_H);
     g.restore();
   }
 
-  /** Warm, soft at the edges, two dark bands: an old picture of the same place. */
+  /** Soft dark edges and two dark bands. */
   private past(g: CanvasRenderingContext2D, k: number): void {
     g.save();
-    g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.7 * k; g.fillStyle = '#ffb45e'; g.fillRect(0, 0, VIEW_W, VIEW_H);
-    g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.16 * k; g.fillStyle = '#ff9a5a'; g.fillRect(0, 0, VIEW_W, VIEW_H);
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = k;
+    g.globalAlpha = k;
     const v = g.createRadialGradient(VIEW_W / 2, VIEW_H / 2, 150, VIEW_W / 2, VIEW_H / 2, 390);
-    v.addColorStop(0, 'rgba(40,14,20,0)'); v.addColorStop(1, 'rgba(40,14,20,0.72)');
+    v.addColorStop(0, 'rgba(40,14,20,0)'); v.addColorStop(1, 'rgba(40,14,20,0.6)');
     g.fillStyle = v; g.fillRect(0, 0, VIEW_W, VIEW_H);
     for (let i = 0; i < 24; i++) { const x = (rnd(i) * 700 + this.now * 7) % 700 - 30, y = (rnd(i + 5) * 380 - this.now * 6 % 380 + 380) % 380; g.fillStyle = `rgba(255,220,160,${0.5 * (0.5 + 0.5 * Math.sin(this.now + i))})`; g.fillRect(Math.round(x), Math.round(y), 2, 2); }
     g.fillStyle = '#000'; const h = Math.round(22 * k); g.fillRect(0, 0, VIEW_W, h); g.fillRect(0, VIEW_H - h, VIEW_W, h);
@@ -265,8 +270,8 @@ function line(g: CanvasRenderingContext2D, a: [number, number], b: [number, numb
 /** Prompt at the spot in reach, the arrow over the main spot, the threads that gather around her. */
 export function drawMemoryWorld(g: CanvasRenderingContext2D, d: MemoryDirector, now: number, px: number, py: number): void {
   const bob = Math.sin(now * 4);
-  if (d.phase === 'weave' || d.phase === 'card') {
-    const k = d.phase === 'card' ? 1 : clamp(d.t / WEAVE), fade = d.phase === 'card' ? clamp(1 - d.t / 0.5) : 1;
+  if (d.gather !== null) {
+    const k = clamp(d.gather / WEAVE), fade = d.phase === 'card' ? clamp(1 - d.t / 0.5) : 1;
     for (let i = 0; i < 16 && fade > 0; i++) {
       const born = i / 16 * 0.55, u = clamp((k - born) / 0.45);
       if (u <= 0) continue;
@@ -278,6 +283,13 @@ export function drawMemoryWorld(g: CanvasRenderingContext2D, d: MemoryDirector, 
         g.fillStyle = `rgba(255,${s > 0.9 ? 214 : 79 + Math.floor(s * 90)},${168 + Math.floor(s * 50)},${(0.4 + 0.6 * s) * fade})`;
         g.fillRect(Math.round(x), Math.round(y), 1 + (s > 0.6 ? 1 : 0), 1);
       }
+    }
+    // the shape they take, row by row, in front of her
+    const form = clamp((k - 0.55) / 0.45), ix = px + d.w.player.facing * 34, iy = py - 14;
+    if (form > 0 && fade > 0) {
+      g.save(); g.globalAlpha = fade; g.beginPath();
+      for (let r = 0; r < 28; r += 2) { const w = 28 * clamp(form * 1.8 - rnd(r) * 0.8); if (w > 0) g.rect(r % 4 ? ix - 14 : ix + 14 - w, iy - 14 + r, w, 2); }
+      g.clip(); drawWeaponIcon(g, PLACE_INFO[d.id].icon, ix, iy, 1); g.restore();
     }
   }
   if (d.phase !== 'free') return;
@@ -314,6 +326,10 @@ export function drawMemoryUi(g: CanvasRenderingContext2D, d: MemoryDirector, now
   const info = PLACE_INFO[d.id];
   if (d.phase === 'ask') drawChoiceBox(g, frame, MEMORIES_TEXT.leaveAsk, MEMORIES_TEXT.leaveOptions, d.choice);
   if (d.phase === 'leaving') drawCrossing(g, d.t, 0.75);
+  if (d.phase === 'recall') {
+    if (d.echo) drawEcho(g, d.echo);
+    if (d.skip.visible) drawSkip(g, d.skip.k);
+  }
   if (d.phase === 'card') drawCard(g, d.id, d.t, now, wrap);
   const a = d.time < MEMORY_CAPTION + 1 ? d.captionAlpha : 0;
   if (a <= 0) return;
@@ -323,6 +339,30 @@ export function drawMemoryUi(g: CanvasRenderingContext2D, d: MemoryDirector, now
   g.fillStyle = '#ff8cc6'; g.fillText(info.en, VIEW_W / 2, y + 18);
   g.font = FONT_BOLD; g.fillStyle = '#f3e6cf'; g.fillText(info.name, VIEW_W / 2, y);
   g.fillStyle = '#ff4fa8'; g.fillRect(Math.round(VIEW_W / 2 - w / 2), y + 5, Math.round(w * clamp((d.time - 0.9) / 0.8)), 1);
+  g.restore();
+}
+
+/** His words once more, far away: they come and go in the middle of the picture. */
+function drawEcho(g: CanvasRenderingContext2D, e: { text: string; t: number; seconds: number }): void {
+  g.save();
+  g.font = FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const n = e.text.length, y = 334, w = g.measureText(e.text).width;
+  g.textAlign = 'left';
+  let x = Math.round(VIEW_W / 2 - w / 2);
+  for (let i = 0; i < n; i++) {
+    const at = i / n * e.seconds * 0.55, a = clamp((e.t - at) / 0.6) * clamp((e.seconds - e.t) / 1) * 0.85, c = e.text[i];
+    g.globalAlpha = a * 0.6; g.fillStyle = '#120a1c'; g.fillText(c, x + 1, y + 1);
+    g.globalAlpha = a; g.fillStyle = '#f6dfe9'; g.fillText(c, x, y);
+    x += Math.round(g.measureText(c).width);
+  }
+  g.restore();
+}
+
+function drawSkip(g: CanvasRenderingContext2D, k: number): void {
+  g.save();
+  g.font = FONT; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+  g.globalAlpha = 0.7; g.fillStyle = '#e9e3f5'; g.fillText(MEMORIES_TEXT.skip, VIEW_W - 12, 15);
+  const w = 88; g.globalAlpha = 0.35; g.fillRect(VIEW_W - 12 - w, 18, w, 1); g.globalAlpha = 1; g.fillStyle = '#ff4fa8'; g.fillRect(VIEW_W - 12 - w, 18, Math.round(w * clamp(k)), 1);
   g.restore();
 }
 
@@ -355,7 +395,7 @@ function drawCard(g: CanvasRenderingContext2D, id: PlaceId, t: number, now: numb
   g.globalAlpha = show(1.2); g.fillStyle = '#ffffff'; g.fillText(info.ability, cx, 208);
   g.font = FONT; g.fillStyle = '#ff8cc6'; g.fillText(info.code, cx, 225);
   g.fillStyle = '#ff4fa8'; const lw = Math.round(200 * show(1.2)); g.fillRect(cx - lw / 2, 233, lw, 1);
-  g.globalAlpha = show(1.4); g.fillStyle = '#d8cde2'; wrap(g, info.effect, 470).forEach((s, i) => g.fillText(s, cx, 252 + i * 16));
+  g.globalAlpha = show(1.4); g.fillStyle = '#d8cde2'; info.effect.split('\n').flatMap((t) => wrap(g, t, 470)).forEach((s, i) => g.fillText(s, cx, 252 + i * 16));
   const cw = Math.ceil(g.measureText(info.command).width), lab = Math.ceil(g.measureText(MEMORIES_TEXT.command).width), total = cw + lab + 14, x0 = Math.round(cx - total / 2);
   g.textAlign = 'left'; g.fillStyle = '#ff8cc6'; g.fillText(MEMORIES_TEXT.command, x0, 294); g.fillStyle = '#f3e6cf'; g.fillText(info.command, x0 + lab + 14, 294);
   g.globalAlpha = show(1.8) * (0.75 + 0.25 * Math.sin(now * 4));

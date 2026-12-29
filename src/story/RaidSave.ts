@@ -28,7 +28,10 @@ export interface RaidSave {
    */
   interlude01: Interlude01State;
   interlude02: Interlude02State;
-  /** 휴식 기간: she waits for the informant's findings. The later free time hangs on to this flag. */
+  /**
+   * 휴식 기간: she waits for the informant's findings. A scene that ends in a rest sets it: the next period of MEMORIES opens at the
+   * hideout, and going back from its place clears it.
+   */
   resting: boolean;
   /** Home base (아지트). Once INTERLUDE 01 is done the game continues here between missions. Missing in older saves: the defaults. */
   hideout: HideoutProgress;
@@ -236,7 +239,8 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       stage01: parseStage01(d.stage01), // absent in pre-STAGE 01 saves: defaults (migration)
       interlude01: parseInterlude01(d.interlude01), // absent in pre-interlude saves: 'none'
       interlude02: parseInterlude02(d.interlude02), // absent before STAGE 02 had an end
-      resting: d.resting === true,
+      // a save of the first MEMORIES (two places at once) that already has an ability: its rest is over
+      resting: d.resting === true && !(typeof (d.memories as { opened?: unknown } | undefined)?.opened === 'boolean' && parseMemories(d.memories).state === 'done'),
       hideout: parseHideout(d.hideout), // absent before the home base
       stage02: parseStage02(d.stage02), // absent before STAGE 02
       atParts: parseAtParts(d.atParts), // absent before the AT parts

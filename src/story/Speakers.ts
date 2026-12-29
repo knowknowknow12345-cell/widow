@@ -5,13 +5,13 @@ import type { DialogueLine } from './Dialogue';
  * Dialogue data as written in JSON: who, which expression, what; `era` / `body` pick another standing illustration,
  * e.g. { "speaker": "widow", "era": "past", "body": "default", "expression": "playful", "text": "…" }.
  */
-export interface LineData { speaker: string; era?: string; body?: string; expression?: string; text: string }
+export interface LineData { speaker: string; era?: string; body?: string; expression?: string; /** Another name on the plate. */ name?: string; text: string }
 
 /** Data → dialogue line: the name plate and portrait come from the character's own config. */
 export function lineFromData(d: LineData, extra: Partial<DialogueLine> = {}): DialogueLine {
   const c = STANDINGS[d.speaker];
   return {
-    speakerId: d.speaker, speakerName: c?.displayName ?? d.speaker, portraitId: c ? d.speaker : '',
+    speakerId: d.speaker, speakerName: d.name ?? c?.displayName ?? d.speaker, portraitId: c ? d.speaker : '',
     expressionId: d.expression ?? (c ? expressionOf(c, '', d.era) : 'neutral'), portraitPosition: c?.screen.side ?? 'left',
     ...(d.era ? { era: d.era } : {}), ...(d.body ? { body: d.body } : {}),
     text: d.text, ...extra,
