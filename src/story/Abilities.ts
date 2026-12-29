@@ -1,4 +1,4 @@
-import type { WeaponId } from '../combat/AttackData';
+import { isMelee, type WeaponId } from '../combat/AttackData';
 
 /**
  * Ability unlocks (오프닝·튜토리얼 명세 8). The code of a locked ability stays in
@@ -9,6 +9,7 @@ import type { WeaponId } from '../combat/AttackData';
  * (basic, dash) and switching between the unlocked weapons.
  */
 export interface AbilityUnlocks {
+  /** 차지 근거리 공격: common to every melee weapon (the key keeps the name it has in older saves). */
   chargedSword: boolean;
   chargedNeedle: boolean;
   wire: boolean;
@@ -22,7 +23,7 @@ export type AbilityId = keyof AbilityUnlocks;
 export const ABILITY_IDS: AbilityId[] = ['chargedSword', 'chargedNeedle', 'wire', 'bindingBomb', 'ceilingHang'];
 
 export const ABILITY_LABELS: Record<AbilityId, string> = {
-  chargedSword: '차지 검',
+  chargedSword: '차지 근거리 공격',
   chargedNeedle: '차지 바늘',
   wire: '와이어',
   bindingBomb: '구속 폭탄',
@@ -39,14 +40,14 @@ export function newGameUnlocks(): AbilityUnlocks {
   return { chargedSword: false, chargedNeedle: false, wire: false, bindingBomb: false, ceilingHang: false };
 }
 
-/** Can this weapon be selected / used at all? */
+/** Can this weapon be selected / used at all (as far as abilities go; ownership: config/Weapons)? */
 export function weaponUnlocked(a: AbilityUnlocks, weapon: WeaponId): boolean {
   return weapon !== 'bind' || a.bindingBomb;
 }
 
 /** Can this weapon charge (the bind bomb never charges)? */
 export function chargeUnlocked(a: AbilityUnlocks, weapon: WeaponId): boolean {
-  if (weapon === 'sword') return a.chargedSword;
+  if (isMelee(weapon)) return a.chargedSword;
   if (weapon === 'needle') return a.chargedNeedle;
   return false;
 }

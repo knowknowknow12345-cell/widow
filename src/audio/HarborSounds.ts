@@ -32,6 +32,12 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
   screw: (k) => { for (let i = 0; i < 3; i++) { k.band(0.13, 1500 + i * 160, 6, 0.06, i * 0.27, 0.04); k.tone(330 + i * 30, i * 0.27 + 0.1, 0.03, 0.01, 'triangle'); } },
   woodKnock: (k) => { k.tone(240, 0, 0.07, 0.07, 'triangle'); k.noise(0.05, 900, 0.14); k.tone(190, 0.16, 0.08, 0.05, 'triangle'); },
   cloth: (k) => k.band(0.3, 900, 0.6, 0.05, 0, 0.1),
+  // ---- spear, gun, charge (무기 확장): a short sharp crack; air cut in a line; force drawn in, then let go
+  gunShot: (k) => { k.noise(0.035, 7000, 0.34); k.sweep(1900, 260, 0, 0.07, 0.075, 'sawtooth'); k.band(0.14, 3000, 1.4, 0.16, 0.01); k.sweep(3400, 1500, 0.02, 0.18, 0.016, 'triangle'); },
+  spearThrust: (k) => { k.band(0.13, 2900, 1.6, 0.26, 0, 0.03); k.sweep(1100, 2700, 0, 0.09, 0.022, 'triangle'); },
+  spearThrust2: (k) => { k.band(0.2, 2100, 1.2, 0.36, 0, 0.04); k.sweep(700, 2300, 0, 0.13, 0.034, 'triangle'); k.noise(0.12, 480, 0.2, 0.02); },
+  chargeReady: (k) => { k.tone(1568, 0, 0.16, 0.035, 'triangle'); k.tone(2349, 0.05, 0.3, 0.03, 'triangle'); k.band(0.25, 5200, 3, 0.05, 0, 0.12); },
+  spearCharged: (k) => { k.sweep(420, 3200, 0, 0.22, 0.05, 'sawtooth'); k.band(0.36, 2400, 0.9, 0.5, 0, 0.03); k.noise(0.42, 380, 0.46); k.sweep(150, 46, 0, 0.42, 0.2, 'sine'); k.tone(2637, 0.03, 0.5, 0.016, 'triangle'); },
   // ---- hazards and machinery
   spikeDeath: (k) => { k.band(0.14, 3200, 3, 0.4); k.noise(0.22, 520, 0.4, 0.02); k.tone(1760, 0, 0.07, 0.04, 'triangle'); k.sweep(220, 55, 0.03, 0.5, 0.11, 'sawtooth'); },
   crushDeath: (k) => { k.noise(0.35, 260, 0.55); k.sweep(74, 34, 0, 0.5, 0.24, 'sine'); k.band(0.16, 1700, 2, 0.2); },

@@ -51,10 +51,9 @@ export const SWORD_ATTACK_FX: Record<string, SwordFxUse> = {
   sword3: { kind: 'slash_03' },
   // air slash (not in the spec's table): the big cut, smaller, centred on the body
   swordAir: { kind: 'slash_03', scale: 0.8, offset: [24, -46] },
-  // the charged slashes reuse slash_03 at Tuning.chargeSlashFxScale, anchored by the crescent's lower end
+  // the charged slash reuses slash_03 at Tuning.chargeSlashFxScale, anchored by the crescent's lower end
   // at the shockwave point (CHARGE_IMPACT_X ahead, on the floor): the shockwave rises from the slash's end
   swordCharge: { kind: 'slash_03', anchor: SLASH_03_GROUND_TIP, offset: [CHARGE_IMPACT_X, 0] },
-  swordChargeAir: { kind: 'slash_03', anchor: SLASH_03_GROUND_TIP, offset: [CHARGE_IMPACT_X, 0] },
   // the dash cut comes down from above the head: the long slash is turned along the blade's way
   swordDashAttack: { kind: 'slash_dash', tilt: 38, offset: [30, -46] },
 };

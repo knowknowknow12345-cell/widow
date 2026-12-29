@@ -19,13 +19,19 @@ export const SWORD_RECOVERY: Record<string, SwordRecovery> = {
   swordDashAttack: { stiff: 6, recovery: 12 },  // 대시 공격
   swordSpin: { stiff: 0, recovery: 12 },        // 공중 회전 베기 (검 공중 공격) (경직 없음, 요청)
   swordCharge: { stiff: 10, recovery: 18 },     // 차지 검 공격
-  swordChargeAir: { stiff: 10, recovery: 18 },  // 공중 차지 검 공격
+  // 실 창: slower to strike again than the sword; the thrust in the air and on a dash never hold her
+  spear1: { stiff: 5, recovery: 10 },           // 1타
+  spear2: { stiff: 9, recovery: 16 },           // 2타
+  spearWalk: { stiff: 0, recovery: 10 },        // 이동 중 찌르기
+  spearAir: { stiff: 0, recovery: 12 },         // 공중 찌르기
+  spearDash: { stiff: 0, recovery: 8 },         // 대시 찌르기
+  spearCharge: { stiff: 14, recovery: 22 },     // 차지 찌르기
 };
 
 /** Apply the table to an attack's frame data (cancelFrom = end of the stiffness: jump / dash / wire allowed again). */
-export function withSwordRecovery<T extends { id: string; startup: number; active: number; recovery: number; cancelFrom: number; stiff?: number }>(a: T): T {
+export function withSwordRecovery<T extends { id: string; startup: number; active: number; recovery: number; cancelFrom: number; stiff?: number; free?: boolean }>(a: T): T {
   const r = SWORD_RECOVERY[a.id];
   if (!r) return a;
   const stiff = Math.min(r.stiff, r.recovery);
-  return { ...a, recovery: r.recovery, stiff, cancelFrom: a.startup + a.active + stiff };
+  return { ...a, recovery: r.recovery, stiff, cancelFrom: a.free ? 0 : a.startup + a.active + stiff };
 }

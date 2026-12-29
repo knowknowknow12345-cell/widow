@@ -1,3 +1,4 @@
+import { PauseMenu } from '../story/PauseMenu';
 import { STANDINGS } from '../config/Standings';
 import { standingTest } from '../story/Speakers';
 import { GameLoop } from './GameLoop';
@@ -89,6 +90,8 @@ export class Game {
   /** Next-stage placeholder text (the 4th raid stage is not built yet). */
   transitionStage = '';
   private ctx: CanvasRenderingContext2D;
+  /** What ESC opened (null: not paused). */
+  pauseMenu: PauseMenu | null = null;
   /** Paused automatically when the tab is hidden; separate from the user pause. */
   private autoPaused = false;
 
@@ -174,6 +177,7 @@ export class Game {
     if (world.director !== this.base) this.base = null;
     if (world.director !== this.stage02) this.stage02 = null;
     this.world = world;
+    this.pauseMenu = null;
     this.renderer = new Renderer(this.ctx, world, this.screen.ui?.getContext('2d') ?? null);
     this.debug = new DebugPanel(document.getElementById('app')!, world, this.input, this.loop, this.storage, this.canvas, this.renderer);
     this.mode = 'play';
@@ -184,6 +188,7 @@ export class Game {
     const tuning = createTuning();
     loadTuning(tuning, this.storage);
     this.createWorld(new GameWorld(tuning));
+    this.saveLoadout = () => { /* never saved */ };
   }
 
   /**
@@ -206,6 +211,7 @@ export class Game {
       },
     });
     this.createWorld(world);
+    this.saveLoadout = () => { if (persist) writeRaidSave(this.storage, save); };
   }
 
   /**
@@ -241,6 +247,7 @@ export class Game {
       depart: (id) => { this.sfx.stopAll(); this.missions[id](save, persist); },
     });
     this.createWorld(world);
+    this.saveLoadout = () => { if (persist) writeRaidSave(this.storage, save); };
   }
 
   /** STAGE 02 (천항그룹 : 밤의 항구), from its beginning or from the checkpoint in the save. Leaving goes back to the hideout. */
@@ -254,6 +261,7 @@ export class Game {
       cleared: () => this.afterStage02(save, persist),
     });
     this.createWorld(world);
+    this.saveLoadout = () => { if (persist) writeRaidSave(this.storage, save); };
   }
 
   /** What follows STAGE 02: INTERLUDE 02 until it was seen, then the hideout. */
@@ -284,6 +292,7 @@ export class Game {
       finish: (next) => this.goToStage(next),
     });
     this.createWorld(world);
+    this.saveLoadout = () => { /* never saved */ };
   }
 
   /** Next stage. The 4th raid stage does not exist yet: a placeholder transition screen, no crash (명세 13). */
@@ -340,7 +349,12 @@ export class Game {
     if (this.mode === 'interlude') { this.interludeTick(input); return; }
     const w = this.world;
     if (input.pressed('debugPanel')) this.debug?.toggle();
-    if (input.pressed('pause') && (w.time.paused || !this.base?.ownsEscape)) w.time.paused = !w.time.paused;
+    if (w.time.paused) this.pauseMenu ??= this.openPause(); // also when the debug panel stopped it
+    if (this.pauseMenu) {
+      const m = this.pauseMenu, open = !this.debug?.visible && !m.update(input) ? false : true;
+      while (m.sounds.length) this.sfx.play(m.sounds.shift()!);
+      if (!open || !w.time.paused) { this.pauseMenu = null; w.time.paused = false; return; } // the closing Z goes no further
+    } else if (input.pressed('pause') && !this.base?.ownsEscape) { w.time.paused = true; this.pauseMenu = this.openPause(); }
     if (w.time.paused && w.debugSteps > 0 && !this.autoPaused) {
       w.debugSteps--; // debug: one tick while paused
       w.update(input);
@@ -359,6 +373,13 @@ export class Game {
     for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
     w.sounds.length = 0;
   }
+
+  private openPause(): PauseMenu {
+    return new PauseMenu(this.world, () => this.saveLoadout());
+  }
+
+  /** The loadout is the running save's own object: writing that save keeps the change. */
+  private saveLoadout: () => void = () => { /* test map: nothing is saved */ };
 
   private interludeTick(input: InputState): void {
     const d = this.interlude02 ?? this.interlude;
@@ -393,7 +414,7 @@ export class Game {
     if (this.mode === 'interlude') { this.interludeR!.draw(this.ctx, this.interlude!, this.screen.ui?.getContext('2d') ?? null); return; }
     this.loop.timeScale = this.world.timeScale;
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
-    this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha);
+    this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha, this.pauseMenu);
     this.debug?.update(performance.now());
   }
 

@@ -70,6 +70,7 @@ export class HideoutDirector implements WorldDirector {
     w.director = this;
     w.abilities = { ...save.abilities };
     w.parts = new Set(save.atParts.equipped);
+    w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
     this.missions = missionList(save);
     this.mark({ entered: true });

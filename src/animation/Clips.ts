@@ -7,9 +7,9 @@ import animJson from '../../assets/characters/protagonist/animations.json';
  * authored for a character facing +x (positive = clockwise on screen:
  * limbs swing backward, spine leans forward, shin bends the knee).
  * rootY moves the body down (+) / up (-); rootX forward (+) / back (-);
- * body rotates the whole body.
+ * body rotates the whole body. handX / handY (attacks): the far hand is put there by IK, px from the feet, y up is minus.
  */
-export type Pose = Partial<Record<BoneName, number>> & { rootX?: number; rootY?: number; body?: number };
+export type Pose = Partial<Record<BoneName, number>> & { rootX?: number; rootY?: number; body?: number; handX?: number; handY?: number };
 
 /**
  * Per-key extras ("키 포즈 데이터화"). Step values: the key at or before the sample time wins
@@ -21,13 +21,13 @@ export type Pose = Partial<Record<BoneName, number>> & { rootX?: number; rootY?:
  * - weapon: weapon held in the far hand (the thread sword sprite's per-key data):
  *   angle (swordAngle: deg, relative to the forearm; 0 = along it), dx/dy (handX/handY: px offset of
  *   the grip from the hand socket, along / across the forearm), len (swordScale), hide (swordVisible
- *   false) and layer (swordRenderLayer: 'front' over the body, the default, or 'back' under it)
+ *   false), level (spear, gun: own direction in deg, 0 = straight ahead, whatever the arm does) and layer (swordRenderLayer: 'front' over the body, the default, or 'back' under it)
  */
 export interface KeyExtras {
   order?: Record<string, number>;
   hide?: string[];
   face?: string;
-  weapon?: { angle?: number; dx?: number; dy?: number; len?: number; hide?: boolean; layer?: 'front' | 'back' };
+  weapon?: { angle?: number; dx?: number; dy?: number; len?: number; hide?: boolean; layer?: 'front' | 'back'; level?: number };
   /** limbs NOT planted on the wall / ceiling by the surface IK at this key (e.g. the free hand) */
   free?: ('armNear' | 'armFar' | 'legNear' | 'legFar')[];
 }

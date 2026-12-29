@@ -181,6 +181,7 @@ export class RaidDirector implements WorldDirector {
     this.view = new CutsceneCamera(w);
     w.director = this;
     w.abilities = { ...save.abilities };
+    w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
     for (const id of save.hintsDone) this.hintsDone.add(id);
     const d = this.doctor;

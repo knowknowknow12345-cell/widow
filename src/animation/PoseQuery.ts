@@ -20,6 +20,11 @@ export function clipSocket(clipName: string, t: number, socket: SocketName = 'ha
   rig.resetPose();
   if (c) {
     const pose = samplePose(c, t);
+    if (socket === 'handR' && pose.handX !== undefined && pose.handY !== undefined) { // the arm is put there by IK
+      const at = { x: pose.handX, y: pose.handY };
+      cache.set(key, at);
+      return at;
+    }
     for (const [n, v] of Object.entries(pose)) {
       if (n === 'rootX') rig.rootOffsetX = v as number;
       else if (n === 'rootY') rig.rootOffsetY = v as number;

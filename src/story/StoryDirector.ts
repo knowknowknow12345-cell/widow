@@ -1,3 +1,4 @@
+import { newWeapons } from '../config/Weapons';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
@@ -50,6 +51,7 @@ export class StoryDirector implements WorldDirector {
     w.director = this;
     w.safeMode = true;
     w.abilities = { ...save.abilities };
+    w.combat.loadout = newWeapons();
     w.combat.ensureWeaponUnlocked();
     this.stepIndex = Math.min(save.tutorialStep, TUTORIAL_STEPS.length);
     if (save.tutorialDone) {

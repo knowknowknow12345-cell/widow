@@ -3,14 +3,15 @@ import { withSwordRecovery } from '../config/CombatBalance';
 /** A box relative to the attacker's centre; x is mirrored by facing. */
 export interface RelBox { x: number; y: number; w: number; h: number }
 
-/** Three weapons ("무기 간소화": the spear was removed; the whip earlier). */
-export type WeaponId = 'sword' | 'needle' | 'bind';
+/** Every weapon. Which of them are in hand: one melee, one ranged and the bomb (config/Weapons, 무기 장착 시스템). */
+export type WeaponId = 'sword' | 'spear' | 'needle' | 'gun' | 'bind';
 
-/** Weapon cycle order for A / S. */
+/** A / S go round these three places: melee slot, ranged slot, bomb. Listed with the weapons she begins with. */
 export const WEAPONS: WeaponId[] = ['sword', 'needle', 'bind'];
+export const ALL_WEAPONS: readonly WeaponId[] = ['sword', 'spear', 'needle', 'gun', 'bind'];
 
 export const WEAPON_LABELS: Record<WeaponId, string> = {
-  sword: '실 검', needle: '실 바늘', bind: '실 구속 폭탄',
+  sword: '실 검', spear: '실 창', needle: '실 바늘', gun: '실 총', bind: '실 구속 폭탄',
 };
 
 export type AttackKind = 'ground' | 'air' | 'dash' | 'charge' | 'wire';
@@ -84,6 +85,22 @@ export interface AttackData {
   stiff?: number;
   /** Ground impact event at the active start (charge sword slam): effect now, a hook for future marks. */
   groundImpact?: boolean;
+  /**
+   * Laid over whatever she is doing (gun; spear on a dash): the movement goes on untouched, leaving the ground
+   * or dashing does not end it, and nothing is locked. Its recovery holds back the next attack only.
+   */
+  free?: boolean;
+  /** Seconds until this weapon can fire again. Counted by the controller through every state; nothing resets it. */
+  cooldown?: number;
+  /**
+   * No projectile: on the first tick of the attack everything on a straight line from the muzzle is hit once.
+   * `range` / `height` in world px; `pierce` = enemies the shot goes through (0: it ends at the first one).
+   */
+  hitscan?: { range: number; height: number; pierce: number };
+  /** Straight thrust: the reach ends at solid terrain, and `fx` is drawn exactly as far as it reaches. */
+  thrust?: { fx: 'thrust1' | 'thrust2' | 'thrustCharge' };
+  /** Sound when the hit window opens (weapons that have one). */
+  sound?: string;
 }
 
 const A = (a: Omit<AttackData, 'cancelFrom'> & { cancelFrom?: number }): AttackData =>
@@ -135,13 +152,6 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: -6, y: -56, w: 86, h: 76 }], knockback: { x: 320, y: -240 }, hitstun: 45, hitstop: 8, shake: 4,
     speedMul: 0.1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -110, to: 75, width: 11 }, groundImpact: true,
   }),
-  // air charged sword: the same overhead-to-front cut in the air; the height is held through the
-  // wind-up and the hit (`hover`), then she falls normally. Same damage as the ground charge.
-  swordChargeAir: A({
-    id: 'swordChargeAir', weapon: 'sword', kind: 'charge', clip: 'chargeSlashAir', startup: 8, active: 7, recovery: 14, damage: 60,
-    hitboxes: [{ x: -10, y: -60, w: 88, h: 90 }], knockback: { x: 320, y: -200 }, hitstun: 45, hitstop: 8, shake: 3.5,
-    speedMul: 1, cancelFrom: 22, mpCost: 15, arc: { r: 60, from: -150, to: 100, width: 11 }, hover: true,
-  }),
   // ---------------------------------------------------------------- needle
   needle1: A({
     id: 'needle1', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 3, active: 1, recovery: 8, damage: 0,
@@ -169,6 +179,58 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [], knockback: { x: 0, y: 0 }, hitstun: 0, hitstop: 3, shake: 0.5,
     speedMul: 1, cancelFrom: 8, mpCost: 20, projectile: { kind: 'bind', speed: 560, damage: 0, life: 1.6, radius: 5, arc: true },
   }),
+  // ---------------------------------------------------------------- spear (실 창)
+  // Reach against the sword hit of the same place in the combo: x1.77 and x1.61; height 45% and 39%; both hits
+  // together 48 = 80% of the sword's 60. She stays where she is: no attack of the spear moves her.
+  spear1: A({
+    id: 'spear1', weapon: 'spear', kind: 'ground', clip: 'thrust1', startup: 4, active: 3, recovery: 10, damage: 20,
+    hitboxes: [{ x: 0, y: -19, w: 92, h: 20 }], knockback: { x: 110, y: -20 }, hitstun: 18, hitstop: 3, shake: 1,
+    next: 'spear2', comboWindow: 14, speedMul: 0.15, thrust: { fx: 'thrust1' }, sound: 'spearThrust',
+  }),
+  spear2: A({
+    id: 'spear2', weapon: 'spear', kind: 'ground', clip: 'thrust2', startup: 6, active: 4, recovery: 16, damage: 28,
+    hitboxes: [{ x: 0, y: -19, w: 108, h: 24 }], knockback: { x: 230, y: -60 }, hitstun: 28, hitstop: 5, shake: 2,
+    speedMul: 0.1, thrust: { fx: 'thrust2' }, sound: 'spearThrust2',
+  }),
+  // X while walking: the first thrust on the upper body, the legs keep walking (as the sword's walking slash)
+  spearWalk: A({
+    id: 'spearWalk', weapon: 'spear', kind: 'ground', clip: 'thrustWalk', startup: 4, active: 3, recovery: 10, damage: 20,
+    hitboxes: [{ x: 0, y: -19, w: 92, h: 20 }], knockback: { x: 110, y: -20 }, hitstun: 18, hitstop: 3, shake: 1,
+    speedMul: 1, thrust: { fx: 'thrust1' }, sound: 'spearThrust',
+  }),
+  spearAir: A({
+    id: 'spearAir', weapon: 'spear', kind: 'air', clip: 'thrustAir', startup: 4, active: 4, recovery: 12, damage: 16,
+    hitboxes: [{ x: 0, y: -17, w: 90, h: 20 }], knockback: { x: 100, y: -80 }, hitstun: 20, hitstop: 3, shake: 1,
+    speedMul: 1, cancelFrom: 0, thrust: { fx: 'thrust1' }, sound: 'spearThrust',
+  }),
+  // held out during a dash: the dash itself is untouched (speed, length, jump out of it), nothing is added to it
+  spearDash: A({
+    id: 'spearDash', weapon: 'spear', kind: 'ground', clip: 'thrustDash', startup: 3, active: 8, recovery: 8, damage: 26,
+    hitboxes: [{ x: 0, y: -14, w: 96, h: 20 }], knockback: { x: 240, y: -60 }, hitstun: 24, hitstop: 4, shake: 1.6,
+    speedMul: 1, cancelFrom: 0, free: true, thrust: { fx: 'thrust1' }, sound: 'spearThrust',
+  }),
+  // charged thrust: the spear grows, she does not move. Reach x1.78 of the first thrust, x1.52 of the second
+  spearCharge: A({
+    id: 'spearCharge', weapon: 'spear', kind: 'charge', clip: 'thrustCharge', startup: 7, active: 6, recovery: 22, damage: 50,
+    hitboxes: [{ x: 0, y: -20, w: 164, h: 26 }], knockback: { x: 340, y: -120 }, hitstun: 42, hitstop: 8, shake: 3.5,
+    speedMul: 0, thrust: { fx: 'thrustCharge' }, sound: 'spearCharged',
+  }),
+  // ---------------------------------------------------------------- gun (실 총): damage 10 is fixed by the design
+  gunShot: A({
+    id: 'gunShot', weapon: 'gun', kind: 'ground', clip: 'gunShot', startup: 0, active: 1, recovery: 9, damage: 10,
+    hitboxes: [], knockback: { x: 60, y: -20 }, hitstun: 12, hitstop: 2, shake: 0.6,
+    speedMul: 1, cancelFrom: 0, stiff: 0, free: true, cooldown: 0.6, hitscan: { range: 340, height: 10, pierce: 0 }, sound: 'gunShot',
+  }),
+  gunAir: A({
+    id: 'gunAir', weapon: 'gun', kind: 'air', clip: 'gunAir', startup: 0, active: 1, recovery: 9, damage: 10,
+    hitboxes: [], knockback: { x: 60, y: -20 }, hitstun: 12, hitstop: 2, shake: 0.6,
+    speedMul: 1, cancelFrom: 0, stiff: 0, free: true, cooldown: 0.6, hitscan: { range: 340, height: 10, pierce: 0 }, sound: 'gunShot',
+  }),
+  gunDash: A({
+    id: 'gunDash', weapon: 'gun', kind: 'ground', clip: 'gunDash', startup: 0, active: 1, recovery: 9, damage: 10,
+    hitboxes: [], knockback: { x: 60, y: -20 }, hitstun: 12, hitstop: 2, shake: 0.6,
+    speedMul: 1, cancelFrom: 0, stiff: 0, free: true, cooldown: 0.6, hitscan: { range: 340, height: 10, pierce: 0 }, sound: 'gunShot',
+  }),
 };
 
 /** Attack id per weapon and situation. */
@@ -186,17 +248,25 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
   projectile: a.projectile ? { ...a.projectile, radius: sz(a.projectile.radius) } : undefined,
 }]));
 
-/** Attack ids per weapon. The bind bomb has no charge attack (holding X does not charge it). */
-/** `chargeAir`: charge attack released in the air (sword only; null = no air charge). */
-/** `walk`: X while moving on the ground (sword only: one walking slash, the 3-hit combo is standing only). */
-/** `airSpin`: the attack used in free air (not on a wall / ceiling) instead of `air`. */
-export const WEAPON_MOVES: Record<WeaponId, { ground: string; air: string; charge: string | null; chargeAir: string | null; walk?: string; airSpin?: string }> = {
-  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', chargeAir: 'swordChargeAir', walk: 'swordWalk', airSpin: 'swordSpin' },
-  needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge', chargeAir: null },
-  bind: { ground: 'bind1', air: 'bindAir', charge: null, chargeAir: null },
+/**
+ * Attack ids per weapon.
+ * - `charge`: released after a full charge, on the ground only (null: holding X does nothing). No weapon charges in
+ *   the air (차지 근거리 공격 12.3).
+ * - `walk`: X while moving on the ground (one attack, the legs keep walking; the combo is standing only).
+ * - `airSpin`: used in free air (not on a wall / ceiling) instead of `air`.
+ * - `dash`: laid over the dash. Without it the dash attack is built from the basic attack (`buildDashAttack`).
+ */
+export interface WeaponMoves { ground: string; air: string; charge: string | null; walk?: string; airSpin?: string; dash?: string }
+export const WEAPON_MOVES: Record<WeaponId, WeaponMoves> = {
+  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', walk: 'swordWalk', airSpin: 'swordSpin' },
+  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', walk: 'spearWalk', dash: 'spearDash' },
+  needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge' },
+  gun: { ground: 'gunShot', air: 'gunAir', charge: null, dash: 'gunDash' },
+  bind: { ground: 'bind1', air: 'bindAir', charge: null },
 };
+export const isMelee = (w: string): boolean => w === 'sword' || w === 'spear';
 
-/** Whether holding X charges this weapon (every weapon but the bind bomb). */
+/** Whether holding X charges this weapon. */
 export const canCharge = (w: WeaponId): boolean => WEAPON_MOVES[w].charge !== null;
 
 /** The settings a dash attack is built from (all in Tuning.ts). */
@@ -215,10 +285,10 @@ export interface DashAttackTuning {
  * - sword: a wide forward slash (the arc sweeps the whole front).
  * - needle: two needles from the hand.  - bind: the bomb thrown forward-up (parabola).
  */
-const DASH_STYLE: Record<WeaponId, {
+const DASH_STYLE: Partial<Record<WeaponId, {
   clip: string; knockback: { x: number; y: number }; arc?: { from: number; to: number };
   count?: number; spread?: number;
-}> = {
+}>> = {
   sword: { clip: 'dashAtkSword', knockback: { x: 260, y: -80 }, arc: { from: -95, to: 70 } },
   needle: { clip: 'dashAtkNeedle', knockback: { x: 60, y: -20 }, count: 2, spread: 8 },
   bind: { clip: 'dashAtkBind', knockback: { x: 0, y: 0 } },
@@ -235,7 +305,7 @@ const frameCount = (sec: number): number => (sec <= 0 ? 0 : Math.max(1, Math.rou
  */
 export function buildDashAttack(weapon: WeaponId, t: DashAttackTuning, lunge: number, air: boolean): AttackData {
   const base = ATTACKS[WEAPON_MOVES[weapon].ground];
-  const st = DASH_STYLE[weapon];
+  const st = DASH_STYLE[weapon] ?? DASH_STYLE.sword!; // weapons with a dash move of their own never come here
   const k = t.dashAttackRangeMul, dm = t.dashAttackDamageMul;
   const startup = frameCount(t.dashAttackStartup), active = frameCount(t.dashAttackDuration), recovery = frameCount(t.dashAttackRecovery);
   const total = startup + active + recovery;

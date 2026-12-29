@@ -4,7 +4,6 @@ import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
 import { setClip, victorState } from '../enemies/VictorAI';
 import type { BossRoom } from '../gimmicks/BossRoom';
-import { WEAPONS } from '../combat/AttackData';
 import type { SequenceStep } from './Dialogue';
 import { lineFromData } from './Speakers';
 import { BOSS_LINES as L } from './Stage02Text';
@@ -25,12 +24,10 @@ export class Stage02Boss {
   /** Seconds of his leap (null: none). */
   private leap: { t: number; from: number } | null = null;
   private smokeT = 0;
-  private weapon: number;
   private readonly e: Enemy;
 
   constructor(private w: GameWorld, private room: BossRoom, private sounds: string[]) {
     this.e = room.boss!;
-    this.weapon = w.combat.weaponIndex;
     w.combat.cancel();
     w.thread.abort('state');
     room.locked = true;
@@ -118,7 +115,7 @@ export class Stage02Boss {
   private attack(): () => InputState | null {
     const w = this.w, p = w.player, e = this.e;
     let t = 0, cut = 0;
-    w.combat.weaponIndex = WEAPONS.indexOf('sword');
+    w.combat.sceneWeapon = 'sword'; // whatever she wears
     return () => {
       t++;
       if (t < 10) return InputState.EMPTY;
@@ -189,7 +186,6 @@ export class Stage02Boss {
     e.facing = 1;
     setClip(victorState(e), 'idle');
     this.settleHer();
-    w.combat.weaponIndex = this.weapon;
-    w.combat.ensureWeaponUnlocked();
+    w.combat.sceneWeapon = null;
   }
 }
