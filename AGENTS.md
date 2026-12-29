@@ -87,6 +87,23 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - **비공개 스토리 설정**은 `docs/dev/STORY_SETTINGS_DEV.md`에만 둔다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다(`tests/interlude01.test.ts`가 검사). 그 문서에 '미정'인 것은 정하지 않는다.
 - 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
 
+## GitHub Pages 배포 및 검증 필수 규칙 (사용자 지시, 모든 개발 작업에 적용)
+
+- GitHub Pages와 Vercel 양쪽의 배포 호환성을 유지한다.
+- 신규 이미지, 음원, JSON 등의 리소스를 추가할 때 프로덕션 빌드에 정상적으로 포함되는지 확인한다.
+- 절대 경로 사용으로 인한 `/widow/` 하위 경로 문제를 방지한다.
+- 개발 서버뿐만 아니라 `npm run build` 이후 프로덕션 환경에서도 테스트한다.
+- 변경된 장면을 실제 브라우저에서 실행하고 시각적으로 검증한다.
+- 단위 테스트 통과만으로 작업 완료를 판단하지 않는다.
+- 검증 완료 후 커밋 및 푸시하고 `master`에 병합한다.
+- GitHub Actions 배포 완료 후 실제 공개 사이트에서도 변경된 기능을 검증한다.
+- 오류가 발견되면 원인을 수정하고 재검증한다.
+
+확인 방법:
+1. 푸시 전: `npm run test`, `npm run build`, `E2E_BASE=/widow/ npm run e2e`, `node scripts/pages-check.mjs`(`dist/`를 `/widow/` 아래에서 실행).
+2. 배포 후: 해당 커밋의 "Deploy to GitHub Pages" 실행과 Vercel 상태가 성공인지 보고, `node scripts/pages-check.mjs https://knowknowknow12345-cell.github.io/widow/ [outDir] ['?stage=…' …]`에 변경한 장면의 주소를 넣어 찍힌 화면을 직접 본다.
+3. 공개 사이트에서 확인하지 못한 항목은 "미검증"으로 보고한다.
+
 ## 아키텍처 규칙
 
 - `GameWorld`와 그 하위(core 로직, physics, player, thread, combat, enemies, animation, story)는 DOM API를 쓰지 않는다. 테스트가 node에서 구동한다.

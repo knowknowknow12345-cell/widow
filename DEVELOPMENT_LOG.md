@@ -4,6 +4,13 @@
 
 ---
 
+# 배포 및 검증 필수 규칙 (사용자 지시)
+
+- ✅ `CLAUDE.md`와 `AGENTS.md`에 "GitHub Pages 배포 및 검증 필수 규칙" 절을 추가했다. 이후 모든 개발 작업에 적용한다.
+- ✅ `scripts/pages-check.mjs`가 추가로 열어 볼 장면 주소를 인자로 받는다. 게임 코드 변경 없음.
+
+---
+
 # 지하 바 이미지 오류 복구 (INTERLUDE 01·02)
 
 - 배포본에서 배경 요청을 차단하면 두 막간의 첫 술집 프레임에서 `Undecoded stage sheet bar_room.png`가 발생해 다음 프레임이 예약되지 않았다. 일반 접속에서는 HTTP 200이었다.

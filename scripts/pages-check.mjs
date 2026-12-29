@@ -1,6 +1,6 @@
 // The deployed game in real Chromium: every file it asks for arrives, no errors, the menu shows, a new game runs.
 //   npm run build && node scripts/pages-check.mjs                 dist/ served under /widow/ like GitHub Pages
-//   node scripts/pages-check.mjs https://<owner>.github.io/<repo>/ [shotDir]
+//   node scripts/pages-check.mjs https://<owner>.github.io/<repo>/ [shotDir] ['?stage=…' …]   also opens these scenes
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -50,8 +50,9 @@ await page.waitForFunction(() => window.__game.mode === 'play' && window.__game.
 await page.waitForTimeout(2500);
 check(await page.evaluate(() => window.__game.mode === 'play' && !!window.__game.world), 'Enter starts a new game');
 await page.screenshot({ path: `${OUT}/new-game.png` });
-for (const [q, name] of [['?stage=raid4&from=lab&talk=widow', 'dialogue'], ['?stage=base', 'hideout'], ['?stage=stage02&from=bossGate', 'stage02'], ['?stage=interlude02&scene=dream', 'dream']]) {
+for (const [q, name] of [['?stage=raid4&from=lab&talk=widow', 'dialogue'], ['?stage=base', 'hideout'], ['?stage=stage02&from=bossGate', 'stage02'], ['?stage=interlude02&scene=dream', 'dream'], ...process.argv.slice(4).map((q) => [q, q.replace(/^\?(stage=)?/, '').replace(/[^\w]+/g, '-')])]) {
   await start(q);
+  for (let i = 0; i < 30 && await colours() <= 20; i++) await page.waitForTimeout(500); // some scenes open on black with a caption
   await page.waitForTimeout(2500);
   check(await colours() > 20, name);
   await page.screenshot({ path: `${OUT}/${name}.png` });
