@@ -177,7 +177,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - STAGE 01 클리어 화면 → `Game.startInterlude`(막간 미완료일 때만) → 'interlude' 모드(월드 없음) → 끝나면 아지트(아래 '아지트' 절). STAGE 02는 아지트의 게시판에서 출발한다(아래 STAGE 02 절).
 - 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 화자 표기는 '상관', '정보상' 그대로(이름을 지어내지 않는다). 막간의 '밀수 회사'는 천항그룹이지만(STAGE 02 명세) 막간 대사에는 이름이 나오지 않는다. 대사를 고치지 않는다.
 - 진행은 `Interlude01Director`(DOM 없음). 모든 동작은 `DialogueRunner` 단계(event/wait/until)라 연타로 중복 실행되지 않는다. 위치·시간은 `INTERLUDE01_LAYOUT`. 저장은 `RaidSave.interlude01`(none → detective → informant → complete → stage02Ready, 앞으로만).
-- 그림은 `src/rendering/interlude/`(막간 전용). 한소율은 사용자가 준 전신 그림의 파츠 리그다(`docs/HAN_SOYUL_RIG.md`, `python3 scripts/build_han_soyul.py`로만 만든다). 상관·정보상의 장면 속 그림과 사무실·복도 배경은 임시 그림이고 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
+- 그림은 `src/rendering/interlude/`(막간 전용). 한소율은 사용자가 준 전신 그림의 파츠 리그다(`docs/HAN_SOYUL_RIG.md`, `python3 scripts/build_han_soyul.py`로만 만든다). 걷기는 위도우의 `walkSlow`를 옮긴 것이다(`scripts/author_han_soyul_walk.py`). 상관·정보상의 장면 속 그림과 사무실·복도 배경은 임시 그림이고 정식 디자인으로 확정하지 않는다(교체 지점 `paintActor`, `LOOKS`, `handTargets`, `interludeBackground`). 위도우는 기존 리그·스탠딩 일러스트만 쓴다(새 그림·새 표정 없음, 연출 표정은 `AnimInput.face`로 기존 표정 중에서 고름).
 - **비공개 설정**(정보상의 실제 소속, 아포크라파의 목적, 위도우의 과거, 한소율의 과거·가족, 밀수 회사의 실제 사업 등)은 `docs/dev/STORY_SETTINGS_DEV.md`에만 있다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다. `tests/interlude01.test.ts`가 비공개 단어를 검사한다.
 - 화면 확인: `npm run build && node scripts/interlude01-shots.mjs [outDir]`(실제 키 입력으로 끝까지 재생, 대사마다 캡처). 개발용 진입 `?stage=interlude01[&scene=bar]`(저장 안 함).
 

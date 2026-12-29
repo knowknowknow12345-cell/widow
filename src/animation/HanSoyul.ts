@@ -89,12 +89,13 @@ export class HanSoyul {
     return Math.max(...this.soles.flatMap(({ foot, points }) => points.map((p) => foot.world.apply(p.x, p.y).y)));
   }
 
-  private stride(name: 'walk' | 'run', u: number, speed: number) {
+  /** The run's legs are placed by IK. The walk is plain keys (Widow's walk, scripts/author_han_soyul_walk.py). */
+  private stride(u: number, speed: number) {
     const r = this.rig;
-    const s = motion.stride[name];
-    const duration = SOYUL_CLIPS[name].duration;
+    const s = motion.stride.run;
+    const duration = SOYUL_CLIPS.run.duration;
     const step = Math.min(14, (speed * duration * s.stance) / 2);
-    r.rootOffsetY = s.squat - s.rise * (0.5 - 0.5 * Math.cos(4 * Math.PI * (u - (name === 'walk' ? 0 : 0.12))));
+    r.rootOffsetY = s.squat - s.rise * (0.5 - 0.5 * Math.cos(4 * Math.PI * (u - 0.12)));
     r.update();
     for (const i of [0, 1]) {
       const side = i === 0 ? 'Near' : 'Far';
@@ -191,7 +192,9 @@ export class HanSoyul {
       this.last = name;
     }
     this.elapsed += dt;
-    this.phase += dt / clip.duration;
+    // The walk's rate follows the ground speed, so the feet do not slide.
+    const rate = name === 'walk' ? Math.min(2.2, Math.max(0.4, speed / motion.walkSpeed)) : 1;
+    this.phase += (dt * rate) / clip.duration;
     this.phase = clip.loop ? this.phase % 1 : Math.min(1, this.phase);
     this.blend = Math.min(1, this.blend + dt / motion.blendTime);
     const u = this.phase;
@@ -199,7 +202,7 @@ export class HanSoyul {
     r.resetPose();
     for (const b of r.bones.values()) b.angle = (pose[b.name] ?? 0) * D;
     r.update();
-    if (name === 'walk' || name === 'run') this.stride(name, u, speed);
+    if (name === 'run') this.stride(u, speed);
     if (name === 'receive' || name === 'read' || (name === 'surprise' && input.file)) this.hold(name);
     if (this.blend < 1) {
       const k = smooth(this.blend);

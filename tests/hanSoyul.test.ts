@@ -12,6 +12,8 @@ import {
 } from '../src/animation/HanSoyul';
 import { BONE_NAMES } from '../src/animation/Bone';
 import { CharacterRig } from '../src/animation/CharacterRig';
+import { CLIPS, samplePose } from '../src/animation/Clips';
+import widowRig from '../assets/characters/protagonist/rig.json';
 import { soyulClip } from '../src/rendering/interlude/SoyulRenderer';
 
 const base = new URL('../assets/characters/han_soyul/', import.meta.url);
@@ -104,6 +106,28 @@ describe('Han Soyul, independent interlude rig', () => {
       expect(depth).toBeCloseTo(0, 5);
     });
   }
+  it("walks Widow's walk: the same leg angles in the world, a small arm swing, feet that keep up with the floor", () => {
+    const rest = (rig: { bones: { name: string; angle: number }[] }, n: string) => rig.bones.find((b) => b.name === n)!.angle;
+    const widow = CLIPS.walkSlow, soyul = SOYUL_CLIPS.walk;
+    expect(soyul.duration).toBe(widow.duration);
+    for (let u = 0; u < 1; u += 0.05) {
+      const w = samplePose(widow, u), s = samplePose(soyul, u);
+      for (const side of ['Near', 'Far'] as const) {
+        const thigh = `Thigh${side}` as const, shin = `Shin${side}` as const;
+        expect(rest(SOYUL_RIG, thigh) + s[thigh]!).toBeCloseTo(rest(widowRig, thigh) + w[thigh]!, 0);
+        expect(rest(SOYUL_RIG, shin) + s[thigh]! + s[shin]!).toBeCloseTo(rest(widowRig, shin) + w[thigh]! + w[shin]!, 0);
+        expect(Math.abs(s[`UpperArm${side}`]!)).toBeLessThanOrEqual(12);
+      }
+    }
+    // the planted near foot goes back about as fast as she goes forward
+    const a = new HanSoyul();
+    play(a, 'walk', 96);
+    const xs: number[] = [];
+    for (let i = 0; i < 48; i++) { play(a, 'walk', 1); xs.push(a.rig.bone('FootNear').worldX); }
+    const stride = Math.max(...xs) - Math.min(...xs);
+    expect(stride / (soyul.duration / 2)).toBeGreaterThan(72 * 0.85);
+    expect(stride / (soyul.duration / 2)).toBeLessThan(72 * 1.15);
+  });
   it('propagates impulse, mirrors once and freezes on pause, then settles at a stop', () => {
     const a = new HanSoyul();
     play(a, 'run', 32);

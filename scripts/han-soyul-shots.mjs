@@ -1,6 +1,8 @@
 // npm run dev, then node scripts/han-soyul-shots.mjs [outDir] [viteURL]
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
+let chromium;
+try { ({ chromium } = await import('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
 const dir = process.argv[2] || 'screenshots/han-soyul';
 const url = process.argv[3] || 'http://localhost:5173';
 mkdirSync(dir, { recursive: true });
