@@ -9,9 +9,9 @@
 | 03 | 실 총 | 완료 |
 | 04 | 실 창 | 완료 |
 | 05 | 차지 근거리 공격 | 완료 |
-| 06 | MEMORIES 시스템(선택 화면, 회상, 습득, 저장) | 진행 전 |
-| 07 | 맵 3곳과 배경 | 진행 전 |
-| 08 | 통합 검증·배포 | 진행 전 |
+| 06 | MEMORIES 시스템(선택 화면, 회상, 습득, 저장) | 완료 |
+| 07 | 맵 3곳과 배경 | 완료 |
+| 08 | 통합 검증·배포 | 로컬 검증 완료, 배포는 아래 '배포' 참고 |
 
 ## 무기 (PHASE 02–05)
 - 데이터: `src/config/Weapons.ts`(이름·설명·분류·특징·테크닉, 저장 형식 `WeaponsSave`), `src/combat/AttackData.ts`(판정·프레임·쿨타임), `src/config/WeaponFx.ts`(이펙트).
@@ -29,3 +29,28 @@
 - 차지 근거리 공격은 `abilities.chargedSword` 하나로 실 검(차지 베기)과 실 창(차지 찌르기)에 공통이다. 지상에서만 모이고 지상에서만 나간다. 이전의 공중 차지 베기는 명세 12.3에 따라 없앴다.
 - 그림은 전부 코드로 만든 원본이다: `scripts/build_thread_weapons.py` → `assets/weapons/`, 동작은 `scripts/author_anim_v12.py`.
 - 확인: `npm run build && node scripts/weapon-shots.mjs [outDir] [boxes] [이름,...]`, `node scripts/pause-shots.mjs [outDir]`. 테스트 `tests/weapons.test.ts`.
+
+## 흐름 (PHASE 06)
+STAGE 02 → INTERLUDE 02 → 아지트(휴식 기간) → 임시 독백 → 선택 화면 → 첫 장소 → 둘째 장소 → 아지트(휴식 종료).
+- 선택 화면(`MemoriesMenu`, `MemoriesRenderer`): ←/→ 카드, Z 선택·해제, ↓ 확정 버튼, ESC 아지트로. 아지트로 돌아가도 개방 상태는 남고 오른쪽 출입구에서 다시 연다. 확정 전에는 저장하지 않고, 확정하면 바꿀 수 없다.
+- 장소(`MemoryDirector`): enter → free ⇄ look → recall(카메라가 풍경으로, 음악 전환, 따뜻한 색, 독백, 현재로) → weave(실이 모임) → card(능력 해금·저장) → free → ask → leaving. 떠나기는 회상 뒤 입구나 중심 지점에서 한다.
+- 규칙(`Memories.ts`): 두 곳, 중복 없음, 한 기간 한 번, 능력은 한 번. 남은 장소가 하나면 다음 기간에는 한 곳만 고른다. 선택하지 않은 장소는 다음 기간에 그대로 나온다. 다음 기간을 여는 시점은 정해지지 않아서 연결하지 않았다(`openPeriod`).
+- 저장(`RaidSave.memories`): opened, period, finished, state, chosen(순서), events, visited, rewards, returnTo, returned. 없는 저장은 기본값이고, 이미 가진 능력은 그대로다. 방문 중 끄면 그 장소의 입구에서 이어진다.
+- 구간 선택 "MEMORIES": 장소 선택, 세 장소, 획득 무기 전투(STAGE 02 진입로에서 실 창·실 총·차지 공격), 휴식 기간 종료.
+
+## 맵과 그림 (PHASE 07)
+| 장소 | 크기 | 움직이는 것 |
+|---|---|---|
+| 사격장 | 1560×360, 레이어 3 + 물체 22 | 표적지 흔들림, 낡은 등 하나의 깜빡임, 환풍기, 먼지, 조명 빛줄기 |
+| 바닷가 방파제 | 1720×360, 레이어 7 + 물체 11 | 물결, 해 반사, 구름, 갈매기, 배, 낚싯대와 줄, 깃발, 가로등, 물보라 |
+| 산 정상 전망대 | 1800×640, 레이어 11 + 물체 18 | 오를수록 밝아지는 빛과 떠오르는 해, 안개, 구름, 나뭇잎, 빛 입자 |
+
+- 전부 `scripts/build_memory_*.py`가 만든 픽셀 원본이다(외부 자료 없음). 카드 그림 `thumbnail.png`는 같은 장면을 잘라 반으로 줄인 것이다.
+- 산길은 발밑의 바닥 하나를 `path` 높이로 옮겨 경사와 계단을 점프 없이 걷는다.
+- 소리: 장소별 환경음 `rangeAmbience`/`pierAmbience`/`peakAmbience`, 음악 `bgmRest`/`bgmMemory`(Web Audio 합성, 교체 지점 `Sfx.play`).
+
+## 임시이거나 자료가 필요한 것
+- `MemoriesText.ts`의 `TEMP_*` 독백은 전부 임시다. 최종 문장은 사용자가 정한다.
+- 필요한 자료: 긴 머리 위도우의 게임 내 걷기·대기 스프라이트(지금은 기존 포니테일 스프라이트의 느린 걷기), 회상용 과거 위도우·남편의 게임 내 스프라이트와 스탠딩. 들어갈 자리는 `cast`와 대사의 `era`/`speaker`다.
+- 휴식이 끝난 뒤의 메인 임무(STAGE 03)는 아직 없다. 얻은 무기로 싸우는 확인은 구간 선택의 "획득 무기 전투"로 한다.
+- 미검증: 사람이 본 느낌, 실제 스피커로 들은 소리, Safari·Firefox, 저사양 기기.

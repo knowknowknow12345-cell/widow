@@ -35,6 +35,17 @@ const BGM_STYLES: Record<string, BgmStyle> = {
     [58.3, 349.2], [116.5], [174.6, 293.7], [233.1], [130.8, 392], [196], [233.1, 329.6], [196],
     [87.3, 349.2], [130.8], [174.6], [220, 261.6], [261.6, 349.2], [], [], [],
   ] },
+  /** MEMORIES: few notes, far apart (the choice and the walks); in a recollection a little fuller and warmer. */
+  rest: { bass: [], step: 0.62, cutoff: 1400, gain: 1, hats: false, kick: 64, piano: [
+    [146.8], [], [220, 293.7], [], [369.9], [], [329.6], [], [123.5], [], [185, 293.7], [], [277.2], [], [], [],
+    [98], [], [196, 246.9], [], [293.7], [], [329.6], [], [110], [], [164.8, 220], [], [277.2], [], [], [],
+  ] },
+  memory: { bass: [], step: 0.44, cutoff: 1800, gain: 1, hats: false, kick: 64, piano: [
+    [98, 293.7], [146.8], [196], [246.9, 392], [293.7], [246.9], [196, 369.9], [146.8],
+    [92.5, 293.7], [146.8], [220], [277.2, 369.9], [293.7], [220], [185, 329.6], [146.8],
+    [82.4, 246.9], [123.5], [196], [246.9, 329.6], [392], [329.6], [246.9, 293.7], [196],
+    [110, 277.2], [164.8], [220], [277.2, 329.6], [440], [369.9], [329.6], [277.2],
+  ] },
   /** STAGE 02 boss: heavy and swaggering; in his second phase faster, higher and with the lead never resting. */
   victor: { bass: [36.7, 36.7, 43.7, 36.7, 36.7, 55, 51.9, 43.7], step: 0.135, cutoff: 820, gain: 1.15, hats: true, kick: 4, lead: [293.7, 0.01, 349.2, 311.1, 293.7, 0.01, 261.6, 277.2] },
   victor2: { bass: [38.9, 46.2, 38.9, 58.3, 38.9, 46.2, 55, 61.7], step: 0.112, cutoff: 1050, gain: 1.2, hats: true, kick: 2, lead: [311.1, 370, 466.2, 440, 311.1, 370, 554.4, 523.3] },
@@ -217,6 +228,11 @@ export class Sfx {
       case 'bgmHome': this.startBgm('home'); break;
       case 'tapeAmbience': this.startAmbience('tape'); break;
       case 'wardAmbience': this.startAmbience('ward'); break;
+      case 'rangeAmbience': this.startAmbience('range'); break;
+      case 'pierAmbience': this.startAmbience('pier'); break;
+      case 'peakAmbience': this.startAmbience('peak'); break;
+      case 'bgmRest': this.startBgm('rest'); break;
+      case 'bgmMemory': this.startBgm('memory'); break;
       case 'muffleOn': this.underwater(true); break;
       case 'muffleOff': this.underwater(false); break;
       case 'hullAmbience': this.startAmbience('hull'); break;

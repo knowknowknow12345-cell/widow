@@ -1,5 +1,6 @@
 import { newAtParts, parseAtParts, type AtPartsSave } from '../config/AtParts';
 import { newWeapons, parseWeapons, type WeaponsSave } from '../config/Weapons';
+import { newMemories, parseMemories, type MemoriesSave } from './Memories';
 import type { KeyValueStorage } from '../config/Storage';
 import { newGameUnlocks, parseUnlocks, type AbilityUnlocks } from './Abilities';
 
@@ -37,6 +38,8 @@ export interface RaidSave {
   atParts: AtPartsSave;
   /** Weapons she owns and wears (missing in older saves: sword and needle, as she had them). */
   weapons: WeaponsSave;
+  /** MEMORIES of the rest periods (missing in older saves: not opened yet). */
+  memories: MemoriesSave;
   /** Started from this section of the menu (null: the player's own progress). */
   section: string | null;
 }
@@ -214,7 +217,7 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', interlude02: 'none', resting: false, hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), weapons: newWeapons(), section: null };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', interlude02: 'none', resting: false, hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), weapons: newWeapons(), memories: newMemories(), section: null };
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -238,6 +241,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       stage02: parseStage02(d.stage02), // absent before STAGE 02
       atParts: parseAtParts(d.atParts), // absent before the AT parts
       weapons: parseWeapons(d.weapons), // absent before the weapon slots
+      memories: parseMemories(d.memories),
       section: typeof d.section === 'string' ? d.section : null,
     };
   } catch {

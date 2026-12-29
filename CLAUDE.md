@@ -77,7 +77,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 바닥에 선 자세에서 발이 바닥 아래로 가면 그림만 올린다(`lowestFoot`/`restSole`). 충돌체와 무관하다.
 - 포즈를 바꾸면 `node scripts/pose-check.mjs`로 관절 틈을 확인한다(0이어야 한다). `ponytail_tip` 이미지 안에는 원래 떨어진 머리카락 가닥이 있어서 이 검사에서 제외된다. `scripts/author_anim_v5.py`가 클립 값의 출처이고, `scripts/author_anim_v7.py`는 느린 걷기(`walkSlow`)와 멱살(`grabCollar`/`grabSnap`)을, `scripts/author_anim_v8.py`는 수중 클립을 더한다. `scripts/author_anim_v6.py`는 차지 검(`chargeSlash`), 벽 내려가기(`wallClimbDown`, v6 한 포즈), 벽 오르기(`wallClimbUp`, 벽을 보고 양손으로 기어오르기)를 덮어쓰고, 차지 유지 클립 삭제와 바늘 클립 상체 전용화를 적용한다. 레퍼런스 기반 v6 모션 개편은 사용자 판단으로 되돌렸다(이동·공격 모션은 b3b520d 상태, 차지 검만 새 모션). v5는 채찍 등 삭제된 클립도 다시 쓰므로 다시 실행하면 그 클립을 지워야 한다. 레퍼런스 42포즈(창 5포즈는 창 삭제와 함께 뺐다)(`source/motion_refs/refs.json`)와의 비교는 `node scripts/ref-compare.mjs [out.png] [id접두사,...] [배율]`.
 - 키는 `[t, pose, extras?]`이고 extras(`order`/`hide`/`face`/`weapon`/`free`)는 다음 키까지 단계값으로 유지된다. 클립 `events`(hit/projectile/effect/groundImpact). 투사체는 `PoseQuery.clipSocket`으로 손 위치에서 나간다.
-- 무기는 3종(실 검/바늘/구속 폭탄)이다. 채찍과 창은 삭제됐고 다시 넣지 않는다(창 클립은 `author_anim_v6.py`가 지운다). 폭탄은 차지가 없고(`canCharge`). 공중 차지는 검만 있다(`WEAPON_MOVES.chargeAir`: `swordChargeAir`, `hover`로 준비·타격 동안 높이 유지 = `player.attackHover`). 바늘·폭탄은 공중 차지 없음, 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 전용 자세는 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시).
+- 무기는 근거리 한 칸(실 검/실 창), 원거리 한 칸(실 바늘/실 총), 보조 구속 폭탄이다(MEMORIES 명세, 이전의 "창은 다시 넣지 않는다"는 이 명세로 폐기됐다. 채찍은 여전히 넣지 않는다). A/S는 장착한 칸만 돈다. 장착은 ESC → WEAPONS에서 하고 전투·공격 중에는 거부한다. 데이터는 `src/config/Weapons.ts`, 수치와 확인 방법은 `docs/MEMORIES_PROGRESS.md`다. 쿨타임은 무기별로 흐르고 어떤 조작으로도 초기화되지 않는다. 차지 근거리 공격은 `abilities.chargedSword` 하나로 실 검과 실 창에 공통이고 지상에서만 모이고 나간다(공중 차지 베기는 명세 12.3으로 없앴다). 실 총과 폭탄은 차지가 없다. 벽·천장·와이어 중 차지 공격 없음. 차지를 모으는 동안 실 검은 전용 자세가 없다(이동 자세 유지, 차지는 이펙트·HUD로만 표시). 창·총 클립은 `scripts/author_anim_v12.py`(v5를 다시 돌리면 이것도 다시 돌린다), 그림은 `scripts/build_thread_weapons.py`로만 만든다.
 - 실 바늘은 모든 공격(기본·공중·차지·대시)을 왼손(가까운 팔, 소켓 `handL`)으로 쏜다: 투사체 생성(`handAtHit`), 조준 IK(`upper.ikArm: 'near'`), 손끝 바늘 그림이 모두 왼손. 바늘 클립에는 오른팔(먼 팔) 채널이 없어 오른팔은 이동 자세 그대로다. 기본·공중은 왼팔만 움직이고, 차지 바늘만 상체가 움직인다.
 - 검 3연격(`slash1` 가로베기 → `slash2` 올려베기 → `slash3` 위에서 크게 내려베기)은 제자리에서만 나온다. 세 동작 모두 앞다리(먼 쪽, Far)가 앞으로 나간 자세다(`author_anim_v6.py`의 "sword combo v7"). ←/→를 누른 채 X는 `swordWalk`(클립 `slashWalk`, 상체 전용, `full` 없음): 하체는 달리기 클립 그대로 걷고 속도는 그대로(`speedMul` 1), 1타만 있고 콤보로 이어지지 않는다(`WEAPON_MOVES.sword.walk`, `CombatController.choose`). 피해·프레임은 sword1과 같다.
 - 검 그림의 방향은 키의 앞팔 방향 + `weapon.angle`이다. 양손 잡기 IK가 앞팔을 굽혀도 칼날 방향은 키 값을 유지한다(`AnimationController.weaponRot`, `CombatRenderer.handWorld`).
@@ -218,11 +218,19 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## STAGE 02 이후 · INTERLUDE 02 (STAGE 02 클리어 후 시나리오)
 - 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다(흐름, 저장 값, 자산, 확인 방법). 바꾸면 같이 고친다.
 - 대사는 명세 원문이고 고치거나 더하지 않는다. `Stage02AfterText.ts`, `Interlude02Text.ts`에만 있고, 테스트가 `tests/fixtures/after-stage02-lines.txt`와 한 글자씩 비교한다.
-- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에만 쓴다(`tests/interlude01.test.ts`의 유일한 예외). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
+- '남편'이라는 말은 꿈의 화자 이름으로 `Interlude02Text.ts`에, MEMORIES 카드의 명세 원문으로 `MemoriesText.ts`에만 쓴다(`tests/interlude01.test.ts`의 예외는 이 두 파일뿐). 이름, 얼굴, 생사, 경위, 아기 침대의 의미, 아이에 관한 일은 어디에도 넣지 않는다. 얼굴이 보이게 그리지 않는다.
 - 꿈은 대화창까지 완전한 흑백이다(`Vhs.ts`). 말하는 동안 잡음을 올리지 않고, 화면을 빠르게 번쩍이지 않는다. 병원에는 흑백이 남지 않는다.
 - 건너뛰기는 C 길게 누르기(`SkipHold`)이고 그 장면이 남길 값을 모두 저장한다. 거래 기록 조사는 자동 완료하지 않는다.
 - 장면 그림은 `assets/scenes/`, `assets/characters/interlude02/`의 파일 하나씩이고 `scripts/build_scene_*.py`, `build_interlude02_people.py`로만 만든다. 위도우의 새 클립은 `scripts/author_anim_v11.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
 - 화면 확인: `npm run build && node scripts/interlude02-shots.mjs [outDir] [bar,dream,ward] [배율]`, `node scripts/stage02-after-shots.mjs [outDir] [finale,office,pc]`. 테스트: `tests/stage02after.test.ts`, `tests/interlude02.test.ts`.
+
+## MEMORIES — 자유행동 (MEMORIES 자유행동 및 무기 확장 시스템)
+- 기준 문서는 `docs/MEMORIES_PROGRESS.md`다(흐름, 저장, 자산, 임시 대사, 확인 방법). 바꾸면 같이 고친다.
+- 흐름: 휴식 기간(`resting`)에 아지트 도착 → `Game.startMemories`(선택 화면) → `startMemory`(장소 두 곳, 고른 순서) → 아지트. 규칙은 `src/story/Memories.ts`의 순수 함수에만 있다. 능력은 회상이 끝나고 습득 카드가 열리는 틱에 한 번만 주고 바로 저장한다. 다음 휴식 기간은 `openPeriod(save, '<새 id>')`로 연다.
+- 장소 안에서는 ←/→와 Z(조사)만 통한다. 전투·점프·대시·와이어를 넣지 않는다. 호감도, 신뢰도, 아르바이트, 행동력, 날짜, 수치화된 피로도를 만들지 않는다.
+- 카드 문구는 명세 원문이다. `TEMP_*` 대사는 임시 독백이고 `src/story/MemoriesText.ts`에만 있다. 남편의 외형, 이름, 경위를 정하지 않는다. 회상의 인물 그림은 `cast`에 데이터로 넣는다(지금은 비어 있음).
+- 배경은 `scripts/build_memory_*.py`(공용 `memory_pixels.py`)로만 만든다 → `assets/memories/<장소>/`. 맵 데이터는 `src/stages/MemoryStages.ts`, 그리기는 `MemoryRenderer`/`MemoriesRenderer`다.
+- 개발용 진입 `?stage=memories[&place=shooting_range|breakwater|mountain_observatory]`(저장 안 함). 확인: `npm run build && node scripts/memories-shots.mjs [outDir] [select,<장소>,flow,fight]`(실제 키). 테스트: `tests/memories.test.ts`, `tests/weapons.test.ts`.
 
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.
@@ -255,7 +263,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run test` — Vitest. 변경 후 항상 실행한다.
-- `npm run build && npm run e2e` — 실제 Chromium E2E. 네 부분(`play`, `raid`, `home`, `stage02`)이 동시에 돌고, 하나만 돌리려면 `node scripts/e2e.mjs <부분>`. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
+- `npm run build && npm run e2e` — 실제 Chromium E2E. 다섯 부분(`play`, `raid`, `home`, `stage02`, `memories`)이 동시에 돌고, 하나만 돌리려면 `node scripts/e2e.mjs <부분>`. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
   - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
 - GitHub Pages 배포는 `.github/workflows/pages.yml`이 `master` 푸시마다 한다(`dist/`만 배포, 저장소 Settings > Pages > Source는 "GitHub Actions"). Vercel은 따로 배포한다. 자산 경로는 상대 경로를 유지한다(`base: './'`, 코드에 `/assets/…` 금지). 확인: `npm run build && node scripts/pages-check.mjs [배포 주소]`, `E2E_BASE=/widow/ npm run e2e`.
 - `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다(dev 서버 사용).

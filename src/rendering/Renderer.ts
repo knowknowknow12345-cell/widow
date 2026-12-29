@@ -1,3 +1,5 @@
+import { MemoryDirector } from '../story/MemoryDirector';
+import { MemoryRenderer, drawMemoryWorld } from './MemoryRenderer';
 import type { GameWorld } from '../core/GameWorld';
 import { StageRenderer } from './StageRenderer';
 import { PAL } from './Palette';
@@ -41,7 +43,7 @@ import { drawHandThread, drawStage02World } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
+  private stageR: MemoryRenderer | StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -73,7 +75,7 @@ export class Renderer {
    */
   constructor(private g: CanvasRenderingContext2D, private world: GameWorld, private ui: CanvasRenderingContext2D | null = null) {
     g.imageSmoothingEnabled = false;
-    this.stageR = world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
+    this.stageR = world.director instanceof MemoryDirector ? new MemoryRenderer(world) : world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
       : world.stage.id === 'lab' ? new LabRenderer(world.stage, world)
       : world.stage.id === 'cheonhang' ? new CheonhangRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
@@ -145,6 +147,8 @@ export class Renderer {
     if (spinTicks !== null) this.swordR.update(this.anim, alpha); // hidden in the spin (no sword drawn)
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
     harbor?.drawFront(g, cx, cy, cam.viewW, cam.viewH);
+    if (this.stageR instanceof MemoryRenderer) this.stageR.drawFront(g);
+    if (w.director instanceof MemoryDirector) drawMemoryWorld(g, w.director, performance.now() / 1000, pos.x, pos.y);
     this.stealthR.drawWorld(g, this.frame, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     this.combatR.drawProjectiles(g, this.frame);
     this.combatR.drawBlasts(g);
@@ -174,7 +178,8 @@ export class Renderer {
     const base = w.director instanceof HideoutDirector ? w.director : null;
     const s2 = w.director instanceof Stage02Director ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
-    const hudOff = dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
+    const mem = w.director instanceof MemoryDirector ? w.director : null;
+    const hudOff = mem ? true : dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
       : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
       : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
@@ -184,7 +189,7 @@ export class Renderer {
       u.clearRect(0, 0, u.canvas.width, u.canvas.height);
     }
     if (raid) this.s1Ui.drawScreen(g, raid.s1, performance.now() / 1000); // toast, boss bar, document terminal
-    if (dir || raid || base || s2) this.storyR.draw(g, (dir ?? raid ?? base ?? s2)!, performance.now(), this.ui);
+    if (dir || raid || base || s2 || mem) this.storyR.draw(g, (dir ?? raid ?? base ?? s2 ?? mem)!, performance.now(), this.ui);
     if (raid) this.s1Ui.drawClear(g, raid.s1, performance.now() / 1000);
     if (pause) drawPauseMenu(g, this.ui, pause);
     if (this.anim.display.assemblyCheck) this.charR.drawAssemblyPanel(g, 4, 58, this.anim.display.compareScale, this.anim.display.overlayAlpha);
@@ -202,7 +207,7 @@ export class Renderer {
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
     if (!w.abilities.wire || th.active || p.move === 'dead') return;
-    if (w.director instanceof Stage02Director && w.director.cutscene) return;
+    if (w.director instanceof MemoryDirector || w.director instanceof Stage02Director && w.director.cutscene) return;
     const dir = wireDirection(w.lastInput, p);
     const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);

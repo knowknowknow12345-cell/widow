@@ -1,3 +1,5 @@
+import { MemoryDirector } from '../story/MemoryDirector';
+import { drawMemoryUi } from './MemoryRenderer';
 import FRAME_URL from '../../assets/ui/dialogue/dialogue_frame.png?url';
 import PLATE_URL from '../../assets/ui/dialogue/dialogue_nameplate.png?url';
 import NEXT_URL from '../../assets/ui/dialogue/dialogue_next.png?url';
@@ -66,7 +68,7 @@ export class StoryRenderer {
    * resolution, then the pixel UI buffer is scaled over it (nearest), so the box covers the waist and the
    * world canvas stays pixel art. Without one, everything goes on `g`.
    */
-  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director, now: number, hi: CanvasRenderingContext2D | null = null): void {
+  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director | MemoryDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.clock += dt;
@@ -87,6 +89,9 @@ export class StoryRenderer {
       if (d.menu) drawCustomize(u, d.menu, d.w.player.hp, d.w.tuning.maxHp, wrap);
       if (d.acquired) drawAcquireCard(u, d.acquired.id, d.save.atParts.capacity, d.acquired.t, this.clock, wrap);
       drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
+    } else if (d instanceof MemoryDirector) {
+      if (d.objective) this.drawObjective(u, d.objective);
+      drawMemoryUi(u, d, this.clock, (x, y, w, h) => this.drawFrame(u, x, y, w, h), wrap);
     } else if (d instanceof Stage02Director) {
       if (d.lesson && d.phase === 'play') this.drawHint(u, lessonPanel(d.lesson.hint), d.lesson.alpha, d.lesson.done, d.w.abilities.wire ? 242 : 184);
       drawStage02Ui(u, d, this.clock);
@@ -102,6 +107,7 @@ export class StoryRenderer {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
     else if (d instanceof Stage02Director) { drawStage02Caption(u, d); drawStage02Clear(u, d, this.clock); }
+    else if (d instanceof MemoryDirector) { /* its caption goes under the fade */ }
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 
     // composite: portrait (smooth, hi-res) under the pixel UI

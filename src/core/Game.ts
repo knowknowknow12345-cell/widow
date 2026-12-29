@@ -1,3 +1,9 @@
+import { buildMemoryStage } from '../stages/MemoryStages';
+import { currentPlace } from '../story/Memories';
+import { MemoriesMenu } from '../story/MemoriesMenu';
+import { PLACE_IDS, PLACE_INFO } from '../story/MemoriesText';
+import { MemoryDirector } from '../story/MemoryDirector';
+import { MemoriesRenderer } from '../rendering/MemoriesRenderer';
 import { PauseMenu } from '../story/PauseMenu';
 import { STANDINGS } from '../config/Standings';
 import { standingTest } from '../story/Speakers';
@@ -21,7 +27,7 @@ import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
 import { departStage02, hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, useSection } from '../story/PresetSaves';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
@@ -29,7 +35,7 @@ import { Interlude02Director, type Scene02 } from '../story/Interlude02Director'
 import { Interlude02Renderer } from '../rendering/interlude/Interlude02Renderer';
 import { interlude01Done, interlude02Done } from '../story/RaidSave';
 
-export type GameMode = 'menu' | 'play' | 'transition' | 'interlude';
+export type GameMode = 'menu' | 'play' | 'transition' | 'interlude' | 'memories';
 
 /**
  * Dev entry only (`?stage=raid4&from=<zone>&s1=...`, never saved): STAGE 01 progress for screenshots and
@@ -72,6 +78,10 @@ export class Game {
   /** The hideout as home base (after INTERLUDE 01). */
   base: HideoutDirector | null = null;
   stage02: Stage02Director | null = null;
+  /** MEMORIES: the choice of the places (its own mode, no world) and the place she is in. */
+  memories: MemoriesMenu | null = null;
+  private memoriesR: MemoriesRenderer | null = null;
+  memory: MemoryDirector | null = null;
   /** Missions that can be started from the base's case board, by id. */
   private readonly missions: Record<string, (save: RaidSave, persist: boolean) => void> = {
     stage02: (save, persist) => this.startStage02(departStage02(save), persist),
@@ -123,6 +133,12 @@ export class Game {
       this.startBase(baseSave(), false);
     }
     else if (stage === 'stage02') this.startStage02(stage02Save(q.get('from')), false);
+    else if (stage === 'memories') {
+      // dev entry (never saved): the choice of the places, or `&place=shooting_range|breakwater|mountain_observatory`
+      const at = PLACE_IDS.find((p) => p === q.get('place'));
+      if (at) this.startMemory(memoriesSave([at, PLACE_IDS.find((p) => p !== at)!]), false);
+      else this.startMemories(memoriesSave(), false);
+    }
     else if (stage === 'interlude01') {
       // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
       const s = newRaidSave();
@@ -157,6 +173,9 @@ export class Game {
   private continueNote(save: RaidSave): string {
     if (!save.stage01.stageClear) return `네 번째 습격 · ${this.zoneName(save.checkpoint)}`;
     if (save.stage02.active) return `STAGE 02 밤의 항구 · ${buildCheonhangStage().zones.find((z) => z.id === save.stage02.zone)?.name ?? '항만 진입로'}`;
+    const place = currentPlace(save.memories);
+    if (place) return `MEMORIES · ${PLACE_INFO[place].name}`;
+    if (save.memories.state === 'done') return 'MEMORIES 완료 · 아지트';
     if (save.stage02.stageClear) return interlude02Done(save.interlude02) ? 'INTERLUDE 02 완료 · 휴식 기간' : 'STAGE 02 클리어 · INTERLUDE 02';
     if (interlude01Done(save.interlude01)) return 'INTERLUDE 01 완료 · 아지트';
     return 'STAGE 01 클리어 · INTERLUDE 01';
@@ -176,6 +195,7 @@ export class Game {
     if (world.director !== this.story) this.story = null;
     if (world.director !== this.base) this.base = null;
     if (world.director !== this.stage02) this.stage02 = null;
+    if (world.director !== this.memory) this.memory = null;
     this.world = world;
     this.pauseMenu = null;
     this.renderer = new Renderer(this.ctx, world, this.screen.ui?.getContext('2d') ?? null);
@@ -244,6 +264,8 @@ export class Game {
     this.base = new HideoutDirector(world, save, {
       save: (d) => { if (persist) writeRaidSave(this.storage, d); },
       canDepart: (id) => Object.hasOwn(this.missions, id),
+      rest: () => this.startMemories(save, persist),
+      outing: (s) => (s.memories.state === 'select' ? () => this.startMemories(save, persist) : null),
       depart: (id) => { this.sfx.stopAll(); this.missions[id](save, persist); },
     });
     this.createWorld(world);
@@ -266,7 +288,8 @@ export class Game {
 
   /** What follows STAGE 02: INTERLUDE 02 until it was seen, then the hideout. */
   private afterStage02(save: RaidSave, persist = true): void {
-    if (interlude02Done(save.interlude02)) this.startBase(save, persist); // the rest period: `save.resting`
+    if (currentPlace(save.memories)) this.startMemory(save, persist);
+    else if (interlude02Done(save.interlude02)) this.startBase(save, persist); // the rest period: `save.resting`
     else this.startInterlude02(save, persist);
   }
 
@@ -280,6 +303,34 @@ export class Game {
     }, from);
     this.interlude02R ??= new Interlude02Renderer();
     this.mode = 'interlude';
+  }
+
+  /** MEMORIES: which places to visit. ESC goes back to the hideout (its right-hand door leads here again). */
+  startMemories(save: RaidSave, persist = true): void {
+    this.sfx.stopAll();
+    this.memories = new MemoriesMenu(save, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      go: () => this.startMemory(save, persist),
+      back: () => this.startBase(save, persist),
+    });
+    this.memoriesR ??= new MemoriesRenderer();
+    this.mode = 'memories';
+  }
+
+  /** The place whose turn it is; none left: the hideout, and the main story goes on. */
+  startMemory(save: RaidSave, persist = true): void {
+    const id = currentPlace(save.memories);
+    this.sfx.stopAll();
+    if (!id) { this.startBase(save, persist); return; }
+    const tuning = createTuning();
+    loadTuning(tuning, this.storage);
+    const world = new GameWorld(tuning, buildMemoryStage(id));
+    this.memory = new MemoryDirector(world, save, id, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      leave: () => this.startMemory(save, persist),
+    });
+    this.createWorld(world);
+    this.saveLoadout = () => { if (persist) writeRaidSave(this.storage, save); };
   }
 
   /** The old hideout opening + tutorial: development only since the opening rework, never saved. */
@@ -347,6 +398,12 @@ export class Game {
       return;
     }
     if (this.mode === 'interlude') { this.interludeTick(input); return; }
+    if (this.mode === 'memories') {
+      const m = this.memories!;
+      if (!this.autoPaused) m.update(input);
+      while (m.sounds.length) this.sfx.play(m.sounds.shift()!);
+      return;
+    }
     const w = this.world;
     if (input.pressed('debugPanel')) this.debug?.toggle();
     if (w.time.paused) this.pauseMenu ??= this.openPause(); // also when the debug panel stopped it
@@ -354,7 +411,7 @@ export class Game {
       const m = this.pauseMenu, open = !this.debug?.visible && !m.update(input) ? false : true;
       while (m.sounds.length) this.sfx.play(m.sounds.shift()!);
       if (!open || !w.time.paused) { this.pauseMenu = null; w.time.paused = false; return; } // the closing Z goes no further
-    } else if (input.pressed('pause') && !this.base?.ownsEscape) { w.time.paused = true; this.pauseMenu = this.openPause(); }
+    } else if (input.pressed('pause') && !this.base?.ownsEscape && !this.memory?.ownsEscape) { w.time.paused = true; this.pauseMenu = this.openPause(); }
     if (w.time.paused && w.debugSteps > 0 && !this.autoPaused) {
       w.debugSteps--; // debug: one tick while paused
       w.update(input);
@@ -369,6 +426,7 @@ export class Game {
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
     if (this.base) while (this.base.sounds.length) this.sfx.play(this.base.sounds.shift()!);
     if (this.stage02) while (this.stage02.sounds.length) this.sfx.play(this.stage02.sounds.shift()!);
+    if (this.memory) while (this.memory.sounds.length) this.sfx.play(this.memory.sounds.shift()!);
     this.sfx.underwater(w.player.submerged);
     for (const id of new Set(w.sounds)) this.sfx.play(id); // gimmicks (one of each id per tick)
     w.sounds.length = 0;
@@ -412,6 +470,7 @@ export class Game {
     if (this.mode === 'transition') { this.menuR.drawTransition(this.ctx, this.transitionStage); return; }
     if (this.mode === 'interlude' && this.interlude02) { this.interlude02R!.draw(this.ctx, this.interlude02, this.screen.ui?.getContext('2d') ?? null); return; }
     if (this.mode === 'interlude') { this.interludeR!.draw(this.ctx, this.interlude!, this.screen.ui?.getContext('2d') ?? null); return; }
+    if (this.mode === 'memories') { this.memoriesR!.draw(this.ctx, this.memories!); return; }
     this.loop.timeScale = this.world.timeScale;
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
     this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha, this.pauseMenu);

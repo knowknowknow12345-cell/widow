@@ -1,3 +1,4 @@
+import { currentPlace } from '../src/story/Memories';
 import { describe, expect, it } from 'vitest';
 import { InputState } from '../src/core/Actions';
 import { GameWorld } from '../src/core/GameWorld';
@@ -18,7 +19,7 @@ describe('section saves (구간 선택)', () => {
   it('every raid section starts in control, alive, in its own zone, with nothing extra unlocked', () => {
     // the warehouse beacon stands 2 tiles before the zone line
     const zones: Record<string, string> = { lab: 'lab', office: 'office', production: 'production', warehouse: 'production', power: 'power', postBoss: 'hangar', dataroom: 'hangar' };
-    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02' && q.group !== 'INTERLUDE 02')) { // (both have tests of their own below)
+    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02' && q.group !== 'INTERLUDE 02' && q.group !== 'MEMORIES')) { // (these have tests of their own below)
       const save = s.save();
       expect(Object.values(save.abilities).some(Boolean), s.id).toBe(false);
       if (save.stage01.stageClear) continue;
@@ -31,6 +32,17 @@ describe('section saves (구간 선택)', () => {
       for (let i = 0; i < 20; i++) w.update(InputState.of({ held: ['right'] }));
       expect(w.player.cx, s.id).toBeGreaterThan(x + 20);
     }
+  });
+
+  it('MEMORIES sections: each stands at its step, with only what the places behind it gave', () => {
+    expect(SECTIONS.filter((q) => q.group === 'MEMORIES').map((q) => { const s = q.save(); return [q.id, s.memories.state, currentPlace(s.memories), s.abilities.chargedSword, s.weapons.melee.length, s.weapons.ranged.length, s.abilities.bindingBomb, s.abilities.chargedNeedle]; })).toEqual([
+      ['memSelect', 'select', null, false, 1, 1, false, false],
+      ['memRange', 'visit', 'shooting_range', false, 1, 1, false, false],
+      ['memPier', 'visit', 'breakwater', false, 1, 1, false, false],
+      ['memPeak', 'visit', 'mountain_observatory', false, 1, 1, false, false],
+      ['memFight', 'done', null, true, 2, 2, false, false],
+      ['memDone', 'done', null, false, 2, 2, false, false],
+    ]);
   });
 
   it('every STAGE 02 section starts in control at its checkpoint; the wire is hers only past the closed passage, nothing else is', () => {
