@@ -1,5 +1,5 @@
 import barArt from '../../../assets/scenes/bar/bar.json';
-import { sheet } from '../StageArt';
+import { readySheet } from '../StageArt';
 import { VIEW_H, VIEW_W } from '../../camera/Camera';
 import { INTERLUDE01_LAYOUT } from '../../story/Interlude01Director';
 
@@ -118,14 +118,33 @@ function hallway(g: G): void {
 }
 
 /** The booth is behind both actors. The table is a separate layer for the two different seating arrangements. */
-function bar(g: G): void {
-  for (const item of barArt.items) if (!item.front) g.drawImage(sheet(item.src), item.x, item.y);
-}
-
+const room = barArt.items.find(item => item.id === 'room')!;
 const table = barArt.items.find(item => item.id === 'table')!;
 
+// Never cache a partial background. The next frame picks up the decoded PNG automatically.
+function bar(g: G): boolean {
+  const image = readySheet(room.src);
+  if (image) {
+    g.drawImage(image, room.x, room.y);
+    return true;
+  }
+  R(g, 0, 0, VIEW_W, VIEW_H, '#302035');
+  R(g, 0, FLOOR, VIEW_W, VIEW_H - FLOOR, '#211825');
+  R(g, 190, 188, 264, 77, '#692439');
+  R(g, 190, 188, 264, 2, '#ae5960');
+  R(g, 320, 0, 3, 118, '#96603b');
+  R(g, 298, 118, 48, 18, '#c37745');
+  R(g, 294, 136, 56, 4, '#ffd888');
+  return false;
+}
+
 export function drawBarTable(g: G): void {
-  g.drawImage(sheet(table.src), BAR_TABLE.x0, BAR_TABLE.top);
+  const image = readySheet(table.src);
+  if (image) g.drawImage(image, table.x, table.y);
+  else {
+    R(g, table.x, table.y, table.w, table.h, '#46202a');
+    R(g, table.x, table.y, table.w, 4, '#ce854c');
+  }
 }
 
 /** Small motes in the cone and a slow neon pulse. Both use scene time, frozen by pause. */
@@ -172,7 +191,7 @@ export function interludeBackground(scene: 'office' | 'hallway' | 'bar'): HTMLCa
     c.width = VIEW_W; c.height = VIEW_H;
     const g = c.getContext('2d')!;
     g.imageSmoothingEnabled = false;
-    if (scene === 'office') office(g); else if (scene === 'hallway') hallway(g); else bar(g);
+    if (scene === 'office') office(g); else if (scene === 'hallway') hallway(g); else if (!bar(g)) return c;
     cache.set(scene, c);
   }
   return c;
