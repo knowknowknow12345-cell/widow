@@ -1,3 +1,4 @@
+import { HideoutArt } from './HideoutArt';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { Solid } from '../physics/Collision';
 import type { Prop, StageData } from '../stages/StageData';
@@ -25,7 +26,9 @@ export class HideoutRenderer {
   private lastNow = 0;
   private dust: { x: number; y: number; v: number; s: number }[] = [];
 
+  private readonly baseArt?: HideoutArt;
   constructor(private stage: StageData) {
+    if (stage.id === 'hideoutBase') this.baseArt = new HideoutArt(stage);
     let s = 7;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
     for (let i = 0; i < 46; i++) this.dust.push({ x: rnd() * VIEW_W, y: rnd() * VIEW_H, v: 3 + rnd() * 6, s: rnd() < 0.2 ? 2 : 1 });
@@ -65,6 +68,12 @@ export class HideoutRenderer {
     const now = performance.now() / 1000;
     this.t += this.lastNow ? Math.min(0.1, Math.max(0, now - this.lastNow)) : 1 / 60;
     this.lastNow = now;
+    // The opaque home layer fills the room. Keep a solid clear outside its bounds.
+    if (this.baseArt) {
+      g.fillStyle = C.bgTop;
+      g.fillRect(0, 0, VIEW_W, VIEW_H);
+      return;
+    }
     const grad = g.createLinearGradient(0, 0, 0, VIEW_H);
     grad.addColorStop(0, C.bgTop);
     grad.addColorStop(1, C.bgBottom);
@@ -112,7 +121,12 @@ export class HideoutRenderer {
     const st = this.stage;
     // near back wall: brick band above the floor, behind everything
     const floorY = st.zones[0].spawn.y;
-    for (const p of st.props ?? []) this.drawProp(g, p, floorY);
+    if (this.baseArt) {
+      this.baseArt.draw(g, this.t, (ctx, p) => this.drawProp(ctx, p, floorY),
+        ctx => { for (const s of st.solids) this.drawSolid(ctx, s); });
+    } else {
+      for (const p of st.props ?? []) this.drawProp(g, p, floorY);
+    }
     // hanging lamps every 14 tiles with warm cones (flicker)
     for (let x = 120, i = 0; x < st.width - 60; x += 224, i++) this.drawHangingLamp(g, x, i);
   }
@@ -255,6 +269,7 @@ export class HideoutRenderer {
   // ------------------------------------------------------------------ terrain
 
   drawTerrain(g: CanvasRenderingContext2D, camX: number, camY: number, viewW = VIEW_W, viewH = VIEW_H): void {
+    if (this.baseArt) return; // Cached with the room, before the player.
     for (const s of this.stage.solids) {
       if (s.x > camX + viewW || s.x + s.w < camX || s.y > camY + viewH || s.y + s.h < camY) continue;
       this.drawSolid(g, s);
