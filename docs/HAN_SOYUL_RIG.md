@@ -40,7 +40,7 @@ INTERLUDE 01 사무실과 복도에서 한소율을 그린다. `han_soyul`은 21
 
 [HanSoyul.ts](../src/animation/HanSoyul.ts)가 기존 `CharacterRig`, `samplePose`, `CharacterPhysics`를 쓰고 [SoyulRenderer.ts](../src/rendering/interlude/SoyulRenderer.ts)가 한 장의 1024×2203 시트를 그린다. 캐릭터는 장면 상태를 읽는다. 대사, 저장, 조작키, 이동 수치, 전투와 충돌 판정은 바뀌지 않는다.
 
-- [기본 동작](../assets/characters/han_soyul/animations/animations.json)은 대기, 걷기, 달리기, 방향 전환, 대화, 시선 이동, 놀람, 피격이다. 걸음은 발뒤꿈치와 발끝을 포함한 신발별 세 지점을 기준으로 역기구학을 풀어 맞춘다. 방향을 바꿀 때는 회전 동작 중간에 골격 전체를 한 번 반전한다.
+- [기본 동작](../assets/characters/han_soyul/animations/animations.json)은 대기, 걷기, 달리기, 방향 전환, 대화, 시선 이동, 놀람, 피격이다. 걷기는 위도우의 느린 걷기(`walkSlow`)와 같은 걸음이다(사용자 요청): `python3 scripts/author_han_soyul_walk.py`가 다리의 절대 각도를 한소율의 휴지 자세 기준으로 옮기고, 재생 속도는 이동 속도를 따른다. `walkSlow`를 바꾸면 이 스크립트를 다시 돌린다. 달리기는 발뒤꿈치와 발끝을 포함한 신발별 세 지점을 기준으로 역기구학을 풀어 맞춘다. 방향을 바꿀 때는 회전 동작 중간에 골격 전체를 한 번 반전한다.
 - 막간 전용으로 자료 받기, 읽기, 불만, 한숨을 추가했다. 기존 당황 장면에는 놀람 동작을 연결했다. 두 손의 목표 위치를 따로 풀어 자료를 받을 때 왼손에, 펼쳐 볼 때 양손 사이에 파일을 놓는다. 달리기와 피격 등 막간에 없는 동작은 검수 화면에서 재생한다.
 - [보조 물리](../assets/characters/han_soyul/animations/physics.json)는 포니테일 세 구간에 순차적으로 관성을 전달한다. 두 코트 자락은 서로 다른 강성과 감쇠를 쓴다. 가슴의 변위는 가로 0.28px, 세로 0.48px 이내다. 끈과 신분증은 각각의 고정점 주위로 작게 흔들린다.
 
