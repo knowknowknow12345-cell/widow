@@ -1,6 +1,7 @@
 import type { Solid } from '../physics/Collision';
 import type { GimmickSpec } from '../gimmicks/GimmickData';
 import type { CheonhangPropKind } from './CheonhangStage';
+import type { FoundryPropKind } from './FoundryStage';
 import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
@@ -85,6 +86,9 @@ export interface Interactable {
 
 export interface Marker { x: number; y: number; text: string }
 
+/** What hides a secret place until she is in it (STAGE 03): drawn over everything, gone while she is inside. `look` = the skin around it. */
+export interface Cover { x: number; y: number; w: number; h: number; look: string }
+
 /** Decorative prop drawn by the hideout renderer (no collision). x = centre, y = floor (px). */
 export interface Prop {
   kind: 'bed' | 'sofa' | 'desk' | 'lamp' | 'board' | 'coatRack' | 'locker' | 'crates' | 'shelf' | 'door' | 'sign' | 'window' | 'pipe' | 'mat'
@@ -94,7 +98,9 @@ export interface Prop {
     // STAGE 01 (SeungsaRenderer)
     | SeungsaPropKind
     // STAGE 02 (CheonhangRenderer)
-    | CheonhangPropKind;
+    | CheonhangPropKind
+    // STAGE 03 (FoundryRenderer)
+    | FoundryPropKind;
   /** Optional width in px (stairs, debris). */
   w?: number;
   x: number;
@@ -125,6 +131,9 @@ export interface StageData {
   gimmicks?: GimmickSpec[];
   frames?: CameraFrame[];
   rooms?: Room[];
+  covers?: Cover[];
+  /** Enemies who have not noticed her and are farther than this (px) stand still: no thinking, no physics. */
+  sleepFar?: number;
   /** After a death everyone stands at their post again (STAGE 02), except who `EnemySpawn.until` lets go. */
   enemiesReturn?: boolean;
 }

@@ -76,6 +76,8 @@ export class Enemy {
   lost = false;
   /** Beaten by her (not by a machine or a fall). */
   slain = false;
+  /** Far away and calm: it stands still (`StageData.sleepFar`). */
+  asleep = false;
   /** Its one draw for a recovery item was made (combat/Drops). */
   looted = false;
   /** Front shield of an AT shield robot: 0 = off, 1 = up. It stops blows from the front only while it is up. */

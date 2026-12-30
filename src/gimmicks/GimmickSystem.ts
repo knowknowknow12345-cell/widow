@@ -328,13 +328,15 @@ export class GimmickSystem {
       if ((pl.dx || pl.dy) && pl.wait <= 0 && Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.sound('platform', sol.x + sol.w / 2, sol.y);
     }
     // belts: a grounded rider is carried; the jump leaves the belt (no carry in the air, no speed kept)
+    const carried = new Set<AABB>(); // on the seam of two belts only one of them pulls
     for (const cv of this.conveyors) {
       if (!cv.speed || (cv.run && !this.scrap?.running)) continue;
-      if (p.grounded && !p.dead && this.standsOn(p.box, cv.x, cv.y, cv.w)) {
+      if (p.grounded && !p.dead && !carried.has(p.box) && this.standsOn(p.box, cv.x, cv.y, cv.w)) {
+        carried.add(p.box);
         w.collision.moveX(p.box, cv.speed * dt);
         if (Math.floor(this.time * 3) !== Math.floor((this.time - dt) * 3)) this.sound('conveyor', p.cx, p.feetY);
       }
-      for (const e of w.enemies) if (e.grounded && !e.def.stationary && this.standsOn(e.box, cv.x, cv.y, cv.w)) w.collision.moveX(e.box, cv.speed * dt);
+      for (const e of w.enemies) if (e.grounded && !e.asleep && !e.def.stationary && !carried.has(e.box) && this.standsOn(e.box, cv.x, cv.y, cv.w)) { carried.add(e.box); w.collision.moveX(e.box, cv.speed * dt); }
     }
     // doors: closing waits until nobody is in the doorway
     for (const d of this.doors.values()) {

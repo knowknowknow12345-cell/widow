@@ -1,8 +1,9 @@
 import type { RouteId } from '../story/Routes';
+import { buildFoundryStage } from './FoundryStage';
 import type { StageData } from './StageData';
 
 /** The maps of the selectable stages. A stage without a builder does not exist yet (`ROUTES[id].built` says the same). */
-export const ROUTE_STAGES: Partial<Record<RouteId, () => StageData>> = {};
+export const ROUTE_STAGES: Partial<Record<RouteId, () => StageData>> = { stage03: buildFoundryStage };
 
 const points = new Map<RouteId, readonly { id: string; label: string }[]>();
 
