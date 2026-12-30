@@ -3,7 +3,7 @@ import { FIXED_DT } from '../../core/GameTime';
 import type { GameWorld } from '../../core/GameWorld';
 import type { Enemy } from '../../enemies/Enemy';
 import { victorState } from '../../enemies/VictorAI';
-import { sheet } from '../StageArt';
+import { readySheet, sheet } from '../StageArt';
 import { F, hash, type G } from './HarborDraw';
 
 const FRAMES = data.frames as unknown as readonly (readonly [number, number, number, number, number, number])[];
@@ -28,7 +28,7 @@ function tinted(color: string): HTMLCanvasElement {
     g.globalCompositeOperation = 'source-in';
     g.fillStyle = color;
     g.fillRect(0, 0, c.width, c.height);
-    tints.set(color, c);
+    if (readySheet(data.src)) tints.set(color, c);
   }
   return c;
 }

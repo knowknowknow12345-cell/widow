@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import type { GameWorld } from '../core/GameWorld';
 import { GUN_LINE, STRAIGHT_FX, THRUST_FX, type ThrustFx } from '../config/WeaponFx';
 import META from '../../assets/weapons/weapons.json';
@@ -10,7 +11,7 @@ function frames(kind: string): HTMLImageElement[] {
     const n = THRUST_FX[kind as ThrustFx]?.frames ?? GUN_LINE.frames;
     list = Array.from({ length: n }, (_, i) => {
       const im = new Image(), key = Object.keys(URLS).find((k) => k.endsWith(`/${kind}/${String(i + 1).padStart(2, '0')}.png`));
-      if (key) im.src = URLS[key];
+      if (key) void loadArt(im, URLS[key]);
       return im;
     });
     cache.set(kind, list);

@@ -38,6 +38,8 @@ export class GameLoop {
   timeScale = 1;
   private fpsFrames = 0;
   private fpsTimer = 0;
+  /** An error in a tick or a drawing: the game goes on with the next one instead of standing still for good. */
+  onFault: (error: unknown, where: 'tick' | 'draw') => void = (e) => { console.error(e); };
 
   constructor(private update: () => void, private render: (alpha: number) => void) {}
 
@@ -57,12 +59,16 @@ export class GameLoop {
         this.fpsFrames = 0;
         this.fpsTimer = 0;
       }
+      this.handle = requestAnimationFrame(frame); // asked for first: nothing below can stop the next frame
       const steps = this.stepper.advance(dt * this.timeScale);
-      for (let i = 0; i < steps; i++) this.update();
-      this.render(this.stepper.alpha());
-      this.handle = requestAnimationFrame(frame);
+      for (let i = 0; i < steps; i++) this.guard('tick', this.update);
+      this.guard('draw', () => this.render(this.stepper.alpha()));
     };
     this.handle = requestAnimationFrame(frame);
+  }
+
+  private guard(where: 'tick' | 'draw', f: () => void): void {
+    try { f(); } catch (e) { this.onFault(e, where); }
   }
 
   stop(): void {

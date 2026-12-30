@@ -901,6 +901,17 @@ async function stage03() {
   await p.keyboard.down('ArrowRight'); await until(() => !!window.__game.route.toast, undefined, 10000); await p.keyboard.up('ArrowRight'); await p.screenshot({ path: 'screenshots/e2e-stage03-gate.png' });
   const gate = await p.evaluate(() => { const g = window.__game; return { note: g.route.toast.text, open: g.world.gimmicks.doors.get('bossGate').open, clear: g.route.save.routes.stages.stage03.clear }; });
   check('STAGE 03: a hidden part is hers but not put on; the last gate stays shut, says so and clears nothing', part[0] && !part[1] && !gate.open && !gate.clear && gate.note.includes('준비 중'), JSON.stringify({ part, gate }));
+
+  // pictures that never come (the robots) or come at the third try (the yard): the first entry must go on by itself
+  const lost = await browser.newPage(), faults = [], tries = {};
+  lost.on('pageerror', (e) => faults.push(String(e)));
+  await lost.route(/\/(atFlyer|fs_materials|fs_props)-[^/]*\.png/, (r) => { const u = r.request().url().split('?')[0]; tries[u] = (tries[u] ?? 0) + 1; return u.includes('atFlyer') || tries[u] < 3 ? r.abort() : r.continue(); });
+  await lost.goto(`${base}?stage=stage03`);
+  await lost.waitForFunction(() => window.__game?.world?.camera.x > 500, undefined, { timeout: 20000 });
+  await lost.waitForFunction(() => window.__game.route.dialogue.view.waiting, undefined, { timeout: 20000 });
+  const went = await lost.evaluate(() => ({ cam: Math.round(window.__game.world.camera.x), call: window.__game.route.call?.state, fault: window.__game.faulted.text }));
+  await lost.screenshot({ path: 'screenshots/e2e-stage03-lost.png' }); await lost.close();
+  check('STAGE 03: pictures that fail to load do not stop the entry (the view goes ahead, comes back, the call begins)', went.cam < 100 && went.call === 'on' && !went.fault && !faults.length && Object.values(tries).every((n) => n >= 3), JSON.stringify({ went, faults, tries: Object.values(tries) }));
 }
 
 /** STAGE 02 from its checkpoints (dev entry, never saved): the wire event, spikes, the wire, the air gauge, the last door. */

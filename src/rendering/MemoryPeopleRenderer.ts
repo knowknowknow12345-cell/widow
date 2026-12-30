@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { MEMORY_LOOKS, MemoryActor } from '../animation/MemoryActor';
 import { MEMORY_SCENES, groundAt } from '../stages/MemoryStages';
@@ -11,7 +12,7 @@ const SHEETS = import.meta.glob('../../assets/characters/memories/**/parts.png',
 const sheets = new Map<string, HTMLImageElement>();
 function sheet(id: string): HTMLImageElement {
   let im = sheets.get(id);
-  if (!im) { im = new Image(); im.src = SHEETS[`../../assets/characters/memories/${id}/parts.png`] ?? ''; sheets.set(id, im); }
+  if (!im) { im = new Image(); const url = SHEETS[`../../assets/characters/memories/${id}/parts.png`]; if (url) void loadArt(im, url); sheets.set(id, im); }
   return im;
 }
 const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;

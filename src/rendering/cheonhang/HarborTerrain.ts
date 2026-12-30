@@ -2,7 +2,7 @@ import rooms from '../../../assets/characters/stage02/rooms.json';
 import type { Solid } from '../../physics/Collision';
 import type { Prop, Room, StageData } from '../../stages/StageData';
 import { FONT } from '../Fonts';
-import { sheet } from '../StageArt';
+import { artVersion, sheet } from '../StageArt';
 import { F, blit, glow, hasArt, hash, hazard, line, mod, type G } from './HarborDraw';
 import { CELL_STEP, drawStaticProp, propBounds } from './HarborProps';
 
@@ -74,6 +74,7 @@ const HARBOR: TerrainKit = { rooms: rooms.rooms, materials: rooms.materials, mat
 export class HarborTerrain {
   private chunks = new Map<string, HTMLCanvasElement | null>();
   private spare: HTMLCanvasElement[] = [];
+  private art = artVersion();
   private shade = document.createElement('canvas');
   private occ = new Uint8Array(S * S);
   private slick = new Uint8Array(S * S);
@@ -88,6 +89,7 @@ export class HarborTerrain {
 
   draw(g: G, camX: number, camY: number, viewW: number, viewH: number): void {
     const x0 = Math.floor(camX / CHUNK), x1 = Math.floor((camX + viewW) / CHUNK), y0 = Math.floor(camY / CHUNK), y1 = Math.floor((camY + viewH) / CHUNK);
+    if (this.art !== artVersion()) { this.art = artVersion(); this.chunks.clear(); } // a sheet came late: paint again
     let built = false;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       if (!this.chunks.has(`${x},${y}`)) built = true;

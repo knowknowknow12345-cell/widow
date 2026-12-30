@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import { MemoryDirector } from '../story/MemoryDirector';
 import { disturbLayer } from './MemoryPeopleRenderer';
 import { drawMemoryUi } from './MemoryRenderer';
@@ -30,7 +31,7 @@ import { PortraitStage } from './PortraitStage';
  * box, tutorial panel, goal arrow, fades and the title card. Reads state only.
  * Draw order (명세 7): world → overlay → portrait → box → name plate → text → ▼.
  */
-const load = (src: string): HTMLImageElement => { const im = new Image(); im.src = src; return im; };
+const load = (src: string): HTMLImageElement => { const im = new Image(); void loadArt(im, src); return im; };
 const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 
 /** Dialogue layout on the 640x360 canvas (명세 7: box 2–3 % margins, ~20 % height; portraits: PortraitStage). */

@@ -1,5 +1,6 @@
 import { HanSoyul, HAN_SOYUL, SOYUL_SCALE, SOYUL_TILES, type SoyulClip } from '../../animation/HanSoyul';
 import type { InterludeActor } from '../../story/Interlude01Director';
+import { blank, loadArt, usable } from '../ArtLoader';
 import { paintRig } from './RigPainter';
 import type { ActorFrame } from './TempActors';
 
@@ -8,8 +9,7 @@ let loading: Promise<void> | undefined;
 export function preloadSoyul(): Promise<void> {
   if (!loading) {
     texture = new Image();
-    texture.src = new URL('../../../assets/characters/han_soyul/rig/parts.png', import.meta.url).href;
-    loading = texture.decode();
+    loading = loadArt(texture, new URL('../../../assets/characters/han_soyul/rig/parts.png', import.meta.url).href).then(() => undefined);
   }
   return loading;
 }
@@ -33,9 +33,8 @@ export class SoyulRenderer {
   readonly actor = new HanSoyul();
 
   paint(g: CanvasRenderingContext2D, x: number, y: number): ActorFrame {
-    if (!texture?.naturalWidth) throw new Error('Han Soyul atlas has not loaded');
     const { rig, facing } = this.actor;
-    return paintRig(g, { texture, tiles: SOYUL_TILES, scale: SOYUL_SCALE, height: HAN_SOYUL.height, rig, facing, mouth: 'Mouth' }, x, y);
+    return paintRig(g, { texture: usable(texture) ? texture : blank(), tiles: SOYUL_TILES, scale: SOYUL_SCALE, height: HAN_SOYUL.height, rig, facing, mouth: 'Mouth' }, x, y);
   }
 
   draw(

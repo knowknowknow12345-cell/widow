@@ -116,7 +116,13 @@ export class Sfx {
     },
   };
 
+  /** A sound the browser refuses is left out; it never stops the game. */
   play(id: string): void {
+    try { this.sound(id); } catch (e) { if (!this.refused.has(id)) { this.refused.add(id); console.error(`sound ${id}`, e); } }
+  }
+  private refused = new Set<string>();
+
+  private sound(id: string): void {
     const c = this.ctx, m = this.master;
     if (!c || !m) return;
     const now = c.currentTime;

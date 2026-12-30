@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import { STANDINGS, STANDING_SETTINGS, breathAt, filesOf, lookOf, standingLayout, type StandingConfig, type StandingLook } from '../config/Standings';
 
 /** Draws the standing illustrations (config/Standings): body, then the head put together from its parts. */
@@ -28,7 +29,7 @@ export async function preloadStandings(): Promise<void> {
     image(c.dir, f);
     const im = images.get(`${c.dir}/${f}`);
     if (!im) console.error('standing illustration missing', c.id, f);
-    await im?.decode().catch(() => console.error('standing illustration missing', c.id, f));
+    else await loadArt(im, urlOf(c.dir, f));
   })));
 }
 

@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import type { WeaponId } from '../combat/AttackData';
 
 const URLS = import.meta.glob('../../assets/weapons/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -8,7 +9,7 @@ function icon(id: string): HTMLImageElement {
   if (!im) {
     im = new Image();
     const key = Object.keys(URLS).find((k) => k.endsWith(`/${id}.png`));
-    if (key) im.src = URLS[key];
+    if (key) void loadArt(im, URLS[key]);
     cache.set(id, im);
   }
   return im;

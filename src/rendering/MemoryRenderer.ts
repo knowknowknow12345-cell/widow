@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { GameWorld } from '../core/GameWorld';
 import { MEMORY_CAPTION, MemoryDirector, WEAVE } from '../story/MemoryDirector';
@@ -14,7 +15,7 @@ const cache = new Map<string, HTMLImageElement>();
 export function memoryImage(place: PlaceId, src: string): HTMLImageElement {
   const key = `${place}/${src}`;
   let im = cache.get(key);
-  if (!im) { im = new Image(); im.src = URLS[`../../assets/memories/${key}`] ?? ''; cache.set(key, im); }
+  if (!im) { im = new Image(); const url = URLS[`../../assets/memories/${key}`]; if (url) void loadArt(im, url); cache.set(key, im); }
   return im;
 }
 const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;

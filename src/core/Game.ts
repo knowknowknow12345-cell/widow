@@ -123,7 +123,8 @@ export class Game {
       () => this.isFocused(),
     );
     this.ctx = canvas.getContext('2d', { alpha: false })!;
-    this.loop = new GameLoop(() => this.tick(), (a) => this.render(a));
+    this.loop = new GameLoop(() => this.tick(), (a) => { this.render(a); this.drawFault(); });
+    this.loop.onFault = (e, where) => this.fault(e, where);
     document.addEventListener('visibilitychange', () => { this.autoPaused = document.hidden; });
     window.addEventListener('blur', () => this.input.clear());
     window.addEventListener('keydown', () => this.sfx.unlock(), { capture: true });
@@ -537,6 +538,34 @@ export class Game {
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
     this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha, this.pauseMenu);
     this.debug?.update(performance.now());
+  }
+
+  /** The last error and when: named on the screen so that it can be reported. */
+  private faulted = { text: '', at: -1e9 };
+  private known = new Set<string>();
+
+  /** Something threw. The canvases are given back their plain state; the loop goes on by itself. */
+  private fault(e: unknown, where: 'tick' | 'draw'): void {
+    const text = `${where}: ${e instanceof Error ? e.message : String(e)}`;
+    if (!this.known.has(text)) { this.known.add(text); console.error(e); } // once each, not sixty times a second
+    this.faulted = { text, at: performance.now() };
+    if (where !== 'draw') return;
+    for (const g of [this.ctx, this.screen.ui?.getContext('2d')]) {
+      if (!g) continue;
+      for (let i = 0; i < 40; i++) g.restore();
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.textAlign = 'left';
+    }
+    this.drawFault();
+  }
+
+  private drawFault(): void {
+    if (performance.now() - this.faulted.at > 12_000) return;
+    const g = this.ctx;
+    g.save();
+    g.fillStyle = 'rgba(10,4,14,0.85)'; g.fillRect(0, 344, 640, 16);
+    g.fillStyle = '#ff9ab0'; g.font = '11px Galmuri11, monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.fillText(`오류 (${this.route?.phase ?? this.mode}) ${this.faulted.text}`.slice(0, 110), 6, 352);
+    g.restore();
   }
 
   /** The hi-res overlay holds nothing outside play (menu / transition draw on the pixel canvas). */

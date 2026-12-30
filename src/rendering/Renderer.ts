@@ -115,6 +115,7 @@ export class Renderer {
     this.enemyR.alpha = alpha;
     const harbor = this.stageR instanceof CheonhangRenderer || this.stageR instanceof FoundryRenderer ? this.stageR : null;
     if (harbor) harbor.alpha = alpha;
+    g.fillStyle = '#0a070b'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); // a backdrop that has not arrived leaves no smear
     this.stageR.drawBackground(g, cx, cy);
     g.save();
     if (cam.zoom !== 1) g.scale(cam.zoom, cam.zoom);

@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import { drawEnemyBlasts, drawGrenade, drawPellet } from './PortShots';
 import type { GameWorld } from '../core/GameWorld';
 import type { AnimationController } from '../animation/AnimationController';
@@ -20,7 +21,7 @@ function slashImages(kind: SlashFxKind): HTMLImageElement[] {
     for (let i = 1; i <= 10; i++) {
       const key = Object.keys(SLASH_URLS).find((k) => k.endsWith(`/${kind}/${String(i).padStart(2, '0')}.png`));
       const im = new Image();
-      if (key) im.src = SLASH_URLS[key];
+      if (key) void loadArt(im, SLASH_URLS[key]);
       list.push(im);
     }
     SLASH_IMAGES[kind] = list;
@@ -42,7 +43,7 @@ function spinImages(): { frames: HTMLImageElement[]; body: HTMLImageElement } {
     const load = (suffix: string) => {
       const im = new Image();
       const key = Object.keys(SPIN_URLS).find((k) => k.endsWith(suffix));
-      if (key) im.src = SPIN_URLS[key];
+      if (key) void loadArt(im, SPIN_URLS[key]);
       return im;
     };
     spinFrames = [];

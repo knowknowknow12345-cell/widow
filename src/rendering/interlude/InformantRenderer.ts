@@ -1,5 +1,6 @@
 import { INFORMANT, INFORMANT_SCALE, INFORMANT_TILES, Informant, type InformantClip } from '../../animation/Informant';
 import type { InterludeActor } from '../../story/Interlude01Director';
+import { blank, loadArt, usable } from '../ArtLoader';
 import { paintRig } from './RigPainter';
 import { SEAT_H, type ActorFrame } from './TempActors';
 
@@ -8,8 +9,7 @@ let loading: Promise<void> | undefined;
 export function preloadInformant(): Promise<void> {
   if (!loading) {
     texture = new Image();
-    texture.src = new URL('../../../assets/characters/informant/rig/parts.png', import.meta.url).href;
-    loading = texture.decode();
+    loading = loadArt(texture, new URL('../../../assets/characters/informant/rig/parts.png', import.meta.url).href).then(() => undefined);
   }
   return loading;
 }
@@ -29,9 +29,8 @@ export class InformantRenderer {
   readonly actor = new Informant();
 
   paint(g: CanvasRenderingContext2D, x: number, y: number): ActorFrame {
-    if (!texture?.naturalWidth) throw new Error('Informant atlas has not loaded');
     const { rig, facing } = this.actor;
-    return paintRig(g, { texture, tiles: INFORMANT_TILES, scale: INFORMANT_SCALE, height: INFORMANT.height, rig, facing, mouth: 'Head' }, x, y);
+    return paintRig(g, { texture: usable(texture) ? texture : blank(), tiles: INFORMANT_TILES, scale: INFORMANT_SCALE, height: INFORMANT.height, rig, facing, mouth: 'Head' }, x, y);
   }
 
   draw(g: CanvasRenderingContext2D, a: InterludeActor, floor: number, dt: number, talking: boolean): ActorFrame {

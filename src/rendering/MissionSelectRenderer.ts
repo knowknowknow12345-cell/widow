@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { PARTS } from '../config/AtParts';
 import { WEAPON_INFO } from '../config/Weapons';
@@ -30,7 +31,7 @@ const URLS = import.meta.glob('../../assets/ui/missions/*.png', { eager: true, q
 const images = new Map<RouteId, HTMLImageElement>();
 function picture(id: RouteId): HTMLImageElement {
   let im = images.get(id);
-  if (!im) { im = new Image(); im.src = URLS[`../../assets/ui/missions/${id}.png`]; images.set(id, im); }
+  if (!im) { im = new Image(); void loadArt(im, URLS[`../../assets/ui/missions/${id}.png`]); images.set(id, im); }
   return im;
 }
 

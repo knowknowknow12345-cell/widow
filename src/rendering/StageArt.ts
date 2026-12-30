@@ -1,4 +1,6 @@
-/** Vite emits fingerprinted sheets. Start decoding all at boot, with nonblocking retries for the bar. */
+import { blank, loadArt, usable } from './ArtLoader';
+
+/** Vite emits fingerprinted sheets. All are asked for at boot; what fails is asked for again (`loadArt`). */
 const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png', '../../assets/characters/stage03/*.png', '../../assets/characters/interlude02/*.png', '../../assets/scenes/*/*.png'], {
   eager: true,
   query: '?url',
@@ -6,47 +8,27 @@ const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../a
 }) as Record<string, string>;
 const sheets = new Map<string, HTMLImageElement>();
 let loading: Promise<void> | undefined;
-async function decodeSheet(name: string, url: string): Promise<void> {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  if (!image.naturalWidth || !image.naturalHeight) throw new Error('Empty stage sheet ' + name);
-  sheets.set(name, image);
-}
-
-// The bar can render while the network recovers. Never start requests from the frame loop.
-async function loadBar(name: string, url: string): Promise<void> {
-  for (const delay of [0, 600, 3000, 12000]) {
-    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
-    try {
-      await decodeSheet(name, url);
-      return;
-    } catch (error) {
-      console.warn('Bar image unavailable', name, error);
-    }
-  }
-}
+let version = 0;
+/** Goes up when a sheet arrives: what was painted and kept while one was missing has to be painted again. */
+export const artVersion = (): number => version;
 
 export function readySheet(name: string): HTMLImageElement | undefined {
   const image = sheets.get(name);
-  return image?.complete && image.naturalWidth && image.naturalHeight ? image : undefined;
+  return usable(image) ? image : undefined;
 }
 
+/** Never rejects. The bar has its own stand-in, so nothing waits for it. */
 export function preloadStageArt(): Promise<void> {
   return (loading ??= Promise.all(
     Object.entries(urls).map(async ([path, url]) => {
-      const name = path.slice(path.lastIndexOf('/') + 1);
-      if (path.includes('/scenes/bar/')) {
-        void loadBar(name, url);
-        return;
-      }
-      await decodeSheet(name, url);
+      const name = path.slice(path.lastIndexOf('/') + 1), image = new Image();
+      const job = loadArt(image, url, () => { sheets.set(name, image); version++; });
+      if (!path.includes('/scenes/bar/')) await job;
     }),
   ).then(() => undefined));
 }
 
+/** A sheet to draw from. One that has not arrived draws nothing until it does; it never throws (that stood the game still). */
 export function sheet(name: string): HTMLImageElement {
-  const image = sheets.get(name);
-  if (!image) throw new Error('Undecoded stage sheet ' + name);
-  return image;
+  return readySheet(name) ?? blank();
 }

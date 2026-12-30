@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import SPEAR_BUTT from '../../assets/weapons/thread_spear/butt.png?url';
 import SPEAR_SHAFT from '../../assets/weapons/thread_spear/shaft.png?url';
 import TIP_URL from '../../assets/weapons/thread_spear/tip.png?url';
@@ -11,7 +12,7 @@ import type { WeaponId } from '../combat/AttackData';
 /** Image of a weapon as it is held this frame: `pivot` = the hand, +x = the way it points. */
 export interface HeldArt { image: CanvasImageSource; w: number; h: number; pivot: readonly [number, number]; scale: number }
 
-const load = (url: string): HTMLImageElement => { const im = new Image(); im.src = url; return im; };
+const load = (url: string): HTMLImageElement => { const im = new Image(); void loadArt(im, url); return im; };
 let art: { sword: HTMLImageElement; gun: HTMLImageElement; butt: HTMLImageElement; shaft: HTMLImageElement; tip: HTMLImageElement } | null = null;
 const images = () => (art ??= { sword: load(SWORD_URL), gun: load(GUN_URL), butt: load(SPEAR_BUTT), shaft: load(SPEAR_SHAFT), tip: load(TIP_URL) });
 export const preloadHeldWeapons = (): void => { images(); };

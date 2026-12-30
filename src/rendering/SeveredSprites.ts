@@ -78,7 +78,7 @@ export function doctorCut(cel: number, half: 'head' | 'body'): HTMLCanvasElement
     g.fillStyle = (x + y) % 4 === 0 ? FLESH_EDGE : FLESH;
     g.fillRect(x, y, 1, 1);
   }
-  cache.set(key, c);
+  if (readySheet(people.doctor.src)) cache.set(key, c);
   return c;
 }
 
@@ -105,8 +105,8 @@ function maskedCel(role: 'doctor' | 'guard' | 'guardRanged' | 'guardElite', id: 
 const WARM = (['guard', 'guardRanged', 'guardElite'] as const).flatMap((role) => (['head', 'armB', 'armF', 'torso', 'legB', 'legF'] as const).map((part) => [role, part] as const));
 /** Cuts one guard part ahead of time (one a frame, so that the first kill does not cost a frame). False: all done. */
 export function warmSevered(): boolean {
-  const next = WARM.find(([role, part]) => !cache.has(role + part));
-  if (next && readySheet(people[next[0]].src)) severedSprite(next[0], next[0] === 'guardElite' ? 'guardElite' : 'guard', next[1]);
+  const next = WARM.find(([role, part]) => !cache.has(role + part) && readySheet(people[role].src));
+  if (next) severedSprite(next[0], next[0] === 'guardElite' ? 'guardElite' : 'guard', next[1]);
   return !!next;
 }
 
@@ -124,7 +124,7 @@ export function severedSprite(role: 'guard' | 'guardRanged' | 'guardElite', layo
     if (w > h) for (let i = 1; i < w - 1; i += 3) g.fillRect(x + i, y + (i % 2), 2, 1);
     else for (let i = 1; i < h - 1; i += 3) g.fillRect(x + (i % 2), y + i, 1, 2);
   }
-  cache.set(key, c);
+  if (readySheet(people[role].src)) cache.set(key, c);
   return c;
 }
 

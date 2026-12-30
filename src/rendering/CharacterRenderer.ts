@@ -1,3 +1,4 @@
+import { loadArt } from './ArtLoader';
 import type { AnimationController } from '../animation/AnimationController';
 import { CharacterRig, RIG_DATA } from '../animation/CharacterRig';
 import { PAL } from './Palette';
@@ -37,11 +38,10 @@ function partImage(name: string): HTMLImageElement | null {
 /** Start loading every part image (call once at boot). */
 export function preloadCharacterParts(): Promise<void> {
   const names = Object.keys(PART_URLS).map((k) => k.slice(k.lastIndexOf('/') + 1, -4));
-  return Promise.all(names.map((n) => new Promise<void>((res) => {
+  return Promise.all(names.map((n) => {
     partImage(n);
-    const im = IMAGES.get(n)!;
-    if (im.complete) res(); else { im.onload = () => res(); im.onerror = () => res(); }
-  }))).then(() => undefined);
+    return loadArt(IMAGES.get(n)!, Object.entries(PART_URLS).find(([k]) => k.endsWith(`/${n}.png`))![1]);
+  })).then(() => undefined);
 }
 
 const SNAP = 0.02; // rad: parts this close to axis-aligned are drawn on whole pixels (no resampling shimmer)
