@@ -182,20 +182,32 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 기준 문서는 `docs/STAGE03_FOUNDRY_PROGRESS.md`다(흐름, 실측값, 밸런스, 임시 수치, 확인 방법). 바꾸면 같이 고친다.
 - 첫 MEMORIES 뒤 아지트에서 정보상의 연락(`PhoneCall`)이 한 번 오고 MISSION SELECT가 열린다. 데이터·규칙·저장은 `src/story/Routes.ts`(`RaidSave.routes`), 화면은 `MissionSelectMenu`/`MissionSelectRenderer`다. 네 스테이지는 순서가 없고 MEMORIES 능력을 요구하지 않는다(실 검과 실 바늘로 충분해야 한다).
 - **STAGE 04 지하 생명공학 연구소, 05 불법 지하 카지노, 06 화물철도 차량기지는 선택 화면과 데이터만 있다**(`built: false`, 진입 거부). 맵·적·보스·시나리오를 지어내지 않는다. 두 번째 MEMORIES는 서로 다른 두 스테이지의 첫 클리어로만 열리고, 미구현 스테이지를 클리어 처리해서 열지 않는다.
-- **STAGE 03의 최종보스는 미확정이다.** 이름, 디자인, 공격, 대사를 만들지 않는다. 마지막 격벽(`bossGate`)은 닫혀 있고, 도달해도(`reachedEnd`) 클리어나 스토리 진행을 기록하지 않는다. 시설의 기업명도 짓지 않는다.
+- STAGE 03의 최종보스는 **FURNACE**(퍼니스)다(사용자 명세). 쓰러뜨리면 화염 흡수 → 결과 화면 → MISSION SELECT이고 `clearRoute`가 첫 클리어를 한 번만 센다. 시설의 기업명은 짓지 않는다. 세부 규칙은 아래 'AT 흡수 · FURNACE' 절이다.
 - 맵은 `src/stages/FoundryStage.ts`(`FS`), 이야기는 `Stage03Director`, 고정 문장은 `Stage03Text.ts`·`RoutesText.ts`에만 있고 고치지 않는다(`tests/fixtures/stage03-lines.txt`와 한 글자씩 비교).
 - 중간보스 SCRAP CRUSHER는 `src/gimmicks/ScrapRun.ts`(강제 스크롤, 벨트, 톱날, 상자, 격벽, 초기화)다. 가속 모듈 없이 깰 수 있어야 하고 안에 수집품을 두지 않는다. 진행률은 위치로 계산한다. 연출이 끝나는 틱에 `scriptSpeedMul`이 1이어야 한다(남으면 달리기가 벨트에 밀린다).
 - 용암(`lava`)·톱날(`saw`)·분쇄 구역은 무적·파츠와 무관한 즉사(`killPlayer`), 일반 압축기(`crusher`에 `damage`)는 피해와 넉백, 증기는 일반 피해, 벨트는 땅에 선 사람만 옮긴다.
-- 적 4종은 `src/enemies/AtRobots.ts`(`EnemyDef.robot`), 그림 `RobotPeople`이다. 회복 드롭(`src/combat/Drops.ts`)은 모든 스테이지 공통이고 적 하나에 한 번만 추첨한다.
+- 적 4종은 `src/enemies/AtRobots.ts`(`EnemyDef.robot`), 그림 `RobotPeople`이다. 회복 드롭(`src/combat/Drops.ts`: HP 소형·대형, 특수 AT 캡슐)은 모든 스테이지 공통이고 적 하나에 한 번만 추첨한다.
 - 그림: `FoundryRenderer` + `src/rendering/foundry/`. 시트는 `scripts/build_stage03_backdrop|rooms|props|robots.py`(공용 `foundry_pixels.py`), 카드는 `build_mission_cards.py`로만 만든다 → `assets/characters/stage03/`. 전화 자세는 `scripts/author_anim_v14.py`(v5를 다시 돌리면 이것도 다시 돌린다).
-- 개발용 진입 `?stage=missions[&first]`, `?stage=stage03[&from=<체크포인트>][&open]`(저장 안 함, `open`은 마지막 격벽을 연다). 확인: `npm run build && node scripts/stage03-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(실제 키로 끝까지, `LIMIT`초), `stage03-shots.mjs`, `robot-shots.mjs`, `routes-shots.mjs`. 테스트: `tests/stage03*.test.ts`, `foundrygimmicks`, `foundryparts`, `atrobots`, `drops`, `routes`. 지형을 바꾸면 `stage03map`, `stage03route`, `stage03crusher`를 모두 돌린다.
+- 개발용 진입 `?stage=missions[&first]`, `?stage=stage03[&from=<체크포인트>]`(저장 안 함, `from=finalGate`가 FURNACE 앞). 확인: `npm run build && node scripts/stage03-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(실제 키로 끝까지, `LIMIT`초), `stage03-shots.mjs`, `robot-shots.mjs`, `routes-shots.mjs`. 테스트: `tests/stage03*.test.ts`, `foundrygimmicks`, `foundryparts`, `atrobots`, `drops`, `routes`. 지형을 바꾸면 `stage03map`, `stage03route`, `stage03crusher`를 모두 돌린다.
+
+## AT 흡수 · 특수 AT · FURNACE (AT 능력 흡수 시스템 및 STAGE 03 최종보스 구현)
+- 기준 문서는 `docs/AT_ABSORPTION_PROGRESS.md`다(흐름, 수치, 저장, 확인 방법). 바꾸면 같이 고친다.
+- 흡수한 능력은 무기도 AT 파츠도 MEMORIES 능력도 아니다. 데이터는 `src/config/AtAbilities.ts`, 게이지는 `src/combat/SpecialAt.ts`(`world.special`), 저장은 `RaidSave.absorb`다. 새 능력은 데이터 한 항목 + `AttackData`의 `tech` 공격 + 그림으로 더한다. 시나리오에 없는 능력을 임의로 더하지 않는다.
+- 능력마다 특수 AT가 따로 있고(최대 100, 1회 20) 일반 AT, HP, MEMORIES와 섞지 않는다. 발동이 확정된 틱에 한 번만 빠진다. 부족하면 같은 동작의 일반 베기만 나가고 중력장·화염·속성 반응은 없다. 회복은 출격, 휴식, 특수 AT 캡슐(+20)이고 체크포인트는 양을 기억만 한다.
+- 중력 내려꽂아 베기 = 공중 ↓+X, 화염 올려베기 = 지상 ↑+X. 실 검·실 창만 된다. 화염 돌진 베기는 폐기됐다(다시 넣지 않는다). 화염 올려베기는 전진·상승하지 않고 발이 바닥에 붙어 있으며, 불은 검격 순간에만 있다. 클립은 `scripts/author_anim_v15.py`(v5를 다시 돌리면 이것도 다시 돌린다. 다음 빈 번호는 v16).
+- 속성 오브젝트는 `src/gimmicks/AttrObjects.ts`(취약한 천장, 말린 사다리, 얼음, 용접물 등) 하나로 만든다. 일반 공격으로는 절대 반응하지 않는다. 필수 진행로에 두지 않는다(특수 AT가 없어도 스테이지는 끝까지 갈 수 있어야 한다). STAGE 03의 가속 모듈만 예외로 중력이 있어야 얻는다.
+- 흡수 장면(`AbsorbScene`)과 FURNACE의 대사는 사용자 원문이다(`AbsorbText.ts`, `Stage03Text.ts`). 고치거나 더하지 않는다.
+- FURNACE: 수치 `src/enemies/FurnaceData.ts`, 두뇌 `FurnaceAI.ts`, 자세·망치 `FurnaceRig.ts`, 방 `src/gimmicks/FurnaceRoom.ts`, 그림 `src/rendering/foundry/FurnaceSprite.ts`·`FurnaceArena.ts`. 패턴은 넷뿐이다(폭발 돌진, 연속 내려찍기, 회전 분쇄, 2페이즈의 용암 시계). 공중 폭격, 화염 기둥, 회전 중 탄막을 넣지 않는다. 그린 망치·고리 = 판정이다.
+- 난이도는 준비·간격·속도·회복 시간으로만 맞춘다. 용암 시계의 `every`는 9틱이다. 8로 줄이면 자동 플레이어가 24판 중 10판을 졌다(`tests/furnacefight.test.ts`). 파츠·특수 AT 없이 깰 수 있어야 한다.
+- 전투 시트는 `scripts/build_furnace.py`, 스탠딩은 `scripts/build_standing_furnace.mjs`로만 만든다(코드로 그린 그림, 이미지 생성 없음).
+- 확인: `npm run build && node scripts/absorb-shots.mjs [outDir] [harbor,objects,menu]`, `furnace-shots.mjs [outDir] [scene,p1,shift,p2,end] [배율]`, `furnace-play.mjs [outDir] [최대 판 수] [촬영 간격(초)]`(실제 키로 결과 화면까지). 테스트: `tests/absorb`, `furnace*.test.ts`. 개발용 진입 `?stage=stage03&from=finalGate`, `?stage=stage02&from=bossGate`.
 
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.
 - 효과는 장착한 동안에만 작동한다. 효과 코드는 반드시 `GameWorld.parts`를 확인한다. 리프레시(와이어 연결 때 공중 대시 회복)와 릴리스(와이어 이동 중 Z·C 해제)를 항상 되는 동작으로 되돌리지 않는다.
 - 리버스는 달리는 대시의 `dashDir`·`facing`만 바꾼다(`MovementController.turnDash`). 남은 대시 시간, 공중 대시 횟수, `dashAttackUsed`를 건드리지 않고 무적도 주지 않는다. 벽 부착(미끄러지지 않음)은 파츠와 무관한 기본 능력이다. 저장의 옛 id `steel_grip`은 `REPLACED`로 `reverse`가 된다.
 - 장착·해제는 아지트 소파와 MISSION SELECT의 장비 화면에서만 한다(스테이지 안에서는 안 된다). 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티·애프터이미지는 만들지 않는다(사용자가 따로 지시).
-- 파츠는 진행에 필수가 아니다. STAGE 02는 파츠 없이 끝까지 갈 수 있어야 하고(`stage02route`), 숨은 아이템도 파츠 없이 얻을 수 있어야 한다(`stage02items`).
+- 파츠는 진행에 필수가 아니다. STAGE 02는 파츠 없이 끝까지 갈 수 있어야 하고(`stage02route`), 숨은 아이템도 파츠 없이 얻을 수 있어야 한다(`stage02items`). STAGE 03의 가속 모듈은 중력 테크닉이 필요하다(사용자 명세).
 - STAGE 02 지형을 바꾸면 위쪽 차단 검사 `tests/stage02seal.test.ts`도 돌린다.
 - STAGE 02 오프닝은 `Stage02Opening`이다. 대사는 명세 원문이고 고치지 않는다. 처음 출발할 때 한 번만 나온다(`stage02.openingSeen`). 상대의 정체와 거래가 끊긴 이유, 직원의 이름과 결말을 넣지 않는다.
 - 화면 확인: `npm run build && node scripts/parts-shots.mjs [outDir] [bar,base,menu,items,reverse]`, `node scripts/stage02-shots.mjs [outDir] opening`.

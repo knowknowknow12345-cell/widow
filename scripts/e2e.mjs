@@ -1022,13 +1022,19 @@ async function stage02() {
     }
   };
   const hold = async (ms = 1300) => { await p.waitForTimeout(400); await p.keyboard.down('KeyC'); await p.waitForTimeout(ms); await p.keyboard.up('KeyC'); };
-  await talk("() => window.__game.stage02.phase === 'play'");
+  await talk("() => window.__game.stage02.phase === 'absorb'");
+  const begged = lines2.length;
+  await talk("() => window.__game.stage02.phase === 'absorbCard'"); await p.waitForTimeout(3300); await p.screenshot({ path: 'screenshots/e2e-absorb-card.png' });
+  await p.keyboard.press('KeyZ', { delay: 50 }); await phase('play'); await p.waitForTimeout(300);
+  await p.keyboard.press('KeyZ', { delay: 250 }); await p.keyboard.down('ArrowDown'); await p.keyboard.press('KeyX', { delay: 50 }); await until(() => window.__game.world.special.uses === 1 && window.__game.world.player.grounded); await p.keyboard.up('ArrowDown'); await p.waitForTimeout(700);
+  const g1 = await p.evaluate(() => { const g = window.__game; return { owned: g.world.special.owned.join(), uses: g.world.special.uses, left: g.world.special.now.gravity }; });
+  check('AT ABSORPTION after Victor: her eight lines, the card, then ↓ + X in the air: the plunge; the trial of the lesson costs nothing', lines2.length - begged === 8 && lines2.at(-1) === '잘만 쓰면 꽤 쓸 만하겠는데.' && g1.owned === 'gravity' && g1.uses === 1 && g1.left === 100, JSON.stringify([begged, lines2.length, g1]));
   const e1 = await p.evaluate(() => ({ dead: window.__game.stage02.s.victorExecuted, hp: window.__game.world.player.hp }));
   await holding('ArrowRight', () => phase('office'));
   await until(() => window.__game.stage02.dialogue.view.waiting); await p.screenshot({ path: 'screenshots/e2e-office.png' });
   await hold(); await phase('play');
   const e2 = await p.evaluate(() => ({ clerk: window.__game.stage02.s.clerkDead, files: window.__game.stage02.s.files.length, clear: window.__game.stage02.s.stageClear }));
-  check('STAGE 02 after the fight: Victor begs and dies, she is free again; the office scene left out with C held: the clerk is dead, no file read, not clear', lines2.length === 2 && e1.dead && e1.hp === 100 && e2.clerk && e2.files === 0 && !e2.clear, JSON.stringify([lines2, e1, e2]));
+  check('STAGE 02 after the fight: Victor begs and dies, she is free again; the office scene left out with C held: the clerk is dead, no file read, not clear', begged === 2 && e1.dead && e1.hp === 100 && e2.clerk && e2.files === 0 && !e2.clear, JSON.stringify([lines2, e1, e2]));
   await holding('ArrowRight', () => until(() => window.__game.stage02.atPc)); await p.waitForTimeout(150);
   await p.keyboard.press('KeyZ');
   for (let i = 0; i < 5; i++) {

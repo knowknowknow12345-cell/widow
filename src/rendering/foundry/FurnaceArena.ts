@@ -109,7 +109,6 @@ export class FurnaceArena {
   }
 
   /** The way out behind her, once she is dead. */
-  get ready(): boolean { return this.still !== null; }
 }
 
 /** What stands still, once. */
