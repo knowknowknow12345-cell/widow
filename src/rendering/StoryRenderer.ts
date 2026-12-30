@@ -15,9 +15,10 @@ import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
 import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
-import { drawStage03Caption, drawStage03Ui } from './Stage03UiRenderer';
+import { drawStage03Caption, drawStage03Result, drawStage03Ui } from './Stage03UiRenderer';
 import { drawStage02Caption, drawStage02Clear, drawStage02Ui } from './Stage02UiRenderer';
 import { drawAcquireCard } from './AcquireRenderer';
+import { drawAbsorbCard, drawTechniqueLesson } from './AbilityCard';
 import { drawCallStrip } from './CallRenderer';
 import { drawCustomize, drawCustomizeBack } from './CustomizeRenderer';
 import { drawMissionScreen } from './MissionRenderer';
@@ -96,6 +97,7 @@ export class StoryRenderer {
       if (d.missionScreen) drawMissionScreen(u, d, this.clock, wrap);
       if (d.menu) drawCustomize(u, d.menu, d.w.player.hp, d.w.tuning.maxHp, wrap);
       if (d.acquired) drawAcquireCard(u, d.acquired.id, d.save.atParts.capacity, d.acquired.t, this.clock, wrap);
+      if (d.ability) drawAbsorbCard(u, d.ability.id, d.ability.t, this.clock, wrap);
       drawBaseBox(u, d, (x, y, w, h) => this.drawFrame(u, x, y, w, h));
     } else if (d instanceof MemoryDirector) {
       if (d.objective) this.drawObjective(u, d.objective);
@@ -103,9 +105,12 @@ export class StoryRenderer {
     } else if (d instanceof Stage02Director) {
       if (d.lesson && d.phase === 'play') this.drawHint(u, lessonPanel(d.lesson.hint), d.lesson.alpha, d.lesson.done, d.w.abilities.wire ? 242 : 184);
       drawStage02Ui(u, d, this.clock);
+      if (d.practice) drawTechniqueLesson(u, d.practice.alpha, d.practice.done !== null, this.clock);
+      if (d.abilityCard) drawAbsorbCard(u, d.abilityCard, d.phaseTime, this.clock, wrap);
       if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
     } else if (d instanceof Stage03Director) {
       drawStage03Ui(u, d, this.clock);
+      if (d.abilityCard) drawAbsorbCard(u, d.abilityCard, d.phaseTime, this.clock, wrap);
       if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
@@ -120,7 +125,7 @@ export class StoryRenderer {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
     else if (d instanceof Stage02Director) { drawStage02Caption(u, d); drawStage02Clear(u, d, this.clock); }
-    else if (d instanceof Stage03Director) drawStage03Caption(u, d);
+    else if (d instanceof Stage03Director) { drawStage03Caption(u, d); drawStage03Result(u, d, this.clock); }
     else if (d instanceof MemoryDirector) { /* its caption goes under the fade */ }
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 

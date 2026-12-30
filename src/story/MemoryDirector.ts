@@ -77,6 +77,7 @@ export class MemoryDirector implements WorldDirector {
     this.crew = new MemoryCrew(id);
     w.director = this;
     w.abilities = { ...save.abilities };
+    w.special.load(save.absorb);
     w.parts = new Set(save.atParts.equipped);
     w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();

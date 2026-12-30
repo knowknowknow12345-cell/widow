@@ -101,7 +101,14 @@ export class Bot03 extends Bot {
   *hidden(item: string): Play {
     const p = this.p; yield* this.until(() => p.grounded, [], 300);
     if (item === 'absorber') { for (let i = 0; i < 300 && !(p.grounded && this.row > 70); i++) yield this.x > 324.6 ? ['left'] : []; yield* this.go(305); yield* this.go(325.4); yield* this.jump(328); yield* this.mount(); yield* this.go(338); }
-    if (item === 'accelerator') { yield* this.go(524); yield* this.jump(531); yield* this.climb(13.9); yield* this.jump(524); yield* this.go(510); for (let i = 0; i < 400 && !(p.grounded && this.row > 40); i++) yield isWallMove(p.move) || isCeilingMove(p.move) ? ['down'] : this.x < 528.2 ? ['right'] : []; }
+    if (item === 'accelerator') { // the field brings the rusted hatch down; up the thread, over to the drive, back out through the hole
+      yield* this.go(497.6); for (let i = 0; i < 22; i++) yield ['jump'];
+      yield ['down', 'attack']; yield* this.until(() => p.grounded, [], 60);
+      yield* this.until(() => !!this.w.gimmicks.attr.get('storeCeiling')?.opened, [], 200); yield* this.until(() => this.w.gimmicks.attr.get('storeCeiling')!.phase === 'done', [], 200);
+      yield* this.go(494.5); yield* this.wire('up'); for (let i = 0; i < 300 && this.x < 499; i++) yield ['right'];
+      for (let i = 0; i < 200 && !p.grounded; i++) yield isCeilingMove(p.move) ? ['down'] : [];
+      yield* this.go(501.4); for (let i = 0; i < 400 && !(p.grounded && this.row > 40); i++) yield this.x > 494.6 ? ['left'] : this.x < 494 ? ['right'] : [];
+    }
     if (item === 'recycler') { for (let i = 0; i < 200 && !(p.grounded && this.row > 50); i++) yield this.x < 1917.5 ? ['right'] : this.x > 1918.5 ? ['left'] : []; for (let i = 0; i < 300 && !(p.grounded && this.row > 65); i++) yield this.x > 1900 ? ['left'] : []; yield* this.go(1913); yield* this.go(1900); yield* this.jump(1904); yield* this.mount(); yield* this.go(1917.6); yield* this.jump(1915); yield* this.mount(); }
     if (item === 'core_foundry') { yield* this.go(2068); yield* this.wire('up'); for (let i = 0; i < 300 && isCeilingMove(p.move) || p.move === 'corner'; i++) yield ['right']; yield* this.climb(19); yield* this.jump(2077); yield* this.go(2087); for (let i = 0; i < 400 && !(p.grounded && this.row > 60); i++) yield isWallMove(p.move) || isCeilingMove(p.move) ? ['down'] : this.x > 2072 ? ['left'] : []; }
   }

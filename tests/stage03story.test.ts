@@ -16,7 +16,7 @@ const reload = (s: RaidSave): RaidSave => loadRaidSave({ getItem: (k: string) =>
 function stage(save = stage03Save(), foes = false) {
   const w = new GameWorld(undefined, buildFoundryStage()), saves: RaidSave[] = [];
   if (!foes) w.enemyMgr.list.length = 0;
-  const d = new Stage03Director(w, save, { save: (s) => saves.push(structuredClone(s)) });
+  const d = new Stage03Director(w, save, { save: (s) => saves.push(structuredClone(s)), cleared: () => undefined });
   const said: string[] = []; let was = '';
   const go = (n: number, held: Action[] = [], pressed: Action[] = []) => {
     for (let i = 0; i < n; i++) {
@@ -85,19 +85,18 @@ describe('what she finds (명세 13–16, 18)', () => {
   });
 });
 
-describe('the last gate (명세 8 AREA 07, 최종보스 없음)', () => {
-  it('she can get there; it stays shut; nothing is cleared, no story moves on', () => {
+// Until the boss existed this gate stayed shut and nothing was cleared; the boss specification (AT 능력 흡수·최종보스 명세 11, 24) replaces that.
+describe('the last gate (최종보스 명세 11)', () => {
+  it('opens in front of her; reaching it clears nothing, and behind it FURNACE waits', () => {
     const s = stage(stage03Save('finalGate'), true); s.hear(() => s.d.phase === 'play'); const before = structuredClone(s.save.routes);
-    const x0 = s.w.player.cx; let note = ''; for (let i = 0; i < 200; i++) { s.go(1, ['right']); note ||= s.d.toast?.text ?? ''; } expect(s.w.player.cx).toBeGreaterThan(x0); expect(s.w.player.cx).toBeLessThan(FS.gate * T);
+    s.hear(() => s.d.phase === 'boss', 400, ['right']); expect(s.w.player.cx).toBeGreaterThan(FS.gate * T);
     const r = s.save.routes; expect([r.stages.stage03.reachedEnd, r.stages.stage03.clear, r.cleared, r.secondRest]).toEqual([true, false, before.cleared, before.secondRest]);
-    expect(note).toBe('최종 구역은 아직 준비 중입니다.');
   });
-  it('for development it can stand open', () => { const w = new GameWorld(undefined, buildFoundryStage()); new Stage03Director(w, stage03Save('finalGate'), { save: () => undefined }, true); expect(w.gimmicks.doors.get('bossGate')!.open).toBe(true); });
 });
 
 describe('구간 선택: STAGE 03', () => {
   it('every section starts in control at its checkpoint with its own past', () => {
-    const list = SECTIONS.filter((q) => q.group === 'STAGE 03'); expect(list.length).toBe(9);
+    const list = SECTIONS.filter((q) => q.group === 'STAGE 03'); expect(list.length).toBe(10); // + FURNACE 처치 후 (최종보스 명세)
     for (const q of list) {
       const s = stage(reload(q.save()), true), at = s.save.routes.stages.stage03.beacon;
       if (at) s.go(150); else s.hear(() => s.d.phase === 'play');

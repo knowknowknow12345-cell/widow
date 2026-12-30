@@ -897,10 +897,20 @@ async function stage03() {
   await phase('acquire'); await p.waitForTimeout(1500); await p.screenshot({ path: 'screenshots/e2e-stage03-part.png' });
   await until(() => { if (window.__game.route.phase === 'play') return true; return window.__game.route.phaseTime > 3; }); await key('KeyZ'); await phase('play');
   const part = await p.evaluate(() => { const s = window.__game.route.save.atParts; return [s.owned.includes('absorber'), s.equipped.includes('absorber')]; });
+  check('STAGE 03: a hidden part is hers but not put on', part[0] && !part[1], JSON.stringify(part));
+
+  // FURNACE: through the last gate, her scene (left out as from the second time on), the fight, her end, the flame, the result, MISSION SELECT
   await p.goto(`${base}?stage=stage03&from=finalGate`); await until(() => window.__game?.route?.phase === 'play'); await p.locator('canvas').first().focus();
-  await p.keyboard.down('ArrowRight'); await until(() => !!window.__game.route.toast, undefined, 10000); await p.keyboard.up('ArrowRight'); await p.screenshot({ path: 'screenshots/e2e-stage03-gate.png' });
-  const gate = await p.evaluate(() => { const g = window.__game; return { note: g.route.toast.text, open: g.world.gimmicks.doors.get('bossGate').open, clear: g.route.save.routes.stages.stage03.clear }; });
-  check('STAGE 03: a hidden part is hers but not put on; the last gate stays shut, says so and clears nothing', part[0] && !part[1] && !gate.open && !gate.clear && gate.note.includes('준비 중'), JSON.stringify({ part, gate }));
+  await p.keyboard.down('ArrowRight'); await until(() => window.__game.route.phase === 'boss', undefined, 15000); await p.keyboard.up('ArrowRight');
+  await until(() => window.__game.route.dialogue.view.waiting, undefined, 20000); await p.waitForTimeout(400); await p.screenshot({ path: 'screenshots/e2e-furnace-line.png' });
+  const her = await p.evaluate(() => { const g = window.__game; g.route.s.bossSeen = true; return { who: g.route.dialogue.view.speakerName, shut: !g.world.gimmicks.doors.get('bossGate').open }; });
+  await p.waitForTimeout(80); await key('KeyC'); await until(() => window.__game.world.gimmicks.furnace.stage === 'fight'); await p.waitForTimeout(700); await p.screenshot({ path: 'screenshots/e2e-furnace-fight.png' });
+  const fought = await p.evaluate(() => { const g = window.__game, w = g.world, f = w.gimmicks.furnace, out = { bar: !!g.route.bossBar, hp: f.boss.hp, clear: g.route.save.routes.stages.stage03.clear }; w.player.sceneSafe = false; w.combatSys.defeat(f.boss); return out; });
+  await phase('finale'); await p.waitForTimeout(300); await p.keyboard.down('KeyC'); await phase('absorb'); await p.keyboard.up('KeyC'); await p.waitForTimeout(300);
+  await p.keyboard.down('KeyC'); await phase('absorbCard'); await p.keyboard.up('KeyC'); await p.waitForTimeout(3300); await key('KeyZ'); await phase('clear'); await p.waitForTimeout(2900); await p.screenshot({ path: 'screenshots/e2e-furnace-clear.png' });
+  const end = await p.evaluate(() => { const s = window.__game.route.save, r = s.routes; return { clear: r.stages.stage03.clear, cleared: r.cleared, flame: s.absorb.owned.includes('flame'), rest: r.secondRest }; });
+  await key('KeyZ'); await until(() => window.__game.mode === 'routes', undefined, 8000); await p.waitForTimeout(900); await p.screenshot({ path: 'screenshots/e2e-furnace-select.png' });
+  check('FURNACE: the gate shuts behind her, her line, the fight with its bar; her death leaves the flame, the result is counted once and MISSION SELECT opens', her.who === 'FURNACE' && her.shut && fought.bar && fought.hp === 600 && !fought.clear && end.clear && end.cleared.join() === 'stage03' && end.flame && !end.rest, JSON.stringify({ her, fought, end }));
 
   // pictures that never come (the robots) or come at the third try (the yard): the first entry must go on by itself
   const lost = await browser.newPage(), faults = [], tries = {};
@@ -1012,13 +1022,19 @@ async function stage02() {
     }
   };
   const hold = async (ms = 1300) => { await p.waitForTimeout(400); await p.keyboard.down('KeyC'); await p.waitForTimeout(ms); await p.keyboard.up('KeyC'); };
-  await talk("() => window.__game.stage02.phase === 'play'");
+  await talk("() => window.__game.stage02.phase === 'absorb'");
+  const begged = lines2.length;
+  await talk("() => window.__game.stage02.phase === 'absorbCard'"); await p.waitForTimeout(3300); await p.screenshot({ path: 'screenshots/e2e-absorb-card.png' });
+  await p.keyboard.press('KeyZ', { delay: 50 }); await phase('play'); await p.waitForTimeout(300);
+  await p.keyboard.press('KeyZ', { delay: 250 }); await p.keyboard.down('ArrowDown'); await p.keyboard.press('KeyX', { delay: 50 }); await until(() => window.__game.world.special.uses === 1 && window.__game.world.player.grounded); await p.keyboard.up('ArrowDown'); await p.waitForTimeout(700);
+  const g1 = await p.evaluate(() => { const g = window.__game; return { owned: g.world.special.owned.join(), uses: g.world.special.uses, left: g.world.special.now.gravity }; });
+  check('AT ABSORPTION after Victor: her eight lines, the card, then ↓ + X in the air: the plunge; the trial of the lesson costs nothing', lines2.length - begged === 8 && lines2.at(-1) === '잘만 쓰면 꽤 쓸 만하겠는데.' && g1.owned === 'gravity' && g1.uses === 1 && g1.left === 100, JSON.stringify([begged, lines2.length, g1]));
   const e1 = await p.evaluate(() => ({ dead: window.__game.stage02.s.victorExecuted, hp: window.__game.world.player.hp }));
   await holding('ArrowRight', () => phase('office'));
   await until(() => window.__game.stage02.dialogue.view.waiting); await p.screenshot({ path: 'screenshots/e2e-office.png' });
   await hold(); await phase('play');
   const e2 = await p.evaluate(() => ({ clerk: window.__game.stage02.s.clerkDead, files: window.__game.stage02.s.files.length, clear: window.__game.stage02.s.stageClear }));
-  check('STAGE 02 after the fight: Victor begs and dies, she is free again; the office scene left out with C held: the clerk is dead, no file read, not clear', lines2.length === 2 && e1.dead && e1.hp === 100 && e2.clerk && e2.files === 0 && !e2.clear, JSON.stringify([lines2, e1, e2]));
+  check('STAGE 02 after the fight: Victor begs and dies, she is free again; the office scene left out with C held: the clerk is dead, no file read, not clear', begged === 2 && e1.dead && e1.hp === 100 && e2.clerk && e2.files === 0 && !e2.clear, JSON.stringify([lines2, e1, e2]));
   await holding('ArrowRight', () => until(() => window.__game.stage02.atPc)); await p.waitForTimeout(150);
   await p.keyboard.press('KeyZ');
   for (let i = 0; i < 5; i++) {

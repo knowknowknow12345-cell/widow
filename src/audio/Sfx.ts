@@ -1,4 +1,5 @@
 import { FOUNDRY_SOUNDS } from './FoundrySounds';
+import { ATTR_SOUNDS } from './AttrSounds';
 import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './HarborSounds';
 
 /**
@@ -54,6 +55,9 @@ const BGM_STYLES: Record<string, BgmStyle> = {
   foundry: { bass: [49, 49, 73.4, 49, 49, 58.3, 49, 69.3], step: 0.145, cutoff: 640, gain: 1, hats: true, kick: 4, lead: [392, 0.01, 0.01, 370, 0.01, 0.01, 293.7, 0.01] },
   furnace: { bass: [46.2, 46.2, 46.2, 55, 46.2, 69.3, 61.7, 55], step: 0.15, cutoff: 780, gain: 1.05, hats: true, kick: 4, lead: [370, 0.01, 466.2, 0.01, 440, 0.01, 0.01, 349.2] },
   crusher: { bass: [41.2, 41.2, 82.4, 41.2, 43.7, 41.2, 87.3, 61.7], step: 0.105, cutoff: 900, gain: 1.15, hats: true, kick: 4, lead: [329.6, 349.2, 329.6, 493.9, 329.6, 349.2, 466.2, 440] },
+  /** FURNACE: hammering and gleeful, off the beat; then the same running away with itself. */
+  ignition: { bass: [41.2, 41.2, 49, 41.2, 61.7, 41.2, 58.3, 49], step: 0.12, cutoff: 980, gain: 1.15, hats: true, kick: 4, lead: [329.6, 392, 0.01, 466.2, 440, 0.01, 392, 370] },
+  overheat: { bass: [43.7, 51.9, 43.7, 65.4, 43.7, 61.7, 58.3, 51.9], step: 0.098, cutoff: 1250, gain: 1.2, hats: true, kick: 2, lead: [349.2, 415.3, 523.3, 493.9, 349.2, 523.3, 622.3, 587.3] },
   /** STAGE 02 boss: heavy and swaggering; in his second phase faster, higher and with the lead never resting. */
   victor: { bass: [36.7, 36.7, 43.7, 36.7, 36.7, 55, 51.9, 43.7], step: 0.135, cutoff: 820, gain: 1.15, hats: true, kick: 4, lead: [293.7, 0.01, 349.2, 311.1, 293.7, 0.01, 261.6, 277.2] },
   victor2: { bass: [38.9, 46.2, 38.9, 58.3, 38.9, 46.2, 55, 61.7], step: 0.112, cutoff: 1050, gain: 1.2, hats: true, kick: 2, lead: [311.1, 370, 466.2, 440, 311.1, 370, 554.4, 523.3] },
@@ -255,12 +259,14 @@ export class Sfx {
       case 'bgmYard': this.startBgm('yard'); break;
       case 'bgmFoundry': this.startBgm('foundry'); break;
       case 'bgmFurnace': this.startBgm('furnace'); break;
+      case 'bgmIgnition': this.startBgm('ignition'); break;
+      case 'bgmOverheat': this.startBgm('overheat'); break;
       case 'bgmCrusher': this.startBgm('crusher'); break;
       case 'yardAmbience': this.startAmbience('yard'); break;
       case 'plantAmbience': this.startAmbience('plant'); break;
       case 'furnaceAmbience': this.startAmbience('furnace'); break;
       case 'bgmMission': this.startBgm('mission'); break;
-      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id])?.(this.kit); break;
+      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id] ?? ATTR_SOUNDS[id])?.(this.kit); break;
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Solid } from '../physics/Collision';
+import type { GimmickSpec } from '../gimmicks/GimmickData';
 import type { EnemySpawn, Interactable, Marker, StageData, Zone } from './StageData';
 
 export const TILE = 16;
@@ -88,7 +89,16 @@ export function buildTestStage(): StageData {
   r(940, 58, 14, 2); r(954, 58, 3, 12); // I4 inner corner: low ceiling meeting a wall
   r(964, 50, 12, F - 50); // I5 building: climb the wall, step onto the roof
   r(984, 53, 8, 6); // I6 floating block: go all the way around it (4 corners in a row)
-  r(1006, 0, 2, 78); // right boundary
+  r(1006, 0, 2, 78); // right boundary of I
+
+  // ---------- J: what answers to absorbed AT (1008..1120) ----------
+  r(1008, F, 112, 8);
+  r(1030, F - 16, 4, 4); r(1038, F - 16, 4, 4); r(1030, F - 24, 12, 1); // a closed room over the weak ceiling
+  r(1030, F - 23, 1, 7); r(1041, F - 23, 1, 7);
+  r(1047, F - 16, 8, 1); // shelf with the rolled ladder at its edge
+  for (const x of [1062, 1071, 1080, 1089]) r(x, 30, 2, F - 6 - 30); // walls with one low way through each
+  r(1108, 30, 2, F - 6 - 30);
+  r(1118, 0, 2, 78);
 
   const T = (t: number) => t * TILE;
   const zones: Zone[] = [
@@ -101,6 +111,7 @@ export function buildTestStage(): StageData {
     { id: 'G', name: 'G — 잠입', x0: T(650), x1: T(770), spawn: { x: T(653), y: T(F) } },
     { id: 'H', name: 'H — 보스전', x0: T(770), x1: T(860), spawn: { x: T(775), y: T(F) } },
     { id: 'I', name: 'I — 벽·천장 이동', x0: T(860), x1: T(1008), spawn: { x: T(863), y: T(F) } },
+    { id: 'J', name: 'J — 속성 오브젝트', x0: T(1008), x1: T(1120), spawn: { x: T(1011), y: T(F) } },
   ];
 
   const e = (kind: EnemySpawn['kind'], x: number, y: number, extra: Partial<EnemySpawn> = {}): EnemySpawn =>
@@ -124,11 +135,27 @@ export function buildTestStage(): StageData {
     e('patrol', 690, F, { patrol: [T(680), T(712)] }),
     e('elite', 720, F, { patrol: [T(714), T(728)] }),
     e('patrol', 748, F, { patrol: [T(734), T(762)], facing: -1 }),
+    // J: absorbed AT
+    e('flameDummy', 1017, F), e('atFlyer', 1026, F - 11),
     // H: boss
     e('boss', 830, F, { facing: -1 }),
   ];
 
   const interactables: Interactable[] = [{ id: 1, kind: 'lure', x: T(706), y: T(F) }];
+
+  const box = (x: number, y: number, w: number, h: number) => ({ x: T(x), y: T(y), w: T(w), h: T(h) });
+  const again = { kind: 'attrObject' as const, again: true };
+  const gimmicks: GimmickSpec[] = [
+    { ...again, id: 'tCeiling', attribute: 'gravity', look: 'weakCeiling', rect: box(1034, F - 14, 4, 1.4) },
+    { ...again, id: 'tLadder', attribute: 'gravity', look: 'ladder', rect: box(1055, F - 16, 2, 1), to: { x: T(1055), y: T(F - 16), w: 12, h: T(15) } },
+    { ...again, id: 'tIce', attribute: 'flame', look: 'ice', rect: box(1062, F - 6, 2, 6) },
+    { ...again, id: 'tCompound', attribute: 'flame', look: 'compound', rect: box(1071, F - 6, 2, 6) },
+    { ...again, id: 'tMatter', attribute: 'flame', look: 'atMatter', rect: box(1080, F - 6, 2, 6) },
+    { ...again, id: 'tWaste', attribute: 'flame', look: 'waste', rect: box(1088, F - 6, 4, 6) },
+    { ...again, id: 'tRope', attribute: 'flame', look: 'rope', rect: { x: T(1099) - 4, y: T(F - 9), w: 8, h: T(6) }, from: box(1097, F - 3 - 9, 4, 3), to: box(1097, F - 3, 4, 3) },
+    { ...again, id: 'tHeat', attribute: 'flame', look: 'heatDevice', rect: box(1104, F - 5, 1.6, 2.6), opens: ['tDoor'] },
+    { kind: 'automaticDoor', id: 'tDoor', rect: box(1108, F - 6, 2, 6), initial: 'closed' },
+  ];
 
   const markers: Marker[] = [
     { x: T(22), y: T(F - 4), text: '3' }, { x: T(32), y: T(F - 6), text: '5' }, { x: T(42), y: T(F - 8), text: '7' },
@@ -148,7 +175,7 @@ export function buildTestStage(): StageData {
   ];
 
   return {
-    width: T(1008),
+    width: T(1120),
     height: T(78),
     killY: T(78) + 48,
     tile: TILE,
@@ -156,6 +183,7 @@ export function buildTestStage(): StageData {
     zones,
     enemies,
     interactables,
+    gimmicks,
     markers,
     bossArena: { x0: T(772), x1: T(858), floorY: T(F) },
   };

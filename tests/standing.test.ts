@@ -11,7 +11,7 @@ const ids = Object.keys(STANDINGS);
 
 describe('standing illustrations (body + head parts)', () => {
   it('한소율, 남편(임시 실루엣), 정보상, 빅터 and 위도우 are registered in the one system', () => {
-    expect(ids).toEqual(['han_soyul', 'husband', 'informant', 'victor_cross', 'widow']);
+    expect(ids).toEqual(['furnace', 'han_soyul', 'husband', 'informant', 'victor_cross', 'widow']);
     expect(STANDINGS.widow.displayName).toBe('위도우');
     expect(STANDINGS.victor_cross.displayName).toBe('빅터');
     expect(STANDINGS.han_soyul.displayName).toBe('한소율');

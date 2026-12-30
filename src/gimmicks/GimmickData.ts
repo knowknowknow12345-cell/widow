@@ -9,6 +9,7 @@
  * Water) that GimmickSystem runs; none of them knows which stage it is in.
  */
 import type { AtItemId } from '../config/AtParts';
+import type { AttrId } from '../config/AtAbilities';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -283,6 +284,15 @@ export interface BossRoomSpec extends Base {
   spike: number;
 }
 
+/** Room of FURNACE (STAGE 03 최종보스 명세 11): `rect` is the free inside, one screen; `seal` the gate as a wall of the fight. */
+export interface FurnaceRoomSpec extends Base {
+  kind: 'furnaceRoom';
+  rect: Rect;
+  view: { x: number; y: number };
+  door: string;
+  seal: Rect;
+}
+
 /** Something lying on the disposal line: goes with the belt, can be stood on, is chewed up at its end. `y` = its foot. */
 export interface ScrapCrateSpec { x: number; y: number; w: number; h: number; look?: 'crate' | 'wreck' | 'drum' }
 
@@ -304,10 +314,30 @@ export interface ScrapRunSpec extends Base {
   exit: Rect & { closeFrom: number; closeTime: number };
 }
 
+/**
+ * Something that answers to an absorbed AT ability (AttrObjects). `rect`: what stands there now and is touched; it
+ * blocks the way (except a rolled ladder, a rope and a device). Afterwards: gone, or as `to` says.
+ */
+export interface AttrObjectSpec extends Base {
+  kind: 'attrObject';
+  attribute: AttrId;
+  look: 'weakCeiling' | 'ladder' | 'ice' | 'compound' | 'waste' | 'rope' | 'atMatter' | 'heatDevice';
+  rect: Rect;
+  /** Ladder: the length she can climb once it is down. Rope: where its load `from` comes to rest. */
+  to?: Rect;
+  from?: Rect;
+  /** Doors it opens. */
+  opens?: string[];
+  /** Gravity: she has to stand in here as well (default: on the same screen is enough). */
+  within?: Rect;
+  /** Whole again after a death, never saved (test map). */
+  again?: boolean;
+}
+
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
-  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec | LavaSpec | SawSpec | ScrapRunSpec;
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec | FurnaceRoomSpec | LavaSpec | SawSpec | ScrapRunSpec | AttrObjectSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 

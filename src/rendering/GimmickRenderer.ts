@@ -1,4 +1,5 @@
 import type { GameWorld } from '../core/GameWorld';
+import { drawAttrObjects } from './AttrObjectRenderer';
 import { cyclePhase, emitterBeam } from '../gimmicks/GimmickData';
 
 /**
@@ -27,6 +28,7 @@ export class GimmickRenderer {
     const F = (c: string, x: number, y: number, w: number, h: number) => this.F(g, c, x, y, w, h);
     const blink = (hz: number) => Math.floor(this.t * hz) % 2 === 0;
 
+    drawAttrObjects(g, this.w, now);
     // ---- conveyors: moving chevrons show direction and speed
     for (const c of this.plain ? gs.conveyors : []) {
       if (!this.visible(c.x, c.y - 10, c.w, 20)) continue;

@@ -11,6 +11,7 @@ import { hurtHumanoid, isSwordHit } from '../enemies/HumanoidBoss';
 import { breakApart, isBlade, sever } from '../enemies/Sever';
 import { shieldStops } from '../enemies/AtRobots';
 import { sz } from '../config/CharacterScale';
+import { AFFINITY_MUL, AT_ABILITIES, type AttrId } from '../config/AtAbilities';
 
 let PROJ_ID = 1;
 let SHOT_ID = 1;
@@ -70,9 +71,11 @@ export class CombatSystem {
     if (e.down) return;
     if (e.immune || (e.guard && isSwordHit(a) && !e.guard.accept(a, w))) { this.nullify(e, dir); return; }
     if (shieldStops(e, w, dir)) { this.block(e, dir); return; }
-    const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier);
+    const kin = a.attr ? e.def.affinity?.[a.attr] ?? 'normal' : 'normal', weak = kin === 'weak';
+    if (kin === 'immune') { this.nullify(e, dir); return; }
+    const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier * AFFINITY_MUL[kin]);
     w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
-    if (e.def.humanoid) { hurtHumanoid(e, dmg); w.sounds.push('victorHit'); }
+    if (e.def.humanoid) { hurtHumanoid(e, dmg); if (e.def.kind === 'furnace') w.sounds.push('furnaceHurt'); else w.sounds.push('victorHit'); }
     else if (!e.def.infinite) e.hp -= dmg;
     e.flash = 6;
     e.hitDir = dir;
@@ -93,7 +96,8 @@ export class CombatSystem {
     // feedback
     w.time.hitstop(a.hitstop * t.hitstopScale);
     w.camera.shake(a.shake * t.shakeScale, 10);
-    w.fx.text(e.cx, e.box.y - 4, e.def.infinite ? `${dmg}` : `${dmg}`, dmg >= 30 ? '#ffd0ea' : '#ffffff');
+    if (a.attr) this.attrHit(e, a.attr, weak);
+    w.fx.text(e.cx, e.box.y - 4, weak ? `${dmg}!` : `${dmg}`, a.attr ? AT_ABILITIES[a.attr].colors[weak ? 2 : 3] : dmg >= 30 ? '#ffd0ea' : '#ffffff');
     w.fx.burst(e.cx, e.cy, 10, '#ff4fa8', 190, 0.3, 300, 2);
     w.fx.cut(e.cx, e.cy - 4, dir > 0 ? -25 : 205, 22);
     p.mp = Math.min(t.maxMp, p.mp + 2);
@@ -101,6 +105,17 @@ export class CombatSystem {
       this.defeat(e);
       if (isBlade(a)) sever(e, w, a, dir);
     }
+  }
+
+  /** A blow that carries an attribute: its own sparks; far more of them, a word and a sound where it is a weakness. */
+  private attrHit(e: Enemy, attr: AttrId, weak: boolean): void {
+    const w = this.w, c = AT_ABILITIES[attr].colors;
+    w.fx.burst(e.cx, e.cy, weak ? 34 : 12, c[1], weak ? 300 : 190, weak ? 0.55 : 0.35, attr === 'flame' ? -120 : 300, 2);
+    w.fx.burst(e.cx, e.cy, weak ? 16 : 5, c[2], weak ? 210 : 130, 0.4, attr === 'flame' ? -160 : 200, 1);
+    if (!weak) return;
+    w.fx.ring(e.cx, e.cy, 54, 0.3, c[2]);
+    w.fx.text(e.cx, e.box.y - 18, 'WEAKNESS', c[2]);
+    w.sounds.push('weakHit');
   }
 
   /** The blow does nothing: a sword against a boss's guard, or anything against one in a cutscene. */
@@ -279,10 +294,27 @@ export class CombatSystem {
   }
 
   spawnEnemyProjectile(owner: Enemy, kind: Projectile['kind'], x: number, y: number, vx: number, vy: number, damage: number, radius = 3, life = 2.5): Projectile {
+    const used = kind === 'lava' ? this.pool.pop() : undefined;
+    if (used) { // a shot that has been: its hits, its curve and everything else of it are new
+      used.hit.clear();
+      Object.assign(used, { id: PROJ_ID++, x, y, vx, vy, radius, damage, life, dead: false, owner: owner.id, gravity: undefined });
+      this.projectiles.push(used);
+      return used;
+    }
     const pr: Projectile = { id: PROJ_ID++, team: 'enemy', kind, x, y, vx, vy, radius, damage, life, hit: new Set(), dead: false, owner: owner.id };
     this.projectiles.push(pr);
     return pr;
   }
+
+  /** Shots of the furnace boss that are over: used again instead of made anew (명세 27). */
+  readonly pool: Projectile[] = [];
+
+  /** Takes every shot of one kind out of the air. */
+  clearKind(kind: Projectile['kind']): void {
+    for (const p of this.projectiles) if (p.kind === kind) this.keep(p);
+    this.projectiles = this.projectiles.filter((p) => p.kind !== kind);
+  }
+  private keep(p: Projectile): void { if (p.kind === 'lava' && this.pool.length < 96) this.pool.push(p); }
 
   /** Grenade of a harbour soldier: a parabola, a short fuse once it lies on the floor, then the blast. */
   throwGrenade(owner: Enemy, x: number, y: number, vx: number, vy: number, damage: number): Projectile {
@@ -402,7 +434,10 @@ export class CombatSystem {
           continue;
         }
         pr.x = hit.point.x; pr.y = hit.point.y; pr.dead = true;
-        w.fx.burst(pr.x, pr.y, 4, pr.team === 'player' ? '#ff4fa8' : '#b49bff', 80, 0.2, 100, 1);
+        if (pr.kind === 'lava') { // sparks where it lands, and gone
+          w.fx.burst(pr.x, pr.y, 5, '#ff9a3c', 130, 0.3, 420, 2);
+          if (pr.gravity) w.sounds.push('lavaDrop');
+        } else w.fx.burst(pr.x, pr.y, 4, pr.team === 'player' ? '#ff4fa8' : '#b49bff', 80, 0.2, 100, 1);
         continue;
       }
       pr.x += dx; pr.y += dy;
@@ -429,7 +464,7 @@ export class CombatSystem {
         if (res === 'hit') { pr.hit.add(1); pr.dead = true; }
       }
     }
-    this.projectiles = this.projectiles.filter((p) => !p.dead);
+    if (this.projectiles.some((p) => p.dead)) { for (const p of this.projectiles) if (p.dead) this.keep(p); this.projectiles = this.projectiles.filter((p) => !p.dead); }
     this.updateBlasts();
   }
 
@@ -496,7 +531,7 @@ const BOMB_HIT: AttackData = {
   knockback: { x: 0, y: 0 }, hitstun: 10, hitstop: 2, shake: 1, speedMul: 1, cancelFrom: 0,
 };
 
-const NEEDLE_HIT: AttackData = {
+export const NEEDLE_HIT: AttackData = {
   id: 'needleHit', weapon: 'needle', kind: 'ground', clip: 'needle', startup: 0, active: 1, recovery: 0, damage: 4, hitboxes: [],
   knockback: { x: 50, y: -30 }, hitstun: 12, hitstop: 1, shake: 0.4, speedMul: 1, cancelFrom: 0,
 };

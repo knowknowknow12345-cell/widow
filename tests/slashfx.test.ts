@@ -60,6 +60,7 @@ describe('slash sprite resources', () => {
 
   it('every sword attack has a slash sheet (the spin uses the spin slash); no other weapon uses one', () => {
     for (const a of Object.values(ATTACKS)) {
+      if (a.tech) { expect(SWORD_ATTACK_FX[a.id], a.id).toBeUndefined(); continue; } // drawn by TechniqueRenderer
       if (a.spin) expect(SWORD_ATTACK_FX[a.id], a.id).toBeUndefined();
       else if (a.weapon === 'sword') expect(SWORD_ATTACK_FX[a.id], a.id).toBeDefined();
       else expect(SWORD_ATTACK_FX[a.id], a.id).toBeUndefined();

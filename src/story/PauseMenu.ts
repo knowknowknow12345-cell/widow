@@ -1,5 +1,6 @@
 import { MELEE_IDS, RANGED_IDS, ownsWeapon, slotOf } from '../config/Weapons';
 import type { WeaponId } from '../combat/AttackData';
+import type { SpecialAt } from '../combat/SpecialAt';
 import type { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld } from '../core/GameWorld';
@@ -13,6 +14,8 @@ export const PAUSE_TEXT = {
   resume: '계속하기',
   weapons: 'WEAPONS',
   weaponsNote: '무기 장착',
+  abilities: 'AT ABILITIES',
+  abilitiesNote: '흡수한 능력',
   melee: '근거리 무기',
   ranged: '원거리 무기',
   aux: '보조',
@@ -29,7 +32,7 @@ export const PAUSE_TEXT = {
 } as const;
 export const PAUSE_ITEMS = ['resume', 'weapons'] as const;
 /** On a mission that can be left and taken up again. */
-export type PauseItem = (typeof PAUSE_ITEMS)[number] | 'leave';
+export type PauseItem = (typeof PAUSE_ITEMS)[number] | 'abilities' | 'leave';
 
 /** What the WEAPONS page works on: a running world, or the save before a mission sets out (`saveHost`). */
 export interface WeaponHost {
@@ -61,7 +64,7 @@ export const WEAPON_ROWS: readonly WeaponId[] = [...MELEE_IDS, ...RANGED_IDS];
 
 /** An enemy is on to her near by, or a boss room is on: weapons stay as they are. */
 export function inCombat(w: GameWorld): boolean {
-  const room = w.gimmicks.bossRoom, p = w.player;
+  const room = w.gimmicks.arena, p = w.player;
   if (room && room.stage !== 'open' && !room.beaten && room.contains(p.cx, p.cy)) return true;
   return w.enemies.some((e) => !e.down && !e.def.training && !e.def.infinite && !e.def.story && (e.alert === 'combat' || e.alert === 'alert') && Math.hypot(e.cx - p.cx, e.cy - p.cy) < 700);
 }
@@ -73,7 +76,9 @@ export function inCombat(w: GameWorld): boolean {
  */
 export class PauseMenu {
   readonly sounds: string[] = [];
-  page: 'main' | 'weapons' | 'leave' = 'main';
+  page: 'main' | 'weapons' | 'abilities' | 'leave' = 'main';
+  /** Row of the AT ABILITIES page. */
+  ability = 0;
   item = 0;
   /** Row of `WEAPON_ROWS`. */
   row: number;
@@ -90,7 +95,9 @@ export class PauseMenu {
     this.row = WEAPON_ROWS.indexOf(w.combat.loadout.equipped.melee);
   }
 
-  get items(): readonly PauseItem[] { return this.leave ? [...PAUSE_ITEMS, 'leave'] : PAUSE_ITEMS; }
+  /** Special AT of the running world (null: a page before a mission). Nothing is chosen or worn there. */
+  get special(): SpecialAt | null { return 'special' in this.w && this.w.special.owned.length ? this.w.special : null; }
+  get items(): readonly PauseItem[] { return [...PAUSE_ITEMS, ...(this.special ? ['abilities' as const] : []), ...(this.leave ? ['leave' as const] : [])]; }
   get selected(): WeaponId { return WEAPON_ROWS[this.row]; }
   owned(id: WeaponId): boolean { return ownsWeapon(this.w.combat.loadout, id); }
   equipped(id: WeaponId): boolean { const e = this.w.combat.loadout.equipped; return e.melee === id || e.ranged === id; }
@@ -109,7 +116,8 @@ export class PauseMenu {
       else if (ok) {
         this.sounds.push('confirm');
         if (items[this.item] === 'resume') return false;
-        this.page = items[this.item] === 'leave' ? 'leave' : 'weapons';
+        const it = items[this.item];
+        this.page = it === 'leave' || it === 'abilities' ? it : 'weapons';
         this.choice = 0;
       }
       return true;
@@ -118,6 +126,12 @@ export class PauseMenu {
       if (input.pressed('pause') || (ok && this.choice === 0)) { this.page = 'main'; this.sounds.push('menu'); }
       else if (turn) { this.choice = 1 - this.choice; this.sounds.push('menu'); }
       else if (ok) { this.sounds.push('confirm'); this.leave!(); return false; }
+      return true;
+    }
+    if (this.page === 'abilities') {
+      const n = this.special?.owned.length ?? 1, i = Math.max(0, Math.min(n - 1, this.ability + turn));
+      if (input.pressed('pause')) { this.page = 'main'; this.sounds.push('menu'); }
+      else if (i !== this.ability) { this.ability = i; this.sounds.push('menu'); }
       return true;
     }
     if (input.pressed('pause')) { this.page = 'main'; this.refused = null; this.sounds.push('menu'); return true; }

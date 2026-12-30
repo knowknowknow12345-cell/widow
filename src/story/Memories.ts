@@ -1,3 +1,4 @@
+import { refillAbsorb } from '../config/AtAbilities';
 import { unlockWeapon } from '../config/Weapons';
 import { PLACE_IDS, PLACE_INFO, type PlaceId } from './MemoriesText';
 import type { RaidSave } from './RaidSave';
@@ -123,5 +124,6 @@ export function leavePlace(s: RaidSave, p: PlaceId): boolean {
   if (currentPlace(m) !== p || !m.rewards.includes(p)) return false;
   s.memories = { ...m, state: 'done', consumed: true, finished: [...m.finished, m.period!] };
   s.resting = false;
+  s.absorb = refillAbsorb(s.absorb);
   return true;
 }

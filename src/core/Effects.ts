@@ -60,6 +60,9 @@ export interface SpriteFx {
 /** Pink cut left on the floor by the charged sword: bright -> dark -> gone (no hitbox, no terrain change). */
 export interface GroundMark { x: number; y: number; w: number; life: number; maxLife: number }
 
+/** Particles alive at once: of more than this the oldest go (many shots landing together, 최종보스 명세 27). */
+export const PARTICLE_MAX = 640;
+
 export class Effects {
   sprites: SpriteFx[] = [];
   groundMarks: GroundMark[] = [];
@@ -165,6 +168,7 @@ export class Effects {
       p.life -= dt;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+    if (this.particles.length > PARTICLE_MAX) this.particles.splice(0, this.particles.length - PARTICLE_MAX);
     for (const t of this.texts) { t.y += t.vy * dt; t.vy *= 0.92; t.life -= dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
     for (const a of this.afterImages) a.life -= dt;

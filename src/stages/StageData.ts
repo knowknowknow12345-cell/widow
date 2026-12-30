@@ -5,11 +5,11 @@ import type { FoundryPropKind } from './FoundryStage';
 import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
-  | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
+  | 'dummy' | 'infiniteDummy' | 'flameDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
   // 4th raid (lab facility): the doctor of the opening and the facility guards
   | 'doctor' | 'guard' | 'guardRanged' | 'guardElite'
   // STAGE 01 (승사전자): fixed defence turret, the AT-powered defence system (boss), the executive (story)
-  | 'turret' | 'atBoss' | 'chief' | 'victorCross'
+  | 'turret' | 'atBoss' | 'chief' | 'victorCross' | 'furnace'
   // STAGE 03: AT-armed machines (enemies/AtRobots)
   | 'atFlyer' | 'atShield' | 'atCrusher' | 'atTurret'
   // STAGE 02 (천항그룹): harbour soldiers (enemies/PortAI)
@@ -87,7 +87,8 @@ export interface Interactable {
 export interface Marker { x: number; y: number; text: string }
 
 /** What hides a secret place until she is in it (STAGE 03): drawn over everything, gone while she is inside. `look` = the skin around it. */
-export interface Cover { x: number; y: number; w: number; h: number; look: string }
+/** `until`: hides what is behind it until this attribute object has given way (otherwise until she stands behind it). */
+export interface Cover { x: number; y: number; w: number; h: number; look: string; until?: string }
 
 /** Decorative prop drawn by the hideout renderer (no collision). x = centre, y = floor (px). */
 export interface Prop {

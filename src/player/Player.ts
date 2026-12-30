@@ -85,6 +85,8 @@ export class Player {
   forceVelX: number | null = null;
   /** With `forceVelX`: the rush holds its height in the air (dash attack from an air dash). */
   rushHover = false;
+  /** 내려꽂아 베기: 'ready' = she halts in the air, 'drop' = straight down at GRAVITY_FIELD.plunge (null: neither). */
+  plunge: 'ready' | 'drop' | null = null;
   /** An attack is running: on a wall she holds still until it ends (no attacking while climbing). */
   attackHold = false;
   /** Wall side while clinging to a wall (-1 left, 1 right). */
@@ -184,6 +186,7 @@ export class Player {
     this.facing = 1;
     this.move = 'idle';
     this.forceVelX = null;
+    this.plunge = null;
     this.rushHover = false;
     this.attackHold = false;
     this.corner = null;

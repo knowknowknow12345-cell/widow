@@ -1,3 +1,5 @@
+import { drawSpecialGauges } from './SpecialGauge';
+import { drawAbsorbThread, drawFieldRing, drawFieldScreen, drawHeld, drawResidue, drawTechnique, warpAround } from './TechniqueRenderer';
 import { MemoryDirector } from '../story/MemoryDirector';
 import { MemoryRenderer, drawMemoryWorld } from './MemoryRenderer';
 import type { GameWorld } from '../core/GameWorld';
@@ -163,6 +165,14 @@ export class Renderer {
     this.combatR.drawSpriteFx(g, pos.x, feetY);
     drawStraightFx(g, w, pos.x, feetY);
     this.swordR.drawMotes(g);
+    const clock = performance.now() / 1000, absorbing = w.director instanceof Stage02Director || w.director instanceof Stage03Director ? w.director.absorbing : null;
+    drawTechnique(g, w, pos.x, feetY, this.swordR.blade, clock);
+    drawHeld(g, w, clock);
+    drawFieldRing(g, w, clock);
+    if (absorbing && absorbing.t !== null) {
+      drawResidue(g, absorbing.id, absorbing.x, absorbing.y, absorbing.up, 1 - absorbing.drain, absorbing.t);
+      drawAbsorbThread(g, absorbing, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing), absorbing.t, this.anim.facing);
+    }
     this.drawParticles();
     this.combatR.drawTexts(g);
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
@@ -181,6 +191,8 @@ export class Renderer {
     this.inspector.draw(g, this.anim, pos.x, feetY);
     g.restore();
     if (!(this.stageR instanceof StageRenderer)) this.stageR.drawOverlay(g, cx, cy);
+    if (absorbing && absorbing.t !== null && absorbing.drain < 1) warpAround(g, absorbing.x - cx, absorbing.y - cy, 54, 2 * absorbing.up * (1 - absorbing.drain), clock);
+    drawFieldScreen(g, w, clock);
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
     const base = w.director instanceof HideoutDirector ? w.director : null;
@@ -188,7 +200,7 @@ export class Renderer {
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const mem = w.director instanceof MemoryDirector ? w.director : null;
     const hudOff = mem ? true : dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'call' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'call' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.phase === 'ability' || base.missionScreen
       : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
     if (this.ui) {
@@ -361,6 +373,7 @@ export class Renderer {
     g.fillStyle = PAL.ui; g.fillText(`HP ${Math.ceil(p.hp)}`, 5, y + 14);
     g.textAlign = 'right'; g.fillStyle = PAL.thread; g.fillText(WEAPON_LABELS[c.weapon], 95, y + 14);
     this.drawGunCooldown(5, y + 8, 90);
+    drawSpecialGauges(g, w.special, 4, 3, true);
     box(541, 98);
     g.textAlign = 'left';
     if (w.abilities.wire) {
@@ -384,7 +397,7 @@ export class Renderer {
   }
 
   private drawHud(): void {
-    const arena = this.world.gimmicks.bossRoom;
+    const arena = this.world.gimmicks.arena;
     if (arena && arena.stage !== 'open' && arena.contains(this.world.player.cx, this.world.player.cy)) { this.drawStripHud(); return; }
     const g = this.g, w = this.world, p = w.player, t = w.tuning, th = w.thread, c = w.combat;
     g.font = '8px monospace';
@@ -419,6 +432,7 @@ export class Renderer {
       g.fillRect(10, 54, Math.round(100 * k), 2);
     }
     else this.drawGunCooldown(10, 54, 100);
+    drawSpecialGauges(g, w.special, 6, 61);
     // wire cooldown (hidden while the wire is locked)
     const wx = 130, wy = 8;
     if (w.abilities.wire) {

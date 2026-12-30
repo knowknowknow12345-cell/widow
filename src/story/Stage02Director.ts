@@ -1,9 +1,12 @@
 import { acquire, isCoreId, hasItem, type AtItemId } from '../config/AtParts';
+import { absorb, refillAbsorb, type AttrId } from '../config/AtAbilities';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld, WorldDirector, WorldEvent } from '../core/GameWorld';
 import { isCeilingMove, isWallMove } from '../player/PlayerState';
 import { allUnlocked } from './Abilities';
+import { ABILITY_CARD } from './AbsorbText';
+import { AbsorbScene } from './AbsorbScene';
 import { ACQUIRE } from './AcquireText';
 import { CutsceneCamera } from './CutsceneCamera';
 import { DialogueRunner } from './Dialogue';
@@ -29,10 +32,10 @@ export interface Stage02Callbacks {
  * enter: fade in · opening: the scene at the gate (first time only) · title: its place name · play: free · event: the wire event · card: NEW ABILITY · record: a paper is open ·
  * acquire: an AT part or core is taken in, then its card ·
  * boss: the scene in front of the boss · bossCard: his card ·
- * finale: the end of Victor Cross · office: the clerk is questioned · terminal: the office computer ·
+ * finale: the end of Victor Cross · absorb: what is left of him goes into her thread · absorbCard: the technique · office: the clerk is questioned · terminal: the office computer ·
  * clear: STAGE CLEAR, the last thing here.
  */
-export type Stage02Phase = 'enter' | 'opening' | 'title' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'boss' | 'bossCard' | 'finale' | 'office' | 'terminal' | 'clear';
+export type Stage02Phase = 'enter' | 'opening' | 'title' | 'play' | 'event' | 'card' | 'record' | 'acquire' | 'boss' | 'bossCard' | 'finale' | 'absorb' | 'absorbCard' | 'office' | 'terminal' | 'clear';
 
 export const STAGE02_CAPTION_SECONDS = 4.2;
 /** The card and a paper cannot be closed before they were seen (seconds). */
@@ -99,6 +102,10 @@ export class Stage02Director implements WorldDirector {
   bossBar: BossBarView | null = null;
   /** The end of Victor Cross (null: not running). */
   finale: Stage02Finale | null = null;
+  /** She takes his AT in (null: not running), the card of a technique, and its first try (null: none). */
+  absorbing: AbsorbScene | null = null;
+  abilityCard: AttrId | null = null;
+  practice: { id: AttrId; t: number; from: number; done: number | null; alpha: number } | null = null;
   /** The clerk's office: who and what is in it. */
   readonly office: Stage02Office;
   /** The computer she sits at (null: none). */
@@ -128,6 +135,7 @@ export class Stage02Director implements WorldDirector {
     this.view = new CutsceneCamera(w);
     this.showCaption = s.beacon === null;
     w.abilities = { ...save.abilities };
+    w.special.load(save.absorb);
     if (s.wireEvent || this.pastWire(s.beacon)) w.abilities.wire = w.abilities.ceilingHang = true; // opened for good
     w.parts = new Set(save.atParts.equipped);
     for (const it of w.gimmicks.atItems) it.taken = hasItem(save.atParts, it.item); // hers for good, on every visit
@@ -151,7 +159,7 @@ export class Stage02Director implements WorldDirector {
   get s(): Stage02Progress { return this.save.stage02; }
   /** She is not in control: the HUD steps aside. */
   get cutscene(): boolean { return this.phase !== 'play'; }
-  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'acquire' || this.phase === 'terminal' || this.phase === 'clear'; }
+  get holdsWorld(): boolean { return this.phase === 'record' || this.phase === 'acquire' || this.phase === 'absorbCard' || this.phase === 'terminal' || this.phase === 'clear'; }
 
   /** The scene, then the place name, then music, HUD and controls (AT 파츠 명세 47–54). */
   private startOpening(): void {
@@ -206,12 +214,14 @@ export class Stage02Director implements WorldDirector {
     this.phaseTime += dt;
     if (this.threadT !== null && (this.threadT += dt) > THREAD_SHOW) { this.threadT = null; w.player.scriptUpper = null; }
     if (this.toast && (this.toast.t += dt) > 2.4) this.toast = null;
-    this.dialogue.update(was === 'event' || was === 'opening' || was === 'boss' || was === 'finale' || was === 'office' || was === 'terminal' ? input : InputState.EMPTY);
+    this.dialogue.update(was === 'event' || was === 'opening' || was === 'boss' || was === 'finale' || was === 'absorb' || was === 'office' || was === 'terminal' ? input : InputState.EMPTY);
     while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
     this.view.update(this.dialogue.camera);
     if (was === 'opening' || was === 'title') this.opening!.update(); else this.opening?.after();
     if (this.boss) this.boss.update();
     if (this.finale) this.finale.update();
+    this.absorbing?.update();
+    this.updatePractice();
     this.office.update();
     this.updateBossBar();
     this.observe(events);
@@ -257,6 +267,12 @@ export class Stage02Director implements WorldDirector {
       case 'finale':
         if (this.skip.update(input)) { this.dialogue.stop(); this.endFinale(true); break; }
         return this.finale!.input();
+      case 'absorb':
+        if (this.skip.update(input)) { this.dialogue.stop(); this.endAbsorb(); break; }
+        return this.absorbing!.input();
+      case 'absorbCard':
+        if (ok && this.phaseTime >= ABILITY_CARD.close) this.closeAbility();
+        break;
       case 'office':
         if (this.skip.update(input)) { this.dialogue.stop(); this.endOffice(true); break; }
         return this.office.input();
@@ -282,6 +298,9 @@ export class Stage02Director implements WorldDirector {
     }
     // beaten, and the story has not gone on yet: also on a save from before there was more to it (명세 50)
     if (room && !this.s.victorExecuted) { if (room.contains(p.cx, p.cy)) this.startFinale(room.t > 3); return; }
+    // his AT is still there (she left in the middle of it, or the save is older than the absorption)
+    if (room && !this.save.absorb.events.includes('gravity')) { if (p.grounded && room.contains(p.cx, p.cy) && p.cx > room.boss!.cx - 220) this.startAbsorb(); return; }
+    if (this.save.absorb.notice.length) { this.showAbility(this.save.absorb.notice[0]); return; }
     if (!this.s.clerkDead && p.grounded && p.cx >= this.point('office').x) this.startOffice();
   }
 
@@ -306,11 +325,78 @@ export class Stage02Director implements WorldDirector {
     this.finale!.end(skipped);
     this.finale = null;
     this.persist({ victorExecuted: true });
+    if (!this.save.absorb.events.includes('gravity')) { this.startAbsorb(); return; }
     this.release();
     this.go('play');
   }
 
+  // ------------------------------------------------------------------ what is left of him (AT 능력 흡수 명세 3)
+
+  private startAbsorb(): void {
+    const room = this.w.gimmicks.bossRoom!;
+    const a = (this.absorbing = new AbsorbScene(this.w, 'gravity', { x: room.boss!.cx, floor: room.floor }, this.sounds, () => this.absorbed('gravity')));
+    this.quiet();
+    this.skip.start();
+    this.go('absorb');
+    this.dialogue.play(a.steps(), () => this.endAbsorb());
+  }
+
+  /** Hers from this tick, and saved: whatever happens next, it is never given twice. The card is still owed (`notice`). */
+  private absorbed(id: AttrId): void {
+    this.save.absorb = absorb(this.save.absorb, id, true);
+    this.w.special.load(this.save.absorb);
+    this.cb.save(this.save);
+  }
+
+  private endAbsorb(): void {
+    this.absorbing?.end();
+    this.absorbing = null;
+    this.cutBox();
+    this.release();
+    this.showAbility('gravity');
+  }
+
+  private showAbility(id: AttrId): void {
+    this.abilityCard = id;
+    this.sounds.push('absorbCard');
+    this.go('absorbCard');
+  }
+
+  private closeAbility(): void {
+    const id = this.abilityCard!;
+    this.sounds.push('confirm');
+    this.abilityCard = null;
+    this.save.absorb = { ...this.save.absorb, notice: this.save.absorb.notice.filter((n) => n !== id) };
+    this.cb.save(this.save);
+    this.practice = { id, t: 0, from: this.w.gravity.count, done: null, alpha: 0 };
+    this.w.special.free = true;
+    this.go('play');
+  }
+
+  /** A try in the empty room: shown until she did it or goes on. What it takes is given back. */
+  private updatePractice(): void {
+    const q = this.practice, room = this.w.gimmicks.bossRoom, dt = FIXED_DT;
+    if (!q || this.phase !== 'play') return;
+    q.t += dt;
+    if (q.done === null && this.w.gravity.count > q.from) { q.done = 0; this.sounds.push('check'); }
+    if (q.done !== null) q.done += dt;
+    const over = (q.done !== null && q.done > 1.6) || !room?.contains(this.w.player.cx, this.w.player.cy);
+    q.alpha = Math.max(0, Math.min(1, q.alpha + (over ? -dt : dt) / 0.3));
+    if (!over || q.alpha > 0) return;
+    this.endPractice();
+  }
+
+  private endPractice(): void {
+    if (!this.practice) return;
+    this.practice = null;
+    this.w.special.free = false;
+    this.save.absorb = refillAbsorb(this.save.absorb);
+    this.w.special.load(this.save.absorb);
+    this.cb.save(this.save);
+  }
+
   private startOffice(): void {
+    this.endPractice();
     this.w.combat.cancel();
     this.w.thread.abort('state');
     this.quiet();
@@ -354,6 +440,7 @@ export class Stage02Director implements WorldDirector {
 
   /** STAGE 02 is over: saved before the screen shows. */
   private showClear(): void {
+    if (!this.save.absorb.owned.includes('gravity')) this.save.absorb = absorb(this.save.absorb, 'gravity', true); // a save from after the room: told at the hideout
     this.terminal = null;
     this.persist({ stageClear: true, active: false });
     this.dialogue.setFade(0);
@@ -479,6 +566,7 @@ export class Stage02Director implements WorldDirector {
     const w = this.w, p = w.player, add = (list: string[], id: string) => [...new Set([...list, id])];
     for (const e of events) {
       if (e.type === 'checkpoint') {
+        this.save.absorb = { ...this.save.absorb, gauge: { ...this.save.absorb.gauge, ...w.special.checkpoint } };
         if (this.s.beacon !== e.id) this.persist({ beacon: e.id, beacons: add(this.s.beacons, e.id) });
         if (e.first) this.say('체크포인트', 'checkpoint');
       } else if (e.type === 'lever') {
@@ -523,7 +611,7 @@ export class Stage02Director implements WorldDirector {
   /** Music of the boss room; null: not its business. */
   private bossMusic(): string | null {
     const room = this.w.gimmicks.bossRoom;
-    if (this.phase === 'boss' || this.phase === 'bossCard' || this.phase === 'finale') return '';
+    if (this.phase === 'boss' || this.phase === 'bossCard' || this.phase === 'finale' || this.phase === 'absorb' || this.phase === 'absorbCard') return '';
     if (!room || !room.contains(this.w.player.cx, this.w.player.cy)) return null;
     return room.stage === 'fight' ? 'bgmVictor' : room.stage === 'wreck' ? 'bgmVictor2' : room.stage === 'open' ? null : '';
   }

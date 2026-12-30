@@ -1,3 +1,4 @@
+import { absorb, newAbsorb, parseAbsorb, refillAbsorb, type AbsorbSave } from '../config/AtAbilities';
 import { newAtParts, parseAtParts, type AtPartsSave } from '../config/AtParts';
 import { newWeapons, parseWeapons, type WeaponsSave } from '../config/Weapons';
 import { newMemories, parseMemories, type MemoriesSave } from './Memories';
@@ -40,6 +41,8 @@ export interface RaidSave {
   stage02: Stage02Progress;
   /** AT parts and cores (missing in older saves: none; the scanner is handed in at the next visit to the hideout). */
   atParts: AtPartsSave;
+  /** Abilities taken over from dead ability users (missing in older saves: see `absorbOf`). */
+  absorb: AbsorbSave;
   /** Weapons she owns and wears (missing in older saves: sword and needle, as she had them). */
   weapons: WeaponsSave;
   /** MEMORIES of the rest periods (missing in older saves: not opened yet). */
@@ -141,7 +144,7 @@ export const AFTER_BOSS_BEACON = 'bossGate';
 export function departStage02(s: RaidSave): RaidSave {
   const { records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated, victorExecuted, clerkQuestioned, clerkDead, files, filesSecured, stageClear } = s.stage02;
   const on = bossDefeated && !stageClear ? { beacon: AFTER_BOSS_BEACON, beacons: [AFTER_BOSS_BEACON] } : {};
-  return { ...s, stage02: { ...newStage02(), ...on, active: true, records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated, victorExecuted, clerkQuestioned, clerkDead, files, filesSecured, stageClear } };
+  return { ...s, absorb: refillAbsorb(s.absorb), stage02: { ...newStage02(), ...on, active: true, records, wireEvent, hints, reachedEnd, openingSeen, bossIntroSeen, bossDefeated, victorExecuted, clerkQuestioned, clerkDead, files, filesSecured, stageClear } };
 }
 
 /**
@@ -223,7 +226,16 @@ export const RAID_SAVE_KEY = 'wft.save.v2';
 export const LEGACY_SAVE_KEY = 'wft.save.v1';
 
 export function newRaidSave(): RaidSave {
-  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', interlude02: 'none', resting: false, hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), weapons: newWeapons(), memories: newMemories(), routes: newRoutes(), section: null };
+  return { version: 2, stage: 'raid4', abilities: newGameUnlocks(), openingSeen: false, checkpoint: 'lab', hintsDone: [], stage01: newStage01(), interlude01: 'none', interlude02: 'none', resting: false, hideout: newHideout(), stage02: newStage02(), atParts: newAtParts(), absorb: newAbsorb(), weapons: newWeapons(), memories: newMemories(), routes: newRoutes(), section: null };
+}
+
+/**
+ * STAGE 02 cleared before there was anything to absorb: gravity is hers all the same (`notice`: she is shown it at the
+ * next quiet moment). With the stage still open the scene itself is played on going back to it.
+ */
+export function absorbOf(v: unknown, s2: Stage02Progress): AbsorbSave {
+  const a = parseAbsorb(v);
+  return s2.stageClear ? absorb(a, 'gravity', true) : a;
 }
 
 export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
@@ -247,6 +259,7 @@ export function loadRaidSave(storage: KeyValueStorage): RaidSave | null {
       hideout: parseHideout(d.hideout), // absent before the home base
       stage02: parseStage02(d.stage02), // absent before STAGE 02
       atParts: parseAtParts(d.atParts), // absent before the AT parts
+      absorb: absorbOf(d.absorb, parseStage02(d.stage02)),
       weapons: parseWeapons(d.weapons), // absent before the weapon slots
       memories: parseMemories(d.memories),
       routes: parseRoutes(d.routes), // absent before the selectable stages

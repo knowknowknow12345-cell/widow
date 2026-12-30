@@ -33,6 +33,10 @@ const S = {
   gunAir: ['gun', run(40, (i) => [...(i > 1 && i < 20 ? ['jump'] : []), ...X([14])(i)]), [14, 15, 16, 18, 21, 25]],
   gunDash: ['gun', run(40, (i) => [...(i > 1 && i < 30 ? ['dash', 'right'] : []), ...X([5])(i)]), [5, 6, 7, 9, 12, 15]],
   spearLeft: ['spear', run(40, (i) => (i === 0 ? ['left'] : X([4])(i))), [5, 7, 8, 9, 12, 17]],
+  swordPlunge: ['sword', run(70, (i) => [...(i > 1 && i < 24 ? ['jump'] : []), ...(i > 21 && i < 26 ? ['down'] : []), ...X([24])(i)]), [24, 27, 30, 32, 34, 35, 36, 37, 38, 40, 43, 47, 52, 58, 64]],
+  spearPlunge: ['spear', run(70, (i) => [...(i > 1 && i < 24 ? ['jump'] : []), ...(i > 21 && i < 26 ? ['down'] : []), ...X([24])(i)]), [24, 27, 30, 32, 34, 35, 36, 37, 38, 40, 43, 47, 52, 58, 64]],
+  swordRise: ['sword', run(50, (i) => ['up', ...X([3])(i)]), [3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 18, 21, 25, 30, 35]],
+  spearRise: ['spear', run(50, (i) => ['up', ...X([3])(i)]), [3, 5, 7, 8, 9, 10, 11, 12, 13, 15, 18, 21, 25, 30, 35]],
   gunLeft: ['gun', run(40, (i) => (i === 0 ? ['left'] : X([4])(i))), [4, 5, 6, 9, 13]],
 };
 for (const [name, [weapon, script, show]] of Object.entries(S)) {
@@ -47,7 +51,7 @@ for (const [name, [weapon, script, show]] of Object.entries(S)) {
     const Input = w.lastInput.constructor;
     w.flags.aiStop = true; w.flags.showHitboxes = boxes;
     w.teleport('A'); w.fx.clear(); w.combat.cancel(); w.combat.cooling.clear(); w.player.facing = 1;
-    const melee = weapon === 'spear' || weapon === 'sword';
+    w.special.add(100); const melee = weapon === 'spear' || weapon === 'sword';
     w.combat.loadout.equipped[melee ? 'melee' : 'ranged'] = weapon;
     w.combat.weaponIndex = melee ? 0 : 1;
     let prev = new Set();

@@ -9,14 +9,14 @@ import { cel, column, fh, foot, fw, hasF, put, puffs, row, sparks, turn } from '
  * than the ground she plays on. A prop stands on (x, y); `w` = width of its run, `text` = which one. Motion is a
  * function of the clock, so what is out of sight costs nothing.
  */
-const LIVE: ReadonlySet<FoundryPropKind> = new Set(['fsCrane', 'fsSorter', 'fsArm', 'fsGear', 'fsPressBg', 'fsShredder', 'fsWarn', 'fsFurnace', 'fsPour', 'fsLadle', 'fsSteam', 'fsAssembler', 'fsHanging', 'fsVessel', 'fsBeltBg', 'fsSparks']);
+const LIVE: ReadonlySet<FoundryPropKind> = new Set(['fsCrane', 'fsSorter', 'fsArm', 'fsGear', 'fsPressBg', 'fsShredder', 'fsWarn', 'fsFurnace', 'fsPour', 'fsLadle', 'fsSteam', 'fsAssembler', 'fsHanging', 'fsVessel', 'fsBeltBg', 'fsSparks', 'fsDimLamp', 'fsBooster']);
 export const isLive = (p: Prop): boolean => LIVE.has(p.kind as FoundryPropKind);
 
 /** Reach around (x, y): left/right (besides w / 2), up, down. */
 const REACH: Partial<Record<FoundryPropKind, [number, number, number]>> = {
   fsCrane: [560, 560, 8], fsLamp: [90, 214, 8], fsArm: [130, 190, 8], fsGear: [40, 40, 40], fsPressBg: [80, 214, 8], fsShredder: [90, 120, 30], fsWarn: [120, 60, 60], fsFurnace: [130, 270, 60], fsPour: [40, 340, 30],
   fsLadle: [70, 100, 130], fsSteam: [50, 130, 10], fsAssembler: [110, 184, 8], fsHanging: [40, 130, 20], fsVessel: [70, 170, 20], fsBeltBg: [20, 70, 40], fsSparks: [80, 40, 160], fsConduit: [12, 0, 8],
-  fsHeap: [170, 140, 6], fsWreck: [100, 132, 6], fsAtJunk: [70, 60, 10], fsBox: [150, 400, 6], fsSorter: [130, 156, 8], fsFence: [8, 78, 6], fsGate: [110, 126, 6],
+  fsHeap: [170, 140, 6], fsWreck: [100, 132, 6], fsAtJunk: [70, 60, 10], fsBox: [150, 400, 6], fsSorter: [130, 156, 8], fsFence: [8, 78, 6], fsGate: [110, 126, 6], fsToolbox: [24, 26, 4], fsBooster: [34, 44, 6], fsDimLamp: [70, 10, 130], fsRoller: [10, 14, 16],
 };
 export function foundryBounds(p: Prop): { x: number; y: number; w: number; h: number } {
   const [r, up, down] = REACH[p.kind as FoundryPropKind] ?? [90, 120, 8], half = r + (p.w ?? 0) / 2;
@@ -44,6 +44,15 @@ export function drawFoundryStatic(g: G, p: Prop): void {
     case 'fsWindow': foot(g, 'windowFrame', x, y, true); break;
     case 'fsExit': foot(g, 'exitDoor', x, y); glow(g, x, y - 92, 60, '60,220,150', 0.2, 5); text(g, k || '비상구', x, y - 100, '#c8ffe0'); break;
     case 'fsConduit': F(g, '#080606', x - 7, y - w, 14, w); F(g, '#28323a', x - 6, y - w, 12, w); F(g, '#0b2c3a', x - 3, y - w, 6, w); F(g, '#125d77', x - 1, y - w, 2, w); for (let v = y - w + 8; v < y; v += 34) { F(g, '#080606', x - 9, v, 18, 7); F(g, '#40484e', x - 8, v + 1, 16, 5); F(g, '#8b959b', x - 8, v + 1, 16, 1); } break;
+    case 'fsToolbox': // left open, two trays, a spanner beside it
+      F(g, '#120b0a', x - 17, y - 13, 34, 13); F(g, '#7a2f22', x - 16, y - 12, 32, 11); F(g, '#a04634', x - 16, y - 12, 32, 2); F(g, '#4d1c15', x - 16, y - 4, 32, 3); F(g, '#8a94a3', x - 2, y - 9, 4, 4); F(g, '#3a4048', x - 1, y - 8, 2, 2);
+      F(g, '#120b0a', x - 17, y - 22, 34, 6); F(g, '#8a3a2a', x - 16, y - 21, 32, 4); F(g, '#1c1210', x - 14, y - 16, 28, 3); F(g, '#8a94a3', x - 11, y - 18, 9, 2); F(g, '#c9a14a', x + 2, y - 18, 7, 2); F(g, '#5c4a3e', x - 15, y - 6, 3, 2);
+      F(g, '#20252d', x + 19, y - 4, 14, 4); F(g, '#8a94a3', x + 20, y - 3, 12, 1); F(g, '#8a94a3', x + 30, y - 5, 3, 2);
+      break;
+    case 'fsRoller': // rollers of a belt nobody needs any more
+      F(g, '#0b0807', x - w / 2, y - 2, w, 6); F(g, '#4a4440', x - w / 2 + 1, y - 1, w - 2, 3);
+      for (let v = 5; v < w; v += 13) { F(g, '#0b0807', x - w / 2 + v - 5, y + 2, 10, 10); F(g, '#5b5550', x - w / 2 + v - 4, y + 3, 8, 8); F(g, '#857b72', x - w / 2 + v - 3, y + 4, 4, 2); F(g, '#6b3519', x - w / 2 + v, y + 7, 3, 2); }
+      break;
     case 'fsHangMark': for (let i = 0; i < w; i += 22) { F(g, '#0d2f33', x - w / 2 + i, y, 14, 4); F(g, '#8ff0e6', x - w / 2 + i + 1, y + 1, 12, 2); } break;
   }
 }
@@ -74,6 +83,20 @@ export function drawFoundryLive(g: G, p: Prop, t: number): void {
       cel(g, 'shredder', t * 11, 4, x, y - 58, true); sparks(g, x, y - 62, t, 7, -1.57, 0.7, 110, 3 + Math.floor(h * 9));
       for (let i = 0; i < 7; i++) { const u = mod(t * 1.3 + i / 7, 1); F(g, i % 2 ? '#5a3a26' : '#4a5056', x - 30 + hash(i, 4) * 60, y - 8 + u * u * 30, 4, 3); }
       break;
+    case 'fsDimLamp': { // hardly alive: long dark, a stutter, a weak light
+      const u = mod(t * 0.31, 1), on = u < 0.46 ? 0.75 : u < 0.5 ? 0.1 : u < 0.55 ? 0.6 : u < 0.6 ? 0.05 : 0.22;
+      F(g, '#0b0807', x - 13, y - 1, 26, 7); F(g, '#3d4450', x - 12, y, 24, 4); F(g, on > 0.4 ? '#ffe2a8' : '#5a4a36', x - 9, y + 4, 18, 2);
+      cone(g, x, y + 6, 10, 58, 122, '255,214,150', 0.17 * on, 5); glow(g, x, y + 6, 26, '255,214,150', 0.4 * on, 4);
+      break;
+    }
+    case 'fsBooster': { // the drive of a hauling robot, taken off its frame: a turbine on a stand, two cables, a last charge in it
+      const a = 0.5 + 0.5 * Math.sin(t * 1.7);
+      F(g, '#0b0807', x - 24, y - 9, 48, 9); F(g, '#3a3f48', x - 23, y - 8, 46, 7); F(g, '#5c6573', x - 23, y - 8, 46, 2); for (const o of [-17, 13]) { F(g, '#0b0807', x + o - 1, y - 18, 6, 10); F(g, '#4a5160', x + o, y - 18, 4, 10); }
+      F(g, '#0b0807', x - 29, y - 41, 58, 25); F(g, '#46506a', x - 28, y - 40, 56, 23); F(g, '#7484a8', x - 28, y - 40, 56, 3); F(g, '#2a3146', x - 28, y - 22, 56, 5); F(g, '#0b0807', x - 12, y - 41, 2, 25); F(g, '#0b0807', x + 12, y - 41, 2, 25);
+      F(g, '#101624', x + 20, y - 37, 9, 17); F(g, '#7a4522', x - 8, y - 31, 6, 3); F(g, '#6b3519', x + 4, y - 26, 5, 4); F(g, '#101624', x - 25, y - 35, 10, 13); F(g, a > 0.5 ? '#8fd0ff' : '#2f6cb0', x - 23, y - 33, 6, 9); F(g, '#101624', x - 23, y - 29, 6, 1);
+      F(g, '#1a1412', x + 27, y - 14, 3, 14); F(g, '#1a1412', x - 32, y - 28, 4, 3); F(g, '#1a1412', x - 34, y - 27, 3, 27); glow(g, x - 20, y - 28, 24, '90,170,255', 0.2 * a, 4);
+      break;
+    }
     case 'fsWarn': return warnLamp(g, x, y, t + h);
     case 'fsFurnace': {
       const a = 0.75 + 0.25 * Math.sin(t * 2.3 + h * 6) * Math.sin(t * 5.1);

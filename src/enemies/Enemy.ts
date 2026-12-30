@@ -95,6 +95,12 @@ export class Enemy {
   /** Just landed from a ceiling hatch on top of the player: no contact damage until they first separate
    * (STAGE 01 피드백 1: no unannounced hit right after the landing). */
   landGrace = false;
+  /** The gravity field has it: coming down (`floor`: there is one to land on), then ticks it stays down. */
+  pull: { t: number; floor: boolean } | null = null;
+  heavy = 0;
+  /** Ticks its steps are slower, and the share of speed left. */
+  slowed = 0;
+  slowTo = 1;
   /** Boss phase / misc state for AI. */
   phase = 0;
   /** Boss: recovering after an attack (takes hitstun). */
@@ -144,7 +150,7 @@ export class Enemy {
   get unaware(): boolean { return this.alert === 'calm' || this.alert === 'suspicious'; }
   get bound(): boolean { return this.bindTimer > 0; }
   /** Can act this frame. */
-  get canAct(): boolean { return !this.down && this.hitstun <= 0 && this.bindTimer <= 0 && this.stagger <= 0; }
+  get canAct(): boolean { return !this.down && this.hitstun <= 0 && this.bindTimer <= 0 && this.stagger <= 0 && !this.pull && this.heavy <= 0; }
 
   /**
    * @param sizeScale debug body-size multiplier (1 = EnemyDefs size). Collider and drawing
@@ -153,6 +159,8 @@ export class Enemy {
   reset(sizeScale = this.sizeScale): void {
     this.lost = this.slain = this.looted = false;
     this.shield = this.behind = 0;
+    this.pull = null;
+    this.heavy = this.slowed = 0;
     this.blocked = 99;
     this.sizeScale = sizeScale;
     this.box.w = Math.round(this.def.w * sizeScale);

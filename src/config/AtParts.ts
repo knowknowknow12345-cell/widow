@@ -92,7 +92,7 @@ export const PARTS: Readonly<Record<PartId, PartInfo>> = {
   recycler: {
     id: 'recycler', code: 'AT RECYCLING CIRCUIT', name: 'AT 재순환 회로', cost: 2,
     origin: '폐기된 AT 장비에 남아 있는 에너지를 회수하기 위해 제작된 재순환 회로.',
-    effect: '적 처치 시 체력 회복 아이템의 드롭 확률을 증가시킨다.',
+    effect: '적을 처치했을 때 HP 및 특수 AT 회복 아이템이 드롭될 확률이 증가한다.',
     condition: '일반 적을 처치했을 때. 처치한 방법은 가리지 않는다.',
     caution: '회복량은 늘어나지 않는다. 보스에게는 적용되지 않는다.',
   },

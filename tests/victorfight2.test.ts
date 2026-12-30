@@ -1,3 +1,4 @@
+import { absorb } from '../src/config/AtAbilities';
 import { describe, expect, it } from 'vitest';
 import { ATTACKS } from '../src/combat/AttackData';
 import { LOW_GRAVITY, VICTOR } from '../src/enemies/VictorData';
@@ -285,6 +286,7 @@ describe('beaten (명세 51–53, 61)', () => {
   it('coming back later: he lies there, nothing starts again, nothing is left over', () => {
     const sv = stage02Save('bossGate');
     sv.stage02.bossDefeated = sv.stage02.victorExecuted = true;
+    sv.absorb = absorb(sv.absorb, 'gravity'); // and what was left of him is hers
     const a = new Arena(sv);
     a.until(() => a.d.phase === 'play', 200);
     a.until(() => a.p.cx > a.room.cx, 600, ['right']);

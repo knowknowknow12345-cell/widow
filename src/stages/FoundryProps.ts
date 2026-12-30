@@ -33,7 +33,9 @@ export function foundryProps(): Prop[] {
 
   // 03 압축 및 분쇄 시설 — presses behind the presses, shredders, the pit
   P('fsPressBg', 392, G); P('fsPressBg', 428.5, G); P('fsPressBg', 442.6, G); P('fsShredder', 435, G); P('fsWarn', 396, 47); P('fsWarn', 407.2, 47); P('fsWarn', 416.2, 47); P('fsWarn', 425.4, 47); P('fsHeap', 390, G, 'D'); P('fsAtJunk', 429, G, 'A');
-  P('fsPressBg', 456, U); P('fsWarn', 460, 29); P('fsWarn', 484, 29); P('fsShredder', 492, U); P('fsPressBg', 501.6, U); P('fsPipes', 488, 34); P('fsSteam', 486, U); P('fsHeap', 508.6, U, 'D'); P('fsWarn', 509, 28.4); P('fsWarn', 524.8, 30); P('fsAtJunk', 516, 14, 'B'); P('fsWreck', 521, 14, 'C');
+  P('fsPressBg', 456, U); P('fsWarn', 460, 29); P('fsWarn', 484, 29); P('fsShredder', 492, U); P('fsPressBg', 501.6, U); P('fsPipes', 488, 34); P('fsSteam', 486, U); P('fsHeap', 508.6, U, 'D'); P('fsWarn', 509, 28.4); P('fsWarn', 524.8, 30);
+  // the shut maintenance room over it: a dead machine, rollers of a belt, scrap, a toolbox, the drive that was taken apart
+  P('fsWreck', 489.6, 30, 'C'); P('fsRoller', 490.4, 23.2, undefined, 4); P('fsHeap', 499, 30, 'D'); P('fsToolbox', 498.6, 30); P('fsBooster', 501.6, 30); P('fsDimLamp', 494.6, 22);
   P('fsGear', 470, 36); P('fsGear', 473.4, 38.2, 'small'); P('fsBeltBg', 472, 47, '-1', 19);
 
   // 04 폐기물 처리 구역 (중간보스) — the way in; along the line only lamps, belts and presses behind the grilles

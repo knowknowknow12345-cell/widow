@@ -52,10 +52,10 @@ export class FoundryCovers {
     this.seen = covers.map(() => 1);
     this.full = new HarborTerrain({ ...stage, solids: [...stage.solids, ...covers.map((c, i): Solid => ({ id: 990000 + i, x: c.x, y: c.y, w: c.w, h: c.h, skin: c.look }))] }, FOUNDRY_KIT);
   }
-  /** `box` = her: a cover she is behind goes away, and comes back once she has left. */
-  draw(g: G, box: { x: number; y: number; w: number; h: number }, v: { x: number; y: number; w: number; h: number }, dt: number, t: number): void {
+  /** `box` = her: a cover she is behind goes away, and comes back once she has left; one that waits for something (`until`) goes for good. */
+  draw(g: G, box: { x: number; y: number; w: number; h: number }, v: { x: number; y: number; w: number; h: number }, dt: number, t: number, open: (id: string) => boolean = () => false): void {
     (this.stage.covers ?? []).forEach((c, i) => {
-      const inside = box.x + box.w > c.x - 4 && box.x < c.x + c.w + 4 && box.y + box.h > c.y - 4 && box.y < c.y + c.h + 4;
+      const inside = c.until ? open(c.until) : box.x + box.w > c.x - 4 && box.x < c.x + c.w + 4 && box.y + box.h > c.y - 4 && box.y < c.y + c.h + 4;
       this.seen[i] += ((inside ? 0.05 : 1) - this.seen[i]) * Math.min(1, dt * (inside ? 7 : 3));
       const x0 = Math.max(c.x - 8, Math.floor(v.x)), y0 = Math.max(c.y - 8, Math.floor(v.y)), x1 = Math.min(c.x + c.w + 8, Math.ceil(v.x + v.w)), y1 = Math.min(c.y + c.h + 8, Math.ceil(v.y + v.h));
       if (x1 <= x0 || y1 <= y0) return;

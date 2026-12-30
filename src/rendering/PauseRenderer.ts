@@ -1,5 +1,7 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { WEAPON_INFO, weaponStats } from '../config/Weapons';
+import { AT_ABILITIES } from '../config/AtAbilities';
+import { drawAttrIcon } from './AttrIcons';
 import type { WeaponId } from '../combat/AttackData';
 import { weaponUnlocked } from '../story/Abilities';
 import { PAUSE_TEXT, WEAPON_ROWS, type PauseItem, type PauseMenu } from '../story/PauseMenu';
@@ -35,7 +37,7 @@ export function drawPauseMenu(game: G, ui: G | null, m: PauseMenu): void {
 export function drawPausePage(g: G, m: PauseMenu, tab: string | null = null): void {
   g.save();
   g.textAlign = 'left'; g.textBaseline = 'top';
-  if (m.page === 'weapons') weapons(g, m, tab); else { main(g, m); if (m.page === 'leave') leave(g, m); }
+  if (m.page === 'weapons') weapons(g, m, tab); else if (m.page === 'abilities') abilities(g, m); else { main(g, m); if (m.page === 'leave') leave(g, m); }
   g.restore();
 }
 
@@ -51,7 +53,7 @@ function keys(g: G, list: readonly (readonly [string, string])[]): void {
 }
 
 function main(g: G, m: PauseMenu): void {
-  const items = m.items, h = 74 + items.length * 34, top = Math.round((VIEW_H - h) / 2) - 5, name: Record<PauseItem, string> = { resume: PAUSE_TEXT.resume, weapons: PAUSE_TEXT.weapons, leave: PAUSE_TEXT.leave };
+  const items = m.items, h = 74 + items.length * 34, top = Math.round((VIEW_H - h) / 2) - 5, name: Record<PauseItem, string> = { resume: PAUSE_TEXT.resume, weapons: PAUSE_TEXT.weapons, abilities: PAUSE_TEXT.abilities, leave: PAUSE_TEXT.leave };
   R(g, 'rgba(5,6,13,0.62)', 0, 0, VIEW_W, VIEW_H);
   slant(g, 'rgba(15,18,40,0.92)', 210, top, 220, h, 18); slant(g, C.pink, 210, top, 3, h, 18);
   T(g, PAUSE_TEXT.title, 246, top + 12, C.text, BIG);
@@ -60,6 +62,7 @@ function main(g: G, m: PauseMenu): void {
     slant(g, on ? '#2c1638' : C.panel, 236, y, 168, 26, 6);
     if (on) { slant(g, C.pink, 230 - Math.floor(m.time * 2.5) % 2, y, 3, 26, 6); R(g, C.pink, 236, y + 25, 168, 1); }
     T(g, name[id], 254, y + 7, on ? C.text : C.dim, on ? FONT_BOLD : FONT);
+    if (id === 'abilities') T(g, PAUSE_TEXT.abilitiesNote, 342, y + 7, on ? C.soft : C.faint);
     if (id === 'weapons') T(g, PAUSE_TEXT.weaponsNote, 336, y + 7, on ? C.soft : C.faint);
   });
   keys(g, [['↑↓', '선택'], ['Z', '결정'], ['ESC', '재개']]);
@@ -78,6 +81,42 @@ function leave(g: G, m: PauseMenu): void {
     if (on) { const k = Math.ceil(g.measureText(t).width / 2) + 10; R(g, C.pink, cx - k, yy + 4, 4, 4); R(g, C.pink, cx + k + 4, yy + 4, 4, 4); }
   });
   g.textAlign = 'left';
+}
+
+/** What she has taken over from others (AT 능력 흡수 명세 23): to look up, nothing to wear. */
+function abilities(g: G, m: PauseMenu): void {
+  const s = m.special!, id = s.owned[m.ability] ?? s.owned[0], a = AT_ABILITIES[id], [dark, main, bright] = a.colors;
+  R(g, '#080914', 0, 0, VIEW_W, VIEW_H);
+  slant(g, C.navy, -40, 44, 270, VIEW_H, 60);
+  R(g, '#05060d', 0, 0, VIEW_W, 44); R(g, C.pink, 0, 43, VIEW_W, 1); R(g, C.dark, 0, 46, VIEW_W, 1);
+  slant(g, C.pink, 10, 10, 4, 24, 6); slant(g, C.dark, 17, 10, 2, 24, 6);
+  T(g, PAUSE_TEXT.abilities, 30, 8, C.text, BIG);
+  T(g, PAUSE_TEXT.abilitiesNote, 38 + Math.ceil(g.measureText(PAUSE_TEXT.abilities).width), 20, C.soft);
+  s.owned.forEach((o, i) => {
+    const b = AT_ABILITIES[o], y = 64 + i * 58, on = o === id, w = 214;
+    slant(g, on ? '#241440' : C.panel, 22, y, w, 48, 8);
+    if (on) { slant(g, b.colors[1], 16 - Math.floor(m.time * 2.5) % 2, y, 3, 48, 8); R(g, b.colors[1], 22, y + 47, w, 1); }
+    drawAttrIcon(g, o, 40, y + 8, 3);
+    T(g, b.name, 88, y + 8, b.colors[2], FONT_BOLD); T(g, b.technique, 88, y + 25, on ? C.text : C.dim);
+  });
+  const x = 268, y = 60, w = 352, h = 264;
+  R(g, C.panel, x, y, w, h); R(g, main, x, y, w, 2); R(g, C.line, x, y + h - 1, w, 1); R(g, C.line, x + w - 1, y, 1, h);
+  R(g, dark, x + 14, y + 16, 62, 62); drawAttrIcon(g, id, x + 17, y + 19, 5);
+  T(g, a.name, x + 92, y + 12, bright, BIG); T(g, a.techniqueEn, x + 92, y + 42, main, FONT_BOLD); T(g, a.technique, x + 92, y + 60, C.text, FONT_BOLD);
+  g.font = FONT_BOLD; const cw = Math.ceil(g.measureText(a.control).width) + 16;
+  R(g, main, x + w - cw - 14, y + 16, cw, 20); T(g, a.control, x + w - cw - 6, y + 20, '#ffffff', FONT_BOLD);
+  T(g, 'SPECIAL AT', x + 14, y + 94, C.soft, FONT_BOLD); T(g, `${Math.round(s.amount(id))} / ${a.max}`, x + 92, y + 94, C.text, FONT_BOLD);
+  T(g, `소비량 ${a.cost}`, x + w - 74, y + 94, C.dim);
+  R(g, dark, x + 14, y + 112, w - 28, 8); R(g, main, x + 14, y + 112, ((w - 28) * s.amount(id)) / a.max, 8); R(g, bright, x + 14, y + 112, ((w - 28) * s.amount(id)) / a.max, 2);
+  for (let k = 1; k * a.cost < a.max; k++) R(g, C.panel, x + 14 + ((w - 28) * k * a.cost) / a.max, y + 112, 2, 8);
+  let yy = y + 136;
+  for (const [head, text] of [['전투 효과', a.combat], ['지형 상호작용', a.terrain]] as const) {
+    R(g, main, x + 14, yy + 2, 2, 9); T(g, head, x + 22, yy, C.soft); yy += 18;
+    g.font = FONT; let row = '';
+    for (const ch of [...text]) { if (g.measureText(row + ch).width > w - 32) { T(g, row, x + 14, yy, C.text); yy += 16; row = ch.trim(); } else row += ch; }
+    T(g, row, x + 14, yy, C.text); yy += 26;
+  }
+  keys(g, [['↑↓', '능력 선택'], ['ESC', '뒤로']]);
 }
 
 const LIST = { x: 22, w: 266, row: 38 };

@@ -3,6 +3,7 @@ import type { CollisionWorld } from '../physics/Collision';
 import { frames, jumpVelocity, launchVelocity, wallJumpVelocity, type Tuning } from '../config/Tuning';
 import { approach } from '../math/Vector2';
 import { FIXED_DT } from '../core/GameTime';
+import { GRAVITY_FIELD } from '../config/AtAbilities';
 import type { Effects } from '../core/Effects';
 import type { Player } from './Player';
 import { CROUCH_H, STAND_H } from './PlayerState';
@@ -316,6 +317,7 @@ export class MovementController {
 
   stepNormal(input: InputState): void {
     const p = this.p, t = this.t;
+    if (p.plunge) { this.stepPlunge(); return; }
     const ax = input.axisX();
 
     // test-only: crouch (↓ on the ground) / sneak (D)
@@ -378,6 +380,16 @@ export class MovementController {
         this.surface.enterCeiling();
       }
     }
+  }
+
+  /** 내려꽂아 베기: no steering, no wall or ceiling to catch, faster than any fall; the attack ends it. */
+  private stepPlunge(): void {
+    const p = this.p;
+    if (p.crouching) this.setCrouch(false);
+    p.dashJump = p.jumpCutArmed = false;
+    p.vel.set(0, p.plunge === 'drop' ? GRAVITY_FIELD.plunge : 0);
+    this.integrate();
+    if (!p.grounded) p.setMove('fall');
   }
 
   /**
