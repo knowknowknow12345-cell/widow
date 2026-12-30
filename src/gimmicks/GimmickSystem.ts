@@ -136,7 +136,6 @@ export class GimmickSystem {
   /** Trap id → activation (cycle index) that already hurt the player: one hit per activation. */
   private trapHit = new Map<string, number>();
   /** Enemy → the stroke of a compressor it was caught by. */
-  private pressed = new WeakMap<Enemy, string>();
 
   constructor(private w: GameWorld, specs: GimmickSpec[] = []) {
     this.spikes = new Spikes(w);
@@ -420,15 +419,14 @@ export class GimmickSystem {
     const w = this.w, sol = c.solid, cx = sol.x + sol.w / 2;
     const bodies: { box: AABB; crush: () => boolean; alive: boolean }[] = [
       { box: w.player.box, alive: !w.player.dead, crush: () => w.combatSys.killPlayer() && w.player.dead },
-      ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => ({ box: e.box, alive: !e.down, crush: () => { e.hp = 0; e.incapacitate(); return true; } })),
+      ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => ({ box: e.box, alive: !e.down, crush: () => { if (e.def.robot) w.combatSys.defeat(e, false); else { e.hp = 0; e.incapacitate(); } return true; } })),
     ];
     for (const bd of bodies) {
       const b = bd.box;
       if (!bd.alive || !overlaps(sol, b)) continue;
       const ox = Math.min(b.x + b.w, sol.x + sol.w) - Math.max(b.x, sol.x);
       if (c.phase === 'down' && ox >= CRUSH_MIN_OVERLAP) {
-        if (c.spec.damage !== undefined) this.squeeze(c, b);
-        else if (bd.crush()) {
+        if (bd.crush()) {
           c.crushed = true; sol.disabled = true;
           this.sound('crusherHit', cx, c.spec.bottom);
           w.fx.burst(b.x + b.w / 2, b.y + b.h, 16, '#ff4fa8', 160, 0.5, 300, 2);
@@ -453,18 +451,6 @@ export class GimmickSystem {
   /** Molten metal, a blade or the scrap crusher takes a thing lying here. */
   swallows(b: AABB): boolean { return this.foundry.at(b) || !!this.scrap?.eats(b); }
 
-  /** An ordinary compressor came down on a body: it is hurt once and thrown out to the nearer side (`crush` moves it). */
-  private squeeze(c: CrusherState, b: AABB): void {
-    const w = this.w, x = c.spec.x + c.spec.w / 2, total = c.spec.idle + c.spec.warn + c.spec.down + c.spec.hold + c.spec.up;
-    const n = Math.floor(((c.spec.run ? this.scrap?.time ?? 0 : this.time) + (c.spec.offset ?? 0)) / total), damage = c.spec.damage!;
-    if (b === w.player.box) { this.trapHurt(c.spec.id, n, damage, x, { knockbackX: 260, knockbackY: -160 }); return; }
-    const e = w.enemies.find((q) => q.box === b);
-    if (!e || this.pressed.get(e) === c.spec.id + n) return;
-    this.pressed.set(e, c.spec.id + n);
-    e.hp -= damage; e.flash = 6;
-    w.fx.text(e.cx, e.box.y - 6, `${damage}`, '#ffb070');
-    if (e.hp <= 0) w.combatSys.defeat(e, false);
-  }
 
   postUpdate(): void {
     const w = this.w, p = w.player, b = p.box;

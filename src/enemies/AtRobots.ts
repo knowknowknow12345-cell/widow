@@ -14,9 +14,9 @@ import { onScreen } from './PortAI';
  */
 
 /** Ticks (60 Hz), px, px/s. Damage is multiplied by the spawn like that of every other enemy. */
-export const AT_SHOT = { speed: 285, damage: 8, radius: 4, life: 2.2 } as const;
+export const AT_SHOT = { speed: 285, damage: 30, radius: 4, life: 2.2 } as const;
 export const DRONE = { range: 330, windup: 42, lock: 14, recovery: 46, keep: 165, near: 105, retreat: 40, leash: 330, above: 20 } as const;
-export const SHIELD = { up: 0.1, down: 0.25, turn: 42, range: 58, windup: 34, active: 6, recovery: 44, damage: 10, box: { x: 10, y: -28, w: 52, h: 42 } } as const;
+export const SHIELD = { up: 0.1, down: 0.25, turn: 42, range: 58, windup: 34, active: 6, recovery: 44, damage: 30, box: { x: 10, y: -28, w: 52, h: 42 } } as const;
 export const PRESS = { range: 86, windup: 52, active: 6, recovery: 82, damage: 15, box: { x: 22, y: -30, w: 70, h: 84 } } as const;
 export const GUN = { range: 340, windup: 50, lock: 16, recovery: 22, turn: 0.055, arc: 1.4, barrel: 21 } as const;
 

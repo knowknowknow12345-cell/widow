@@ -98,6 +98,8 @@ export class Enemy {
   /** The gravity field has it: coming down (`floor`: there is one to land on), then ticks it stays down. */
   pull: { t: number; floor: boolean } | null = null;
   heavy = 0;
+  /** The hitstun it is in came from a walking cut or thrust. */
+  cutInPassing = false;
   /** Ticks its steps are slower, and the share of speed left. */
   slowed = 0;
   slowTo = 1;
@@ -153,6 +155,14 @@ export class Enemy {
   get canAct(): boolean { return !this.down && this.hitstun <= 0 && this.bindTimer <= 0 && this.stagger <= 0 && !this.pull && this.heavy <= 0; }
 
   /**
+   * Touching this body hurts: not while it is down, bound, staggered or held down. Reeling normally counts as well, but not
+   * from a cut made while walking: the blade ahead of her would clear the way through anybody (사용자 요청).
+   */
+  get hurtsToTouch(): boolean {
+    return this.canAct || (this.cutInPassing && !this.down && this.bindTimer <= 0 && this.stagger <= 0 && !this.pull && this.heavy <= 0);
+  }
+
+  /**
    * @param sizeScale debug body-size multiplier (1 = EnemyDefs size). Collider and drawing
    *   scale together; HP, damage and attack data are unchanged.
    */
@@ -161,6 +171,7 @@ export class Enemy {
     this.shield = this.behind = 0;
     this.pull = null;
     this.heavy = this.slowed = 0;
+    this.cutInPassing = false;
     this.blocked = 99;
     this.sizeScale = sizeScale;
     this.box.w = Math.round(this.def.w * sizeScale);

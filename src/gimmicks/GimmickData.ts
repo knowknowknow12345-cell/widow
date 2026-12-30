@@ -59,8 +59,6 @@ export interface CrusherSpec extends Base {
   offset?: number;
   /** Top of the solid column (the beam the press hangs from). Default: the head top (head only). */
   columnTop?: number;
-  /** An ordinary compressor (STAGE 03 명세 11): being caught under it costs this and throws her out; it never kills by itself. */
-  damage?: number;
   /** Part of the disposal line: it works only while the scrap run does. */
   run?: boolean;
 }

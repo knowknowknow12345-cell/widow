@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GimmickSpec, ScrapRunSpec } from '../src/gimmicks/GimmickData';
 import { SCRAP } from '../src/gimmicks/ScrapRun';
 import type { GameWorld } from '../src/core/GameWorld';
+import { buildFoundryStage } from '../src/stages/FoundryStage';
 import { gimmickWorld, playerInsideTerrain, run, step, until } from './helpers';
 
 /** Machines of STAGE 03 (명세 8, 10, 11). Flat floor y = 400, she stands at x = 200. */
@@ -34,15 +35,14 @@ describe('즉사 환경 (명세 11)', () => {
 });
 
 describe('압축기 · 증기 · 컨베이어', () => {
-  const press: GimmickSpec = { kind: 'crusher', id: 'p', x: 170, w: 60, top: 280, bottom: 400, h: 40, idle: 0.4, warn: 0.6, down: 0.2, hold: 0.3, up: 0.5, damage: 25 };
-  it('an ordinary compressor hurts once and throws her out: no crushing', () => {
+  const press: GimmickSpec = { kind: 'crusher', id: 'p', x: 170, w: 60, top: 280, bottom: 400, h: 40, idle: 0.4, warn: 0.6, down: 0.2, hold: 0.3, up: 0.5 };
+  it('being caught under a press is death at full HP, never damage, and only after the warning (사용자 요청)', () => {
     const w = gimmickWorld([press]);
-    expect(until(w, () => w.player.hp < 100, 120)).toBeGreaterThan(50); // after the warning
-    expect(w.player.hp).toBe(75); expect(Math.abs(w.player.vel.x)).toBeGreaterThan(0);
-    run(w, 40); expect([w.player.hp, w.player.dead, playerInsideTerrain(w)]).toEqual([75, false, false]);
+    let least = 100, t = 0; for (; t < 120 && !w.player.dead; t++) { run(w, 1); if (!w.player.dead) least = Math.min(least, w.player.hp); }
+    expect(t).toBeGreaterThan(50); expect([w.player.dead, least]).toEqual([true, 100]);
   });
-  it('without `damage` a press still crushes (STAGE 01 unchanged)', () => {
-    const w = gimmickWorld([{ ...press, damage: undefined } as GimmickSpec]); run(w, 100); expect(w.player.dead).toBe(true);
+  it('every press of STAGE 03 is one of those', () => {
+    const presses = buildFoundryStage().gimmicks!.filter((g) => g.kind === 'crusher'); expect(presses.length).toBeGreaterThan(5); expect(presses.some((g) => 'damage' in g)).toBe(false);
   });
   it('steam hurts once per gust, only while it blows', () => {
     const w = gimmickWorld([{ kind: 'electricEmitter', look: 'steam', id: 'v', x: 200, y: 400, dir: 'up', length: 90, width: 40, cycle: { off: 0.5, warn: 0.5, on: 0.6 }, damage: 15 }]);
