@@ -284,6 +284,15 @@ export interface BossRoomSpec extends Base {
   spike: number;
 }
 
+/** Room of FURNACE (STAGE 03 최종보스 명세 11): `rect` is the free inside, one screen; `seal` the gate as a wall of the fight. */
+export interface FurnaceRoomSpec extends Base {
+  kind: 'furnaceRoom';
+  rect: Rect;
+  view: { x: number; y: number };
+  door: string;
+  seal: Rect;
+}
+
 /** Something lying on the disposal line: goes with the belt, can be stood on, is chewed up at its end. `y` = its foot. */
 export interface ScrapCrateSpec { x: number; y: number; w: number; h: number; look?: 'crate' | 'wreck' | 'drum' }
 
@@ -328,7 +337,7 @@ export interface AttrObjectSpec extends Base {
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
-  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec | LavaSpec | SawSpec | ScrapRunSpec | AttrObjectSpec;
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec | FurnaceRoomSpec | LavaSpec | SawSpec | ScrapRunSpec | AttrObjectSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 

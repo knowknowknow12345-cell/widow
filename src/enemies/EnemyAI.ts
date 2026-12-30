@@ -9,6 +9,7 @@ import { updateTurret } from './TurretAI';
 import { atBossHitRects, updateAtBoss } from './AtBossAI';
 import { updatePort } from './PortAI';
 import { robotHitRects, updateRobot } from './AtRobots';
+import { furnaceHitRects, updateFurnace } from './FurnaceAI';
 import { updateVictor, victorHitRects } from './VictorAI';
 
 /** Enemy attack table: frames + damage + hitbox (relative to centre, x mirrored by facing). */
@@ -193,6 +194,7 @@ function processAttack(e: Enemy, w: GameWorld): void {
 export function updateEnemyAI(e: Enemy, w: GameWorld): void {
   if (e.def.atBoss) { updateAtBoss(e, w); return; }
   if (e.def.kind === 'victorCross') { updateVictor(e, w); return; }
+  if (e.def.kind === 'furnace') { updateFurnace(e, w); return; }
   if (e.def.turret) { updateTurret(e, w); return; }
   if (e.def.robot) { updateRobot(e, w); return; }
   if (e.def.port && e.def.port !== 'melee') { updatePort(e, w); return; }
@@ -280,6 +282,7 @@ function flyerAI(e: Enemy, w: GameWorld): void {
 export function enemyHitRects(e: Enemy, w: GameWorld): { x: number; y: number; w: number; h: number }[] {
   if (e.def.atBoss) return atBossHitRects(e);
   if (e.def.kind === 'victorCross') return victorHitRects(e);
+  if (e.def.kind === 'furnace') return furnaceHitRects(e);
   if (e.def.boss) return bossHitRects(e, w);
   if (e.def.robot) return robotHitRects(e);
   const a = e.attack;

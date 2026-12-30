@@ -110,6 +110,12 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
     sightRange: 4000, sightAngle: 180, contactDamage: 30, color: '#7b46d8', ai: true,
     humanoid: { title: 'VICTOR CROSS', grade: 'GRADE 03', phaseHp: 300, swordGuard: 0.8 },
   },
+  // The boss of STAGE 03: hers are the hammer and the fire. Flame does little to her, the gravity field only slows her steps
+  furnace: {
+    kind: 'furnace', name: 'FURNACE', w: 38, h: 94, finalSize: true, hp: 600, boss: true, speed: 330, bindResist: 0, assassinate: 'none', weight: 0,
+    sightRange: 4000, sightAngle: 180, contactDamage: 30, color: '#d8622a', ai: true, affinity: { flame: 'resist' }, gravityBoss: { slow: 0.7, time: 1.6 },
+    humanoid: { title: 'FURNACE', grade: 'IGNITION', phaseHp: 300, swordGuard: 0.8 },
+  },
   boss: { kind: 'boss', name: '중력술사 (임시 보스)', w: 34, h: 78, hp: 1400, boss: true, speed: 90, bindResist: 0.15, assassinate: 'none', weight: 0.08, sightRange: 2000, sightAngle: 180, contactDamage: 12, color: '#6d4ac2', ai: true },
 };
 

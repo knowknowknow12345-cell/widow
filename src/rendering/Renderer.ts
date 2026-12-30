@@ -397,7 +397,7 @@ export class Renderer {
   }
 
   private drawHud(): void {
-    const arena = this.world.gimmicks.bossRoom;
+    const arena = this.world.gimmicks.arena;
     if (arena && arena.stage !== 'open' && arena.contains(this.world.player.cx, this.world.player.cy)) { this.drawStripHud(); return; }
     const g = this.g, w = this.world, p = w.player, t = w.tuning, th = w.thread, c = w.combat;
     g.font = '8px monospace';

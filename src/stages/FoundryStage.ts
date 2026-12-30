@@ -2,14 +2,14 @@ import type { AtItemId } from '../config/AtParts';
 import type { GimmickSpec, ScrapCrateSpec } from '../gimmicks/GimmickData';
 import type { Solid } from '../physics/Collision';
 import { foundryProps } from './FoundryProps';
-import type { Cover, EnemyKind, EnemySpawn, Room, StageData, StoryPoint, Zone } from './StageData';
+import type { CameraFrame, Cover, EnemyKind, EnemySpawn, Room, StageData, StoryPoint, Zone } from './StageData';
 
 /**
  * STAGE 03 — 중공업 제련 시설 (MATERIAL ROUTE). Left to right in 16 px tiles:
  *
  *   01 scrap yard 2–200 → 02 sorting 202–380 → 03 compressors 382–530 (up to row 44) → 04 SCRAP CRUSHER
  *   550–1776 → 05 furnaces 1778–1948 → 06 reassembly 1948–2142 (up to row 30, down to 62, up to 36) →
- *   07 the room in front of the last gate 2144–2178, and the empty hall behind it.
+ *   07 the room in front of the last gate 2144–2178, and the central furnace behind it (the boss).
  *
  * Fitted to the unchanged movement (jump 8.75 tiles, dash jump 18.8, + air dash 26.2, wire 26). Nothing in it
  * needs an AT part or a weapon beyond the first two (tests/stage03route, stage03items, stage03crusher); one hidden
@@ -21,6 +21,9 @@ export const FS = {
   run: { door: 548, start: 580, exit: 1776, ceil: 27, view: 25.5 },
   gate: 2178,
 } as const;
+
+/** AREA 07 중앙 용광로: free inside, as large as the screen. */
+export const FURNACE_ROOM = { x0: 2181.5, x1: 2220.5, ceil: 15, floor: 36 } as const;
 
 /** The maintenance room over area 03: columns and rows of its shell, the rusted hatch in its floor. */
 const STORE = { x0: 486, top: 22, floor: 30, under: 32, hatch: 492, w: 5 } as const;
@@ -37,7 +40,7 @@ const GUARD = { damageMul: 1.5, contactDamage: 10, shotDamage: 14 } as const;
 export function buildFoundryStage(): StageData {
   const TILE = 16, T = (t: number): number => Math.round(t * TILE);
   const { yard: G, upper: U, height: H, run: RUN } = FS;
-  const solids: Solid[] = [], enemies: EnemySpawn[] = [], g: GimmickSpec[] = [], rooms: Room[] = [], covers: Cover[] = [];
+  const solids: Solid[] = [], enemies: EnemySpawn[] = [], g: GimmickSpec[] = [], rooms: Room[] = [], covers: Cover[] = [], frames: CameraFrame[] = [];
   let id = 1, n = 1;
   type Flags = { oneWay?: boolean; noThread?: boolean };
   const r = (x: number, y: number, w: number, h: number, skin: string, f: Flags = {}): void => { solids.push({ id: id++, x: T(x), y: T(y), w: T(x + w) - T(x), h: f.oneWay ? 6 : T(y + h) - T(y), skin, ...f }); };
@@ -283,11 +286,18 @@ export function buildFoundryStage(): StageData {
   beacon('finalGate', 2151, 36, '최종 구역 전실');
   heal(2156, 36, 50);
   roof(2178, 2181, 22, 'lab', { noThread: true });
-  door('bossGate', FS.gate, 3, 22, 36);
+  door('bossGate', FS.gate, 3, 22, 36, { sensor: 110 });
   floor(2178, FS.width, 36, 'lab');
-  roof(2181, 2224, 14, 'lab');
-  room(2181, 14, 43, 22, 'hall');
-  r(2224, -200, 4, 300, 'lab', { noThread: true });
+  // the central furnace: one screen (624 x 336 free), a flat floor without lava, two walls and a truss to hang from
+  {
+    const { x0, x1, ceil, floor: low } = FURNACE_ROOM, view = { x: T((x0 + x1) / 2), y: T(low) - 164 + 20 }, rect = { x: T(x0), y: T(ceil), w: T(x1 - x0), h: T(low - ceil) };
+    roof(2181, FS.width, ceil, 'furnace');
+    room(2181, ceil, x1 - 2181, low - ceil, 'hall');
+    r(x1, -200, FS.width - x1, 200 + 100, 'furnace');
+    frames.push({ rect, ...view, fixed: true });
+    enemies.push({ kind: 'furnace', x: T(2211), y: T(low), facing: -1 });
+    g.push({ id: 'furnaceRoom', kind: 'furnaceRoom', rect, view, door: 'bossGate', seal: { x: T(2178), y: T(ceil), w: T(x0 - 2178), h: T(low - ceil) } });
+  }
 
   /** 명세 10.4: five legs. Everything is placed from the cursor `at`: a stretch of floor with what stands on it, then a break. */
   function scrapLine(): void {
@@ -359,10 +369,10 @@ export function buildFoundryStage(): StageData {
   const points: StoryPoint[] = [
     { id: 'call', x: T(16), y: T(G) }, { id: 'plant', x: T(60), y: T(G) },
     { id: 'scrapDoor', x: T(RUN.door + 1), y: T(U) }, { id: 'scrapSaws', x: T(RUN.door + 9), y: T(U) }, { id: 'scrapExit', x: T(RUN.exit + 1), y: T(U) },
-    { id: 'finalGate', x: T(FS.gate), y: T(36) }, { id: 'bossSpace', x: T(2202), y: T(36) },
+    { id: 'finalGate', x: T(FS.gate), y: T(36) }, { id: 'bossSpace', x: T(2183.4), y: T(36) },
   ];
   return {
     id: 'foundry', width: T(FS.width), height: T(H), killY: T(H + 10), tile: TILE, solids, zones, enemies, interactables: [], markers: [],
-    bossArena: { x0: T(2181), x1: T(2224), floorY: T(36) }, props: foundryProps(), points, gimmicks: g, rooms, covers, enemiesReturn: true, sleepFar: 900,
+    bossArena: { x0: T(FURNACE_ROOM.x0), x1: T(FURNACE_ROOM.x1), floorY: T(36) }, frames, props: foundryProps(), points, gimmicks: g, rooms, covers, enemiesReturn: true, sleepFar: 900,
   };
 }

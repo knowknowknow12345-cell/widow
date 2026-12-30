@@ -151,7 +151,7 @@ export class Game {
       else this.startMemories(memoriesSave(q.get('rest') === '2' ? ['shooting_range'] : [], null), false);
     }
     // dev entry (never saved): STAGE 03, `&from=<checkpoint>`, `&open` with the last gate open
-    else if (stage === 'stage03') this.startRoute('stage03', stage03Save(q.get('from')), false, q.has('open'));
+    else if (stage === 'stage03') this.startRoute('stage03', stage03Save(q.get('from')), false);
     // dev entry (never saved): MISSION SELECT, `&first` with its long opening
     else if (stage === 'missions') this.startMissionSelect(routesSave(q.has('first')), false);
     else if (stage === 'interlude01') {
@@ -342,14 +342,14 @@ export class Game {
   }
 
   /** Out on a selectable stage, from its beginning or from the checkpoint in the save. */
-  startRoute(id: RouteId, save: RaidSave, persist = true, openGate = false): void {
+  startRoute(id: RouteId, save: RaidSave, persist = true): void {
     const build = ROUTE_STAGES[id];
     if (!build || id !== 'stage03') { this.startMissionSelect(save, persist); return; } // not made yet: never entered
     this.sfx.stopAll();
     const tuning = createTuning();
     loadTuning(tuning, this.storage);
     const world = new GameWorld(tuning, build()), write = (): void => { if (persist) writeRaidSave(this.storage, save); };
-    this.route = new Stage03Director(world, save, { save: write }, openGate);
+    this.route = new Stage03Director(world, save, { save: write, cleared: () => { leaveRoute(save, id); write(); this.startMissionSelect(save, persist); } });
     this.createWorld(world);
     this.saveLoadout = write;
     this.leaveMission = () => { leaveRoute(save, id); write(); this.startBase(save, persist); };

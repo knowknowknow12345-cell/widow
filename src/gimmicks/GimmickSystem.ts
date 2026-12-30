@@ -13,6 +13,7 @@ import {
 import { AttrObjects } from './AttrObjects';
 import { BossRoom } from './BossRoom';
 import { Foundry } from './Foundry';
+import { FurnaceRoom } from './FurnaceRoom';
 import { Levers } from './Levers';
 import { MovingSolids } from './MovingSolids';
 import { ScrapRun } from './ScrapRun';
@@ -123,6 +124,8 @@ export class GimmickSystem {
   scrap: ScrapRun | null = null;
   /** The room of the humanoid boss, if the stage has one. */
   bossRoom: BossRoom | null = null;
+  /** The room of FURNACE (STAGE 03). */
+  furnace: FurnaceRoom | null = null;
   /** Checkpoints touched so far (kept across deaths; restored from the save). */
   readonly activated = new Set<string>();
   /** Last checkpoint touched. */
@@ -201,10 +204,14 @@ export class GimmickSystem {
       case 'airPocket': this.water.pockets.push(s); break;
       case 'current': this.water.currents.push(s); break;
       case 'bossRoom': this.bossRoom = new BossRoom(this.w, s, (id, open) => this.setDoor(id, open)); break;
+      case 'furnaceRoom': this.furnace = new FurnaceRoom(this.w, s, (id, open) => this.setDoor(id, open)); break;
     }
   }
 
   // ------------------------------------------------------------------ helpers
+
+  /** The one-screen room of the stage's boss, whichever it is. */
+  get arena(): BossRoom | FurnaceRoom | null { return this.bossRoom ?? this.furnace; }
 
   private zoneSpawns(s: CombatZoneSpec): EnemySpawn[] { return this.w.stage.enemies.filter((e) => e.group === s.group); }
 
@@ -307,6 +314,7 @@ export class GimmickSystem {
     this.scrap?.preUpdate();
     this.attr.preUpdate();
     this.bossRoom?.preUpdate();
+    this.furnace?.preUpdate();
     const riders = [p.box, ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => e.box)];
     // moving platforms: move, then carry whoever stood on them (one-way: never pushes, never crushes)
     for (const pl of this.platforms) {
@@ -347,7 +355,7 @@ export class GimmickSystem {
     }
     // doors: closing waits until nobody is in the doorway
     for (const d of this.doors.values()) {
-      const locked = this.bossRoom?.locked && d.spec.id === this.bossRoom.spec.door;
+      const arena = this.arena, locked = arena?.locked && d.spec.id === arena.spec.door;
       if (d.spec.sensor && !d.open && !locked && Math.abs(p.cx - (d.solid.x + d.solid.w / 2)) < d.spec.sensor && Math.abs(p.feetY - (d.solid.y + d.solid.h)) < 120) this.setDoor(d.spec.id, true);
       if (d.spec.guard && !d.open) {
         const post = w.enemies.filter((e) => e.spawn.post === d.spec.guard);
@@ -464,6 +472,7 @@ export class GimmickSystem {
     this.foundry.postUpdate(this.time);
     this.scrap?.postUpdate();
     this.bossRoom?.postUpdate();
+    this.furnace?.postUpdate();
     this.levers.postUpdate(FIXED_DT);
     this.water.postUpdate();
     if (!p.dead) {
@@ -643,6 +652,7 @@ export class GimmickSystem {
     }
     for (const pk of this.pickups) pk.taken = false;
     this.bossRoom?.reset();
+    this.furnace?.reset();
     this.scrap?.reset();
     for (const z of this.zones) {
       if (z.state !== 'locked') continue;

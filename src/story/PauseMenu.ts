@@ -64,7 +64,7 @@ export const WEAPON_ROWS: readonly WeaponId[] = [...MELEE_IDS, ...RANGED_IDS];
 
 /** An enemy is on to her near by, or a boss room is on: weapons stay as they are. */
 export function inCombat(w: GameWorld): boolean {
-  const room = w.gimmicks.bossRoom, p = w.player;
+  const room = w.gimmicks.arena, p = w.player;
   if (room && room.stage !== 'open' && !room.beaten && room.contains(p.cx, p.cy)) return true;
   return w.enemies.some((e) => !e.down && !e.def.training && !e.def.infinite && !e.def.story && (e.alert === 'combat' || e.alert === 'alert') && Math.hypot(e.cx - p.cx, e.cy - p.cy) < 700);
 }

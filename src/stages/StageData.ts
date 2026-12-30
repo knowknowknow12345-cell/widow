@@ -9,7 +9,7 @@ export type EnemyKind =
   // 4th raid (lab facility): the doctor of the opening and the facility guards
   | 'doctor' | 'guard' | 'guardRanged' | 'guardElite'
   // STAGE 01 (승사전자): fixed defence turret, the AT-powered defence system (boss), the executive (story)
-  | 'turret' | 'atBoss' | 'chief' | 'victorCross'
+  | 'turret' | 'atBoss' | 'chief' | 'victorCross' | 'furnace'
   // STAGE 03: AT-armed machines (enemies/AtRobots)
   | 'atFlyer' | 'atShield' | 'atCrusher' | 'atTurret'
   // STAGE 02 (천항그룹): harbour soldiers (enemies/PortAI)
