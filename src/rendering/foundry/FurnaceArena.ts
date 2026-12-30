@@ -1,7 +1,7 @@
 import atlas from '../../../assets/characters/stage03/foundry_props.json';
 import type { GameWorld } from '../../core/GameWorld';
-import { FURNACE as D } from '../../enemies/FurnaceData';
-import type { FurnaceRoom } from '../../gimmicks/FurnaceRoom';
+import { FURNACE as D, SCRAP } from '../../enemies/FurnaceData';
+import type { FurnaceRoom, LavaBlade } from '../../gimmicks/FurnaceRoom';
 import { readySheet } from '../StageArt';
 import { F, cone, glow, hash, hazard, line, mod, type G } from '../cheonhang/HarborDraw';
 import { cel, fh, foot, fw, put, puffs, sparks } from './FoundryDraw';
@@ -92,23 +92,68 @@ export class FurnaceArena {
     void t;
   }
 
-  /** Over the actors, under the shots: fire on the floor. */
+  /** Over the actors, under the shots: blades of lava, scrap over a wall. */
   drawFront(g: G, t: number, alpha: number): void {
     const r = this.room;
     if (!r || !this.seen(r)) return;
-    const { w, h } = D.barrage.wave;
-    for (const v of r.waves) {
-      const x = v.prevX + (v.x - v.prevX) * alpha, y = r.floor;
-      for (let i = 1; i < 7; i++) flame(g, x - v.dir * (w / 2 + i * 9), y, 20 - i * 2.4, t, i + v.n * 7);
-      glow(g, x, y - 14, 34, '255,120,40', 0.3, 4);
-      for (let i = 0; i < 5; i++) { // a crest that leans the way it runs, as wide and as high as it hurts
-        const u = i / 4, hh = h * (0.55 + 0.45 * Math.sin(u * Math.PI)) * (0.92 + 0.08 * Math.sin(t * 24 + i * 2)), px = x - w / 2 + u * w;
-        for (let j = 0; j < hh; j += 3) { const q = j / hh, ww = Math.max(2, (1 - q) * 11); F(g, q < 0.25 ? '#fff6d0' : q < 0.5 ? '#ffc23a' : q < 0.78 ? '#ff7a1e' : '#c22e0a', px - ww / 2 + v.dir * q * q * 9, y - j - 3, ww, 3); }
+    for (const v of r.blades) this.blade(g, v, v.prevX + (v.x - v.prevX) * alpha, t);
+    this.scrap(g, r, t, alpha);
+  }
+
+  /**
+   * A cut in the air: long, thin to both ends, white-yellow in the middle. It leans as it was struck (down: the point ahead lies
+   * low; up: high) and is never drawn smaller than it hurts.
+   */
+  private blade(g: G, v: LavaBlade, x: number, t: number): void {
+    const { w, h } = D.barrage.blade, L = w / 2 + 8, lean = v.n % 2 === 0 ? 1 : -1, grow = Math.min(1, 0.45 + v.t * 7);
+    glow(g, x, v.y, 52, '255,110,30', 0.34, 4);
+    for (let i = 0; i < 16; i++) { // embers it leaves behind
+      const u = mod(t * 2.6 + hash(i, v.n + 3), 1), px = x - v.dir * (L * 0.5 + u * 74), py = v.y + (hash(i, 9) - 0.5) * h * 1.3 - lean * 4 + u * u * 16;
+      g.globalAlpha = 1 - u; F(g, u < 0.3 ? '#ffe27a' : u < 0.65 ? '#ff8c1e' : '#c22e0a', px, py, i % 3 ? 2 : 3, i % 3 ? 2 : 3);
+    }
+    g.globalAlpha = 1;
+    // back edge and belly of the arc: at `u` from its tail (-1) to its point (1)
+    for (const [col, k, cut] of [['#7a1406', 1.16, 0], ['#d8380c', 1, 0], ['#ff7a1e', 0.76, 0.05], ['#ffc23a', 0.5, 0.12], ['#fff8d8', 0.24, 0.2]] as const) {
+      for (let px = -L; px <= L; px += 2) {
+        const u = px / L, a = Math.abs(u); if (a > 1 - cut) continue;
+        const fat = Math.sqrt(1 - a * a) * (0.62 + 0.38 * (u + 1) / 2) * (h / 2 + 3) * k * grow, bow = (u * u - 0.35) * 9 * lean + u * 3 * lean, rip = Math.sin(t * 46 + px * 0.4) * (k > 0.9 ? 1.3 : 0.5);
+        if (fat < 0.7) continue;
+        F(g, col, x + v.dir * px - 1, v.y + bow * 0.5 - fat + rip, 2, fat * 2);
       }
+    }
+    for (let i = 0; i < 5; i++) { const px = -L + 6 + i * 15 + Math.sin(t * 30 + i) * 3; F(g, i % 2 ? '#ff7a1e' : '#d8380c', x + v.dir * px, v.y - lean * (h / 2 + 1 + (i % 3) * 2), 9 - i, 2); } // torn edge
+  }
+
+  private scrap(g: G, r: FurnaceRoom, t: number, alpha: number): void {
+    for (const q of r.scrap) {
+      const x = q.x, top = r.ceil;
+      if (q.wait > 0) { // it shakes in its hold, and a mark shows where it is going to fall
+        const k = 1 - Math.min(1, q.wait / SCRAP.warn), j = Math.round(Math.sin(t * 70 + q.look * 2) * (0.5 + k * 1.6));
+        g.globalAlpha = 0.09 + 0.13 * k; F(g, '#ff5a1e', x - SCRAP.w / 2, top, SCRAP.w, r.floor - top);
+        g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(t * 22)); F(g, '#ffb03a', x - 1, top + 26, 3, 9); F(g, '#ffb03a', x - 1, top + 38, 3, 3);
+        F(g, '#ff7a1e', x - 9, r.floor - 2, 18, 2);
+        g.globalAlpha = 1; piece(g, x + j, top + 5 + k * 3, q.look, 0);
+        continue;
+      }
+      const y = q.prevY + (q.y - q.prevY) * alpha;
+      for (let i = 1; i < 5; i++) { g.globalAlpha = 0.34 - i * 0.07; F(g, i % 2 ? '#ff8c3c' : '#8f97a6', x - 7 + (i % 2) * 4, y - 12 - i * 9, 8, 8); }
+      g.globalAlpha = 1;
+      piece(g, x, y, q.look, q.t * (q.look % 2 ? 9 : -9));
     }
   }
 
   /** The way out behind her, once she is dead. */
+}
+
+/** One piece of scrap, about its middle: a plate with bolts, a gear, a bent girder, a cracked casing. Its edge is lit. */
+function piece(g: G, x: number, y: number, look: number, turn: number): void {
+  g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(Math.round(turn / 0.3927) * 0.3927);
+  const P = (c: string, a: number, b: number, w: number, h: number): void => { g.fillStyle = c; g.fillRect(a, b, w, h); };
+  if (look === 1) { for (let i = 0; i < 4; i++) { g.save(); g.rotate(i * 0.785); P('#120c0c', -12, -4, 24, 8); P('#6a6f7a', -11, -3, 22, 6); g.restore(); } P('#120c0c', -8, -8, 16, 16); P('#8f97a6', -7, -7, 14, 14); P('#4a4e58', -5, -5, 10, 10); P('#ff8c3c', -2, -2, 4, 4); }
+  else if (look === 2) { P('#120c0c', -13, -8, 26, 16); P('#5e636e', -12, -7, 24, 4); P('#5e636e', -12, 3, 24, 4); P('#3a3d46', -4, -3, 8, 6); P('#aab0bc', -12, -7, 24, 1); P('#ff8c3c', 9, -7, 3, 3); }
+  else if (look === 3) { P('#120c0c', -11, -10, 22, 20); P('#7a4a30', -10, -9, 20, 18); P('#a8683c', -10, -9, 20, 3); P('#1c1210', -4, -4, 9, 8); P('#ff7a1e', -2, -2, 5, 4); P('#d0a070', -9, -8, 5, 1); }
+  else { P('#120c0c', -12, -9, 24, 18); P('#6a6f7a', -11, -8, 22, 16); P('#aab0bc', -11, -8, 22, 2); P('#3a3d46', -11, 5, 22, 3); for (const a of [-8, 5]) for (const b of [-4, 2]) P('#1c1c22', a, b, 3, 3); P('#ff8c3c', 7, -8, 4, 2); }
+  g.restore();
 }
 
 /** What stands still, once. */

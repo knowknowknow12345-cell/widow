@@ -71,9 +71,9 @@ async function patterns(h, n, list) {
   for (const k of list) {
     await put(h, k === 'clock' ? 60 : 300); await next(h, k);
     if (k === 'charge') { await h.wait(18); await at('charge-turn'); await h.until('s.locked'); await h.wait(10); await at('charge-lock'); await h.until("s.step === 'active'"); await h.wait(7); await at('charge'); await h.until("s.step === 'recover'"); await h.wait(3); await at('charge-blast'); await h.wait(24); await at('charge-lava'); await h.wait(34); await at('charge-pull'); }
-    if (k === 'barrage') { await h.wait(26); await at('raise'); await h.until("s.step === 'active' && b.waves.length > 0"); await h.wait(2); await at('slam'); await h.wait(16); await at('wave'); await h.until("s.step === 'recover'"); await h.wait(20); await at('pant'); }
-    if (k === 'spin') { await h.wait(40); await at('spin-tell'); await h.keys(['ArrowUp', 'KeyV'], 1); await h.until("w.player.move === 'ceilingCling'", 90, ['ArrowUp']); await h.until("s.step === 'active'"); await h.wait(30); await at('spin'); await h.wait(5); await at('spin'); await h.wait(70); await at('spin'); await h.until("s.step === 'recover'"); await h.wait(24); await at('spin-end'); await h.tap('ArrowDown', 30); }
-    if (k === 'clock') { await h.wait(44); await at('clock-tell'); await h.until("s.step === 'active'"); await h.wait(50); await at('clock'); await h.wait(60); await at('clock'); await h.wait(120); await at('clock'); await h.until("s.step === 'recover'"); await h.wait(20); await at('clock-steam'); }
+    if (k === 'barrage') { await h.wait(30); await at('raise'); for (let q = 0; q < 6; q++) { await h.until(`b.blades.some((v) => v.n === ${q} && v.t > 0.02)`); await at('swing'); await h.wait(12); await at('blades'); await h.wait(12); if (q < 2) await at('next'); } await h.until("s.step === 'recover'"); await h.wait(20); await at('pant'); }
+    if (k === 'spin') { await h.wait(40); await at('spin-tell'); await h.keys(['ArrowUp', 'KeyV'], 1); await h.until("w.player.move === 'ceilingCling'", 90, ['ArrowUp']); await h.until("s.step === 'active'"); await h.wait(30); await at('spin'); await h.until('b.scrap.length > 0'); await h.wait(2); await at('spin-wall'); await h.wait(18); await at('scrap-warn'); await h.until('b.scrap.some((q) => q.t > 0.25)'); await at('scrap-fall'); await h.wait(12); await at('scrap-fall'); await h.until("s.step === 'recover'"); await h.wait(24); await at('spin-end'); await h.tap('ArrowDown', 30); }
+    if (k === 'clock') { for (const [q, m] of [[10, 'leap'], [20, 'gather'], [30, 'gather']]) { await h.wait(q); await at(`fire-${m}`); } await h.until("s.step === 'active'"); for (const q of [10, 14, 14, 14, 14, 30, 30, 60, 60]) { await h.wait(q); await at('fire'); } await h.until("s.step === 'recover'"); await h.wait(10); await at('fire-land'); await h.wait(26); await at('fire-steam'); }
   }
 }
 
@@ -115,7 +115,7 @@ const G = {
     await h.run(() => { window.__game.world.gimmicks.furnace.boss.hp = 300; });
     await h.until("d.phase === 'bossShift'"); await h.wait(8);
     await h.until("b.stage === 'overheat'", 300, ['KeyC']); await h.keys([], 40); await h.shot('60-overheat');
-    await patterns(h, 61, ['clock', 'charge', 'barrage', 'spin']);
+    await patterns(h, 61, (process.env.ONLY || 'clock,charge,barrage,spin').split(','));
     await h.page.close();
   },
   async end() {

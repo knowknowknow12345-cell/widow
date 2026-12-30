@@ -1,16 +1,18 @@
 import type { GameWorld } from '../core/GameWorld';
 import { FIXED_DT } from '../core/GameTime';
 import type { Enemy } from '../enemies/Enemy';
-import { FURNACE as D, LAVA } from '../enemies/FurnaceData';
+import { FURNACE as D, LAVA, SCRAP } from '../enemies/FurnaceData';
 import { furnaceState, layFurnace, overheatFurnace, resetFurnace, startFurnace, tickFurnaceClip, type FurnaceState } from '../enemies/FurnaceAI';
-import { overlaps, type Solid } from '../physics/Collision';
+import { overlaps, type AABB, type Solid } from '../physics/Collision';
 import type { FurnaceRoomSpec } from './GimmickData';
 
 /** 'open': before the fight · 'fight': IGNITION · 'shift': change of phase · 'overheat': OVERHEAT · 'calm': she is beaten. */
 export type FurnaceStage = 'open' | 'fight' | 'shift' | 'overheat' | 'calm';
-/** Fire running along the floor. `n`: which slam it came from. */
-export interface FireWave { x: number; prevX: number; dir: 1 | -1; speed: number; t: number; hit: boolean; n: number }
-/** Glowing dents where the hammer struck (floor) or stuck (wall): picture only. */
+/** A blade of lava on its way (x, y = its middle). `n`: which swing it came from, even = downwards. */
+export interface LavaBlade { x: number; prevX: number; y: number; dir: 1 | -1; speed: number; t: number; hit: boolean; n: number }
+/** A piece of scrap over one of the walls: `wait` seconds of warning, then it falls. */
+export interface ScrapPiece { x: number; y: number; prevY: number; vy: number; wait: number; t: number; side: 1 | -1; look: number }
+/** Glowing dents where the hammer stuck in the wall, scars of what fell: picture only. */
 export interface Scorch { x: number; y: number; wall: boolean; t: number }
 
 /**
@@ -24,7 +26,8 @@ export class FurnaceRoom {
   readonly x0: number; readonly x1: number; readonly ceil: number; readonly floor: number;
   /** The gate as a wall of the fight: held on to and wired to like the other one. */
   readonly seal: Solid;
-  waves: FireWave[] = [];
+  blades: LavaBlade[] = [];
+  scrap: ScrapPiece[] = [];
   scorches: Scorch[] = [];
   /** Picture: how much of her is still in the dark behind the pillar (1 = a shape only); the limiter of the hammer is off. */
   veil = 0;
@@ -41,7 +44,7 @@ export class FurnaceRoom {
   /** Story layer: the change of phase has begun (it calls `overheat`), and she is beaten. */
   onShift: (() => void) | null = null;
   onBeaten: (() => void) | null = null;
-  /** Shots of the clock fired since the fight began (tests). */
+  /** Shots of the spiral fired since the fight began (tests). */
   shots = 0;
   private seed = 37;
 
@@ -81,7 +84,7 @@ export class FurnaceRoom {
   }
 
   /** Nothing of hers stays in the air or on the floor. */
-  private sweep(): void { this.waves = []; this.w.combatSys?.clearKind('lava'); }
+  private sweep(): void { this.blades = []; this.scrap = []; this.w.combatSys?.clearKind('lava'); }
 
   /** Behind her: the gate shuts and is a wall from now on. */
   shut(): void {
@@ -165,39 +168,49 @@ export class FurnaceRoom {
     w.fx.burst(x, y, 12, '#fff4d0', 240, 0.35, 300, 2);
   }
 
-  /** One slam, one wave. */
-  slam(x: number, dir: 1 | -1, speed: number, n: number): void {
-    const w = this.w;
-    this.waves.push({ x, prevX: x, dir, speed, t: 0, hit: false, n });
-    this.scorches.push({ x, y: this.floor, wall: false, t: 0 });
-    if (this.scorches.length > 14) this.scorches.shift();
+  /** One swing, one blade: from the hammer to the far wall, at the height it was let go. */
+  slash(x: number, y: number, dir: 1 | -1, speed: number, n: number): void {
+    const w = this.w, half = D.barrage.blade.w / 2, at = Math.max(this.x0 + 8, Math.min(this.x1 - 8, x));
+    this.blades.push({ x: at - dir * half * 0.4, prevX: at - dir * half * 0.4, y, dir, speed, t: 0, hit: false, n });
     this.heat = Math.min(1, this.heat + 0.25);
-    w.sounds.push('furnaceSlam');
-    w.camera.shake(4.5 * w.tuning.shakeScale, 11);
-    w.fx.burst(x, this.floor - 6, 18, '#ffb03a', 300, 0.45, 620, 2);
-    w.fx.burst(x, this.floor - 4, 8, '#8f97a6', 230, 0.6, 700, 3);
-    for (const d of [-1, 1]) w.fx.dust(x + d * 12, this.floor, d, 5);
+    w.sounds.push('furnaceSlash');
+    w.camera.shake(1.6 * w.tuning.shakeScale, 6);
+    w.fx.burst(at, y, 14, '#ffb03a', 260, 0.35, 260, 2);
+    w.fx.burst(at, y, 6, '#fff4d0', 200, 0.22, 0, 1);
   }
 
-  /** The hammer itself has hit her: the wave of the same slam does not hit her too. */
-  spare(): void { const v = this.waves[this.waves.length - 1]; if (v) v.hit = true; }
+  /** The hammer itself has hit her: the blade of the same swing does not hit her too. */
+  spare(): void { const v = this.blades[this.blades.length - 1]; if (v) v.hit = true; }
 
-  /** The spinning hammer runs along the wall. */
-  scrape(dir: 1 | -1, y: number): void {
-    const w = this.w, x = dir > 0 ? this.x1 : this.x0;
-    w.sounds.push('furnaceScrape');
-    w.camera.shake(2.5 * w.tuning.shakeScale, 8);
-    w.fx.burst(x - dir * 4, y, 14, '#ffd48a', 260, 0.35, 420, 2);
+  /** What a blade covers now, with the way it has made in this tick. */
+  bladeRect(v: LavaBlade): AABB {
+    const B = D.barrage.blade, a = Math.min(v.prevX, v.x) - B.w / 2, b = Math.max(v.prevX, v.x) + B.w / 2;
+    return { x: a, y: v.y - B.h / 2, w: b - a, h: B.h };
   }
 
-  /** 용암 시계: straight on in the direction the hammer has now (명세 18.4). */
-  shoot(e: Enemy, angle: number): void {
-    const C = D.clock, w = this.w, dx = Math.cos(angle), dy = Math.sin(angle), x = e.cx + 3, y = e.feetY - 70;
+  /** The spinning hammer strikes the wall: iron on iron, and what hangs over that wall comes loose. */
+  crash(dir: 1 | -1, y: number): void {
+    const w = this.w, x = dir > 0 ? this.x1 : this.x0, S = SCRAP;
+    w.sounds.push('furnaceClang', 'furnaceScrape');
+    w.camera.shake(5.5 * w.tuning.shakeScale, 14);
+    w.fx.burst(x - dir * 4, y, 22, '#ffd48a', 320, 0.4, 420, 2);
+    w.fx.burst(x - dir * 4, y, 8, '#ffffff', 240, 0.2, 0, 1);
+    this.scorches.push({ x, y, wall: true, t: 0 });
+    if (this.scorches.length > 14) this.scorches.shift();
+    const turn = Math.floor(this.rand() * 4);
+    for (const [i, off] of S.x.entries()) {
+      const at = x - dir * (off + (this.rand() - 0.5) * 6);
+      this.scrap.push({ x: at, y: this.ceil + 6, prevY: this.ceil + 6, vy: S.vy, wait: S.warn + ((i * 3 + turn) % 4) * S.apart, t: 0, side: dir, look: Math.floor(this.rand() * 4) });
+    }
+  }
+
+  /** Straight on in the direction the hammer has now; `late`: it left so many seconds ago. */
+  shoot(e: Enemy, angle: number, late = 0): void {
+    const C = D.clock, w = this.w, dx = Math.cos(angle), dy = Math.sin(angle), x = e.cx, y = e.feetY - C.body, far = C.muzzle + C.speed * late;
     this.shots++;
-    if (y + dy * C.muzzle > this.floor - 4) { w.fx.burst(x + dx * C.muzzle, this.floor - 4, 3, '#ff9a3c', 120, 0.25, 300, 1); return; } // into the floor at her feet
-    w.combatSys.spawnEnemyProjectile(e, 'lava', x + dx * C.muzzle, y + dy * C.muzzle, dx * C.speed, dy * C.speed, D.damage.shot, C.radius, C.life);
-    if (this.shots % 2 === 0) w.sounds.push('furnaceShot');
-    this.heat = Math.min(1, this.heat + 0.08);
+    w.combatSys.spawnEnemyProjectile(e, 'lava', x + dx * far, y + dy * far, dx * C.speed, dy * C.speed, D.damage.shot, C.radius, C.life);
+    w.fx.burst(x + dx * C.muzzle, y + dy * C.muzzle, 2, this.shots % 3 ? '#ff9a3c' : '#fff0b8', 150, 0.24, 120, this.shots % 2 ? 1 : 2);
+    this.heat = Math.min(1, this.heat + 0.05);
   }
 
   steam(e: Enemy): void {
@@ -216,16 +229,46 @@ export class FurnaceRoom {
   }
 
   postUpdate(): void {
-    const e = this.boss, w = this.w, p = w.player, W = D.barrage.wave;
+    const e = this.boss, w = this.w, p = w.player, dt = FIXED_DT;
     if (e) tickFurnaceClip(e, FIXED_DT);
     for (const s of this.scorches) s.t += FIXED_DT;
-    for (const v of this.waves) {
+    for (const v of this.blades) {
       v.prevX = v.x;
-      v.t += FIXED_DT;
-      v.x += v.dir * v.speed * FIXED_DT;
-      if (!v.hit && !p.dead && overlaps({ x: v.x - W.w / 2, y: this.floor - W.h, w: W.w, h: W.h }, p.box) && w.combatSys.hurtPlayer(D.damage.wave, v.x - v.dir * 20, { knockbackX: 170, knockbackY: -260 }) === 'hit') v.hit = true;
-      if (v.x > this.x1 - 6 || v.x < this.x0 + 6) w.fx.burst(v.x, this.floor - 16, 10, '#ff9a3c', 180, 0.35, 200, 2);
+      v.t += dt;
+      v.x += v.dir * v.speed * dt;
+      if (!v.hit && !p.dead && overlaps(this.bladeRect(v), p.box) && w.combatSys.hurtPlayer(D.damage.blade, v.x - v.dir * 40, { knockbackX: 170, knockbackY: -200 }) === 'hit') v.hit = true;
+      const tip = v.x + v.dir * (D.barrage.blade.w / 2);
+      if (tip > this.x1 || tip < this.x0) { // it breaks on the wall
+        const x = v.dir > 0 ? this.x1 - 3 : this.x0 + 3;
+        for (const [c, n, sp] of [['#ff7a1e', 16, 240], ['#ffc23a', 10, 190], ['#fff6d0', 5, 130]] as const) w.fx.burst(x, v.y, n, c, sp, 0.45, 460, c === '#fff6d0' ? 1 : 2);
+        w.sounds.push('furnaceSplash');
+      }
     }
-    if (this.waves.length) this.waves = this.waves.filter((v) => v.x <= this.x1 - 6 && v.x >= this.x0 + 6);
+    if (this.blades.length) this.blades = this.blades.filter((v) => v.x + v.dir * (D.barrage.blade.w / 2) <= this.x1 && v.x + v.dir * (D.barrage.blade.w / 2) >= this.x0);
+    if (this.scrap.length) this.fall(dt);
+  }
+
+  /** Warning, fall, and to pieces on the floor. A piece hurts from `arm` seconds after it has let go. */
+  private fall(dt: number): void {
+    const S = SCRAP, w = this.w, p = w.player;
+    for (const q of this.scrap) {
+      q.prevY = q.y;
+      if (q.wait > 0) {
+        if (Math.floor(q.wait * 20) !== Math.floor((q.wait - dt) * 20)) w.fx.burst(q.x + (this.rand() - 0.5) * 16, this.ceil + 4, 1, this.rand() < 0.5 ? '#ffb057' : '#8f97a6', 40, 0.7, 620, this.rand() < 0.4 ? 2 : 1);
+        if ((q.wait -= dt) <= 0) w.sounds.push('scrapLoose');
+        continue;
+      }
+      q.t += dt;
+      q.vy += S.gravity * dt;
+      q.y += q.vy * dt;
+      const top = Math.min(q.prevY, q.y) - S.h / 2;
+      if (q.t >= S.arm && !p.dead && overlaps({ x: q.x - S.w / 2, y: top, w: S.w, h: Math.max(q.prevY, q.y) + S.h / 2 - top }, p.box)) w.combatSys.hurtPlayer(D.damage.scrap, q.x, { knockbackX: 150, knockbackY: -120 });
+      if (q.y + S.h / 2 < this.floor) continue;
+      w.fx.burst(q.x, this.floor - 5, 12, '#8f97a6', 210, 0.5, 700, 2);
+      w.fx.burst(q.x, this.floor - 5, 7, '#ffb057', 180, 0.35, 420, 1);
+      w.fx.dust(q.x, this.floor, 0, 4);
+      w.sounds.push('scrapShatter');
+    }
+    this.scrap = this.scrap.filter((q) => q.wait > 0 || q.y + S.h / 2 < this.floor);
   }
 }

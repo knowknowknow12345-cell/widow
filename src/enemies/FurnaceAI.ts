@@ -7,7 +7,7 @@ import { FURNACE as D, type FurnacePattern } from './FurnaceData';
 import { hammerHead, hammerRect } from './FurnaceRig';
 
 /**
- * FURNACE (STAGE 03 최종보스 명세 13–18). What she does and when; lava, waves and the room are moved by gimmicks/FurnaceRoom,
+ * FURNACE (STAGE 03 최종보스 명세 13–18). What she does and when; lava, blades, scrap and the room are moved by gimmicks/FurnaceRoom,
  * and what a sword does to her by HumanoidBoss (her attacks never wait for it).
  *
  * idle → choose → run to where the pattern begins → prepare → active → recover → idle. One pattern at a time, never the same
@@ -39,6 +39,10 @@ export interface FurnaceState {
   /** Slams or legs done; ticks until the next shot. */
   count: number;
   wait: number;
+  /** Blades: the rows still to come (0 = lowest), and where she hangs for the next one (her soles over the floor). */
+  rows: number[];
+  row: number;
+  from: number;
   /** Speed of the spin (0..1), and the turn of the hammer (radians, clockwise). */
   k: number;
   turn: number;
@@ -50,7 +54,7 @@ export interface FurnaceState {
 const STATE = new WeakMap<Enemy, FurnaceState>();
 const fresh = (): FurnaceState => ({
   mode: 'scene', step: 'prepare', t: 0, clip: 'stand', clipT: 0, dir: -1, locked: false, grace: 0, again: 0, bag: [], last: '', next: '',
-  goal: 0, gap: D.firstGap, count: 0, wait: 0, k: 0, turn: 0, used: {}, scripted: false,
+  goal: 0, gap: D.firstGap, count: 0, wait: 0, rows: [], row: 0, from: 0, k: 0, turn: 0, used: {}, scripted: false,
 });
 
 export function furnaceState(e: Enemy): FurnaceState {
@@ -128,6 +132,7 @@ export function updateFurnace(e: Enemy, w: GameWorld): void {
   if (p.dead) { // it is over for now: she does not go on
     e.vel.set(0, 0);
     e.noContact = true;
+    e.floating = false;
     if (s.mode !== 'idle') go(s, 'idle', 'laugh');
     furnaceClip(s, 'laugh');
     return;
@@ -146,6 +151,7 @@ export function updateFurnace(e: Enemy, w: GameWorld): void {
       if (!room.onShift && s.t >= D.shift.alone) room.overheat();
       break;
   }
+  e.floating = (s.mode === 'barrage' && (s.step === 'active' || (s.step === 'prepare' && s.from > 0))) || (s.mode === 'clock' && (s.step !== 'recover' || s.t < D.clock.land));
   e.noContact = s.mode === 'shift' || s.mode === 'move' || s.grace > 0 || (s.step === 'active' && (s.mode === 'charge' || s.mode === 'spin'));
 }
 
@@ -205,7 +211,7 @@ function begin(e: Enemy, s: FurnaceState, w: GameWorld): void {
   if (k === 'charge') { go(s, k, 'chargePrep'); w.sounds.push('furnaceVent'); }
   else if (k === 'barrage') { go(s, k, 'raise'); e.facing = s.dir = e.cx < w.gimmicks.furnace!.cx ? 1 : -1; w.sounds.push('furnaceVent'); }
   else if (k === 'spin') { go(s, k, 'spinPrep'); w.sounds.push('furnaceVent', 'furnaceLaugh'); }
-  else { go(s, k, 'clockPrep'); e.facing = 1; s.turn = -Math.PI / 2; w.sounds.push('furnaceVent'); }
+  else { go(s, k, 'clockPrep'); e.facing = 1; s.dir = w.gimmicks.furnace!.rand() < 0.5 ? -1 : 1; s.turn = -Math.PI / 2; w.sounds.push('furnaceVent'); }
 }
 
 // ------------------------------------------------------------------ 01 폭발 돌진
@@ -245,31 +251,66 @@ function charge(e: Enemy, s: FurnaceState, w: GameWorld, room: FurnaceRoom): voi
   if (s.t >= stuck + C.pull + by(e, C.recover)) rest(e, s);
 }
 
-// ------------------------------------------------------------------ 02 연속 화염 내려찍기
+// ------------------------------------------------------------------ 02 용암 검기
+
+/** The next height: each of the four once, in any order, then the one Widow is at. */
+function nextRow(s: FurnaceState, w: GameWorld, room: FurnaceRoom): number {
+  if (s.rows.length) return s.rows.shift()!;
+  const up = room.floor - w.player.cy, R = D.barrage.rows;
+  return R.reduce((a, v, i) => (Math.abs(v - up) < Math.abs(R[a] - up) ? i : a), 0);
+}
+/** Straight to a height over the floor in what is left of `time`. */
+function climb(e: Enemy, room: FurnaceRoom, up: number, left: number): void {
+  const d = room.floor - up - e.feetY;
+  e.vel.y = left > FIXED_DT ? d / left : d / FIXED_DT;
+}
+/** Down and up in turn: which way swing `n` goes, on the floor or off it. */
+const cutClip = (s: FurnaceState, kind: 'cut' | 'hold', n = s.count): string => {
+  const down = n % 2 === 0, air = s.row > 0 ? 'Air' : '';
+  return kind === 'cut' ? (down ? 'cutDown' : 'cutUp') + air : down ? (air ? 'raiseAir' : 'raiseHold') : 'cutLow' + air;
+};
 
 function barrage(e: Enemy, s: FurnaceState, w: GameWorld, room: FurnaceRoom): void {
-  const B = D.barrage;
-  e.vel.x = 0; // fixed place, fixed direction
+  const B = D.barrage, dt = FIXED_DT, up = (row: number): number => B.rows[row] - B.head;
   if (s.step === 'prepare') {
+    e.vel.x = 0;
     if (s.clip === 'raise' && s.clipT > 0.36) furnaceClip(s, 'raiseHold');
-    if (s.t >= by(e, B.raise)) { step(s, 'active', 'slam'); s.count = 0; w.sounds.push('furnaceSwing'); }
+    if (!s.rows.length) { // four heights, none next to where she was before it twice the same
+      s.rows = [0, 1, 2, 3];
+      for (let i = 3; i > 0; i--) { const j = Math.floor(room.rand() * (i + 1)); [s.rows[i], s.rows[j]] = [s.rows[j], s.rows[i]]; }
+      s.row = s.rows.shift()!;
+      s.from = 0;
+    }
+    if (s.t >= by(e, B.raise) - B.rise) { s.from = 1; e.floating = true; climb(e, room, up(s.row), by(e, B.raise) - s.t); if (s.row > 0) furnaceClip(s, 'raiseAir'); }
+    if (s.t >= by(e, B.raise)) { step(s, 'active', cutClip(s, 'cut')); s.count = 0; w.sounds.push('furnaceSwing'); }
     return;
   }
   if (s.step === 'active') {
-    const before = s.t - FIXED_DT;
-    if (s.t >= B.down && before < B.down) {
-      const at = hammerHead(e, s).x;
-      room.slam(at, s.dir, by(e, B.wave.speed), s.count);
-      s.again = 0;
+    const before = s.t - dt, every = by(e, B.every), last = s.count + 1 >= by(e, B.count);
+    if (s.t >= B.launch && before < B.launch) { room.slash(hammerHead(e, s).x, room.floor - B.rows[s.row], s.dir, by(e, B.blade.speed), s.count); s.again = 0; }
+    // the hammer itself only while it is swung; whom it hits, the blade of the same swing passes by
+    if (s.t >= B.launch && s.t < B.launch + B.strike && blow(e, s, w, hammerRect(e, s), D.damage.hammer, 240, -260)) room.spare();
+    if (s.t < B.launch + B.hold) { e.vel.set(0, 0); return; }
+    if (last) { // down to the floor again
+      climb(e, room, 0, Math.max(dt, B.launch + B.hold + 0.26 - s.t));
+      if (s.t >= B.launch + B.hold + 0.26) { e.vel.set(0, 0); s.row = 0; step(s, 'recover', 'rest'); w.sounds.push('furnaceLaugh'); }
+      return;
     }
-    // the hammer itself only while it comes down; whom it hits, the wave of the same slam passes by
-    if (s.t >= B.down && s.t < B.down + B.strike && blow(e, s, w, hammerRect(e, s), D.damage.hammer, 240, -260)) room.spare();
-    const every = by(e, B.every);
-    if (s.count + 1 >= by(e, B.count)) { if (s.t >= 0.42) { step(s, 'recover', 'rest'); w.sounds.push('furnaceLaugh'); } return; }
-    if (s.t >= every - B.lift) furnaceClip(s, s.t >= every - 0.07 ? 'raiseHold' : 'slamLift');
-    if (s.t >= every) { s.count++; s.t = 0; s.clip = 'slam'; s.clipT = 0; w.sounds.push('furnaceSwing'); }
+    if (before < B.launch + B.hold) { // the next one: to which side, how high
+      s.row = nextRow(s, w, room);
+      const d = toward(e, w.player.cx);
+      if (d !== s.dir && Math.abs(w.player.cx - e.cx) > 16) e.facing = s.dir = d;
+      // room for the hammer before her: from a wall she comes away
+      s.goal = s.dir > 0 ? Math.min(e.cx, room.x1 - B.room) : Math.max(e.cx, room.x0 + B.room);
+      furnaceClip(s, cutClip(s, 'hold', s.count + 1));
+    }
+    const left = B.launch + B.hold + B.rise - s.t;
+    climb(e, room, up(s.row), Math.max(dt, left));
+    e.vel.x = Math.max(-420, Math.min(420, (s.goal - e.cx) / Math.max(dt, left)));
+    if (s.t >= every) { s.count++; s.t = 0; s.clip = cutClip(s, 'cut'); s.clipT = 0; w.sounds.push('furnaceSwing'); }
     return;
   }
+  e.vel.x = 0;
   if (s.t > 0.55) furnaceClip(s, 'chuckle');
   if (s.t >= by(e, B.recover)) rest(e, s);
 }
@@ -303,7 +344,7 @@ function spin(e: Enemy, s: FurnaceState, w: GameWorld, room: FurnaceRoom): void 
         s.count++;
         s.dir = s.dir > 0 ? -1 : 1;
         s.wait = S.turn;
-        room.scrape(-s.dir as 1 | -1, e.feetY - S.y);
+        room.crash(-s.dir as 1 | -1, e.feetY - S.y);
       }
     }
     for (const r of spinBoxes(e, s.k)) if (blow(e, s, w, r, D.damage.spin, 240, -280)) break;
@@ -317,39 +358,54 @@ function spin(e: Enemy, s: FurnaceState, w: GameWorld, room: FurnaceRoom): void 
   if (s.t >= by(e, S.recover)) rest(e, s);
 }
 
-// ------------------------------------------------------------------ 04 용암 시계
+// ------------------------------------------------------------------ 04 나선 화염
 
 /** Share of the full turning speed at `t` seconds, and how long the whole turning takes. */
 export const clockTime = (): number => D.clock.turn * D.clock.turns + (D.clock.up + D.clock.down) / 2;
 export function clockRate(t: number): number {
   const C = D.clock, T = clockTime();
-  return Math.max(0, Math.min(1, 0.12 + t / C.up, (T - t) / C.down + 0.08));
+  return Math.max(0.12, Math.min(1, t / C.up, (T - t) / C.down));
 }
+/** Middle of her body: what she turns about. */
+export const clockCentre = (e: Enemy): { x: number; y: number } => ({ x: e.cx, y: e.feetY - D.clock.body });
 
 function clock(e: Enemy, s: FurnaceState, w: GameWorld, room: FurnaceRoom): void {
-  const C = D.clock;
-  e.vel.x = 0;
-  e.facing = 1; // the hand of a clock is not mirrored
+  const C = D.clock, up = (room.floor - room.ceil) / 2 - C.body, dt = FIXED_DT;
+  e.vel.set(0, 0);
+  e.facing = 1; // the way it goes round is in `turn`, not in a mirror
   if (s.step === 'prepare') {
-    if (s.clip === 'clockPrep' && s.clipT > 0.42) { s.clip = 'clock'; s.clipT = 0; s.turn = -0.35; }
-    if (s.clip === 'clock') s.turn = Math.max(-Math.PI / 2, s.turn - FIXED_DT * 3.4); // up to twelve o'clock, and there it waits
-    if (s.t >= C.prepare) { step(s, 'active', 'clock'); s.turn = -Math.PI / 2; s.wait = 0; w.sounds.push('furnaceWhirl', 'furnaceLaugh'); }
+    const crouch = 0.12;
+    if (s.t >= crouch) { climb(e, room, up, Math.max(dt, crouch + C.rise - s.t)); if (s.t - dt < crouch) w.sounds.push('furnaceSwing'); }
+    if (s.clip === 'clockPrep' && s.clipT > 0.3) { furnaceClip(s, 'clockHold'); w.sounds.push('furnaceGather'); }
+    if (s.clip !== 'clockPrep' && s.t > C.prepare - 0.22) { // a short swing back before it starts
+      s.clip = 'clock';
+      s.turn = -Math.PI / 2 - s.dir * 0.42 * Math.sin((Math.min(1, (s.t - C.prepare + 0.22) / 0.22) * Math.PI));
+    }
+    if (s.t >= C.prepare) { step(s, 'active', 'clock'); s.turn = -Math.PI / 2; s.wait = 0; s.count = 0; w.sounds.push('furnaceWhirl', 'furnaceLaugh'); }
     return;
   }
   if (s.step === 'active') {
-    const r = clockRate(s.t);
-    s.turn += ((Math.PI * 2) / C.turn) * r * FIXED_DT;
-    // a count of ticks, not of pictures: the same shots at every frame rate. Slower turning = as far apart as at full speed.
-    s.wait -= r;
-    if (s.wait <= 0) { s.wait += C.every; room.shoot(e, s.turn); }
+    const r = clockRate(s.t), speed = ((Math.PI * 2) / C.turn) * r;
+    s.turn += s.dir * speed * dt;
+    // by time, not by pictures. Turning slower she fires slower: the shots are as far apart as at full speed
+    s.wait += dt * r;
+    while (s.wait >= C.every) {
+      s.wait -= C.every;
+      s.count++;
+      if (s.count % (C.burst + C.rest) >= C.burst) continue; // the hole in the spiral
+      const late = Math.min(dt, s.wait / r); // it left this much before the end of the tick
+      room.shoot(e, s.turn - s.dir * speed * late, late);
+      if (s.count % (C.burst + C.rest) === 0 || s.count === 1) w.sounds.push('furnaceGun');
+    }
     blow(e, s, w, hammerRect(e, s), D.damage.charge);
-    if (Math.floor(s.t * 3) !== Math.floor((s.t - FIXED_DT) * 3)) w.sounds.push('furnaceWhirl');
-    if (Math.floor(s.t / 1.7) !== Math.floor((s.t - FIXED_DT) / 1.7)) w.sounds.push('furnaceLaugh');
-    if (s.t >= clockTime()) { step(s, 'recover', 'exhaust'); w.sounds.push('furnaceSteam'); }
+    if (Math.floor(s.t * 2) !== Math.floor((s.t - dt) * 2)) w.sounds.push('furnaceWhirl');
+    if (s.t >= clockTime()) { step(s, 'recover', 'clockEnd'); w.sounds.push('furnaceSteam'); }
     return;
   }
+  if (s.t < C.land) { climb(e, room, 0, C.land - s.t); if (s.t + dt >= C.land) { w.sounds.push('furnaceStep'); w.fx.dust(e.cx, room.floor, 0, 8); } return; }
+  furnaceClip(s, 'exhaust');
   if (Math.floor(s.t * 20) % 3 === 0) room.steam(e);
-  if (s.t >= C.recover) rest(e, s);
+  if (s.t >= C.land + C.recover) rest(e, s);
 }
 
 // ------------------------------------------------------------------ change of phase
@@ -379,6 +435,6 @@ export function furnaceHitRects(e: Enemy): AABB[] {
   if (e.down || s.step !== 'active') return [];
   if (s.mode === 'charge') return [chargeBox(e, s)];
   if (s.mode === 'spin') return spinBoxes(e, s.k);
-  if (s.mode === 'clock' || (s.mode === 'barrage' && s.t >= D.barrage.down && s.t < D.barrage.down + D.barrage.strike)) return [hammerRect(e, s)];
+  if (s.mode === 'clock' || (s.mode === 'barrage' && s.t >= D.barrage.launch && s.t < D.barrage.launch + D.barrage.strike)) return [hammerRect(e, s)];
   return [];
 }

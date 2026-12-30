@@ -282,7 +282,6 @@ RIP = dict(hip=(4, -36), lean=32, grip=(19, -47), slide=20, ham=74, two=16, fn=(
 HIT = dict(hip=(-4, -42), lean=-14, grip=(2, -50), ham=-150, far=(16, 6), hf='open', fn=(-17, 0), ff=(14, 0), af=-10, mood='grit', head=-10, sway=-8, fly=8)
 KNEEL = dict(hip=(-2, -23), lean=20, near=(4, 27), far=(12, 21), hn='fist', hf='fist', fn=(-23, 0), ff=(15, 0), an=46, mood='soft', head=12, lay=(34, -12, 12))
 DEAD = dict(hip=(-8, -9), lean=0, rot=-88, near=(-3, -20), far=(-6, 22), hn='open', hf='open', bendN=-1, fn=(-9, 34), ff=(-5, 33), an=0, af=14, kn=-1, kf=-1, mood='soft', head=-6, lay=(34, -12, 12), sway=4)
-GRIP = (3, -70)                                                                                          # the middle of the hammer's circle in the clock
 
 
 def step(p, n, reach, bob, lift, lean=0, swing=0.0):
@@ -308,13 +307,22 @@ def spin(n=8):
     return out
 
 
-def clock(n=16):
-    """She stands; only her arms follow the hammer, one cel per direction it points in (clockwise from forward)."""
-    out = []
-    for i in range(n):
-        a = 360 * i / n; r = radians(a)
-        out.append({**BASE, 'hip': (-3 - 2 * cos(r), -41 + 1.6 * sin(r)), 'lean': 3 + 4 * cos(r), 'grip': (GRIP[0] - 5 * cos(r), GRIP[1] - 5 * sin(r)), 'ham': a, 'two': 12, 'fn': (-21, 0), 'ff': (18, 0), 'mood': ('laugh', 'excited')[i // 2 % 2], 'head': -6, 'sway': 6 + 4 * sin(r), 'fly': 10 + 5 * cos(r)})
-    return out
+def wheel(a, i=0, tuck=1.0):
+    """In the air, stretched out along the hammer and turned as a whole about her waist: `a` = where it points (clockwise from forward)."""
+    r = radians(a); c, q = cos(r), sin(r)
+    return {**BASE, 'hip': (-8 * c, -47 - 8 * q), 'rot': a + 90, 'lean': 0, 'grip': (41 * c - 4 * q, -47 + 41 * q + 4 * c), 'slide': 16, 'ham': a, 'two': -12, 'bendN': 1, 'bendF': -1,
+            'fn': (-8 * c - 9, -47 - 8 * q + 36 - 4 * tuck), 'ff': (-8 * c + 7, -47 - 8 * q + 41), 'an': 30, 'af': 24, 'mood': ('laugh', 'excited')[i // 3 % 2], 'head': 0, 'sway': 12, 'fly': 16, 'hz': 0}
+
+
+def clock(n=24):
+    """The whole of her goes round: one cel for every direction the hammer points in."""
+    return [wheel(360 * i / n, i) for i in range(n)]
+
+
+CUT = dict(hip=(3, -40), lean=22, grip=(25, -54), ham=0, two=15, fn=(-23, 0), ff=(19, 0), mood='excited', head=-16, sway=10, fly=14)
+CUTLOW = dict(hip=(4, -36), lean=32, grip=(25, -40), ham=26, two=15, fn=(-24, 0), ff=(20, 0), mood='grin', head=-22, sway=4, fly=6)
+AIR = dict(fn=(-17, -13), ff=(13, -20), an=34, af=12)                                                    # the same blows off the floor: knees drawn up
+def air(l): return [{**q, **AIR, 'fly': q.get('fly', 0) + 10} for q in l]
 
 
 FALL = dict(DEAD, hip=(-5, -26), rot=-52, fn=(-10, 14), ff=(2, 12), an=8, af=16)
@@ -339,11 +347,18 @@ CLIPS = {
     'crash': (18, False, [CRASH, mixp(CRASH, STUCK, .5), STUCK]),
     'stuck': (8, True, loop(STUCK, 4, 1, .4, 2, 1, 5)),
     'pull': (10, False, [*run(STUCK, PULL, 3), PULL, dict(PULL, grip=(4, -50), ham=-24, lean=-26), *run(dict(PULL, grip=(4, -50), ham=-24), DIZZY | {'mood': 'grin'}, 3)]),
-    # 연속 화염 내려찍기
+    # 용암 검기
     'raise': (14, False, run(READY, dict(RAISE, ham=-122), 5)),
     'raiseHold': (14, True, loop(RAISE, 3, .8, 1.6, 3, 3)),
-    'slam': (30, False, [mixp(RAISE, SLAM, .45), SLAM, dict(SLAM, hip=(4, -32), sway=-4, fly=2)]),
-    'slamLift': (16, False, [mixp(SLAM, LIFTM, .6), LIFTM, mixp(LIFTM, RAISE, .5), RAISE]),
+    'slam': (30, False, [mixp(RAISE, SLAM, .45), SLAM, dict(SLAM, hip=(4, -32), sway=-4, fly=2)]),                  # into the floor: her entrance
+    # down through the air and up again, never into the floor
+    'cutDown': (30, False, [mixp(RAISE, CUT, .5), CUT, mixp(CUT, CUTLOW, .7), CUTLOW]),
+    'cutUp': (30, False, [mixp(CUTLOW, CUT, .5), CUT, mixp(CUT, LIFTM, .8), mixp(LIFTM, RAISE, .5), RAISE]),
+    'cutLow': (14, True, loop(CUTLOW, 3, .8, 1.6, 3, 3)),
+    'cutDownAir': (30, False, air([mixp(RAISE, CUT, .5), CUT, mixp(CUT, CUTLOW, .7), CUTLOW])),
+    'cutUpAir': (30, False, air([mixp(CUTLOW, CUT, .5), CUT, mixp(CUT, LIFTM, .8), mixp(LIFTM, RAISE, .5), RAISE])),
+    'cutLowAir': (14, True, air(loop(CUTLOW, 3, .8, 1.6, 3, 3))),
+    'raiseAir': (14, True, air(loop(RAISE, 3, .8, 1.6, 3, 3))),
     'pant': (7, True, moods(loop(PANT, 6, 1.8, 0, 1.6, 1.4, 4, 2), 'tired', 'tired', 'laugh', 'laugh', 'tired', 'grin')),
     # 회전 분쇄
     'spinPrep': (12, False, run(READY, WINDUP | {'ham': -184, 'two': -14}, 4)),
@@ -357,9 +372,11 @@ CLIPS = {
     'madTalk': (9, True, moods(loop(dict(LEANON, lean=-2, mood='talk', far=(16, 2), hf='open'), 4, 1, 0, 2, 2, 3), 'talk', 'excited', 'talk', 'grin')),
     'rip': (12, False, [*run(LEANON, RIP, 4), RIP, dict(RIP, two=None, far=(26, -8), hf='fist', lean=8, mood='laugh')]),
     'roar': (12, True, loop(ROAR, 4, 1.2, 2, 5, 7, 3)),
-    # 용암 시계
-    'clockPrep': (12, False, run(READY, clock()[0] | {'ham': 0}, 5)),
+    # 2페이즈 화염: in the air, round and round
+    'clockPrep': (12, False, [mixp(READY, dict(READY, hip=(-1, -30), lean=18), .9), *air([mixp(RAISE, wheel(-90), .5)]), wheel(-90)]),
+    'clockHold': (14, True, loop(wheel(-90), 3, 1, 0, 3, 5)),
     'clock': (16, True, clock()),
+    'clockEnd': (12, False, [*air([mixp(wheel(-90), RAISE, .6)]), dict(PANT, hip=(0, -30), lean=36), PANT]),
     'exhaust': (6, True, moods(loop(dict(PANT, hip=(0, -36), lean=28, head=12), 6, 2.4, 0, 1.4, 1, 4, 3), 'tired', 'tired', 'laugh', 'tired', 'grin', 'tired')),
     # hurt, beaten
     'hit': (14, False, [HIT, mixp(HIT, READY, .5)]),
@@ -393,7 +410,7 @@ def main():
     rect = lambda i, oy=0: [*place[i], cuts[i][2] - cuts[i][0], cuts[i][3] - cuts[i][1], cuts[i][0] - OX, cuts[i][1] - OY + oy] if cuts[i] else None
     for i in place: sheet.paste(cels[i].crop(cuts[i]), place[i])
     n = len(poses)
-    data = dict(src='furnace.png', head=[HEAD, HL, HB], handle=[BUTT, NECK], centre=GRIP, clips=clips,
+    data = dict(src='furnace.png', head=[HEAD, HL, HB], handle=[BUTT, NECK], clips=clips,
                 frames=[[rect(2 * i), rect(2 * i + 1), drawn[i][2]] for i in range(n)], hammer=[rect(2 * n + i, 60) for i in range(STEPS)], hot=[rect(2 * n + STEPS + i, 60) for i in range(STEPS)])
     sheet.save(OUT / 'furnace.png', optimize=True, transparency=0)
     (OUT / 'furnace.json').write_text(json.dumps(data, separators=(',', ':')) + '\n')

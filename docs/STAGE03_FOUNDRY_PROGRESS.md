@@ -69,7 +69,7 @@
 ## PHASE 03 — 환경 장치
 
 - `src/gimmicks/Foundry.ts`: 용암(`lava`), 톱날(`saw`). 접촉 즉사는 `killPlayer` 경로라 무적·파츠·최대 체력과 무관하다.
-- 일반 압축기: 기존 `crusher`에 `damage`를 주면 피해 + 밀어내기(즉사 없음). `damage`가 없으면 STAGE 01 그대로 압사.
+- 압축기: 모두 압사(즉사). 피해형 압축기는 사용자 요청으로 없앴다.
 - 증기: `electricEmitter`의 `look: 'steam'`(판정 = 그림).
 - `src/gimmicks/ScrapRun.ts`: 강제 스크롤, 벨트 속도, 분쇄 구역, 상자, 닫히는 격벽, 진행률, 초기화.
 - 테스트 `tests/foundrygimmicks.test.ts`.
@@ -77,7 +77,7 @@
 ## PHASE 04 — 신규 적 4종
 
 - 두뇌 `src/enemies/AtRobots.ts`, 정의 `EnemyDefs.ts`(`atFlyer`, `atShield`, `atCrusher`, `atTurret`), 그림 `src/rendering/RobotPeople.ts` + `assets/characters/stage03/`(`scripts/build_stage03_robots.py`, 코드로 그린 도트).
-- 체력 / 접촉 피해 / 공격 피해: 비행 35 / 8 / 8, 방패 60 / 10 / 10, 압쇄 90 / 10 / 15, 포탑 30 / - / 8.
+- 체력 / 접촉 피해 / 공격 피해: 비행 35 / 24 / 30, 방패 60 / 20 / 30, 압쇄 90 / 20 / 15, 포탑 30 / - / 30. 경비원은 접촉 20, 총알 30.
 - 방패는 앞을 막고 뒤와 위쪽 뒤로 넘어가면 맞는다. 압쇄 로봇은 경직되지 않는다. 포탑은 바닥·천장·벽(`mount`)에 단다.
 - 확인: `npm run build && node scripts/robot-shots.mjs [outDir]`. 테스트 `tests/atrobots.test.ts`.
 
@@ -117,7 +117,7 @@
 | 5 | 105% | 245 |
 
 - 길이 1,196칸. 키 입력만 하는 자동 플레이어가 파츠 없이 48~53초에 통과한다(출발 시각 12가지 모두 성공, 피해 10~40). 사람이 더 느리게 가면 스크롤이 허용하는 최대 약 95초까지다. 목표 60~90초는 사람이 재 본 값이 아니다.
-- 톱날과의 최소 간격 95 px. 압축기 피해 20.
+- 톱날과의 최소 간격 95 px. 압축기에 끼이면 즉사.
 
 ## PHASE 09 — 통합
 
