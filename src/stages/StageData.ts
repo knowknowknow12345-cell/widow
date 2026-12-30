@@ -87,7 +87,8 @@ export interface Interactable {
 export interface Marker { x: number; y: number; text: string }
 
 /** What hides a secret place until she is in it (STAGE 03): drawn over everything, gone while she is inside. `look` = the skin around it. */
-export interface Cover { x: number; y: number; w: number; h: number; look: string }
+/** `until`: hides what is behind it until this attribute object has given way (otherwise until she stands behind it). */
+export interface Cover { x: number; y: number; w: number; h: number; look: string; until?: string }
 
 /** Decorative prop drawn by the hideout renderer (no collision). x = centre, y = floor (px). */
 export interface Prop {

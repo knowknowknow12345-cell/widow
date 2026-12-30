@@ -72,6 +72,12 @@ describe('STAGE 03: the map is shut', () => {
     while (q.length) { const i = q.pop()!; for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < W * H && free[j] && !seen[j]) { seen[j] = 1; q.push(j); } }
     return seen;
   };
+  it('the rusted hatch shuts the maintenance room without a gap, and only that room', () => {
+    const hatch = of('attrObject').find((o) => o.id === 'storeCeiling')!, whole = flood(room([hatch.rect])), part = of('atItem').find((i) => i.item === 'accelerator')!;
+    expect(whole[cell(part.x / T, part.y / T)]).toBe(0); expect(whole[cell(2200, 36)]).toBe(1);
+    for (const i of of('atItem')) if (i !== part) expect(whole[cell(i.x / T, i.y / T)], i.id).toBe(1);
+    expect(part.x).toBeLessThan(FS.run.door * T); // before the disposal line
+  });
   it('from the yard on there is no way over the roofs or round the doors, and every item hangs together with the way', () => {
     const seen = flood(room());
     expect(seen[cell(2200, 36)]).toBe(1);

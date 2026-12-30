@@ -12,7 +12,8 @@ import type { Cover, EnemyKind, EnemySpawn, Room, StageData, StoryPoint, Zone } 
  *   07 the room in front of the last gate 2144–2178, and the empty hall behind it.
  *
  * Fitted to the unchanged movement (jump 8.75 tiles, dash jump 18.8, + air dash 26.2, wire 26). Nothing in it
- * needs an AT part or a weapon beyond the first two (tests/stage03route, stage03items, stage03crusher).
+ * needs an AT part or a weapon beyond the first two (tests/stage03route, stage03items, stage03crusher); one hidden
+ * room asks for the gravity she has had since STAGE 02.
  */
 export const FS = {
   yard: 60, upper: 44, height: 100, width: 2228,
@@ -21,11 +22,14 @@ export const FS = {
   gate: 2178,
 } as const;
 
+/** The maintenance room over area 03: columns and rows of its shell, the rusted hatch in its floor. */
+const STORE = { x0: 486, top: 22, floor: 30, under: 32, hatch: 492, w: 5 } as const;
+
 /** Prop kinds of this stage (rendering/foundry/FoundryProps). */
 export type FoundryPropKind =
   | 'fsFence' | 'fsGate' | 'fsLamp' | 'fsHeap' | 'fsWreck' | 'fsAtJunk' | 'fsBox' | 'fsCrane' | 'fsSign' | 'fsVent' | 'fsPipes' | 'fsStairs'
   | 'fsSorter' | 'fsArm' | 'fsGear' | 'fsPressBg' | 'fsShredder' | 'fsWarn' | 'fsFurnace' | 'fsPour' | 'fsLadle' | 'fsSteam'
-  | 'fsAssembler' | 'fsHanging' | 'fsVessel' | 'fsConduit' | 'fsBeltBg' | 'fsExit' | 'fsHangMark' | 'fsWindow' | 'fsSparks';
+  | 'fsAssembler' | 'fsHanging' | 'fsVessel' | 'fsConduit' | 'fsBeltBg' | 'fsExit' | 'fsHangMark' | 'fsWindow' | 'fsSparks' | 'fsToolbox' | 'fsBooster' | 'fsDimLamp' | 'fsRoller';
 
 /** Existing guards of the first stages, a little harder than there (first values, to be confirmed). */
 const GUARD = { damageMul: 1.5, contactDamage: 10, shotDamage: 14 } as const;
@@ -42,7 +46,7 @@ export function buildFoundryStage(): StageData {
   const roof = (x0: number, x1: number, y: number, skin: string, f: Flags = {}): void => r(x0, -200, x1 - x0, 200 + y, skin, f);
   const walk = (x: number, y: number, w: number): void => r(x, y, w, 1, 'catwalk', { oneWay: true });
   const room = (x: number, y: number, w: number, h: number, theme: string): void => { rooms.push({ x: T(x), y: T(y), w: T(w), h: T(h), theme }); };
-  const cover = (x: number, y: number, w: number, h: number, look: Cover['look']): void => { covers.push({ x: T(x), y: T(y), w: T(w), h: T(h), look }); };
+  const cover = (x: number, y: number, w: number, h: number, look: Cover['look'], until?: string): void => { covers.push({ x: T(x), y: T(y), w: T(w), h: T(h), look, ...(until ? { until } : {}) }); };
   const foe = (kind: EnemyKind, x: number, row: number, o: Partial<EnemySpawn> = {}): void => { enemies.push({ kind, x: T(x), y: T(row), facing: -1, ...(kind.startsWith('guard') ? GUARD : {}), ...o }); };
   const beacon = (bid: string, x: number, row: number, label: string, tall = 10): void => { g.push({ id: bid, kind: 'checkpoint', x: T(x), y: T(row), label, tall: T(tall) }); };
   const heal = (x: number, row: number, amount: number): void => { g.push({ id: `hp${n++}`, kind: 'recoveryPickup', x: T(x), y: T(row), amount }); };
@@ -145,25 +149,31 @@ export function buildFoundryStage(): StageData {
   foe('atTurret', 433, 42, { mount: 'ceiling' });
   foe('atCrusher', 438, G);
   // --- up the wall to the upper level; the thread reaches the ceiling over the shaft too
-  room(440, 26, 90, 18, 'press'); room(440, 44, 90, 16, 'press');
+  room(440, 26, STORE.x0 - 440, 18, 'press'); room(STORE.x0, STORE.under, 506 - STORE.x0, U - STORE.under, 'press'); room(506, 26, 24, 18, 'press'); room(440, 44, 90, 16, 'press');
   floor(448, 462, U, 'press');
-  roof(440, 506, 26, 'press');
+  roof(440, STORE.x0, 26, 'press');
   foe('atTurret', 440, 34, { mount: 'left' });
   floor(462, 482, 57, 'press');
   blades(462, 482, 54);
   r(466, 26, 12, 1.5, 'beam');
   floor(482, 550, U, 'press');
   foe('guardRanged', 488, U);
-  foe('atTurret', 497, 26, { mount: 'ceiling' });
+  foe('atTurret', 502.4, STORE.under, { mount: 'ceiling' });
   foe('atShield', 503, U);
-  // --- the big press in front of the door, and what is over it: a gap beside its column, up the wall behind it
+  // --- the shut maintenance room over the way: its floor is two rows of steel, but for the hatch that has rusted through.
+  // Only the gravity field brings that down; then the thread (straight up) or a jump to its edge leads in, and the hole back out.
+  roof(STORE.x0, 506, STORE.top, 'press');
+  r(STORE.x0, STORE.top, 1.5, STORE.under - STORE.top, 'press');
+  r(504.5, STORE.top, 1.5, STORE.under - STORE.top, 'press');
+  r(STORE.x0 + 1.5, STORE.floor, STORE.hatch - STORE.x0 - 1.5, STORE.under - STORE.floor, 'press');
+  r(STORE.hatch + STORE.w, STORE.floor, 504.5 - STORE.hatch - STORE.w, STORE.under - STORE.floor, 'press');
+  g.push({ id: 'storeCeiling', kind: 'attrObject', attribute: 'gravity', look: 'weakCeiling', rect: { x: T(STORE.hatch), y: T(STORE.floor), w: T(STORE.w), h: T(STORE.under - STORE.floor) } });
+  room(STORE.x0 + 1.5, STORE.top, 503 - STORE.x0, STORE.floor - STORE.top, 'duct');
+  cover(STORE.x0, STORE.top - 1, 506 - STORE.x0, STORE.floor - STORE.top + 1, 'press', 'storeCeiling');
+  item('accelerator', 501.4, STORE.floor);
+  // --- the big press in front of the door
   press(513, 8, 35, U, 6, 26, 0.4, { idle: 1.2 });
-  r(506, 14, 20.5, 12, 'press');
-  roof(506, 530, 8, 'press');
-  room(506, 8, 24, 6, 'duct');
-  room(526.5, 14, 3.5, 12, 'duct');
-  cover(506, 8, 24, 18, 'press');
-  item('accelerator', 510, 14);
+  roof(506, 530, 26, 'press');
   r(530, -200, 2, 236, 'press');
   door('doorCrusher', 530, 2, 36, U, { sensor: 100 });
 

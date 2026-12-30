@@ -50,7 +50,7 @@ export class FoundryRenderer {
     const t = this.t, dt = Math.min(0.05, Math.max(0, t - this.last));
     this.last = t;
     this.machines.drawFront(g, t);
-    this.covers.draw(g, this.w.player.box, { x: camX, y: camY, w: viewW, h: viewH }, dt, t);
+    this.covers.draw(g, this.w.player.box, { x: camX, y: camY, w: viewW, h: viewH }, dt, t, (id) => this.w.gimmicks.attr.get(id)?.opened ?? false);
   }
 
   drawOverlay(g: G, _camX: number, _camY = 0): void {

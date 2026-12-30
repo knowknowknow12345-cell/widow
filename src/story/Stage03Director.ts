@@ -77,7 +77,7 @@ export class Stage03Director implements WorldDirector {
     for (const it of w.gimmicks.atItems) it.taken = hasItem(save.atParts, it.item);
     w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
-    w.gimmicks.restore(s.beacons, [], s.levers, [], []);
+    w.gimmicks.restore(s.beacons, [], s.levers, [], [], s.objects);
     if (s.beacon) w.gimmicks.useCheckpoint(s.beacon);
     w.enemyMgr.dropPassed(w.gimmicks.activated);
     if (s.midBoss) this.scrap.finish();
@@ -288,9 +288,11 @@ export class Stage03Director implements WorldDirector {
     const w = this.w, p = w.player, add = (list: string[], id: string) => [...new Set([...list, id])];
     for (const e of events) {
       if (e.type === 'checkpoint') {
-        if (this.s.beacon !== e.id) this.persist({ beacon: e.id, beacons: add(this.s.beacons, e.id) });
+        this.save.absorb = { ...this.save.absorb, gauge: { ...w.special.checkpoint } }; // what she starts again with here
+        this.persist({ beacon: e.id, beacons: add(this.s.beacons, e.id) });
         if (e.first) this.say('체크포인트', 'checkpoint');
-      } else if (e.type === 'lever') this.persist({ levers: add(this.s.levers, e.id) });
+      } else if (e.type === 'object') this.persist({ objects: add(this.s.objects, e.id) });
+      else if (e.type === 'lever') this.persist({ levers: add(this.s.levers, e.id) });
       else if (e.type === 'atItem') {
         if (!acquire(this.save.atParts, e.id)) continue;
         this.cb.save(this.save);

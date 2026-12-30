@@ -56,6 +56,14 @@ const G = {
       await at(x); await h.shot(`${n}-0`); await h.keys(['ArrowUp', 'KeyX'], 2); await h.keys([], 11); await h.shot(`${n}-1`); if (end) { await h.keys([], 40); await h.shot(`${n}-2`); await h.keys([], end - 40); await h.shot(`${n}-3`); }
     }
   },
+  async store() { // the shut maintenance room of STAGE 03
+    const h = await open('?stage=stage03'); for (let i = 0; i < 90 && !(await h.run("d.phase === 'play'")); i++) { await h.keys([], 20); await h.tap('KeyZ'); }
+    await h.run("(w.checkpoint = { x: 497.6 * 16, y: 44 * 16 }, w.respawn(), w.enemies.length = 0, w.player.hp = 100, 0)"); await h.keys([], 100); await h.shot('store-0');
+    await h.keys(['KeyZ'], 22); await h.keys(['ArrowDown', 'KeyX'], 2); await h.until('w.gravity.count > 0', 60);
+    for (const [n, k] of [[6, 1], [40, 2], [26, 3], [14, 4], [80, 5]]) { await h.keys([], n); await h.shot(`store-${k}`); }
+    await h.until('w.player.cx < 494.6 * 16', 200, ['ArrowLeft']); await h.keys(['ArrowUp'], 2); await h.keys(['ArrowUp', 'KeyV'], 2); await h.keys([], 60); await h.shot('store-6');
+    await h.until('w.player.cx > 499 * 16', 200, ['ArrowRight']); await h.keys(['ArrowDown'], 4); await h.keys([], 40); await h.shot('store-7'); await h.until("d.phase === 'acquire'", 200, ['ArrowRight']); await h.keys([], 150); await h.shot('store-8');
+  },
   async menu() {
     const h = await open('?stage=stage03'); for (let i = 0; i < 90 && !(await h.run("d.phase === 'play'")); i++) { await h.keys([], 20); await h.tap('KeyZ'); }
     await h.run("(w.special.use('gravity'), 0)"); await h.shot('hud'); await h.tap('Escape'); await h.shot('pause'); await h.tap('ArrowDown'); await h.tap('ArrowDown'); await h.tap('KeyZ', 4); await h.shot('abilities');
