@@ -1,0 +1,18 @@
+{
+  "system": "standing",
+  "id": "furnace",
+  "displayName": "FURNACE",
+  "bodies": {
+    "default": { "file": "body/default.png", "width": 1860, "height": 1695, "neck": [936,729] },
+    "hammer": { "file": "body/hammer.png", "width": 1860, "height": 1695, "neck": [936,729] }
+  },
+  "defaultBody": "default",
+  "eras": {
+    "default": { "base": "default/head_base.png", "width": 1440, "height": 1200, "neck": [702,1035], "scale": 0.96, "defaultExpression": "grin" }
+  },
+  "defaultEra": "default",
+  "facing": "right",
+  "screen": { "side": "right", "scale": 0.600000, "x": -60, "hairTop": -40 },
+  "breath": { "enabled": true, "amplitude": 2.8, "inhale": 1.2, "hold": 0.15, "exhale": 1.3, "rest": 0.3, "variation": 0.08 },
+  "fade": { "enabled": true, "seconds": 0.25 }
+}
