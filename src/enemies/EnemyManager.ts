@@ -90,7 +90,7 @@ export class EnemyManager {
 
   /** @param aiStop debug: enemies keep physics and hit reactions but make no decisions. */
   update(aiStop = false): void {
-    const w = this.w, dt = FIXED_DT;
+    const w = this.w, dt = FIXED_DT, far = w.stage.sleepFar ?? 0;
     for (const e of this.list) {
       if (e.flash > 0) e.flash--;
       if (e.hitSway > 0) e.hitSway--;
@@ -103,11 +103,14 @@ export class EnemyManager {
         e.bindTimer = Math.max(0, e.bindTimer - dt);
       }
       if (e.down) {
+        if (!e.looted) w.drops.defeated(e);
         e.downTimer++;
         if (e.severed) updateSevered(e.severed, w);
         this.physics(e, true);
         continue;
       }
+      e.asleep = far > 0 && e.alert === 'calm' && !e.dropping && Math.max(Math.abs(e.cx - w.player.cx), Math.abs(e.cy - w.player.cy)) > far;
+      if (e.asleep) { e.vel.set(0, 0); continue; }
       if (e.dropping) { this.physics(e, true); continue; } // falling in / getting ready (GimmickSystem)
       if (e.def.ai && e.canAct && !aiStop) updateEnemyAI(e, w);
       else if (!e.canAct) e.floating = false;

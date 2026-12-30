@@ -8,7 +8,9 @@ import { cyclePhase, emitterBeam } from '../gimmicks/GimmickData';
  */
 export class GimmickRenderer {
   t = 0;
-  constructor(private w: GameWorld) {}
+  /** Belts, platforms, presses, emitters and pits are the stage renderer's own (STAGE 03). */
+  private readonly plain: boolean;
+  constructor(private w: GameWorld) { this.plain = w.stage.id !== 'foundry'; }
 
   private F(g: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number): void {
     g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -26,7 +28,7 @@ export class GimmickRenderer {
     const blink = (hz: number) => Math.floor(this.t * hz) % 2 === 0;
 
     // ---- conveyors: moving chevrons show direction and speed
-    for (const c of gs.conveyors) {
+    for (const c of this.plain ? gs.conveyors : []) {
       if (!this.visible(c.x, c.y - 10, c.w, 20)) continue;
       F('#1a1f28', c.x, c.y - 4, c.w, 6); F('#3a4250', c.x, c.y - 4, c.w, 1);
       const dir = Math.sign(c.speed), off = ((time * c.speed) % 16 + 16) % 16;
@@ -49,7 +51,7 @@ export class GimmickRenderer {
     }
 
     // ---- moving platforms: the rail (whole path) is always visible, then the platform
-    for (const pl of gs.platforms) {
+    for (const pl of this.plain ? gs.platforms : []) {
       const s = pl.spec, path = s.path;
       g.strokeStyle = 'rgba(200,160,32,0.45)'; g.lineWidth = 1; g.setLineDash([3, 3]);
       g.beginPath(); g.moveTo(path[0].x, path[0].y + 3);
@@ -75,7 +77,7 @@ export class GimmickRenderer {
     }
 
     // ---- crushers: piston, warning lamp, head; warn = red shadow on the floor of exactly the head width
-    for (const c of gs.crushers) {
+    for (const c of this.plain ? gs.crushers : []) {
       const s = c.spec, h = c.head;
       if (!this.visible(s.x, s.top - s.h - 120, s.w, s.bottom - s.top + s.h + 140)) continue;
       const anchor = s.columnTop ?? s.top - s.h - 80; // the press beam (stage)
@@ -151,7 +153,7 @@ export class GimmickRenderer {
     }
 
     // ---- emitters: device, warn = dotted outline of the exact beam + glow, on = full beam
-    for (const e of gs.emitters) {
+    for (const e of this.plain ? gs.emitters : []) {
       const b = emitterBeam(e);
       if (!this.visible(b.x, b.y, b.w, b.h)) continue;
       const ph = cyclePhase(e.cycle, time);
@@ -186,7 +188,7 @@ export class GimmickRenderer {
     }
 
     // ---- lethal pit: a faint red haze at the bottom (the warning signs are props)
-    for (const h of gs.hazards) {
+    for (const h of this.plain ? gs.hazards : []) {
       if (!h.lethal || !this.visible(h.rect.x, h.rect.y, h.rect.w, h.rect.h)) continue;
       const grad = g.createLinearGradient(0, h.rect.y, 0, h.rect.y + h.rect.h);
       grad.addColorStop(0, 'rgba(255,30,50,0)'); grad.addColorStop(1, 'rgba(255,30,50,0.25)');

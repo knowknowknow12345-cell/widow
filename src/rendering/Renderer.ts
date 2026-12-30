@@ -24,11 +24,13 @@ import { drawStraightFx, preloadStraightFx } from './StraightFx';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
 import { SCANNER } from '../config/AtParts';
+import { drawDrops } from './DropRenderer';
 import { AT_ITEM } from '../gimmicks/GimmickData';
 import { ACQUIRE } from '../story/AcquireText';
 import { drawAbsorb, drawPartIcon } from './PartIcons';
 import { HideoutRenderer } from './HideoutRenderer';
 import { HideoutDirector } from '../story/HideoutDirector';
+import { drawCallWorld } from './CallRenderer';
 import { drawBasePrompt } from './HideoutUiRenderer';
 import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
@@ -39,11 +41,13 @@ import { GimmickRenderer } from './GimmickRenderer';
 import { Stage01UiRenderer } from './Stage01UiRenderer';
 import { AirGauge } from './AirGauge';
 import { Stage02Director } from '../story/Stage02Director';
+import { Stage03Director } from '../story/Stage03Director';
+import { FoundryRenderer } from './FoundryRenderer';
 import { drawHandThread, drawStage02World } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: MemoryRenderer | StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer;
+  private stageR: MemoryRenderer | StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer | FoundryRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -77,6 +81,7 @@ export class Renderer {
     g.imageSmoothingEnabled = false;
     this.stageR = world.director instanceof MemoryDirector ? new MemoryRenderer(world) : world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
       : world.stage.id === 'lab' ? new LabRenderer(world.stage, world)
+      : world.stage.id === 'foundry' ? new FoundryRenderer(world.stage, world)
       : world.stage.id === 'cheonhang' ? new CheonhangRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
     this.s1Ui = new Stage01UiRenderer(world);
@@ -108,7 +113,7 @@ export class Renderer {
     const view = snapView(camAt.x, camAt.y, raw.x, raw.y);
     const cx = view.cx, cy = view.cy;
     this.enemyR.alpha = alpha;
-    const harbor = this.stageR instanceof CheonhangRenderer ? this.stageR : null;
+    const harbor = this.stageR instanceof CheonhangRenderer || this.stageR instanceof FoundryRenderer ? this.stageR : null;
     if (harbor) harbor.alpha = alpha;
     this.stageR.drawBackground(g, cx, cy);
     g.save();
@@ -125,6 +130,7 @@ export class Renderer {
     this.updateAnimation(raw); // springs get the smooth position; drawing uses the snapped one
     this.combatR.drawGroundMarks(g);
     this.enemyR.draw(g, this.frame);
+    drawDrops(g, w.drops, alpha, performance.now() / 1000);
     this.drawAfterImages();
     // wire spin: the jointed rig (and its weapon) is replaced by the spinning body image
     const spinTicks = w.thread.phase === 'spin' ? w.thread.phaseFrames : w.combat.spinAttackFrames;
@@ -160,10 +166,11 @@ export class Renderer {
     this.combatR.drawTexts(g);
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
     if (w.director instanceof HideoutDirector) drawBasePrompt(g, w.director, performance.now() / 1000);
+    if ((w.director instanceof HideoutDirector || w.director instanceof Stage03Director) && w.director.call) drawCallWorld(g, w.director.call, Math.round(pos.x), feetY - 96, this.anim.socketWorld('handL', pos.x, feetY, this.anim.facing), this.anim.facing);
     if (w.director instanceof Stage02Director) drawStage02World(g, w.director, performance.now() / 1000);
     if (w.director instanceof Stage02Director) drawHandThread(g, w.director, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
-    if (w.director instanceof Stage02Director && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
-      const it = w.gimmicks.atItems.find((q) => q.item === (w.director as Stage02Director).acquired);
+    if ((w.director instanceof Stage02Director || w.director instanceof Stage03Director) && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
+      const it = w.gimmicks.atItems.find((q) => q.item === (w.director as Stage02Director | Stage03Director).acquired);
       if (it) drawAbsorb(g, it.item, it.x, it.y - AT_ITEM.lift, pos.x, pos.y, w.director.phaseTime / ACQUIRE.absorb);
     }
     this.debugR.draw(g);
@@ -176,11 +183,11 @@ export class Renderer {
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
     const base = w.director instanceof HideoutDirector ? w.director : null;
-    const s2 = w.director instanceof Stage02Director ? w.director : null;
+    const s2 = w.director instanceof Stage02Director || w.director instanceof Stage03Director ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const mem = w.director instanceof MemoryDirector ? w.director : null;
     const hudOff = mem ? true : dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'call' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
       : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
     if (this.ui) {
@@ -207,7 +214,7 @@ export class Renderer {
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
     if (!w.abilities.wire || th.active || p.move === 'dead') return;
-    if (w.director instanceof MemoryDirector || w.director instanceof Stage02Director && w.director.cutscene) return;
+    if (w.director instanceof MemoryDirector || (w.director instanceof Stage02Director || w.director instanceof Stage03Director) && w.director.cutscene) return;
     const dir = wireDirection(w.lastInput, p);
     const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);
@@ -320,7 +327,7 @@ export class Renderer {
     const feetY = pos.y + p.box.h / 2;
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
     this.charR.paint(this.anim, pos.x, feetY, this.anim.facing, { flash });
-    const dir = this.world.director, staged = dir instanceof Stage02Director && dir.cutscene; // unhurtable in a scene: that is not shown
+    const dir = this.world.director, staged = (dir instanceof Stage02Director || dir instanceof Stage03Director) && dir.cutscene; // unhurtable in a scene: that is not shown
     const blink = !staged && p.spinInvuln <= 0 && p.invuln > 0 && p.invulnerable && !flash && Math.floor(p.invuln / 3) % 2 === 0;
     const sc = this.anim.display.scale;
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1, sc);
@@ -384,6 +391,11 @@ export class Renderer {
     g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(6, 6, 112, 27);
     g.fillStyle = '#3a1020'; g.fillRect(10, 10, 100, 6);
     g.fillStyle = '#ff5a7a'; g.fillRect(10, 10, Math.round(100 * Math.max(0, p.hp) / t.maxHp), 6);
+    if (p.healed) { // a recovery item: the bar fills from where it was, the new part glows green
+      const k = 1 - (1 - Math.min(1, p.healed.t / 0.45)) ** 3, a = 100 * p.healed.from / t.maxHp, b = 100 * Math.max(0, p.hp) / t.maxHp, e = a + (b - a) * k;
+      if (b > a) { g.fillStyle = '#3a1020'; g.fillRect(10 + Math.round(e), 10, Math.round(b) - Math.round(e), 6); g.fillStyle = p.healed.t < 0.7 ? '#6dff8e' : '#b6ffc6'; g.fillRect(10 + Math.round(a), 10, Math.round(e - a), 6); g.fillStyle = '#f0fff2'; g.fillRect(10 + Math.round(e) - 1, 9, 2, 8); }
+      g.strokeStyle = `rgba(109,255,142,${(1 - p.healed.t).toFixed(2)})`; g.strokeRect(8.5, 8.5, 103, 9);
+    }
     g.fillStyle = '#20103a'; g.fillRect(10, 19, 100, 4);
     g.fillStyle = t.mpEnabled ? PAL.thread : 'rgba(255,79,168,0.35)';
     g.fillRect(10, 19, Math.round(100 * Math.max(0, p.mp) / t.maxMp), 4);
@@ -433,9 +445,11 @@ export class Renderer {
     if (w.parts.has('scanner')) {
       const sx = 126, near = w.scanner.distance !== null, on = w.scanner.sincePing < SCANNER.blink;
       g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(sx, 32, 26, 26);
-      if (on) { g.fillStyle = 'rgba(79,214,232,0.45)'; g.fillRect(sx, 32, 26, 26); }
+      const core = near && w.scanner.core; // a core answers in its own colour, with a small crystal in the corner
+      if (on) { g.fillStyle = core ? 'rgba(255,90,180,0.5)' : 'rgba(79,214,232,0.45)'; g.fillRect(sx, 32, 26, 26); }
       drawPartIcon(g, 'scanner', sx + 13, 45, 0.6, on ? 1 : near ? 0.7 : 0.35);
-      if (on) { g.strokeStyle = '#c8fbff'; g.lineWidth = 1; g.strokeRect(sx + 0.5, 32.5, 25, 25); }
+      if (core) for (let i = -3; i <= 3; i++) { g.fillStyle = on ? '#ffffff' : '#ff5ab4'; g.fillRect(sx + 21 - (3 - Math.abs(i)), 37 + i, (3 - Math.abs(i)) * 2 + 1, 1); }
+      if (on) { g.strokeStyle = core ? '#ffd0ec' : '#c8fbff'; g.lineWidth = 1; g.strokeRect(sx + 0.5, 32.5, 25, 25); }
     }
     this.air.draw(g, w, performance.now() / 1000);
     // zone + flags
@@ -446,7 +460,7 @@ export class Renderer {
       .filter(Boolean).join(' ');
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
-    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector || w.director instanceof Stage02Director;
+    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector || w.director instanceof Stage02Director || w.director instanceof Stage03Director;
     const bossBar = (w.director instanceof RaidDirector && !!w.director.s1.bossBar) || (w.director instanceof Stage02Director && !!w.director.bossBar);
     if (bossBar) {
       // the STAGE 01 boss bar takes the bottom line: no key guide under it

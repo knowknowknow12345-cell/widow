@@ -22,7 +22,7 @@ npm install
 npm run dev          # 개발 서버 http://localhost:5173
 npm run build        # tsc 타입 체크 + vite 빌드 → dist/
 npm run test         # Vitest. 변경 후 항상 실행한다
-npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E, 네 부분이 동시에 돈다. dist/를 쓰므로 build가 먼저다
+npm run build && npm run e2e   # 실제 Chromium(Playwright) 키보드 E2E, 여섯 부분이 동시에 돈다. dist/를 쓰므로 build가 먼저다
 npx tsc --noEmit     # 타입 체크만
 ```
 
@@ -83,7 +83,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
   - 표정을 새로 그려 넣지 않는다. 위도우의 표정은 사용자가 준 9종뿐이다(`docs/WIDOW_STANDING_PROGRESS.md`).
 - 저장 키 `wft.save.v1`(이전 은신처 저장)은 지우거나 덮어쓰지 않는다. 현재 저장은 `wft.save.v2`다.
 - 네 번째 조직은 STAGE 01 명세로 승사전자(陞巳電子)로 정해졌다(전기세 절감용 AT 에너지 발전 연구, 위도우가 찾는 것과 무관). 고정 문장은 `src/story/Stage01Text.ts`에만 있고 고치지 않는다.
-- 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적. INTERLUDE 02 꿈의 명세 원문만 예외), STAGE 02 다음 스테이지의 조직·정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
+- 지어내지 않는다: 아포크라파의 설명·정체, 위도우의 과거(이름, 형사 시절, 남편, 반지, 아기 침대, 각성, 목적. INTERLUDE 02 꿈의 명세 원문만 예외), 선택형 스테이지의 기업명과 미확정 정보, AT 에너지의 색·물리 성질. 기준 문서는 `docs/STAGE01_SEUNGSA_PROGRESS.md`다.
 - INTERLUDE 01(STAGE 01 클리어 뒤 막간): 고정 문장은 `src/story/Interlude01Text.ts`에만 있고 고치지 않는다. 그림은 `src/rendering/interlude/`(한소율·정보상은 사용자가 준 그림의 관절 리그: `docs/HAN_SOYUL_RIG.md`, `docs/INFORMANT_RIG.md`. 상관·사무실·복도는 임시 그림, 정식 디자인 아님). 저장 `RaidSave.interlude01`. 기준 문서 `docs/INTERLUDE01_PROGRESS.md`.
 - **비공개 스토리 설정**은 `docs/dev/STORY_SETTINGS_DEV.md`에만 둔다. 게임 대사·데이터·디버그 UI·공개 빌드에 넣지 않는다(`tests/interlude01.test.ts`가 검사). 그 문서에 '미정'인 것은 정하지 않는다.
 - 구현하지 않은 기능을 완료로 적지 않는다. 직접 검증하지 못한 항목은 `DEVELOPMENT_LOG.md`에 "미검증"으로 남긴다.
@@ -145,7 +145,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 
 ## STAGE 02 — 천항그룹 : 밤의 항구 (STAGE 02 구현)
 - 기준 문서는 `docs/STAGE02_CHEONHANG_PROGRESS.md`, 자세한 규칙은 CLAUDE.md의 같은 절이다. 고치기 전에 둘 다 읽는다.
-- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). STAGE 02 뒤의 이야기는 사용자 명세로 정해졌다: 빅터와 밀수업자의 죽음, 천항그룹 거래 기록 확보, STAGE 02 클리어, INTERLUDE 02, 휴식 기간. 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다. **그다음(STAGE 03, 휴식 기간의 내용)은 만들지 않는다**(사용자가 따로 지시). 천항그룹 회장·대장, 의뢰인, 거래가 끊긴 이유를 지어내지 않는다.
+- 보스는 빅터 크로스(VICTOR CROSS)다(보스전 명세). STAGE 02 뒤의 이야기는 사용자 명세로 정해졌다: 빅터와 밀수업자의 죽음, 천항그룹 거래 기록 확보, STAGE 02 클리어, INTERLUDE 02, 휴식 기간. 기준 문서는 `docs/INTERLUDE02_PROGRESS.md`다. 그다음은 MEMORIES와 선택형 스테이지 명세를 따른다(아래 두 절). 그 밖의 이야기는 만들지 않는다(사용자가 따로 지시). 천항그룹 회장·대장, 의뢰인, 거래가 끊긴 이유를 지어내지 않는다.
   - 데이터 `src/enemies/VictorData.ts`(수치), 두뇌 `VictorAI.ts`, 방·저중력·가시·전환·초기화 `src/gimmicks/BossRoom.ts`, 장면 `src/story/Stage02Boss.ts`, 그림 `src/rendering/cheonhang/VictorSprite.ts`·`BossRoomArt.ts`. 대사는 명세 원문(`Stage02Text.ts`의 `BOSS_LINES`)이고 고치지 않는다.
   - 피해량은 명세 값이다(접촉 30, 소형 컨테이너 40, 내려치기 50, 낙하 직격 즉사, 충격파 40, 파편 30, 공중 돌진 40, 가시 즉사). 난이도는 준비·경고·속도·간격·개수·회복 시간으로만 맞춘다.
   - 인간형 보스 표준은 `HumanoidBoss.ts`다: 검 연격이 끝나면 0.8초 검격 무적, 바늘은 항상 들어가고 무적을 만들지 않는다. 무적은 AI를 멈추지 않는다. AT 보스에는 쓰지 않는다.
@@ -171,18 +171,30 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 
 ## MEMORIES — 자유행동 (MEMORIES 자유행동 및 무기 확장 시스템)
 - 기준 문서는 `docs/MEMORIES_PROGRESS.md`다(흐름, 저장, 자산, 임시 대사, 확인 방법). 바꾸면 같이 고친다.
-- 흐름: 휴식 기간(`resting`)에 아지트 도착 → `Game.startMemories`(선택 화면) → `startMemory`(한 곳) → 아지트. **휴식 기간 하나에 장소 하나, 능력 하나**다. 한 기간에 여러 곳을 고르거나 이어서 방문하게 만들지 않는다. 규칙은 `src/story/Memories.ts`의 순수 함수에만 있다. 능력은 회상이 끝나고 습득 카드가 열리는 틱에 한 번만 주고 바로 저장한다. 다음 기간은 휴식으로 끝나는 스토리 장면이 `save.resting = true`로 연다(두 번째 기간의 장면은 미확정이라 아직 없다. 임의로 만들지 않는다).
+- 흐름: 휴식 기간(`resting`)에 아지트 도착 → `Game.startMemories`(선택 화면) → `startMemory`(한 곳) → 아지트. **휴식 기간 하나에 장소 하나, 능력 하나**다. 한 기간에 여러 곳을 고르거나 이어서 방문하게 만들지 않는다. 규칙은 `src/story/Memories.ts`의 순수 함수에만 있다. 능력은 회상이 끝나고 습득 카드가 열리는 틱에 한 번만 주고 바로 저장한다. 다음 기간은 휴식으로 끝나는 스토리 장면이 `save.resting = true`로 연다(두 번째 기간은 선택형 스테이지 두 곳의 첫 클리어로 열린다. 그 장면은 미확정이라 임의로 만들지 않는다).
 - 장소 안에서는 ←/→와 Z(조사)만 통한다. 전투·점프·대시·와이어를 넣지 않는다. 호감도, 신뢰도, 아르바이트, 행동력, 날짜, 수치화된 피로도를 만들지 않는다.
 - 카드 문구와 회상 대사(`src/story/MemoryScenes.ts`)는 사용자 원문이다. 고치거나 더하지 않는다(`tests/fixtures/memory_dialogue.json`). `TEMP_*` 대사는 임시 독백이고 `src/story/MemoriesText.ts`에만 있다. 남편의 이름, 얼굴, 경위를 정하지 않는다. 과거의 두 사람과 남편 스탠딩은 임시이고 `assets/characters/memories/past/`, `assets/portraits/husband/`의 파일만 바꿔 교체한다.
 - 엑스트라(`src/story/MemoryPeople.ts`)는 배경이다. 이름, 대화, 충돌, 판정을 넣지 않는다. 회상 중 현재의 위도우와 대사 글자에는 글리치를 걸지 않고, 화면을 번쩍이지 않는다.
 - 배경은 `scripts/build_memory_*.py`(공용 `memory_pixels.py`)로만 만든다 → `assets/memories/<장소>/`. 맵 데이터는 `src/stages/MemoryStages.ts`, 그리기는 `MemoryRenderer`/`MemoriesRenderer`다.
 - 개발용 진입 `?stage=memories[&place=shooting_range|breakwater|mountain_observatory]`(저장 안 함). 확인: `npm run build && node scripts/memories-shots.mjs [outDir] [select,<장소>,flow,fight]`(실제 키). 테스트: `tests/memories.test.ts`, `tests/weapons.test.ts`.
 
+## 선택형 스테이지 · STAGE 03 중공업 제련 시설 (선택형 스테이지 시스템 및 STAGE 03 구현)
+- 기준 문서는 `docs/STAGE03_FOUNDRY_PROGRESS.md`다(흐름, 실측값, 밸런스, 임시 수치, 확인 방법). 바꾸면 같이 고친다.
+- 첫 MEMORIES 뒤 아지트에서 정보상의 연락(`PhoneCall`)이 한 번 오고 MISSION SELECT가 열린다. 데이터·규칙·저장은 `src/story/Routes.ts`(`RaidSave.routes`), 화면은 `MissionSelectMenu`/`MissionSelectRenderer`다. 네 스테이지는 순서가 없고 MEMORIES 능력을 요구하지 않는다(실 검과 실 바늘로 충분해야 한다).
+- **STAGE 04 지하 생명공학 연구소, 05 불법 지하 카지노, 06 화물철도 차량기지는 선택 화면과 데이터만 있다**(`built: false`, 진입 거부). 맵·적·보스·시나리오를 지어내지 않는다. 두 번째 MEMORIES는 서로 다른 두 스테이지의 첫 클리어로만 열리고, 미구현 스테이지를 클리어 처리해서 열지 않는다.
+- **STAGE 03의 최종보스는 미확정이다.** 이름, 디자인, 공격, 대사를 만들지 않는다. 마지막 격벽(`bossGate`)은 닫혀 있고, 도달해도(`reachedEnd`) 클리어나 스토리 진행을 기록하지 않는다. 시설의 기업명도 짓지 않는다.
+- 맵은 `src/stages/FoundryStage.ts`(`FS`), 이야기는 `Stage03Director`, 고정 문장은 `Stage03Text.ts`·`RoutesText.ts`에만 있고 고치지 않는다(`tests/fixtures/stage03-lines.txt`와 한 글자씩 비교).
+- 중간보스 SCRAP CRUSHER는 `src/gimmicks/ScrapRun.ts`(강제 스크롤, 벨트, 톱날, 상자, 격벽, 초기화)다. 가속 모듈 없이 깰 수 있어야 하고 안에 수집품을 두지 않는다. 진행률은 위치로 계산한다. 연출이 끝나는 틱에 `scriptSpeedMul`이 1이어야 한다(남으면 달리기가 벨트에 밀린다).
+- 용암(`lava`)·톱날(`saw`)·분쇄 구역은 무적·파츠와 무관한 즉사(`killPlayer`), 일반 압축기(`crusher`에 `damage`)는 피해와 넉백, 증기는 일반 피해, 벨트는 땅에 선 사람만 옮긴다.
+- 적 4종은 `src/enemies/AtRobots.ts`(`EnemyDef.robot`), 그림 `RobotPeople`이다. 회복 드롭(`src/combat/Drops.ts`)은 모든 스테이지 공통이고 적 하나에 한 번만 추첨한다.
+- 그림: `FoundryRenderer` + `src/rendering/foundry/`. 시트는 `scripts/build_stage03_backdrop|rooms|props|robots.py`(공용 `foundry_pixels.py`), 카드는 `build_mission_cards.py`로만 만든다 → `assets/characters/stage03/`. 전화 자세는 `scripts/author_anim_v14.py`(v5를 다시 돌리면 이것도 다시 돌린다).
+- 개발용 진입 `?stage=missions[&first]`, `?stage=stage03[&from=<체크포인트>][&open]`(저장 안 함, `open`은 마지막 격벽을 연다). 확인: `npm run build && node scripts/stage03-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(실제 키로 끝까지, `LIMIT`초), `stage03-shots.mjs`, `robot-shots.mjs`, `routes-shots.mjs`. 테스트: `tests/stage03*.test.ts`, `foundrygimmicks`, `foundryparts`, `atrobots`, `drops`, `routes`. 지형을 바꾸면 `stage03map`, `stage03route`, `stage03crusher`를 모두 돌린다.
+
 ## AT 파츠 (AT PARTS SYSTEM)
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.
 - 효과는 장착한 동안에만 작동한다. 효과 코드는 반드시 `GameWorld.parts`를 확인한다. 리프레시(와이어 연결 때 공중 대시 회복)와 릴리스(와이어 이동 중 Z·C 해제)를 항상 되는 동작으로 되돌리지 않는다.
 - 리버스는 달리는 대시의 `dashDir`·`facing`만 바꾼다(`MovementController.turnDash`). 남은 대시 시간, 공중 대시 횟수, `dashAttackUsed`를 건드리지 않고 무적도 주지 않는다. 벽 부착(미끄러지지 않음)은 파츠와 무관한 기본 능력이다. 저장의 옛 id `steel_grip`은 `REPLACED`로 `reverse`가 된다.
-- 장착·해제는 아지트 소파에서만 한다. 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티·애프터이미지는 만들지 않는다(사용자가 따로 지시).
+- 장착·해제는 아지트 소파와 MISSION SELECT의 장비 화면에서만 한다(스테이지 안에서는 안 된다). 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티·애프터이미지는 만들지 않는다(사용자가 따로 지시).
 - 파츠는 진행에 필수가 아니다. STAGE 02는 파츠 없이 끝까지 갈 수 있어야 하고(`stage02route`), 숨은 아이템도 파츠 없이 얻을 수 있어야 한다(`stage02items`).
 - STAGE 02 지형을 바꾸면 위쪽 차단 검사 `tests/stage02seal.test.ts`도 돌린다.
 - STAGE 02 오프닝은 `Stage02Opening`이다. 대사는 명세 원문이고 고치지 않는다. 처음 출발할 때 한 번만 나온다(`stage02.openingSeen`). 상대의 정체와 거래가 끊긴 이유, 직원의 이름과 결말을 넣지 않는다.

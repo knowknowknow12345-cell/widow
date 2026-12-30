@@ -52,6 +52,10 @@ export class Player {
   /** C press kept for a few frames (spin / attack recovery may delay the dash). */
   dashBuffer = 0;
   dashFrames = 0;
+  /** px an air dash may still cover (only with the acceleration part: faster, not farther). */
+  dashRoom = 0;
+  /** The last recovery item: HP before it and seconds since (the HP bar fills up; visual only). */
+  healed: { from: number; t: number } | null = null;
   /** the air dash started during a dash jump: the dash jump resumes when the air dash ends */
   airDashFromDashJump = false;
   /** The dash attack of the current dash was used (one dash attack per dash). */

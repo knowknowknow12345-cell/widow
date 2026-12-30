@@ -23,7 +23,7 @@ interface Base {
 }
 
 /** Belt on top of a solid: a player (or enemy) standing on it is carried at `speed` px/s (+ right). */
-export interface ConveyorSpec extends Base { kind: 'conveyor'; x: number; y: number; w: number; speed: number }
+export interface ConveyorSpec extends Base { kind: 'conveyor'; x: number; y: number; w: number; speed: number; /** Its speed is the scrap run's (`ScrapRun`), a share of her running speed. */ run?: boolean }
 
 /**
  * One-way platform that loops along `path` (ping-pong), waiting `wait` s at each end. Whoever stands on
@@ -58,7 +58,21 @@ export interface CrusherSpec extends Base {
   offset?: number;
   /** Top of the solid column (the beam the press hangs from). Default: the head top (head only). */
   columnTop?: number;
+  /** An ordinary compressor (STAGE 03 명세 11): being caught under it costs this and throws her out; it never kills by itself. */
+  damage?: number;
+  /** Part of the disposal line: it works only while the scrap run does. */
+  run?: boolean;
 }
+
+/** Molten metal (STAGE 03 명세 11): touching it kills at once, whatever she wears. `rect` = what is drawn, its top the crest of the surface. */
+export interface LavaSpec extends Base { kind: 'lava'; rect: Rect }
+/** How far below the drawn crest it kills (px). */
+export const LAVA_INSET = 4;
+
+/** Saw blade: kills on contact. It may run back and forth on a rail to `to` at `speed` px/s (`offset` 0..2 into the round trip). */
+export interface SawSpec extends Base { kind: 'saw'; x: number; y: number; r: number; to?: { x: number; y: number }; speed?: number; offset?: number }
+/** The tips of the teeth do not count (px). */
+export const SAW_INSET = 4;
 
 /** Floor strip that is electrified on its cycle: standing on it while `on` hurts (jump / air dash over it). */
 export interface ElectricFloorSpec extends Base { kind: 'electricFloor'; x: number; y: number; w: number; cycle: Cycle; damage: number }
@@ -76,6 +90,8 @@ export interface ElectricEmitterSpec extends Base {
   width: number;
   cycle: Cycle;
   damage: number;
+  /** A steam vent (STAGE 03): the same rules, hot steam instead of current. */
+  look?: 'steam';
 }
 
 /** Plain damaging area; `lethal` = a fall pit (kills at once, the death plays out, checkpoint restart). */
@@ -267,10 +283,31 @@ export interface BossRoomSpec extends Base {
   spike: number;
 }
 
+/** Something lying on the disposal line: goes with the belt, can be stood on, is chewed up at its end. `y` = its foot. */
+export interface ScrapCrateSpec { x: number; y: number; w: number; h: number; look?: 'crate' | 'wreck' | 'drum' }
+
+/**
+ * SCRAP CRUSHER (STAGE 03 명세 10): the driven stretch between two bulkheads. `legs`: up to which x, the belt as a
+ * share of her running speed, the scroll in px/s. `view` = top edge of the screen. The conveyors and compressors
+ * of it carry `run: true`.
+ */
+export interface ScrapRunSpec extends Base {
+  kind: 'scrapRun';
+  /** Where the distance counts from, and where she sets it off. */
+  start: number;
+  trigger: Rect;
+  view: number;
+  door: string;
+  legs: { to: number; belt: number; scroll: number }[];
+  crates: ScrapCrateSpec[];
+  /** The last bulkhead: the opening it shuts, how near she is when it starts to come down and how long it takes. */
+  exit: Rect & { closeFrom: number; closeTime: number };
+}
+
 export type GimmickSpec =
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
-  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec;
+  | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec | LavaSpec | SawSpec | ScrapRunSpec;
 
 export type GimmickKind = GimmickSpec['kind'];
 

@@ -1,0 +1,73 @@
+{
+ "rooms": {
+  "sort": {
+   "src": "fsr_sort.png",
+   "w": 512,
+   "h": 288
+  },
+  "press": {
+   "src": "fsr_press.png",
+   "w": 512,
+   "h": 288
+  },
+  "crush": {
+   "src": "fsr_crush.png",
+   "w": 512,
+   "h": 352
+  },
+  "heap": {
+   "src": "fsr_heap.png",
+   "w": 256,
+   "h": 128
+  },
+  "duct": {
+   "src": "fsr_duct.png",
+   "w": 256,
+   "h": 128
+  },
+  "furnace": {
+   "src": "fsr_furnace.png",
+   "w": 512,
+   "h": 416
+  },
+  "under": {
+   "src": "fsr_under.png",
+   "w": 256,
+   "h": 160
+  },
+  "assembly": {
+   "src": "fsr_assembly.png",
+   "w": 512,
+   "h": 288
+  },
+  "ante": {
+   "src": "fsr_ante.png",
+   "w": 512,
+   "h": 288
+  },
+  "hall": {
+   "src": "fsr_hall.png",
+   "w": 512,
+   "h": 352
+  }
+ },
+ "materials": {
+  "yard": 0,
+  "scrap": 1,
+  "plant": 2,
+  "steel": 3,
+  "press": 4,
+  "furnace": 5,
+  "lab": 6,
+  "belt": 7,
+  "deck": 8,
+  "machine": 9
+ },
+ "mat": {
+  "src": "fs_materials.png",
+  "w": 1024,
+  "h": 768,
+  "cols": 4,
+  "size": 256
+ }
+}

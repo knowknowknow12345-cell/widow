@@ -1,10 +1,10 @@
 /**
  * AT 파츠와 AT 코어 (AT 파츠 명세 2–14): data only. A part is owned for good, never used up, never owned
  * twice; what limits a loadout is its total cost against the AT capacity. Parts are put on and taken off at
- * the hideout's sofa only (`story/Customize`), the effects live where the action they change lives and ask
+ * the hideout's sofa and MISSION SELECT only (`story/Customize`), the effects live where the action they change lives and ask
  * `GameWorld.parts`. A new part = one entry here + its effect.
  */
-export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'reverse', 'release', 'gill'] as const;
+export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'reverse', 'release', 'gill', 'absorber', 'accelerator', 'recycler'] as const;
 export type PartId = (typeof PART_IDS)[number];
 /** Parts whose effect works right now. */
 export type Loadout = ReadonlySet<PartId>;
@@ -15,6 +15,8 @@ export interface PartInfo {
   code: string;
   name: string;
   cost: number;
+  /** Where it comes from (parts whose description the user wrote with one). */
+  origin?: string;
   /** One sentence: the acquired card and the menu. */
   effect: string;
   /** When it works. */
@@ -72,7 +74,32 @@ export const PARTS: Readonly<Record<PartId, PartInfo>> = {
     condition: '머리가 물에 잠겨 있는 동안.',
     caution: '해류, 수중 가시, 압사는 막아 주지 않는다. 이동 속도도 그대로다.',
   },
+  // STAGE 03 (명세 13). The descriptions are the user's; the costs are not given there: first values, to be confirmed.
+  absorber: {
+    id: 'absorber', code: 'IMPACT ABSORBER', name: '충격 완충기', cost: 3,
+    origin: '산업용 로봇에 사용되던 충격 흡수 장치를 개량한 AT 파츠.',
+    effect: '피격 시 발생하는 넉백을 무효화한다.',
+    condition: '적이나 함정의 공격에 맞았을 때.',
+    caution: '받는 피해량과 피격 경직은 그대로다. 컨베이어에는 밀려나고, 즉사는 막지 못한다.',
+  },
+  accelerator: {
+    id: 'accelerator', code: 'ACCELERATION MODULE', name: '가속 모듈', cost: 2,
+    origin: '고속 폐기물 운반 로봇에 사용되던 가속 장치.',
+    effect: '지상 및 공중 대시 속도를 증가시킨다. 공중 대시의 최대 이동 거리는 증가하지 않는다.',
+    condition: 'C를 누르고 있는 지상 대시와 공중 대시.',
+    caution: '걷기, 점프, 와이어의 속도는 그대로다.',
+  },
+  recycler: {
+    id: 'recycler', code: 'AT RECYCLING CIRCUIT', name: 'AT 재순환 회로', cost: 2,
+    origin: '폐기된 AT 장비에 남아 있는 에너지를 회수하기 위해 제작된 재순환 회로.',
+    effect: '적 처치 시 체력 회복 아이템의 드롭 확률을 증가시킨다.',
+    condition: '일반 적을 처치했을 때. 처치한 방법은 가리지 않는다.',
+    caution: '회복량은 늘어나지 않는다. 보스에게는 적용되지 않는다.',
+  },
 };
+
+/** 가속 모듈: speed of ground and air dashes. */
+export const DASH_BOOST = 1.15;
 
 export const isPartId = (v: unknown): v is PartId => typeof v === 'string' && (PART_IDS as readonly string[]).includes(v);
 
@@ -86,6 +113,7 @@ export const isCoreId = (v: unknown): v is `core_${string}` => typeof v === 'str
 /** What is hidden in a stage (명세 41). The scanner is a story reward: it belongs to no stage. */
 export const STAGE_AT_ITEMS: Readonly<Record<string, readonly AtItemId[]>> = {
   stage02: ['reverse', 'deflector', 'refresh', 'release', 'gill', 'repeater', 'ricochet', 'core_cheonhang'],
+  stage03: ['absorber', 'accelerator', 'recycler', 'core_foundry'],
 };
 const CORES: ReadonlySet<string> = new Set(Object.values(STAGE_AT_ITEMS).flat().filter(isCoreId));
 

@@ -2,6 +2,8 @@ import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { stageTally, type AtPartsSave } from '../config/AtParts';
 import type { HideoutDirector } from '../story/HideoutDirector';
 import { MISSION_STATE, MISSION_TAG, type Mission, type MissionEntry } from '../story/Missions';
+import { firstClears, ROUTE_IDS, ROUTES, routeTally } from '../story/Routes';
+import { SELECT_TEXT } from '../story/RoutesText';
 import { FONT, FONT_BOLD } from './Fonts';
 
 /**
@@ -125,6 +127,48 @@ function file(g: G, e: MissionEntry, parts: AtPartsSave, wrap: (g: G, t: string,
   }
 }
 
+/** The four routes the informant sent: one slip more on the board, leading to MISSION SELECT. */
+function routeSlip(g: G, d: HideoutDirector, x: number, y: number, on: boolean, blink: number): void {
+  const { w, h } = LIST;
+  R(g, '#00000070', x + 2, y + 3, w, h); R(g, on ? C.slipOn : C.slip, x, y, w, h);
+  g.globalAlpha = on ? 1 : 0.6;
+  // four pins on a plan, one thread through them
+  R(g, C.paper, x + 8, y + 8, 54, 44); R(g, '#1a1430', x + 11, y + 11, 48, 38);
+  for (let i = 1; i < 6; i++) { R(g, '#2a2248', x + 11 + i * 8, y + 11, 1, 38); R(g, '#2a2248', x + 11, y + 11 + i * 7, 48, 1); }
+  const at: [number, number][] = [[20, 19], [50, 17], [22, 41], [49, 39]];
+  for (const [px, py] of at) thread(g, x + 35, y + 30, x + px, y + py, 1);
+  at.forEach(([px, py], i) => { const c = ROUTES[ROUTE_IDS[i]].color; R(g, '#0a0714', x + px - 3, y + py - 3, 7, 7); R(g, c, x + px - 2, y + py - 2, 5, 5); R(g, '#ffffff', x + px - 1, y + py - 1, 1, 1); });
+  text(g, SELECT_TEXT.title, x + 74, y + 12, on ? C.pinkSoft : C.dim); text(g, SELECT_TEXT.board, x + 74, y + 30, C.text, FONT_BOLD);
+  g.globalAlpha = 1;
+  const c = on ? C.pink : C.line;
+  R(g, c, x, y, w, 1); R(g, c, x, y + h - 1, w, 1); R(g, c, x, y, on ? 3 : 1, h); R(g, c, x + w - 1, y, 1, h);
+  if (on) for (let i = 0; i < 5; i++) R(g, C.pink, x + w + 4 + i + blink, y + h / 2 - 4 + i, 1, 9 - i * 2);
+}
+
+/** Its page: the four stages and how far she is in each (명세 16). */
+function routeFile(g: G, d: HideoutDirector): void {
+  const { x, y, w, h } = FILE, r = d.save.routes, tx = x + 20;
+  R(g, '#00000080', x + 3, y + 4, w, h); R(g, '#1a1d38', x + 5, y - 4, w - 2, h); R(g, C.file, x, y, w, h);
+  R(g, C.fileEdge, x, y, w, 1); R(g, C.fileEdge, x, y + h - 1, w, 1); R(g, C.fileEdge, x, y, 1, h); R(g, C.fileEdge, x + w - 1, y, 1, h);
+  for (let i = 0; i < 9; i++) R(g, C.board, x + 5, y + 18 + i * 32, 4, 4);
+  text(g, SELECT_TEXT.board, tx, y + 14, C.pink, FONT_BOLD);
+  text(g, SELECT_TEXT.title, tx, y + 30, C.text, '24px Galmuri11Bold, Galmuri11, monospace');
+  g.textAlign = 'right'; text(g, `${SELECT_TEXT.cleared} ${firstClears(r)} / ${ROUTE_IDS.length}`, x + w - 18, y + 14, C.pinkSoft, FONT_BOLD); g.textAlign = 'left';
+  R(g, C.pink, tx, y + 60, 30, 2); R(g, C.line, tx + 30, y + 60, w - 68, 1);
+  ROUTE_IDS.forEach((id, i) => {
+    const q = ROUTES[id], p = r.stages[id], n = routeTally(d.save.atParts, id), yy = y + 70 + i * 55, off = !q.built;
+    R(g, '#0d0f22', tx, yy, w - 38, 50); R(g, q.color, tx, yy, 3, 50); R(g, C.line, tx, yy + 49, w - 38, 1);
+    g.globalAlpha = off ? 0.62 : 1;
+    text(g, q.code, tx + 12, yy + 5, q.color, FONT_BOLD); text(g, q.route, tx + 80, yy + 5, C.dim); text(g, q.name, tx + 12, yy + 20, C.text, FONT_BOLD);
+    text(g, `${SELECT_TEXT.midBoss}: ${p.midBoss ? SELECT_TEXT.yes : SELECT_TEXT.no}`, tx + 12, yy + 35, p.midBoss ? q.soft : C.dim);
+    text(g, `${SELECT_TEXT.mission}: ${p.clear ? SELECT_TEXT.yes : SELECT_TEXT.no}`, tx + 178, yy + 35, p.clear ? q.soft : C.dim);
+    g.textAlign = 'right';
+    text(g, off ? SELECT_TEXT.building : `${SELECT_TEXT.parts} ${n.parts[0]} / ${n.parts[1]}`, x + w - 28, yy + 5, off ? '#d8b02c' : n.parts[0] === n.parts[1] ? q.soft : C.text);
+    if (!off) text(g, `${SELECT_TEXT.core} ${n.cores[0]} / ${n.cores[1]}`, x + w - 28, yy + 20, n.cores[0] === n.cores[1] ? q.soft : C.text);
+    g.textAlign = 'left'; g.globalAlpha = 1;
+  });
+}
+
 export function drawMissionScreen(g: G, d: HideoutDirector, clock: number, wrap: (g: G, t: string, w: number) => string[]): void {
   const k = 1 - (1 - d.missionOpen) ** 3;
   g.save();
@@ -138,8 +182,10 @@ export function drawMissionScreen(g: G, d: HideoutDirector, clock: number, wrap:
   for (let i = 0; i < 900; i++) R(g, C.grain, hash(i, 1) * VIEW_W, hash(1, i) * VIEW_H, 2, 1);
   R(g, C.frame, 0, 0, VIEW_W, 6); R(g, C.frameLight, 0, 5, VIEW_W, 1);
   R(g, C.frame, 0, 0, 6, VIEW_H); R(g, C.frame, VIEW_W - 6, 0, 6, VIEW_H);
-  // notes (scribbles only) under the list
-  for (const [nx, ny, s] of [[30, 226, 1], [94, 238, 2], [158, 224, 3]] as const) {
+  // notes (scribbles only) under the list; the fourth slip pushes them down
+  const low = d.routeRow ? 48 : 0;
+  for (const [nx, y0, s] of [[30, 226, 1], [94, 238, 2], [158, 224, 3]] as const) {
+    const ny = y0 + low;
     R(g, '#00000060', nx + 2, ny + 3, 44, 40); R(g, '#2b2a48', nx, ny, 44, 40);
     for (let i = 0; i < 4; i++) R(g, '#4a4a72', nx + 5, ny + 11 + i * 6, 16 + Math.floor(hash(i, s) * 18), 1);
   }
@@ -147,17 +193,19 @@ export function drawMissionScreen(g: G, d: HideoutDirector, clock: number, wrap:
   R(g, C.pink, LIST.x, 38, 24, 2); R(g, C.line, LIST.x + 24, 38, LIST.w - 24, 1);
 
   const blink = Math.floor(clock * 2.5) % 2, slipY = (i: number) => LIST.y + i * (LIST.h + LIST.gap);
-  const px = LIST.x + 35, pinY = (i: number) => slipY(i) + 5, last = d.missions.length - 1;
-  thread(g, px, pinY(last), 116, 240, 0); // behind the slips, down to the notes
+  const px = LIST.x + 35, pinY = (i: number) => slipY(i) + 5, last = d.missions.length - (d.routeRow ? 0 : 1);
+  thread(g, px, pinY(last), 116, 240 + low, 0); // behind the slips, down to the notes
   d.missions.forEach((e, i) => slip(g, e, LIST.x, slipY(i), i === d.selected, blink));
   const cur = d.missions[d.selected];
   if (cur) file(g, cur, d.save.atParts, wrap);
+  if (d.routeRow) routeSlip(g, d, LIST.x, slipY(d.missions.length), d.onRoutes, blink);
+  if (d.onRoutes) routeFile(g, d);
   // pins and thread: case to case, then the notes, and the open case to its file
   for (let i = 0; i < last; i++) thread(g, px, pinY(i), px, pinY(i + 1), 0);
-  thread(g, 52, 228, 116, 240, 5); thread(g, 116, 240, 180, 226, 5);
+  thread(g, 52, 228 + low, 116, 240 + low, 5); thread(g, 116, 240 + low, 180, 226 + low, 5);
   thread(g, LIST.x + LIST.w - 6, slipY(d.selected) + 4, FILE.x + 12, FILE.y + 6, 6);
   for (let i = 0; i <= last; i++) pin(g, px, pinY(i));
-  pin(g, 52, 228); pin(g, 116, 240); pin(g, 180, 226);
+  pin(g, 52, 228 + low); pin(g, 116, 240 + low); pin(g, 180, 226 + low);
   pin(g, LIST.x + LIST.w - 6, slipY(d.selected) + 4); pin(g, FILE.x + 12, FILE.y + 6);
 
   // keys
@@ -171,6 +219,6 @@ export function drawMissionScreen(g: G, d: HideoutDirector, clock: number, wrap:
     text(g, cap, kx + 4, VIEW_H - 19, C.text); text(g, label, kx + cw + 6, VIEW_H - 19, C.dim);
     kx += cw + 6 + Math.ceil(g.measureText(label).width) + 20;
   };
-  key('↑↓', '임무 선택'); key('Z', '확인', cur?.status === 'available'); key('ESC', '닫기');
+  key('↑↓', '임무 선택'); key('Z', d.onRoutes ? '열기' : '확인', d.onRoutes || cur?.status === 'available'); key('ESC', '닫기');
   g.restore();
 }

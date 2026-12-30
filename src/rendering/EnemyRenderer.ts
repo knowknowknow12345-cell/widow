@@ -5,9 +5,10 @@ import { PAL } from './Palette';
 import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 import { AtBossRenderer } from './AtBossRenderer';
 import type { Severed } from '../enemies/Sever';
-import { GUARD_ANCHOR, doctorCut, severedSprite } from './SeveredSprites';
+import { GUARD_ANCHOR, doctorCut, severedSprite, warmSevered } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 import { VictorSprite } from './cheonhang/VictorSprite';
+import { RobotPeople, paintRobot, robotPart, type RobotKind } from './RobotPeople';
 import { PortPeople, paintPort, portPart, type PortRole } from './PortPeople';
 
 /** Shared interpolation, stage-specific actor rigs and original training figures. */
@@ -20,16 +21,21 @@ export class EnemyRenderer {
   private ox = 0;
   private oy = 0;
 
+  /** Guards about: their cut parts are made ahead, one at a time. */
+  private cutting: boolean;
   readonly atR: AtBossRenderer;
 
   private people: FacilityPeople;
   private port: PortPeople;
+  private robots: RobotPeople;
   private victor: VictorSprite;
-  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.victor = new VictorSprite(w); this.atR = new AtBossRenderer(w); }
+  constructor(private w: GameWorld) { this.cutting = w.stage.enemies.some((e) => e.kind.startsWith('guard')); this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.victor = new VictorSprite(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
+    if (this.cutting && frame % 3 === 0) this.cutting = warmSevered();
     for (const e of this.w.enemies) {
+      if (e.lost) continue;
       const margin = e.def.atBoss ? 260 : e.severed ? 320 : 60;
       if (e.box.x > this.w.camera.x + this.w.camera.viewW + margin || e.box.x + e.box.w < this.w.camera.x - margin) continue;
       if (e.severed && e.severed.layout !== 'doctor') { this.drawSevered(g, e, e.severed); continue; }
@@ -41,7 +47,7 @@ export class EnemyRenderer {
       this.oy = (e.prevY - e.box.y) * (1 - this.alpha);
       const x = Math.round(e.cx + this.ox), y = Math.round(e.feetY + this.oy);
       g.translate(x, y);
-      if ((e.def.guard || e.def.port || e.def.atBoss || e.def.turret || e.def.humanoid) && e.hitSway > 15) {
+      if ((e.def.guard || e.def.port || e.def.robot || e.def.atBoss || e.def.turret || e.def.humanoid) && e.hitSway > 15) {
         const k = 24-e.hitSway;
         for (let j=0; j<7; j++) {
           const a = j*2.4, r = (k+1)*(j%3+1);
@@ -65,6 +71,12 @@ export class EnemyRenderer {
       }
       if (e.def.port) {
         this.port.draw(g, e);
+        g.restore();
+        if (!e.down) { this.drawStatus(g, e, frame); if (e.bound) this.drawBind(g, e, frame); }
+        continue;
+      }
+      if (e.def.robot) {
+        this.robots.draw(g, e);
         g.restore();
         if (!e.down) { this.drawStatus(g, e, frame); if (e.bound) this.drawBind(g, e, frame); }
         continue;
@@ -118,6 +130,9 @@ export class EnemyRenderer {
         const role = e.def.kind as 'guard' | 'guardRanged' | 'guardElite';
         g.scale(s.scale, s.scale);
         g.drawImage(severedSprite(role, s.layout, q.name), -GUARD_ANCHOR[0] - mx, -GUARD_ANCHOR[1] - my);
+      } else if (e.def.robot) {
+        g.scale(s.scale, s.scale);
+        paintRobot(g, e.def.kind as RobotKind, robotPart(e.def.kind as RobotKind, q.name), -mx, -my);
       } else if (e.def.port) {
         g.scale(s.scale, s.scale);
         paintPort(g, s.layout as PortRole, portPart(s.layout as PortRole, q.name), -mx, -my);

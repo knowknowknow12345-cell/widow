@@ -286,6 +286,13 @@ export class CombatRenderer {
         g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(pr.x - ux * pr.radius * 4, pr.y - uy * pr.radius * 4); g.stroke();
         g.fillStyle = frame % 4 < 2 ? '#ffffff' : '#ffd0d4';
         g.beginPath(); g.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2); g.fill();
+      } else if (pr.kind === 'atShot') { // AT shot of a machine: a bright slug in a ring of its own light, a tail of sparks
+        const l = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / l, uy = pr.vy / l, t = Math.round(pr.life * 60);
+        for (let i = 6; i > 0; i--) { g.fillStyle = i > 3 ? '#1f9fc466' : '#6fe9ffaa'; const q = Math.max(1, 5 - (i >> 1)), o = ((t + i) % 3 - 1) * (i > 3 ? 2 : 1); g.fillRect(Math.round(pr.x - ux * i * 5 - uy * o - q / 2), Math.round(pr.y - uy * i * 5 + ux * o - q / 2), q, q); }
+        const x = Math.round(pr.x), y = Math.round(pr.y);
+        g.fillStyle = '#0d4a63'; g.fillRect(x - 5, y - 3, 10, 6); g.fillRect(x - 3, y - 5, 6, 10);
+        g.fillStyle = '#6fe9ff'; g.fillRect(x - 4, y - 2, 8, 4); g.fillRect(x - 2, y - 4, 4, 8);
+        g.fillStyle = t % 4 < 2 ? '#ffffff' : '#ffd6ec'; g.fillRect(x - 2, y - 2, 4, 4);
       } else if (pr.kind === 'pellet') drawPellet(g, pr);
       else if (pr.kind === 'grenade') drawGrenade(g, pr, this.w.time.elapsed);
       else if (pr.kind === 'orb') {

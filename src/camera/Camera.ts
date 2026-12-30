@@ -100,6 +100,16 @@ export class Camera {
     this.updateShake();
   }
 
+  /** The screen is taken along by something else (forced scroll): exactly there, and the follow camera picks up from it. */
+  drive(x: number, y: number): void {
+    this.prevX = this.x; this.prevY = this.y;
+    this.x = x; this.y = y;
+    this.clampToBounds();
+    this.focusX = this.x + this.viewW / 2; this.focusY = this.y + this.viewH / 2 - this.framingY;
+    this.lookX = this.lookY = 0;
+    this.updateShake();
+  }
+
   private updateShake(): void {
     if (this.shakeTime > 0) {
       this.shakeTime--;

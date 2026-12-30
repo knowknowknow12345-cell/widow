@@ -1,8 +1,12 @@
-import { MELEE_IDS, RANGED_IDS, ownsWeapon } from '../config/Weapons';
+import { MELEE_IDS, RANGED_IDS, ownsWeapon, slotOf } from '../config/Weapons';
 import type { WeaponId } from '../combat/AttackData';
 import type { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld } from '../core/GameWorld';
+import type { Tuning } from '../config/Tuning';
+import type { WeaponsSave } from '../config/Weapons';
+import type { AbilityUnlocks } from './Abilities';
+import type { RaidSave } from './RaidSave';
 
 export const PAUSE_TEXT = {
   title: 'PAUSED',
@@ -18,8 +22,39 @@ export const PAUSE_TEXT = {
   locked: '잠김',
   lockedText: '아직 얻지 못했다.',
   busy: '전투 중에는 무기를 바꿀 수 없습니다.',
+  leave: '아지트로 돌아가기',
+  leaveAsk: '아지트로 돌아가시겠습니까?',
+  leaveNote: '획득한 것과 마지막 체크포인트는 유지됩니다.',
+  leaveOptions: ['계속한다.', '돌아간다.'],
 } as const;
 export const PAUSE_ITEMS = ['resume', 'weapons'] as const;
+/** On a mission that can be left and taken up again. */
+export type PauseItem = (typeof PAUSE_ITEMS)[number] | 'leave';
+
+/** What the WEAPONS page works on: a running world, or the save before a mission sets out (`saveHost`). */
+export interface WeaponHost {
+  readonly combat: { readonly loadout: WeaponsSave; equip(id: WeaponId): 'ok' | 'same' | 'locked' | 'busy' };
+  readonly abilities: AbilityUnlocks;
+  readonly tuning: Tuning;
+}
+
+/** Her weapons without a world: nothing is running, so nothing can refuse a change but a weapon she does not have. */
+export function saveHost(s: RaidSave, tuning: Tuning): WeaponHost {
+  const loadout = s.weapons;
+  return {
+    abilities: s.abilities, tuning,
+    combat: {
+      loadout,
+      equip(id) {
+        const slot = slotOf(id);
+        if (slot === 'aux' || !ownsWeapon(loadout, id)) return 'locked';
+        if (loadout.equipped[slot] === id) return 'same';
+        (loadout.equipped as Record<string, WeaponId>)[slot] = id;
+        return 'ok';
+      },
+    },
+  };
+}
 
 /** Rows of the WEAPONS page: the melee weapons, then the ranged ones. */
 export const WEAPON_ROWS: readonly WeaponId[] = [...MELEE_IDS, ...RANGED_IDS];
@@ -38,7 +73,7 @@ export function inCombat(w: GameWorld): boolean {
  */
 export class PauseMenu {
   readonly sounds: string[] = [];
-  page: 'main' | 'weapons' = 'main';
+  page: 'main' | 'weapons' | 'leave' = 'main';
   item = 0;
   /** Row of `WEAPON_ROWS`. */
   row: number;
@@ -47,10 +82,15 @@ export class PauseMenu {
   changed = Infinity;
   time = 0;
 
-  constructor(readonly w: GameWorld, private onChange: () => void) {
+  /** Answer of the question before she leaves the mission. */
+  choice = 0;
+
+  /** `leave`: back to the hideout, on a mission that can be taken up again. */
+  constructor(readonly w: GameWorld | WeaponHost, private onChange: () => void, private leave: (() => void) | null = null) {
     this.row = WEAPON_ROWS.indexOf(w.combat.loadout.equipped.melee);
   }
 
+  get items(): readonly PauseItem[] { return this.leave ? [...PAUSE_ITEMS, 'leave'] : PAUSE_ITEMS; }
   get selected(): WeaponId { return WEAPON_ROWS[this.row]; }
   owned(id: WeaponId): boolean { return ownsWeapon(this.w.combat.loadout, id); }
   equipped(id: WeaponId): boolean { const e = this.w.combat.loadout.equipped; return e.melee === id || e.ranged === id; }
@@ -64,12 +104,20 @@ export class PauseMenu {
     const turn = (input.pressed('down') ? 1 : 0) - (input.pressed('up') ? 1 : 0);
     if (this.page === 'main') {
       if (input.pressed('pause')) return false;
-      if (turn) { this.item = (this.item + turn + PAUSE_ITEMS.length) % PAUSE_ITEMS.length; this.sounds.push('menu'); }
+      const items = this.items;
+      if (turn) { this.item = (this.item + turn + items.length) % items.length; this.sounds.push('menu'); }
       else if (ok) {
         this.sounds.push('confirm');
-        if (PAUSE_ITEMS[this.item] === 'resume') return false;
-        this.page = 'weapons';
+        if (items[this.item] === 'resume') return false;
+        this.page = items[this.item] === 'leave' ? 'leave' : 'weapons';
+        this.choice = 0;
       }
+      return true;
+    }
+    if (this.page === 'leave') {
+      if (input.pressed('pause') || (ok && this.choice === 0)) { this.page = 'main'; this.sounds.push('menu'); }
+      else if (turn) { this.choice = 1 - this.choice; this.sounds.push('menu'); }
+      else if (ok) { this.sounds.push('confirm'); this.leave!(); return false; }
       return true;
     }
     if (input.pressed('pause')) { this.page = 'main'; this.refused = null; this.sounds.push('menu'); return true; }
@@ -82,7 +130,7 @@ export class PauseMenu {
 
   private equip(id: WeaponId): void {
     if (this.equipped(id)) return;
-    const r = !this.owned(id) ? 'locked' : inCombat(this.w) ? 'busy' : this.w.combat.equip(id);
+    const r = !this.owned(id) ? 'locked' : 'gimmicks' in this.w && inCombat(this.w) ? 'busy' : this.w.combat.equip(id);
     if (r !== 'ok') { this.refused = 0; this.sounds.push('atFull'); return; }
     this.refused = null;
     this.changed = 0;

@@ -8,6 +8,7 @@ import { updateBoss, bossHitRects } from './BossAI';
 import { updateTurret } from './TurretAI';
 import { atBossHitRects, updateAtBoss } from './AtBossAI';
 import { updatePort } from './PortAI';
+import { robotHitRects, updateRobot } from './AtRobots';
 import { updateVictor, victorHitRects } from './VictorAI';
 
 /** Enemy attack table: frames + damage + hitbox (relative to centre, x mirrored by facing). */
@@ -193,6 +194,7 @@ export function updateEnemyAI(e: Enemy, w: GameWorld): void {
   if (e.def.atBoss) { updateAtBoss(e, w); return; }
   if (e.def.kind === 'victorCross') { updateVictor(e, w); return; }
   if (e.def.turret) { updateTurret(e, w); return; }
+  if (e.def.robot) { updateRobot(e, w); return; }
   if (e.def.port && e.def.port !== 'melee') { updatePort(e, w); return; }
   if (e.def.boss) { updateBoss(e, w); return; }
   e.aiTimer++;
@@ -279,6 +281,7 @@ export function enemyHitRects(e: Enemy, w: GameWorld): { x: number; y: number; w
   if (e.def.atBoss) return atBossHitRects(e);
   if (e.def.kind === 'victorCross') return victorHitRects(e);
   if (e.def.boss) return bossHitRects(e, w);
+  if (e.def.robot) return robotHitRects(e);
   const a = e.attack;
   if (!a) return [];
   const def = ENEMY_ATTACKS[a.id];

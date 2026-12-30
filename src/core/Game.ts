@@ -4,6 +4,8 @@ import { MemoriesMenu } from '../story/MemoriesMenu';
 import { PLACE_IDS, PLACE_INFO } from '../story/MemoriesText';
 import { MemoryDirector } from '../story/MemoryDirector';
 import { MemoriesRenderer } from '../rendering/MemoriesRenderer';
+import { MissionSelectMenu } from '../story/MissionSelectMenu';
+import { MissionSelectRenderer } from '../rendering/MissionSelectRenderer';
 import { PauseMenu } from '../story/PauseMenu';
 import { STANDINGS } from '../config/Standings';
 import { standingTest } from '../story/Speakers';
@@ -24,10 +26,13 @@ import { StoryDirector } from '../story/StoryDirector';
 import { newSave, type SaveData } from '../story/SaveData';
 import { buildLabStage } from '../stages/LabStage';
 import { buildCheonhangStage } from '../stages/CheonhangStage';
+import { ROUTE_STAGES, routePoints } from '../stages/RouteStages';
+import { activeRoute, leaveRoute, ROUTES, type RouteId } from '../story/Routes';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
+import { Stage03Director } from '../story/Stage03Director';
 import { departStage02, hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, useSection } from '../story/PresetSaves';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, routesSave, stage03Save, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
@@ -35,7 +40,7 @@ import { Interlude02Director, type Scene02 } from '../story/Interlude02Director'
 import { Interlude02Renderer } from '../rendering/interlude/Interlude02Renderer';
 import { interlude01Done, interlude02Done } from '../story/RaidSave';
 
-export type GameMode = 'menu' | 'play' | 'transition' | 'interlude' | 'memories';
+export type GameMode = 'menu' | 'play' | 'transition' | 'interlude' | 'memories' | 'routes';
 
 /**
  * Dev entry only (`?stage=raid4&from=<zone>&s1=...`, never saved): STAGE 01 progress for screenshots and
@@ -78,10 +83,15 @@ export class Game {
   /** The hideout as home base (after INTERLUDE 01). */
   base: HideoutDirector | null = null;
   stage02: Stage02Director | null = null;
+  /** Out on a selectable stage. */
+  route: Stage03Director | null = null;
   /** MEMORIES: the choice of the place (its own mode, no world) and the place she is in. */
   memories: MemoriesMenu | null = null;
   private memoriesR: MemoriesRenderer | null = null;
   memory: MemoryDirector | null = null;
+  /** MISSION SELECT: the four selectable stages (its own mode, no world). */
+  routes: MissionSelectMenu | null = null;
+  private routesR: MissionSelectRenderer | null = null;
   /** Missions that can be started from the base's case board, by id. */
   private readonly missions: Record<string, (save: RaidSave, persist: boolean) => void> = {
     stage02: (save, persist) => this.startStage02(departStage02(save), persist),
@@ -139,6 +149,10 @@ export class Game {
       if (at) this.startMemory(memoriesSave([], at), false);
       else this.startMemories(memoriesSave(q.get('rest') === '2' ? ['shooting_range'] : [], null), false);
     }
+    // dev entry (never saved): STAGE 03, `&from=<checkpoint>`, `&open` with the last gate open
+    else if (stage === 'stage03') this.startRoute('stage03', stage03Save(q.get('from')), false, q.has('open'));
+    // dev entry (never saved): MISSION SELECT, `&first` with its long opening
+    else if (stage === 'missions') this.startMissionSelect(routesSave(q.has('first')), false);
     else if (stage === 'interlude01') {
       // dev entry (never saved): a cleared STAGE 01; `&scene=bar` starts at the bar
       const s = newRaidSave();
@@ -173,8 +187,11 @@ export class Game {
   private continueNote(save: RaidSave): string {
     if (!save.stage01.stageClear) return `네 번째 습격 · ${this.zoneName(save.checkpoint)}`;
     if (save.stage02.active) return `STAGE 02 밤의 항구 · ${buildCheonhangStage().zones.find((z) => z.id === save.stage02.zone)?.name ?? '항만 진입로'}`;
+    const out = activeRoute(save.routes);
+    if (out) return `${ROUTES[out].code} ${ROUTES[out].name} · ${ROUTE_STAGES[out]?.().zones.find((z) => z.id === save.routes.stages[out].zone)?.name ?? ''}`;
     const place = currentPlace(save.memories);
     if (place) return `MEMORIES · ${PLACE_INFO[place].name}`;
+    if (save.routes.contacted) return 'MISSION SELECT · 아지트';
     if (save.memories.state === 'done') return 'MEMORIES 완료 · 아지트';
     if (save.stage02.stageClear) return interlude02Done(save.interlude02) ? 'INTERLUDE 02 완료 · 휴식 기간' : 'STAGE 02 클리어 · INTERLUDE 02';
     if (interlude01Done(save.interlude01)) return 'INTERLUDE 01 완료 · 아지트';
@@ -187,6 +204,7 @@ export class Game {
 
   /** Creates the world, renderer and debug panel; what an earlier stage on this page left is let go. */
   private createWorld(world: GameWorld): void {
+    world.drops.reseed(Date.now()); // real play: other dice every time (tests keep the fixed ones)
     if (this.debug) {
       if (this.debug.visible) this.debug.toggle(); // gives the keyboard back
       this.debug.root.remove();
@@ -195,6 +213,7 @@ export class Game {
     if (world.director !== this.story) this.story = null;
     if (world.director !== this.base) this.base = null;
     if (world.director !== this.stage02) this.stage02 = null;
+    if (world.director !== this.route) this.route = null;
     if (world.director !== this.memory) this.memory = null;
     this.world = world;
     this.pauseMenu = null;
@@ -265,6 +284,7 @@ export class Game {
       save: (d) => { if (persist) writeRaidSave(this.storage, d); },
       canDepart: (id) => Object.hasOwn(this.missions, id),
       rest: () => this.startMemories(save, persist),
+      routes: () => this.startMissionSelect(save, persist),
       outing: (s) => (s.memories.state === 'select' ? () => this.startMemories(save, persist) : null),
       depart: (id) => { this.sfx.stopAll(); this.missions[id](save, persist); },
     });
@@ -303,6 +323,35 @@ export class Game {
     }, from);
     this.interlude02R ??= new Interlude02Renderer();
     this.mode = 'interlude';
+  }
+
+  /** MISSION SELECT: which of the four routes. ESC goes back to the hideout (its case board leads here again). */
+  startMissionSelect(save: RaidSave, persist = true): void {
+    this.sfx.stopAll();
+    const tuning = createTuning();
+    loadTuning(tuning, this.storage);
+    this.routes = new MissionSelectMenu(save, tuning, {
+      save: (d) => { if (persist) writeRaidSave(this.storage, d); },
+      points: (id) => routePoints(id),
+      go: (id) => this.startRoute(id, save, persist),
+      back: () => this.startBase(save, persist),
+    });
+    this.routesR ??= new MissionSelectRenderer();
+    this.mode = 'routes';
+  }
+
+  /** Out on a selectable stage, from its beginning or from the checkpoint in the save. */
+  startRoute(id: RouteId, save: RaidSave, persist = true, openGate = false): void {
+    const build = ROUTE_STAGES[id];
+    if (!build || id !== 'stage03') { this.startMissionSelect(save, persist); return; } // not made yet: never entered
+    this.sfx.stopAll();
+    const tuning = createTuning();
+    loadTuning(tuning, this.storage);
+    const world = new GameWorld(tuning, build()), write = (): void => { if (persist) writeRaidSave(this.storage, save); };
+    this.route = new Stage03Director(world, save, { save: write }, openGate);
+    this.createWorld(world);
+    this.saveLoadout = write;
+    this.leaveMission = () => { leaveRoute(save, id); write(); this.startBase(save, persist); };
   }
 
   /** MEMORIES: which place to visit. ESC goes back to the hideout (its right-hand door leads here again). */
@@ -360,7 +409,9 @@ export class Game {
 
   /** Out on STAGE 02: there. A cleared STAGE 01 goes on with the interlude (or, once it was seen, at the home base). */
   private resumeSave(s: RaidSave): void {
-    if (s.stage02.active) this.startStage02(s);
+    const out = activeRoute(s.routes);
+    if (out) this.startRoute(out, s);
+    else if (s.stage02.active) this.startStage02(s);
     else if (s.stage02.stageClear) this.afterStage02(s);
     else if (s.stage01.stageClear) this.afterStage01(s);
     else this.startRaid(s);
@@ -404,6 +455,12 @@ export class Game {
       while (m.sounds.length) this.sfx.play(m.sounds.shift()!);
       return;
     }
+    if (this.mode === 'routes') {
+      const m = this.routes!;
+      if (!this.autoPaused) m.update(input);
+      while (m.sounds.length) this.sfx.play(m.sounds.shift()!);
+      return;
+    }
     const w = this.world;
     if (input.pressed('debugPanel')) this.debug?.toggle();
     if (w.time.paused) this.pauseMenu ??= this.openPause(); // also when the debug panel stopped it
@@ -425,6 +482,7 @@ export class Game {
     if (this.story) while (this.story.sounds.length) this.sfx.play(this.story.sounds.shift()!);
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
     if (this.base) while (this.base.sounds.length) this.sfx.play(this.base.sounds.shift()!);
+    if (this.route) while (this.route.sounds.length) this.sfx.play(this.route.sounds.shift()!);
     if (this.stage02) while (this.stage02.sounds.length) this.sfx.play(this.stage02.sounds.shift()!);
     if (this.memory) while (this.memory.sounds.length) this.sfx.play(this.memory.sounds.shift()!);
     this.sfx.underwater(w.player.submerged);
@@ -433,8 +491,11 @@ export class Game {
   }
 
   private openPause(): PauseMenu {
-    return new PauseMenu(this.world, () => this.saveLoadout());
+    return new PauseMenu(this.world, () => this.saveLoadout(), this.route ? this.leaveMission : null);
   }
+
+  /** Back to the hideout from a selectable stage. */
+  private leaveMission: () => void = () => { /* set by startRoute */ };
 
   /** The loadout is the running save's own object: writing that save keeps the change. */
   private saveLoadout: () => void = () => { /* test map: nothing is saved */ };
@@ -471,6 +532,7 @@ export class Game {
     if (this.mode === 'interlude' && this.interlude02) { this.interlude02R!.draw(this.ctx, this.interlude02, this.screen.ui?.getContext('2d') ?? null); return; }
     if (this.mode === 'interlude') { this.interludeR!.draw(this.ctx, this.interlude!, this.screen.ui?.getContext('2d') ?? null); return; }
     if (this.mode === 'memories') { this.memoriesR!.draw(this.ctx, this.memories!); return; }
+    if (this.mode === 'routes') { this.routesR!.draw(this.ctx, this.routes!, this.screen.ui?.getContext('2d') ?? null); return; }
     this.loop.timeScale = this.world.timeScale;
     // no ticks run while paused: draw the last tick as is, or interpolation would keep swinging
     this.renderer!.render(this.autoPaused || this.world.time.paused ? 1 : alpha, this.pauseMenu);
