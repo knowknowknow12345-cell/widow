@@ -10,6 +10,7 @@ import { SEVER_PARTS, severLayout } from '../src/enemies/Sever';
 import { RIFLE } from '../src/enemies/PortAI';
 import { buildCheonhangStage } from '../src/stages/CheonhangStage';
 import { HARBOR_SOUNDS } from '../src/audio/HarborSounds';
+import { ATTR_SOUNDS } from '../src/audio/AttrSounds';
 import { FOUNDRY_SOUNDS } from '../src/audio/FoundrySounds';
 import { makeWorld, run } from './helpers';
 
@@ -101,7 +102,7 @@ describe('harbour soldiers: the picture follows the attack (명세 22–25)', ()
 describe('STAGE 02 sounds (명세 41)', () => {
   it('every sound any part of the game asks for exists', () => {
     const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(dir + '/' + f).isDirectory() ? files(dir + '/' + f) : f.endsWith('.ts') ? [dir + '/' + f] : []));
-    const known = new Set([...readFileSync('src/audio/Sfx.ts', 'utf8').matchAll(/case '(\w+)'/g)].map((m) => m[1]).concat(Object.keys(HARBOR_SOUNDS), Object.keys(FOUNDRY_SOUNDS)));
+    const known = new Set([...readFileSync('src/audio/Sfx.ts', 'utf8').matchAll(/case '(\w+)'/g)].map((m) => m[1]).concat(Object.keys(HARBOR_SOUNDS), Object.keys(FOUNDRY_SOUNDS), Object.keys(ATTR_SOUNDS)));
     const asked = new Set<string>();
     for (const f of files('src')) {
       const text = readFileSync(f, 'utf8');

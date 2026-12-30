@@ -1,4 +1,5 @@
 import { sz } from '../config/CharacterScale';
+import type { AttrId } from '../config/AtAbilities';
 import { withSwordRecovery } from '../config/CombatBalance';
 /** A box relative to the attacker's centre; x is mirrored by facing. */
 export interface RelBox { x: number; y: number; w: number; h: number }
@@ -99,6 +100,16 @@ export interface AttackData {
   hitscan?: { range: number; height: number; pierce: number };
   /** Straight thrust: the reach ends at solid terrain, and `fx` is drawn exactly as far as it reaches. */
   thrust?: { fx: 'thrust1' | 'thrust2' | 'thrustCharge' };
+  /**
+   * Technique of an absorbed AT ability: paid with special AT when it starts. Without it the same movement comes
+   * out bare: no attribute, no field, `plain` damage.
+   */
+  tech?: AttrId;
+  plain?: number;
+  /** The attribute this very blow carries (set when it is paid). */
+  attr?: AttrId;
+  /** She drops straight down with it; the hit window lasts until she lands. */
+  plunge?: boolean;
   /** Sound when the hit window opens (weapons that have one). */
   sound?: string;
 }
@@ -215,6 +226,25 @@ const RAW_ATTACKS: Record<string, AttackData> = {
     hitboxes: [{ x: 0, y: -20, w: 164, h: 26 }], knockback: { x: 340, y: -120 }, hitstun: 42, hitstop: 8, shake: 3.5,
     speedMul: 0, thrust: { fx: 'thrustCharge' }, sound: 'spearCharged',
   }),
+  // ---------------------------------------------------------------- techniques of absorbed AT (config/AtAbilities)
+  // 내려꽂아 베기: `active` runs on until she lands. The sword cuts wide round her, the spear is long and narrow.
+  swordPlunge: A({
+    id: 'swordPlunge', weapon: 'sword', kind: 'air', clip: 'plungeSword', startup: 7, active: 4, recovery: 16, damage: 28, plain: 20,
+    hitboxes: [{ x: -26, y: -8, w: 52, h: 46 }], knockback: { x: 120, y: -140 }, hitstun: 30, hitstop: 4, shake: 2, speedMul: 1, tech: 'gravity', plunge: true, omni: true, sound: 'plungeDrop',
+  }),
+  spearPlunge: A({
+    id: 'spearPlunge', weapon: 'spear', kind: 'air', clip: 'plungeSpear', startup: 7, active: 4, recovery: 18, damage: 30, plain: 22,
+    hitboxes: [{ x: -11, y: -6, w: 22, h: 64 }], knockback: { x: 90, y: -90 }, hitstun: 30, hitstop: 4, shake: 2, speedMul: 1, tech: 'gravity', plunge: true, omni: true, sound: 'plungeDrop',
+  }),
+  // 화염 올려베기: feet on the floor, ahead of her and high above. The spear reaches higher and is narrower.
+  swordRise: A({
+    id: 'swordRise', weapon: 'sword', kind: 'ground', clip: 'riseSword', startup: 6, active: 6, recovery: 18, damage: 40, plain: 18,
+    hitboxes: [{ x: -4, y: -74, w: 66, h: 94 }], knockback: { x: 120, y: -300 }, hitstun: 34, hitstop: 6, shake: 2.5, speedMul: 0, tech: 'flame', sound: 'riseSwing',
+  }),
+  spearRise: A({
+    id: 'spearRise', weapon: 'spear', kind: 'ground', clip: 'riseSpear', startup: 7, active: 6, recovery: 20, damage: 38, plain: 20,
+    hitboxes: [{ x: 4, y: -96, w: 58, h: 112 }], knockback: { x: 90, y: -320 }, hitstun: 34, hitstop: 6, shake: 2.5, speedMul: 0, tech: 'flame', sound: 'riseSwing',
+  }),
   // ---------------------------------------------------------------- gun (실 총): damage 10 is fixed by the design
   gunShot: A({
     id: 'gunShot', weapon: 'gun', kind: 'ground', clip: 'gunShot', startup: 0, active: 1, recovery: 9, damage: 10,
@@ -256,10 +286,10 @@ export const ATTACKS: Record<string, AttackData> = Object.fromEntries(Object.ent
  * - `airSpin`: used in free air (not on a wall / ceiling) instead of `air`.
  * - `dash`: laid over the dash. Without it the dash attack is built from the basic attack (`buildDashAttack`).
  */
-export interface WeaponMoves { ground: string; air: string; charge: string | null; walk?: string; airSpin?: string; dash?: string }
+export interface WeaponMoves { ground: string; air: string; charge: string | null; /** ↓ + X in the air / ↑ + X on the floor, once the ability is hers. */ plunge?: string; rise?: string; walk?: string; airSpin?: string; dash?: string }
 export const WEAPON_MOVES: Record<WeaponId, WeaponMoves> = {
-  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', walk: 'swordWalk', airSpin: 'swordSpin' },
-  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', walk: 'spearWalk', dash: 'spearDash' },
+  sword: { ground: 'sword1', air: 'swordAir', charge: 'swordCharge', walk: 'swordWalk', airSpin: 'swordSpin', plunge: 'swordPlunge', rise: 'swordRise' },
+  spear: { ground: 'spear1', air: 'spearAir', charge: 'spearCharge', walk: 'spearWalk', dash: 'spearDash', plunge: 'spearPlunge', rise: 'spearRise' },
   needle: { ground: 'needle1', air: 'needleAir', charge: 'needleCharge' },
   gun: { ground: 'gunShot', air: 'gunAir', charge: null, dash: 'gunDash' },
   bind: { ground: 'bind1', air: 'bindAir', charge: null },

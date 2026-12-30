@@ -12,6 +12,7 @@ import { CLIPS } from '../animation/Clips';
 import { Hitbox } from './Hitbox';
 import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND } from '../config/SpinFx';
 import { SURFACE_STATES, isCeilingMove, isWallMove } from '../player/PlayerState';
+import { AT_ABILITIES } from '../config/AtAbilities';
 import { chargeUnlocked, weaponUnlocked } from '../story/Abilities';
 import { CHARGE_IMPACT_FRAME, CHARGE_IMPACT_SEARCH, GROUND_MARK_W, SLASH_FX, SLASH_FX_FRAMES, SWORD_ATTACK_FX } from '../config/SlashFx';
 
@@ -78,6 +79,10 @@ export class CombatController {
   private dashHeld = false;
   /** ←/→ held this tick (sword: walking slash instead of the standing combo). */
   private moveHeld = false;
+  /** ↑ / ↓ held this tick (techniques), and ticks a plunge has lasted. */
+  private upHeld = false;
+  private downHeld = false;
+  private plungeTicks = 0;
   /**
    * Sword recovery left after the attack itself ended early (it left the ground, the wire spin):
    * no new attack until it runs out, so a state change never skips the after-delay.
@@ -149,6 +154,7 @@ export class CombatController {
     this.world.player.forceVelX = null;
     this.world.player.attackHold = false;
     this.world.player.swordOpen = false;
+    this.world.player.plunge = null;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -196,6 +202,8 @@ export class CombatController {
     // ---- buffers ----
     this.dashHeld = input.held('dash');
     this.moveHeld = input.axisX() !== 0;
+    this.upHeld = input.held('up') && !input.held('down');
+    this.downHeld = input.held('down') && !input.held('up');
     if (input.pressed('attack')) {
       this.attackBuffer = 8;
       this.charging = this.chargeAllowed; // charge counts from the press; the bind bomb never charges, locked charges never start
@@ -272,7 +280,7 @@ export class CombatController {
     const stiff = this.stiffened;
     // after the stiffness she moves at full speed even if the recovery is not over
     p.speedMul = atk && p.grounded && !(atk.stiff !== undefined && afterHit) ? atk.speedMul : 1;
-    p.actionLock = !!atk && (((atk.kind === 'ground' || atk.kind === 'charge' || atk.kind === 'dash') && this.frame < atk.cancelFrom) || stiff);
+    p.actionLock = !!atk && (!!p.plunge || ((atk.kind === 'ground' || atk.kind === 'charge' || atk.kind === 'dash') && this.frame < atk.cancelFrom) || stiff);
     if (stiff && !SURFACE_STATES.has(p.move)) {
       // movement stiffness: no horizontal motion (arrow keys ignored), gravity and vertical speed untouched
       p.forceVelX = 0;
@@ -306,6 +314,8 @@ export class CombatController {
     const p = this.world.player;
     const moves = WEAPON_MOVES[this.weapon];
     const a = this.state === 'attack' ? this.attack : null;
+    const tech = this.technique();
+    if (tech) return tech;
     // dash attack: X during a ground or air dash, once per dash (a dash jump is jump/fall: air attack)
     if (DASH_MOVES.has(p.move)) {
       if (moves.dash) { // laid over the dash: a thrust once per dash, shots as the cooldown allows
@@ -326,6 +336,24 @@ export class CombatController {
     if (c && c.next && c.weapon === this.weapon && this.comboTimer > 0) return ATTACKS[c.next];
     void a;
     return ATTACKS[moves.ground];
+  }
+
+  /** ↓ + X in free air, ↑ + X standing: a technique of an ability she has taken in, with the melee weapon in hand. */
+  private technique(): AttackData | null {
+    const w = this.world, p = w.player, m = WEAPON_MOVES[this.weapon];
+    if (p.swimming) return null;
+    if (m.plunge && this.downHeld && !p.grounded && (p.move === 'jump' || p.move === 'fall' || p.move === 'airDash') && w.special.has('gravity')) return ATTACKS[m.plunge];
+    if (m.rise && this.upHeld && p.grounded && !SURFACE_STATES.has(p.move) && !DASH_MOVES.has(p.move) && p.move !== 'wire' && w.special.has('flame')) return ATTACKS[m.rise];
+    return null;
+  }
+
+  /** Special AT is taken once, as the technique starts. Too little: the bare movement. */
+  private pay(a: AttackData): AttackData {
+    const w = this.world, p = w.player, paid = w.special.use(a.tech!);
+    w.events.push({ type: 'technique', id: a.tech!, paid });
+    if (paid) { const s = { gravity: 'gravityCharge', flame: 'flameIgnite' }[a.tech!]; w.sounds.push(s); return { ...a, attr: a.tech }; }
+    w.fx.text(p.cx, p.box.y - 6, '특수 AT 부족', AT_ABILITIES[a.tech!].colors[2]);
+    return { ...a, damage: a.plain ?? a.damage };
   }
 
   /** The charge attack of the weapon in hand (null: the bind bomb, the gun). */
@@ -384,6 +412,13 @@ export class CombatController {
 
   private start(a: AttackData): void {
     const w = this.world, p = w.player;
+    if (a.tech) a = this.pay(a);
+    if (a.plunge) {
+      if (p.move === 'airDash') w.movement.endDashForAttack();
+      p.plunge = 'ready';
+      p.dropThrough = 0;
+      this.plungeTicks = 0;
+    }
     this.comboFrom = null;
     this.comboTimer = 0;
     // the previous attack's slash ends before the next one can appear (fast combos never stack)
@@ -438,6 +473,7 @@ export class CombatController {
       else if (a.next) { this.comboFrom = a; this.comboTimer = a.comboWindow ?? 0; }
     }
     this.world.player.forceVelX = null;
+    this.world.player.plunge = null;
     this.state = 'none';
     this.attack = null;
     this.hitbox.rects = [];
@@ -456,6 +492,7 @@ export class CombatController {
     const w = this.world, p = w.player, a = this.attack!;
     const prev = this.frame;
     this.frame += w.tuning.attackSpeed;
+    if (p.plunge && !this.plunging(a)) return;
     const total = totalFrames(a);
     const activeStart = a.startup, activeEnd = a.startup + a.active;
 
@@ -492,6 +529,7 @@ export class CombatController {
         if (slot !== this.lastRehitSlot) { this.lastRehitSlot = slot; this.hitbox.reset(); }
       }
       this.hitbox.rects = this.hitRects();
+      if (a.attr) w.gimmicks.attr.touch(a.attr, this.hitbox.rects);
       if (this.thrustFx && this.hitbox.rects[0]) this.thrustFx.reach = this.hitbox.rects[0].w;
       if (a.stopOnHit && this.rushStopped) this.hitbox.rects = []; // no pierce: one enemy only
       let hits = this.hitbox.collect(w.hurtboxes());
@@ -522,6 +560,31 @@ export class CombatController {
       }
     }
   }
+
+  /** One tick of the drop: the hit window stays open until she stands on something. False: it broke off. */
+  private plunging(a: AttackData): boolean {
+    const w = this.world, p = w.player, end = a.startup + a.active;
+    if (p.swimming || ++this.plungeTicks > 240) { this.endAttack(); return false; }
+    if (this.frame >= a.startup) p.plunge = 'drop';
+    if (!p.grounded) { this.frame = Math.min(this.frame, end - 1); return true; }
+    // down: this tick still hits, then the recovery begins
+    p.plunge = null;
+    this.landed = { x: p.cx, y: p.feetY, paid: !!a.attr };
+    this.frame = end - 1;
+    this.hitbox.rects = this.hitRects();
+    for (const h of this.hitbox.collect(w.hurtboxes())) {
+      const e = w.enemies.find((q) => q.id === h.id);
+      if (e) { w.combatSys.hitEnemy(e, a, Math.sign(e.cx - p.cx) || this.dir); this.hitsLanded++; }
+    }
+    this.frame = end;
+    w.fx.dust(p.cx, p.feetY, 0, 12);
+    w.sounds.push('plungeLand');
+    if (a.attr) w.gravity.trigger(p.cx, p.feetY);
+    else w.camera.shake(3 * w.tuning.shakeScale, 10);
+    return true;
+  }
+  /** Where the last plunge came down (picture, tests). */
+  landed: { x: number; y: number; paid: boolean } | null = null;
 
   /**
    * World position of the far hand at the attack's hit pose: projectiles leave the hand

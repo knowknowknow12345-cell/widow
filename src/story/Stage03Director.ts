@@ -1,3 +1,6 @@
+import { absorb, type AttrId } from '../config/AtAbilities';
+import { AbsorbScene } from './AbsorbScene';
+import { ABILITY_CARD } from './AbsorbText';
 import { acquire, hasItem, isCoreId, type AtItemId } from '../config/AtParts';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
@@ -48,6 +51,9 @@ export class Stage03Director implements WorldDirector {
   readonly showCaption: boolean;
   toast: Toast | null = null;
   acquired: AtItemId | null = null;
+  /** She takes the AT of the boss in (null: not running), and the card of the technique. */
+  absorbing: AbsorbScene | null = null;
+  abilityCard: AttrId | null = null;
   /** The informant on the line (null: no call). */
   call: PhoneCall | null = null;
   /** The warning on the screen is the short one. */
@@ -65,6 +71,7 @@ export class Stage03Director implements WorldDirector {
     this.view = new CutsceneCamera(w);
     this.showCaption = s.beacon === null;
     w.abilities = { ...save.abilities };
+    w.special.load(save.absorb);
     w.abilities.wire = w.abilities.ceilingHang = true; // hers since STAGE 02
     w.parts = new Set(save.atParts.equipped);
     for (const it of w.gimmicks.atItems) it.taken = hasItem(save.atParts, it.item);

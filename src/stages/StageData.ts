@@ -5,7 +5,7 @@ import type { FoundryPropKind } from './FoundryStage';
 import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
-  | 'dummy' | 'infiniteDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
+  | 'dummy' | 'infiniteDummy' | 'flameDummy' | 'trainingDummy' | 'trainingDummyHigh' | 'trainingDummyFar' | 'melee' | 'ranged' | 'flyer' | 'elite' | 'patrol' | 'boss'
   // 4th raid (lab facility): the doctor of the opening and the facility guards
   | 'doctor' | 'guard' | 'guardRanged' | 'guardElite'
   // STAGE 01 (승사전자): fixed defence turret, the AT-powered defence system (boss), the executive (story)

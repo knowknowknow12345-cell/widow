@@ -1,4 +1,5 @@
 import { FOUNDRY_SOUNDS } from './FoundrySounds';
+import { ATTR_SOUNDS } from './AttrSounds';
 import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './HarborSounds';
 
 /**
@@ -260,7 +261,7 @@ export class Sfx {
       case 'plantAmbience': this.startAmbience('plant'); break;
       case 'furnaceAmbience': this.startAmbience('furnace'); break;
       case 'bgmMission': this.startBgm('mission'); break;
-      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id])?.(this.kit); break;
+      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id] ?? ATTR_SOUNDS[id])?.(this.kit); break;
     }
   }
 

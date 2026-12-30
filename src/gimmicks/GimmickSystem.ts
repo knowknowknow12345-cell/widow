@@ -10,6 +10,7 @@ import {
   type ElectricEmitterSpec, type ElectricFloorSpec, type GimmickSpec, type HazardZoneSpec, type LeverSpec, type MovingPlatformSpec,
   type RecordSpec, type Rect, type RecoveryPickupSpec, ZONE_DROP,
 } from './GimmickData';
+import { AttrObjects } from './AttrObjects';
 import { BossRoom } from './BossRoom';
 import { Foundry } from './Foundry';
 import { Levers } from './Levers';
@@ -116,6 +117,8 @@ export class GimmickSystem {
   readonly water: Water;
   /** Molten metal and saw blades. */
   readonly foundry: Foundry;
+  /** What answers to absorbed AT abilities. */
+  readonly attr: AttrObjects;
   /** The disposal line of STAGE 03, if the stage has one. */
   scrap: ScrapRun | null = null;
   /** The room of the humanoid boss, if the stage has one. */
@@ -138,6 +141,7 @@ export class GimmickSystem {
     this.levers = new Levers(w, (s, instant) => this.throwLever(s, instant));
     this.water = new Water(w);
     this.foundry = new Foundry(w, (id, x, y) => this.sound(id, x, y));
+    this.attr = new AttrObjects(w, (id, x, y) => this.sound(id, x, y));
     for (const s of specs) this.add(s);
   }
 
@@ -189,6 +193,7 @@ export class GimmickSystem {
       case 'lava': this.foundry.addLava(s); break;
       case 'scrapRun': this.scrap = new ScrapRun(this.w, s, () => this.conveyors, this.solids, (id, open) => this.setDoor(id, open)); break;
       case 'saw': this.foundry.addSaw(s); break;
+      case 'attrObject': this.attr.add(s); break;
       case 'fallingContainer': this.solids.addContainer(s); break;
       case 'movingBlock': this.solids.addBlock(s); break;
       case 'lever': this.levers.add(s); break;
@@ -276,7 +281,8 @@ export class GimmickSystem {
   }
 
   /** Save restore: checkpoints touched, zones cleared, levers thrown, containers dropped and records read earlier. */
-  restore(checkpoints: readonly string[], clearedZones: readonly string[], levers: readonly string[] = [], containers: readonly string[] = [], records: readonly string[] = []): void {
+  restore(checkpoints: readonly string[], clearedZones: readonly string[], levers: readonly string[] = [], containers: readonly string[] = [], records: readonly string[] = [], objects: readonly string[] = []): void {
+    this.attr.restore(objects);
     this.levers.restore(levers);
     this.solids.restore(containers);
     for (const r of this.records) if (records.includes(r.id)) r.taken = true;
@@ -299,6 +305,7 @@ export class GimmickSystem {
     this.water.preUpdate();
     this.foundry.preUpdate(this.time);
     this.scrap?.preUpdate();
+    this.attr.preUpdate();
     this.bossRoom?.preUpdate();
     const riders = [p.box, ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => e.box)];
     // moving platforms: move, then carry whoever stood on them (one-way: never pushes, never crushes)
@@ -487,6 +494,7 @@ export class GimmickSystem {
         this.activated.add(cp.id);
         this.current = cp.id;
         w.checkpoint = { x: cp.x, y: cp.y };
+        w.special.keep();
         w.events.push({ type: 'checkpoint', id: cp.id, label: cp.label, first });
         if (first) { w.sounds.push('checkpoint'); w.fx.ring(cp.x, cp.y - 30, 40, 0.4, '#4fd6d0'); }
       }
@@ -622,6 +630,7 @@ export class GimmickSystem {
     this.trapHit.clear();
     this.solids.onRespawn();
     this.water.onRespawn();
+    this.attr.onRespawn();
     for (const pl of this.platforms) {
       const p0 = pl.spec.path[0];
       pl.solid.x = p0.x - pl.spec.w / 2; pl.solid.y = p0.y; pl.seg = 0; pl.dir = 1; pl.wait = pl.spec.wait; pl.dx = pl.dy = 0;

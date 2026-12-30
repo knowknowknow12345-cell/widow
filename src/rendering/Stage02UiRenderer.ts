@@ -59,7 +59,7 @@ export function drawStage02Ui(g: G, d: Stage02Director, clock: number): void {
   if (d.phase === 'bossCard') drawBossCard(g, d.phaseTime);
   if (d.phase === 'card') drawAbilityCard(g, d, clock);
   if (d.phase === 'record' && d.record) drawPaper(g, d.record, d.phaseTime, clock);
-  if (d.phase === 'finale' || d.phase === 'office') drawSkipHold(g, d.skip);
+  if (d.phase === 'finale' || d.phase === 'absorb' || d.phase === 'office') drawSkipHold(g, d.skip);
   if (d.terminal) drawTradeTerminal(g, d.terminal, clock);
 }
 

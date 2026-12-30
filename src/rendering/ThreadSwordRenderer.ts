@@ -55,6 +55,8 @@ export class ThreadSwordRenderer {
   private carried = false;
   private held = 0;
 
+  /** Where the weapon was drawn this frame (null: not shown). */
+  get blade(): Placed | null { return this.state.visible ? this.lastPlaced : null; }
   get visual(): SwordVisualState { return this.state; }
 
   draw(g: CanvasRenderingContext2D, anim: AnimationController, hand: { x: number; y: number; ang: number }, layer: 'front' | 'back', frame: number): void {

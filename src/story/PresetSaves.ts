@@ -1,5 +1,6 @@
 import { completeEvent, confirmPlace, leavePlace, openNextPeriod } from './Memories';
 import type { PlaceId } from './MemoriesText';
+import { absorb } from '../config/AtAbilities';
 import { acquire, togglePart } from '../config/AtParts';
 import type { KeyValueStorage } from '../config/Storage';
 import { buildCheonhangStage } from '../stages/CheonhangStage';
@@ -95,6 +96,7 @@ export function stage02Save(id: string | null = null): RaidSave {
 export function afterStage02Save(at: Interlude02State = 'none'): RaidSave {
   const s = stage02Save('bossGate');
   Object.assign(s.stage02, { active: false, bossIntroSeen: true, bossDefeated: true, victorExecuted: true, clerkQuestioned: true, clerkDead: true, files: TRADE_FILES.map((f) => f.id), filesSecured: true, reachedEnd: true, stageClear: true });
+  s.absorb = absorb(s.absorb, 'gravity');
   s.interlude02 = at;
   s.resting = at === 'complete';
   return s;

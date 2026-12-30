@@ -1,4 +1,5 @@
 import type { GameWorld } from '../core/GameWorld';
+import { GRAVITY_FIELD } from '../config/AtAbilities';
 import { FIXED_DT } from '../core/GameTime';
 import { approach } from '../math/Vector2';
 import { overlaps } from '../physics/Collision';
@@ -97,6 +98,7 @@ export class EnemyManager {
       if (e.hitstun > 0) e.hitstun--;
       if (e.stagger > 0) e.stagger--;
       if (e.cooldown > 0) e.cooldown--;
+      if (e.slowed > 0) e.slowed--;
       if (!e.down) e.guard?.update(w);
       if (e.bindImmune > 0 && e.bindTimer <= 0) e.bindImmune = Math.max(0, e.bindImmune - dt);
       if (e.bindTimer > 0) {
@@ -112,6 +114,7 @@ export class EnemyManager {
       e.asleep = far > 0 && e.alert === 'calm' && !e.dropping && Math.max(Math.abs(e.cx - w.player.cx), Math.abs(e.cy - w.player.cy)) > far;
       if (e.asleep) { e.vel.set(0, 0); continue; }
       if (e.dropping) { this.physics(e, true); continue; } // falling in / getting ready (GimmickSystem)
+      if (e.pull || e.heavy > 0) this.weighed(e);
       if (e.def.ai && e.canAct && !aiStop) updateEnemyAI(e, w);
       else if (!e.canAct) e.floating = false;
       if (e.bound) {
@@ -127,13 +130,31 @@ export class EnemyManager {
     }
   }
 
+  /** A flyer in the gravity field: down to the floor, a while on it, up again. With no floor it only drops a little. */
+  private weighed(e: Enemy): void {
+    const w = this.w, G = GRAVITY_FIELD, u = e.pull;
+    if (u) {
+      u.t += FIXED_DT;
+      e.vel.x = 0;
+      e.vel.y = u.floor ? G.pull : 280 * Math.max(0, 1 - u.t / 0.4);
+      if (e.grounded && u.t > 0.02) {
+        e.pull = null;
+        e.heavy = Math.round(G.grounded * 60);
+        w.fx.dust(e.cx, e.feetY, 0, 8);
+        w.fx.burst(e.cx, e.feetY - 4, 8, '#a978ff', 130, 0.3, 200, 1);
+        w.sounds.push('robotFall');
+      } else if (u.t > (u.floor ? G.airMax : 0.4)) { e.pull = null; e.cooldown = Math.max(e.cooldown, 30); }
+    } else if (--e.heavy <= 0) { e.vel.y = -120; e.grounded = false; e.cooldown = Math.max(e.cooldown, 30); }
+    else if (e.grounded && e.hitstun <= 0) e.vel.x = 0;
+  }
+
   private physics(e: Enemy, gravity: boolean): void {
     const w = this.w, dt = FIXED_DT;
     if (e.def.stationary) {
       e.vel.set(0, 0);
       return;
     }
-    const flyingActive = (e.def.flying || e.floating) && !e.down;
+    const flyingActive = (e.def.flying || e.floating) && !e.down && e.heavy <= 0;
     if (gravity && !flyingActive && !e.grounded && w.gimmicks.water.bodies.length && w.gimmicks.water.inWater(e.cx, e.cy)) { // slow under water
       e.vel.x *= 0.94;
       e.vel.y = approach(e.vel.y, 110, 900 * dt);
@@ -143,7 +164,7 @@ export class EnemyManager {
       e.vel.x *= 0.9; e.vel.y *= 0.9;
     }
     if (e.grounded && (e.hitstun > 0 || e.down || e.bound)) e.vel.x = approach(e.vel.x, 0, 900 * dt);
-    const rx = w.collision.moveX(e.box, e.vel.x * dt);
+    const rx = w.collision.moveX(e.box, e.vel.x * dt * (e.slowed > 0 && e.hitstun <= 0 && !e.down ? e.slowTo : 1));
     if (rx.hit) e.vel.x = 0;
     const ry = w.collision.moveY(e.box, e.vel.y * dt, e.dropThrough);
     if (ry.hit) e.vel.y = 0;

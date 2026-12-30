@@ -26,6 +26,11 @@ export const SWORD_RECOVERY: Record<string, SwordRecovery> = {
   spearAir: { stiff: 0, recovery: 12 },         // 공중 찌르기
   spearDash: { stiff: 0, recovery: 8 },         // 대시 찌르기
   spearCharge: { stiff: 14, recovery: 22 },     // 차지 찌르기
+  // 흡수한 AT의 테크닉
+  swordPlunge: { stiff: 10, recovery: 16 },     // 내려꽂아 베기 (착지부터)
+  spearPlunge: { stiff: 11, recovery: 18 },
+  swordRise: { stiff: 9, recovery: 16 },        // 화염 올려베기
+  spearRise: { stiff: 10, recovery: 18 },
 };
 
 /** Apply the table to an attack's frame data (cancelFrom = end of the stiffness: jump / dash / wire allowed again). */

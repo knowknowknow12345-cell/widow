@@ -1,6 +1,7 @@
 import { bs, es } from '../config/CharacterScale';
 import type { EnemyKind } from '../stages/StageData';
 import type { HumanoidBossDef } from './HumanoidBoss';
+import type { Affinity, AttrId } from '../config/AtAbilities';
 
 export interface EnemyDef {
   kind: EnemyKind;
@@ -56,6 +57,10 @@ export interface EnemyDef {
   armored?: boolean;
   /** Humanoid boss: phases, boss bar and the sword guard (HumanoidBoss.ts). */
   humanoid?: HumanoidBossDef;
+  /** How it takes blows of an attribute (none given: ordinary). */
+  affinity?: Partial<Record<AttrId, Affinity>>;
+  /** Boss: his own answer to the gravity field. His steps get this slow for so long; nothing else of him changes. */
+  gravityBoss?: { slow: number; time: number };
   /** `w` / `h` are final px (not scaled by bs / es). */
   finalSize?: boolean;
 }
@@ -63,6 +68,8 @@ export interface EnemyDef {
 const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   dummy: { kind: 'dummy', name: '훈련 표적', w: 18, h: 44, hp: 120, stationary: true, speed: 0, bindResist: 1, assassinate: 'kill', weight: 0.3, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#8a6d4a', ai: false },
   infiniteDummy: { kind: 'infiniteDummy', name: '무한 체력 표적', w: 18, h: 44, hp: 9999, infinite: true, stationary: true, speed: 0, bindResist: 1, assassinate: 'damage', weight: 0.3, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#6a8a4a', ai: false },
+  // test map only: shows what an attribute it cannot stand does to it
+  flameDummy: { kind: 'flameDummy', name: '화염 약점 표적', w: 18, h: 44, hp: 9999, infinite: true, stationary: true, speed: 0, bindResist: 1, assassinate: 'damage', weight: 0.3, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#4a7f9a', ai: false, affinity: { flame: 'weak' } },
   // hideout training dummies (명세 11): never destroyed, never attack, no contact damage, never move.
   // 58 px pre-scale -> 104 px, a little taller than the 96 px heroine.
   trainingDummy: { kind: 'trainingDummy', name: '훈련용 허수아비', w: 22, h: 58, hp: 9999, infinite: true, stationary: true, training: true, speed: 0, bindResist: 1, assassinate: 'none', weight: 0.3, sightRange: 0, sightAngle: 0, contactDamage: 0, color: '#6b5a48', ai: false },

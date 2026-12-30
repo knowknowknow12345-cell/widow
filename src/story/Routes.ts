@@ -1,3 +1,4 @@
+import { refillAbsorb } from '../config/AtAbilities';
 import { stageTally, type AtPartsSave } from '../config/AtParts';
 import type { RaidSave } from './RaidSave';
 
@@ -54,6 +55,12 @@ export interface RouteProgress {
   beacon: string | null;
   beacons: string[];
   levers: string[];
+  /** What answered to an absorbed ability and stays changed (AttrObjects). */
+  objects: string[];
+  /** The final boss: her scene was watched (it can be skipped), she was beaten, and she is dead. */
+  bossSeen: boolean;
+  bossDefeated: boolean;
+  bossDead: boolean;
   /** Scenes played through: they never play again by themselves. */
   seen: string[];
   /** Hints learned. */
@@ -78,7 +85,7 @@ export interface RoutesSave {
   secondRest: boolean;
 }
 
-export const newRouteProgress = (): RouteProgress => ({ entered: false, active: false, zone: '', beacon: null, beacons: [], levers: [], seen: [], hints: [], midBoss: false, reachedEnd: false, clear: false });
+export const newRouteProgress = (): RouteProgress => ({ entered: false, active: false, zone: '', beacon: null, beacons: [], levers: [], objects: [], bossSeen: false, bossDefeated: false, bossDead: false, seen: [], hints: [], midBoss: false, reachedEnd: false, clear: false });
 const each = (f: (id: RouteId) => RouteProgress): Record<RouteId, RouteProgress> => Object.fromEntries(ROUTE_IDS.map((id) => [id, f(id)])) as Record<RouteId, RouteProgress>;
 export const newRoutes = (): RoutesSave => ({ contacted: false, opened: false, selected: 'stage03', stages: each(newRouteProgress), cleared: [], secondRest: false });
 
@@ -94,7 +101,7 @@ export function parseRoutes(v: unknown): RoutesSave {
     return {
       entered: built && p.entered === true, active: built && p.active === true,
       zone: typeof p.zone === 'string' ? p.zone : '', beacon: typeof p.beacon === 'string' ? p.beacon : null,
-      beacons: texts(p.beacons), levers: texts(p.levers), seen: texts(p.seen), hints: texts(p.hints),
+      beacons: texts(p.beacons), levers: texts(p.levers), objects: texts(p.objects), bossSeen: p.bossSeen === true, bossDefeated: p.bossDefeated === true, bossDead: p.bossDead === true, seen: texts(p.seen), hints: texts(p.hints),
       midBoss: p.midBoss === true, reachedEnd: p.reachedEnd === true, clear: order.includes(id),
     };
   });
@@ -117,6 +124,7 @@ export function departRoute(s: RaidSave, id: RouteId, from: string | null = null
   for (const q of ROUTE_IDS) s.routes.stages[q].active = false;
   s.routes.stages[id] = { ...p, entered: true, active: true, beacon: from !== null && p.beacons.includes(from) ? from : null };
   s.routes.selected = id;
+  s.absorb = refillAbsorb(s.absorb);
   return true;
 }
 

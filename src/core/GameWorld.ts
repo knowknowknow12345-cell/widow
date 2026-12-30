@@ -12,6 +12,8 @@ import { ThreadController } from '../thread/ThreadController';
 import { isMelee } from '../combat/AttackData';
 import { CombatController } from '../combat/CombatController';
 import { CombatSystem } from '../combat/CombatSystem';
+import { GravityField } from '../combat/GravityField';
+import { SpecialAt } from '../combat/SpecialAt';
 import { EnemyManager } from '../enemies/EnemyManager';
 import type { Enemy } from '../enemies/Enemy';
 import { snapshotSevered } from '../enemies/Sever';
@@ -23,6 +25,7 @@ import { DASH_BOOST, SANDBOX_PARTS, type AtItemId, type Loadout } from '../confi
 import { Drops, type DropKind } from '../combat/Drops';
 import { Scanner } from '../gimmicks/Scanner';
 import { GimmickSystem } from '../gimmicks/GimmickSystem';
+import type { AttrId } from '../config/AtAbilities';
 
 /** Things that happened during a tick (read by the story director / tutorial). */
 export type WorldEvent =
@@ -33,6 +36,10 @@ export type WorldEvent =
   | { type: 'lever'; id: string; label: string }
   | { type: 'record'; id: string }
   | { type: 'atItem'; id: AtItemId }
+  /** Something answered to an absorbed ability and stays changed. */
+  | { type: 'object'; id: string }
+  /** A technique of an absorbed ability began (`paid`: with special AT). */
+  | { type: 'technique'; id: AttrId; paid: boolean }
   /** A recovery item of a beaten enemy was picked up: what it really healed. */
   | { type: 'heal'; kind: DropKind; amount: number }
   | { type: 'zoneLock'; id: string; label: string }
@@ -111,6 +118,9 @@ export class GameWorld {
   abilities: AbilityUnlocks = allUnlocked();
   /** AT parts that work right now (the stage directors set the loadout of the save). */
   parts: Loadout = SANDBOX_PARTS;
+  /** Special AT of the absorbed abilities (all of them by default, like `abilities`). */
+  readonly special = new SpecialAt();
+  readonly gravity = new GravityField(this);
   readonly scanner: Scanner;
   /** Events of the last tick (cleared when the next tick starts). */
   events: WorldEvent[] = [];
@@ -171,6 +181,8 @@ export class GameWorld {
     this.gimmicks?.onRespawn();
     this.fx.clear();
     this.drops.clear();
+    this.special.back();
+    this.gravity.clear();
     this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.snapCamera();
@@ -229,6 +241,8 @@ export class GameWorld {
     this.drops.update();
     if (p.healed && (p.healed.t += FIXED_DT) > 1) p.healed = null;
     this.scanner.update();
+    this.special.tick();
+    this.gravity.update(FIXED_DT);
     this.updatePlayerStatus();
     this.spawnAfterImages();
     this.updateZone();

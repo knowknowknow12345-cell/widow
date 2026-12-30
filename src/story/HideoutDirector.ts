@@ -1,3 +1,5 @@
+import type { AttrId } from '../config/AtAbilities';
+import { ABILITY_CARD } from './AbsorbText';
 import { acquire, type AtItemId } from '../config/AtParts';
 import { InputState } from '../core/Actions';
 import { FIXED_DT } from '../core/GameTime';
@@ -49,7 +51,7 @@ export interface HideoutCallbacks {
 }
 
 /** enter: fade in · acquire: a part handed in late · talk: a line of Widow's · call: the informant on the telephone · customize: the sofa · missions: mission screen · ask / notice: box over it. */
-export type HideoutPhase = 'enter' | 'free' | 'acquire' | 'talk' | 'call' | 'customize' | 'missions' | 'ask' | 'notice' | 'leaving';
+export type HideoutPhase = 'enter' | 'free' | 'acquire' | 'ability' | 'talk' | 'call' | 'customize' | 'missions' | 'ask' | 'notice' | 'leaving';
 
 /**
  * The hideout as home base: a safe room between missions. The case board opens the mission screen (raids),
@@ -76,12 +78,15 @@ export class HideoutDirector implements WorldDirector {
   call: PhoneCall | null = null;
   /** The part on the card (phase 'acquire') and seconds since. */
   acquired: { id: AtItemId; t: number } | null = null;
+  /** An absorbed ability an older save is owed the card of (phase 'ability'). */
+  ability: { id: AttrId; t: number } | null = null;
   /** 0..1, the board coming closer. */
   missionOpen = 0;
 
   constructor(readonly w: GameWorld, readonly save: RaidSave, private cb: HideoutCallbacks) {
     w.director = this;
     w.abilities = { ...save.abilities };
+    w.special.load(save.absorb);
     w.parts = new Set(save.atParts.equipped);
     w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
@@ -101,8 +106,19 @@ export class HideoutDirector implements WorldDirector {
     });
   }
 
+  /** Taken over from a save older than the absorption: the card is shown once, before anything else here. */
+  private owed(): boolean {
+    const id = this.save.absorb.notice[0];
+    if (!id) return false;
+    this.ability = { id, t: 0 };
+    this.phase = 'ability';
+    this.sounds.push('absorbCard');
+    return true;
+  }
+
   /** First visit since the parts: she looks at the thing she was given. */
   private arrive(late: boolean): void {
+    if (this.owed()) return;
     const h = this.save.hideout, m = this.save.memories;
     if (this.cb.rest) openSecondRest(this.save); // two of the selectable stages are done: the next period opens (no scene of its own yet)
     if (this.cb.rest && openNextPeriod(this.save)) {
@@ -211,6 +227,17 @@ export class HideoutDirector implements WorldDirector {
         // interaction before the jump: this Z goes no further
         if (this.spot && input.pressed('jump')) { this.use(this.spot); return InputState.EMPTY; }
         return input;
+      case 'ability': {
+        const a = this.ability!;
+        a.t += FIXED_DT;
+        if (!ok || a.t < ABILITY_CARD.close) break;
+        this.sounds.push('confirm');
+        this.ability = null;
+        this.save.absorb = { ...this.save.absorb, notice: this.save.absorb.notice.filter((n) => n !== a.id) };
+        this.cb.save(this.save);
+        this.arrive(false);
+        break;
+      }
       case 'acquire': {
         const a = this.acquired!;
         a.t += FIXED_DT;

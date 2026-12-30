@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { absorb } from '../src/config/AtAbilities';
 import type { Action } from '../src/core/Actions';
 import { MemoryStorage } from '../src/config/Storage';
 import { stage02Save } from '../src/story/PresetSaves';
@@ -9,9 +10,10 @@ import { Arena } from './victorstage';
 
 /** Every spoken line of the scenario, in order, copied out of the user's document. */
 const SPEC = readFileSync('tests/fixtures/after-stage02-lines.txt', 'utf8').trim().split('\n');
+const ABSORB = readFileSync('tests/fixtures/absorb-lines.txt', 'utf8').split('[entrance]')[0].trim().split('\n').slice(1);
 const upTo = SPEC.findIndex((l) => l.startsWith('정보상:'));
 
-const saved = (o: Partial<Stage02Progress>): RaidSave => { const s = stage02Save('bossGate'); Object.assign(s.stage02, { bossIntroSeen: true, bossDefeated: true }, o); return s; };
+const saved = (o: Partial<Stage02Progress>): RaidSave => { const s = stage02Save('bossGate'); Object.assign(s.stage02, { bossIntroSeen: true, bossDefeated: true }, o); if (o.victorExecuted) s.absorb = absorb(s.absorb, 'gravity'); return s; };
 const DEAD = { victorExecuted: true };
 const PC = { ...DEAD, clerkQuestioned: true, clerkDead: true };
 
@@ -28,6 +30,8 @@ function play(a: Arena, cond: () => boolean, max = 6000, held: Action[] = [], sa
   return said;
 }
 const skip = (a: Arena) => { a.go(10); a.go(70, ['dash']); a.go(2); };
+/** The card of the technique, closed; then she is free. */
+const closeCard = (a: Arena) => { expect(a.until(() => a.d.phase === 'absorbCard', 200)).toBe(true); a.go(150); a.go(1, [], ['jump']); a.go(1); expect(a.d.phase).toBe('play'); };
 /** At the computer. */
 const atPc = (a: Arena) => { expect(a.until(() => a.d.phase === 'play', 300)).toBe(true); expect(a.until(() => a.d.atPc, 1500, ['right'])).toBe(true); a.go(5); };
 const openFile = (a: Arena) => { expect(a.until(() => a.d.terminal?.step === 'list', 300)).toBe(true); a.go(30); a.go(1, [], ['jump']); a.go(40); expect(a.d.terminal!.step).toBe('file'); a.go(1, [], ['jump']); a.go(1); };
@@ -39,8 +43,13 @@ describe('빅터 격파 후 → 사무실 → 거래 기록 → STAGE 02 CLEAR',
     a.w.combatSys.defeat(a.e);
     const said = play(a, () => a.d.phase === 'finale', 200);
     const head = () => a.d.office.dead;
-    play(a, () => a.d.phase === 'play', 3000, [], said);
+    play(a, () => a.d.phase === 'absorb', 3000, [], said);
     expect(said).toEqual(SPEC.slice(0, 3));
+    expect(a.saves.at(-1)!.absorb.owned).toEqual([]);
+    expect(play(a, () => a.d.phase === 'absorbCard', 6000)).toEqual(ABSORB);
+    expect(a.saves.at(-1)!.absorb).toMatchObject({ opened: true, owned: ['gravity'], gauge: { gravity: 100 }, notice: ['gravity'] });
+    closeCard(a);
+    expect(a.saves.at(-1)!.absorb.notice).toEqual([]);
     expect(a.saves.at(-1)!.stage02).toMatchObject({ bossDefeated: true, victorExecuted: true, clerkDead: false });
     expect(head()).toBe(false);
     play(a, () => a.d.phase === 'office', 900, ['right'], said);
@@ -77,7 +86,10 @@ describe('빅터 격파 후 → 사무실 → 거래 기록 → STAGE 02 CLEAR',
     a.go(10); a.go(20, ['dash']); a.go(5);
     expect(a.d.phase).toBe('finale');
     skip(a);
-    expect(a.until(() => a.d.phase === 'play', 120)).toBe(true);
+    expect(a.until(() => a.d.phase === 'absorb', 120)).toBe(true);
+    skip(a); // what is left out is hers all the same
+    closeCard(a);
+    expect(a.saves.at(-1)!.absorb.owned).toEqual(['gravity']);
     expect(a.saves.at(-1)!.stage02.victorExecuted).toBe(true);
     expect(a.until(() => a.d.phase === 'office', 900, ['right'])).toBe(true);
     skip(a);
@@ -127,7 +139,11 @@ describe('빅터 격파 후 → 사무실 → 거래 기록 → STAGE 02 CLEAR',
       expect(a.until(() => a.d.phase === 'finale', 1200, ['right'])).toBe(true);
       expect(a.room.stage).toBe('calm');
       skip(a);
-      a.until(() => a.d.phase === 'play', 120);
+      expect(a.until(() => a.d.phase === 'absorb', 120)).toBe(true);
+      const back = new Arena(a.saves.at(-1)!); // left in the middle of it: it waits for her
+      expect(back.until(() => back.d.phase === 'absorb', 1500, ['right'])).toBe(true);
+      skip(a);
+      closeCard(a);
       const again = new Arena(a.saves.at(-1)!);
       expect(again.until(() => again.d.phase === 'office', 1500, ['right'])).toBe(true); // not the finale once more
     }

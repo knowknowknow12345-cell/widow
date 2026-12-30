@@ -11,6 +11,7 @@ import { hurtHumanoid, isSwordHit } from '../enemies/HumanoidBoss';
 import { breakApart, isBlade, sever } from '../enemies/Sever';
 import { shieldStops } from '../enemies/AtRobots';
 import { sz } from '../config/CharacterScale';
+import { AFFINITY_MUL, AT_ABILITIES, type AttrId } from '../config/AtAbilities';
 
 let PROJ_ID = 1;
 let SHOT_ID = 1;
@@ -70,7 +71,9 @@ export class CombatSystem {
     if (e.down) return;
     if (e.immune || (e.guard && isSwordHit(a) && !e.guard.accept(a, w))) { this.nullify(e, dir); return; }
     if (shieldStops(e, w, dir)) { this.block(e, dir); return; }
-    const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier);
+    const kin = a.attr ? e.def.affinity?.[a.attr] ?? 'normal' : 'normal', weak = kin === 'weak';
+    if (kin === 'immune') { this.nullify(e, dir); return; }
+    const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier * AFFINITY_MUL[kin]);
     w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
     if (e.def.humanoid) { hurtHumanoid(e, dmg); w.sounds.push('victorHit'); }
     else if (!e.def.infinite) e.hp -= dmg;
@@ -93,7 +96,8 @@ export class CombatSystem {
     // feedback
     w.time.hitstop(a.hitstop * t.hitstopScale);
     w.camera.shake(a.shake * t.shakeScale, 10);
-    w.fx.text(e.cx, e.box.y - 4, e.def.infinite ? `${dmg}` : `${dmg}`, dmg >= 30 ? '#ffd0ea' : '#ffffff');
+    if (a.attr) this.attrHit(e, a.attr, weak);
+    w.fx.text(e.cx, e.box.y - 4, weak ? `${dmg}!` : `${dmg}`, a.attr ? AT_ABILITIES[a.attr].colors[weak ? 2 : 3] : dmg >= 30 ? '#ffd0ea' : '#ffffff');
     w.fx.burst(e.cx, e.cy, 10, '#ff4fa8', 190, 0.3, 300, 2);
     w.fx.cut(e.cx, e.cy - 4, dir > 0 ? -25 : 205, 22);
     p.mp = Math.min(t.maxMp, p.mp + 2);
@@ -101,6 +105,17 @@ export class CombatSystem {
       this.defeat(e);
       if (isBlade(a)) sever(e, w, a, dir);
     }
+  }
+
+  /** A blow that carries an attribute: its own sparks; far more of them, a word and a sound where it is a weakness. */
+  private attrHit(e: Enemy, attr: AttrId, weak: boolean): void {
+    const w = this.w, c = AT_ABILITIES[attr].colors;
+    w.fx.burst(e.cx, e.cy, weak ? 34 : 12, c[1], weak ? 300 : 190, weak ? 0.55 : 0.35, attr === 'flame' ? -120 : 300, 2);
+    w.fx.burst(e.cx, e.cy, weak ? 16 : 5, c[2], weak ? 210 : 130, 0.4, attr === 'flame' ? -160 : 200, 1);
+    if (!weak) return;
+    w.fx.ring(e.cx, e.cy, 54, 0.3, c[2]);
+    w.fx.text(e.cx, e.box.y - 18, 'WEAKNESS', c[2]);
+    w.sounds.push('weakHit');
   }
 
   /** The blow does nothing: a sword against a boss's guard, or anything against one in a cutscene. */

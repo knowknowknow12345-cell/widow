@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { newAbsorb } from '../src/config/AtAbilities';
 import { DROPS, drawDrop, Drops, leavesDrop } from '../src/combat/Drops';
 import { ENEMY_DEFS } from '../src/enemies/EnemyDefs';
 import type { GameWorld } from '../src/core/GameWorld';
@@ -7,10 +8,10 @@ import { gimmickWorld, run, step } from './helpers';
 
 /** Recovery items (STAGE 03 명세 12, 13.3): one system for every stage. */
 const N = 200000;
-function share(factor: number): { small: number; large: number; none: number } {
-  const d = new Drops(null as unknown as GameWorld, 77), n = { small: 0, large: 0, none: 0 };
-  for (let i = 0; i < N; i++) n[drawDrop(d.rand(), factor) ?? 'none']++;
-  return { small: n.small / N, large: n.large / N, none: n.none / N };
+function share(factor: number, special = false): { small: number; large: number; special: number; none: number } {
+  const d = new Drops(null as unknown as GameWorld, 77), n = { small: 0, large: 0, special: 0, none: 0 };
+  for (let i = 0; i < N; i++) n[drawDrop(d.rand(), factor, special) ?? 'none']++;
+  return { small: n.small / N, large: n.large / N, special: n.special / N, none: n.none / N };
 }
 
 describe('chances', () => {
@@ -20,6 +21,12 @@ describe('chances', () => {
     expect(b.small).toBeCloseTo(0.16, 2); expect(b.large).toBeCloseTo(0.02, 2); expect(b.none).toBeCloseTo(0.82, 2);
     expect([drawDrop(0.0799), drawDrop(0.0801), drawDrop(0.0899), drawDrop(0.0901)]).toEqual(['small', 'large', 'large', null]);
   });
+  it('special AT: 5 % / 10 % of the same single draw, only once she has absorbed something', () => {
+    const a = share(1, true), b = share(DROPS.recycle, true);
+    expect([a.small, a.large, a.special, a.none].map((v) => +v.toFixed(2))).toEqual([0.08, 0.01, 0.05, 0.86]);
+    expect([b.small, b.large, b.special, b.none].map((v) => +v.toFixed(2))).toEqual([0.16, 0.02, 0.1, 0.72]);
+    expect(share(1).special).toBe(0);
+  });
   it('really asked for with every ordinary enemy, whatever she kills it with; twice the chance only while the circuit is worn', () => {
     const kills = (parts: PartId[], kind: 'melee' | 'atFlyer'): number => {
       let n = 0;
@@ -28,11 +35,14 @@ describe('chances', () => {
       expect(w.drops.drawn).toBe(3000); return n / 3000;
     };
     const a = kills([], 'melee'), b = kills(['recycler'], 'atFlyer');
-    expect(a).toBeGreaterThan(0.07); expect(a).toBeLessThan(0.11); expect(b).toBeGreaterThan(0.155); expect(b).toBeLessThan(0.205);
+    // 14 % and 28 % since special AT items exist (화염 추가 수정 6): the test world owns the abilities
+    expect(a).toBeGreaterThan(0.12); expect(a).toBeLessThan(0.16); expect(b).toBeGreaterThan(0.255); expect(b).toBeLessThan(0.305);
+    const w = gimmickWorld([], [], Array.from({ length: 40 }, () => ({ kind: 'melee' as const, x: 600, y: 400 }))); w.special.load(newAbsorb()); w.flags.aiStop = true;
+    for (let k = 0; k < 75; k++) { for (const e of w.enemies) { e.reset(); w.combatSys.defeat(e); } expect(w.drops.items.some((d) => d.kind === 'special')).toBe(false); w.drops.clear(); }
   });
   it('bosses, story people, dummies and targets leave nothing; one enemy is asked once per life', () => {
     const none = Object.values(ENEMY_DEFS).filter((d) => !leavesDrop({ def: d } as never)).map((d) => d.kind);
-    expect(none.sort()).toEqual(['atBoss', 'boss', 'chief', 'doctor', 'dummy', 'infiniteDummy', 'trainingDummy', 'trainingDummyFar', 'trainingDummyHigh', 'victorCross']);
+    expect(none.sort()).toEqual(['atBoss', 'boss', 'chief', 'doctor', 'dummy', 'flameDummy', 'infiniteDummy', 'trainingDummy', 'trainingDummyFar', 'trainingDummyHigh', 'victorCross']);
     const w = gimmickWorld([], [], [{ kind: 'melee', x: 500, y: 400 }]); w.combatSys.defeat(w.enemies[0]); run(w, 200); w.combatSys.defeat(w.enemies[0]); run(w, 10); expect(w.drops.drawn).toBe(1);
     w.enemies[0].reset(); w.combatSys.defeat(w.enemies[0]); run(w, 2); expect(w.drops.drawn).toBe(2);
   });
