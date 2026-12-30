@@ -50,6 +50,10 @@ export interface EnemyDef {
   atBoss?: boolean;
   /** STAGE 02: harbour soldier and his weapon (PortAI; 'melee' uses the ordinary melee AI). */
   port?: 'melee' | 'rifle' | 'shotgun' | 'bomber';
+  /** AT-armed robot (STAGE 03 명세 9): its brain is in AtRobots.ts, its look in rendering/foundry. Usable in any stage. */
+  robot?: 'flyer' | 'shield' | 'crusher' | 'turret';
+  /** Heavy: a blow neither stops its attack nor makes it reel. */
+  armored?: boolean;
   /** Humanoid boss: phases, boss bar and the sword guard (HumanoidBoss.ts). */
   humanoid?: HumanoidBossDef;
   /** `w` / `h` are final px (not scaled by bs / es). */
@@ -88,6 +92,11 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   portRifle: { kind: 'portRifle', name: '항만 전투원 (연발 사격)', w: 16, h: 50, hp: 24, port: 'rifle', speed: 60, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 380, sightAngle: 75, contactDamage: 20, color: '#1d2a44', ai: true },
   portShotgun: { kind: 'portShotgun', name: '항만 전투원 (샷건)', w: 17, h: 51, hp: 40, port: 'shotgun', speed: 80, bindResist: 1, assassinate: 'kill', weight: 0.9, sightRange: 280, sightAngle: 70, contactDamage: 20, color: '#1d2a44', ai: true },
   portBomber: { kind: 'portBomber', name: '항만 전투원 (폭탄)', w: 16, h: 50, hp: 24, port: 'bomber', speed: 55, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 340, sightAngle: 80, contactDamage: 20, color: '#1d2a44', ai: true },
+  // STAGE 03: the AT-armed machines (명세 9). HP and damage are the first test values of the user; a stage may scale them per spawn.
+  atFlyer: { kind: 'atFlyer', name: 'AT 탄환 비행 로봇', w: 40, h: 34, finalSize: true, hp: 35, robot: 'flyer', flying: true, speed: 105, bindResist: 1, assassinate: 'kill', weight: 0.9, sightRange: 380, sightAngle: 180, contactDamage: 8, color: '#8a93a6', ai: true, attackCooldown: 84 },
+  atShield: { kind: 'atShield', name: 'AT 방패 로봇', w: 36, h: 94, finalSize: true, hp: 60, robot: 'shield', speed: 66, bindResist: 0.8, assassinate: 'kill', weight: 0.5, sightRange: 330, sightAngle: 75, contactDamage: 10, color: '#6f7686', ai: true, attackCooldown: 56 },
+  atCrusher: { kind: 'atCrusher', name: '압쇄 로봇', w: 60, h: 108, finalSize: true, hp: 90, robot: 'crusher', armored: true, speed: 44, bindResist: 0.5, assassinate: 'damage', weight: 0.12, sightRange: 320, sightAngle: 80, contactDamage: 10, color: '#a5603a', ai: true, attackCooldown: 44 },
+  atTurret: { kind: 'atTurret', name: 'AT 고정 포탑', w: 30, h: 30, finalSize: true, hp: 30, robot: 'turret', stationary: true, speed: 0, bindResist: 0.6, assassinate: 'kill', weight: 0, sightRange: 360, sightAngle: 180, contactDamage: 0, color: '#8a93a6', ai: true, attackCooldown: 96 },
   // The boss of STAGE 02: about 205 cm next to her 96 px (= 168 cm)
   victorCross: {
     kind: 'victorCross', name: '빅터 크로스', w: 46, h: 112, finalSize: true, hp: 600, boss: true, speed: 120, bindResist: 0, assassinate: 'none', weight: 0,

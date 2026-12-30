@@ -1,4 +1,5 @@
 import port from '../../assets/characters/stage02/people.json';
+import robots from '../../assets/characters/stage03/robots.json';
 import type { GameWorld } from '../core/GameWorld';
 import type { AttackData } from '../combat/AttackData';
 import type { AABB } from '../physics/Collision';
@@ -15,7 +16,9 @@ import type { EnemyDef } from './EnemyDefs';
  */
 /** The harbour soldiers' parts are cels of their own (scripts/build_stage02_people.py), one layout per role. */
 type PortLayout = keyof typeof port;
-export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer' | PortLayout;
+/** The AT machines come apart the same way (scripts/build_stage03_robots.py), whatever destroys them. */
+export type RobotLayout = keyof typeof robots;
+export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer' | PortLayout | RobotLayout;
 export type PartName = 'head' | 'torso' | 'armB' | 'armF' | 'legB' | 'legF';
 
 export interface PartShape {
@@ -43,6 +46,8 @@ export interface Severed {
   scale: number;
   /** Ticks since the cut (hitstop excluded). */
   ticks: number;
+  /** Sparks instead of blood. */
+  machine?: boolean;
   /** In drawing order. */
   pieces: SeveredPiece[];
 }
@@ -50,8 +55,8 @@ export interface Severed {
 const part = (name: PartName, x0: number, y0: number, x1: number, y1: number, rest: PartShape['rest'] = 'side'): PartShape =>
   ({ name, x0, y0, x1, y1, rest });
 
-const portParts = (role: PortLayout): PartShape[] =>
-  (Object.entries(port[role].parts) as [PartName, { box: number[] }][]).map(([name, { box: [x0, y0, x1, y1] }]) => part(name, x0, y0, x1, y1, name === 'head' ? 'roll' : 'side'));
+const portParts = (role: PortLayout | RobotLayout): PartShape[] =>
+  (Object.entries((role in port ? port[role as PortLayout] : robots[role as RobotLayout]).parts) as [PartName, { box: number[] }][]).map(([name, { box: [x0, y0, x1, y1] }]) => part(name, x0, y0, x1, y1, name === 'head' ? 'roll' : 'side'));
 
 /** Part bounds. The guard layouts are the opaque bounds of each cut of the 'hit' cel (rendering/SeveredSprites). */
 export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
@@ -73,6 +78,7 @@ export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
     part('armF', 4, -12, 12, -8, 'flat'), part('torso', -7, -10, 7, -4, 'flat'), part('head', -7, -16, 7, -10, 'flat'), part('armB', -12, -12, -4, -8, 'flat'),
   ],
   portMelee: portParts('portMelee'), portRifle: portParts('portRifle'), portShotgun: portParts('portShotgun'), portBomber: portParts('portBomber'), portDiver: portParts('portDiver'),
+  atFlyer: portParts('atFlyer'), atShield: portParts('atShield'), atCrusher: portParts('atCrusher'), atTurret: portParts('atTurret'),
 };
 
 /** Launch of each part: forward (along the blow) and vertical speed px/s, spin rad/s. */
@@ -94,6 +100,7 @@ const GROUND_FRICTION = 620;
 const MAX_FALL = 600;
 /** Blood: airborne parts drip for this many ticks. */
 const BLEED_TICKS = 34;
+const SPARKS = ['#ffe9a8', '#ff9d3c', '#6b6f7c'];
 export const BLOOD = ['#8e1230', '#c81e46', '#5e0c22'];
 
 /** Which cut layout an enemy uses; null = never dismembered (bosses, turrets, training targets, the chief). */
@@ -102,6 +109,7 @@ export function severLayout(d: EnemyDef): SeverLayout | null {
   if (d.kind === 'guardElite') return 'guardElite';
   if (d.guard) return 'guard';
   if (d.port) return d.kind as PortLayout;
+  if (d.robot) return null; // machines break up on any defeat (`breakApart`)
   if (!d.ai || d.boss || d.turret || d.story || d.stationary) return null;
   return d.flying ? 'flyer' : 'figure';
 }
@@ -112,9 +120,14 @@ export const isBlade = (a: AttackData): boolean => a.weapon === 'sword' || a.id 
 /** Cuts a freshly defeated enemy apart; the parts start exactly where the body had them. */
 export function sever(e: Enemy, w: GameWorld, a: AttackData, dir: number): void {
   const layout = e.spawn.variant === 'diver' ? 'portDiver' : severLayout(e.def);
-  if (!layout) return;
+  if (layout) cut(e, w, layout, a.kind === 'charge' || a.kind === 'dash' ? HEAVY : 1, dir);
+}
+
+/** A machine is destroyed: its parts fly off with sparks. */
+export function breakApart(e: Enemy, w: GameWorld, dir: number): void { cut(e, w, e.def.kind as RobotLayout, 1, dir); }
+
+function cut(e: Enemy, w: GameWorld, layout: SeverLayout, force: number, dir: number): void {
   const scale = e.sizeScale * (layout === 'figure' ? ENEMY_SCALE * (e.def.elite ? 1.2 : 1) : layout === 'flyer' ? ENEMY_SCALE : 1);
-  const force = a.kind === 'charge' || a.kind === 'dash' ? HEAVY : 1;
   const vary = (v: number) => v * (1 + (w.fx.rand() * 2 - 1) * SPREAD);
   const pieces = SEVER_PARTS[layout].map((shape): SeveredPiece => {
     const pw = (shape.x1 - shape.x0) * scale, ph = (shape.y1 - shape.y0) * scale;
@@ -137,7 +150,9 @@ export function sever(e: Enemy, w: GameWorld, a: AttackData, dir: number): void 
       angle: 0, spin: dir * vary(lead.spin), grounded: false,
     };
   });
-  e.severed = { layout, facing: e.facing, scale, ticks: 0, pieces };
+  const machine = !!e.def.robot;
+  e.severed = { layout, facing: e.facing, scale, ticks: 0, pieces, machine };
+  if (machine) { for (const [color, n] of [['#fff1c2', 16], ['#ffa53d', 18], ['#5a6070', 12]] as const) w.fx.burst(e.cx, e.cy, n, color, 260, 0.55, 420, color === '#fff1c2' ? 1 : 2); w.fx.ring(e.cx, e.cy, 44, 0.25, '#ffc46a'); return; }
   for (const color of BLOOD) w.fx.burst(e.cx, layout === 'doctor' ? e.box.y + e.box.h * 0.25 : e.cy - e.box.h * 0.15, 10, color, 230, 0.42, 520, color === BLOOD[1] ? 2 : 3);
 }
 
@@ -170,7 +185,7 @@ export function updateSevered(s: Severed, w: GameWorld): void {
     if (hit) {
       const landed = p.vy > 0;
       if (landed && p.vy > BOUNCE_MIN) {
-        if (s.ticks < 90) w.fx.burst(p.box.x + p.box.w / 2, p.box.y + p.box.h, 3, BLOOD[0], 70, 0.3, 500, 2);
+        if (s.ticks < 90) w.fx.burst(p.box.x + p.box.w / 2, p.box.y + p.box.h, 3, s.machine ? '#ffb45a' : BLOOD[0], 70, 0.3, 500, 2);
         p.vy *= -BOUNCE; p.spin *= 0.5; p.vx *= 0.7;
       } else p.vy = 0;
       p.grounded = landed && p.vy === 0;
@@ -188,7 +203,7 @@ export function updateSevered(s: Severed, w: GameWorld): void {
       if (s.ticks < BLEED_TICKS && (s.ticks + i) % 2 === 0) {
         w.fx.particles.push({
           x: p.box.x + p.box.w / 2, y: p.box.y + p.box.h / 2, vx: p.vx * 0.25, vy: p.vy * 0.2,
-          life: 0.35, maxLife: 0.35, color: BLOOD[(s.ticks + i) % 3], size: 2, gravity: 620,
+          life: 0.35, maxLife: 0.35, color: (s.machine ? SPARKS : BLOOD)[(s.ticks + i) % 3], size: 2, gravity: 620,
         });
       }
     }

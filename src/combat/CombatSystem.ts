@@ -8,7 +8,8 @@ import { FIXED_DT } from '../core/GameTime';
 import { alertNearby } from '../enemies/EnemyAI';
 import { GRENADE } from '../enemies/PortAI';
 import { hurtHumanoid, isSwordHit } from '../enemies/HumanoidBoss';
-import { isBlade, sever } from '../enemies/Sever';
+import { breakApart, isBlade, sever } from '../enemies/Sever';
+import { shieldStops } from '../enemies/AtRobots';
 import { sz } from '../config/CharacterScale';
 
 let PROJ_ID = 1;
@@ -68,6 +69,7 @@ export class CombatSystem {
     const w = this.w, t = w.tuning, p = w.player;
     if (e.down) return;
     if (e.immune || (e.guard && isSwordHit(a) && !e.guard.accept(a, w))) { this.nullify(e, dir); return; }
+    if (shieldStops(e, w, dir)) { this.block(e, dir); return; }
     const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier);
     w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
     if (e.def.humanoid) { hurtHumanoid(e, dmg); w.sounds.push('victorHit'); }
@@ -77,7 +79,7 @@ export class CombatSystem {
     e.hitSway = 24;
     const boss = !!e.def.boss;
     // bosses have super armour except during their recovery window (stagger > 0)
-    if (!boss || e.stagger > 0 || e.vulnerable) e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
+    if (!e.def.armored && (!boss || e.stagger > 0 || e.vulnerable)) e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
     // bosses are not knocked around (no forced stagger, spec 11.5)
     if (!e.def.stationary && (!boss || e.vulnerable)) {
       e.vel.x = a.knockback.x * dir * e.def.weight;
@@ -87,7 +89,7 @@ export class CombatSystem {
     // getting hit makes anyone aware
     if (e.def.ai && e.alert !== 'combat') { e.alert = 'combat'; e.awareness = 1.5; e.aiTimer = 0; alertNearby(w, e); }
     e.lastSeen = { x: p.cx, y: p.cy };
-    if (e.attack && !boss) e.attack = null; // interrupt
+    if (e.attack && !boss && !e.def.armored) e.attack = null; // interrupt
     // feedback
     w.time.hitstop(a.hitstop * t.hitstopScale);
     w.camera.shake(a.shake * t.shakeScale, 10);
@@ -111,11 +113,24 @@ export class CombatSystem {
     w.sounds.push('guardClang');
   }
 
+  /** An AT shield takes the blow: no damage, no reeling. */
+  private block(e: Enemy, dir: number): void {
+    const w = this.w, x = dir > 0 ? e.box.x - 8 : e.box.x + e.box.w + 8, y = Math.max(e.box.y + 16, Math.min(w.player.cy - 6, e.feetY - 20));
+    e.blocked = 0;
+    if (e.alert !== 'combat') { e.alert = 'combat'; e.awareness = 1.5; e.aiTimer = 0; }
+    e.lastSeen = { x: w.player.cx, y: w.player.cy };
+    w.time.hitstop(2 * w.tuning.hitstopScale);
+    w.fx.ring(x, y, 26, 0.2, '#7fe8ff');
+    w.fx.burst(x, y, 10, '#c8f6ff', 180, 0.22, 0, 1);
+    w.sounds.push('shieldBlock');
+  }
+
   defeat(e: Enemy): void {
     e.hp = 0;
     e.incapacitate();
     if (!e.def.atBoss && !e.def.humanoid) e.vel.y = -160; // these bosses do not hop: their defeat is played
     e.onDefeat?.();
+    if (e.def.robot) { breakApart(e, this.w, e.hitDir || 1); this.w.sounds.push('robotBreak'); }
     this.w.fx.burst(e.cx, e.cy, 26, '#ff4fa8', 260, 0.6, 300, 2);
     this.w.camera.shake(3 * this.w.tuning.shakeScale, 12);
   }
@@ -470,7 +485,7 @@ const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: numb
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 /** Shots a blade can cut out of the air. */
-const DEFLECTABLE: ReadonlySet<Projectile['kind']> = new Set(['bullet', 'pellet', 'orb'] as const);
+const DEFLECTABLE: ReadonlySet<Projectile['kind']> = new Set(['bullet', 'pellet', 'orb', 'atShot'] as const);
 
 const BOMB_HIT: AttackData = {
   id: 'bombBlast', weapon: 'bind', kind: 'ground', clip: 'bind', startup: 0, active: 1, recovery: 0, damage: 0, hitboxes: [],

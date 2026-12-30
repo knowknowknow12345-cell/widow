@@ -72,7 +72,7 @@ export class Foundry {
   }
 
   private destroy(e: Enemy, k: 'lava' | 'saw'): void {
-    e.hp = 0; e.incapacitate();
+    e.hp = 0; e.incapacitate(); e.lost = true;
     this.w.fx.burst(e.cx, e.cy, 16, k === 'lava' ? '#ffb347' : '#ffd27a', 190, 0.5, 300, 2);
     if (k === 'lava') this.sound('lavaSplash', e.cx, e.cy); else this.sound('sawDeath', e.cx, e.cy);
   }

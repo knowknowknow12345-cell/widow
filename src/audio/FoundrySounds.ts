@@ -7,6 +7,18 @@ export const FOUNDRY_SOUNDS: Record<string, (k: SoundKit) => void> = {
   phonePick: (k) => { k.tone(1175, 0, 0.05, 0.035, 'sine'); k.tone(1568, 0.05, 0.08, 0.03, 'sine'); k.noise(0.05, 2400, 0.07, 0.02); k.band(0.4, 2100, 0.8, 0.03, 0.1, 0.05); },
   phoneEnd: (k) => { k.noise(0.03, 2200, 0.08); for (let i = 0; i < 3; i++) k.tone(480, 0.12 + i * 0.26, 0.15, 0.026, 'sine'); },
   routeIn: (k) => { k.tone(880, 0, 0.05, 0.035, 'triangle'); k.tone(1319, 0.045, 0.16, 0.035, 'triangle'); k.noise(0.03, 5200, 0.05); },
+  // ---- the AT machines
+  robotSpot: (k) => { k.tone(988, 0, 0.05, 0.04, 'square'); k.tone(1319, 0.07, 0.09, 0.04, 'square'); },
+  atCharge: (k) => { k.sweep(260, 1500, 0, 0.6, 0.05, 'triangle'); k.band(0.6, 3200, 6, 0.05, 0, 0.45); },
+  atShot: (k) => { k.sweep(1900, 260, 0, 0.18, 0.11, 'square'); k.noise(0.09, 2600, 0.18); },
+  shieldUp: (k) => { k.sweep(220, 880, 0, 0.2, 0.06, 'triangle'); k.band(0.25, 2400, 4, 0.07, 0, 0.1); },
+  shieldDown: (k) => { k.sweep(820, 190, 0, 0.16, 0.055, 'triangle'); },
+  shieldBlock: (k) => { k.tone(1244, 0, 0.16, 0.07, 'triangle'); k.tone(1865, 0, 0.1, 0.05, 'sine'); k.band(0.16, 3600, 5, 0.2, 0, 0.005); },
+  shieldReady: (k) => { k.sweep(180, 90, 0, 0.3, 0.09, 'sawtooth'); k.noise(0.12, 900, 0.12); },
+  shieldBash: (k) => { k.noise(0.14, 1100, 0.3); k.sweep(240, 70, 0, 0.18, 0.12, 'sawtooth'); },
+  pressRaise: (k) => { k.sweep(70, 170, 0, 0.75, 0.09, 'sawtooth'); k.band(0.7, 1300, 3, 0.09, 0.05, 0.3); for (const t of [0.1, 0.3, 0.5]) k.noise(0.04, 1800, 0.12, t); },
+  pressSlam: (k) => { k.noise(0.4, 420, 0.55); k.sweep(120, 34, 0, 0.5, 0.22, 'sine'); k.band(0.3, 2200, 4, 0.12, 0.02, 0.01); },
+  robotBreak: (k) => { k.noise(0.45, 900, 0.42); k.sweep(420, 50, 0, 0.42, 0.13, 'sawtooth'); k.band(0.5, 3300, 5, 0.12, 0.04, 0.02); k.tone(110, 0.02, 0.3, 0.08, 'square'); },
   // ---- STAGE 03: machines and molten metal
   steamWarn: (k) => { k.band(0.45, 5200, 3, 0.05, 0, 0.35); },
   steam: (k) => { k.band(0.9, 4200, 0.7, 0.2, 0, 0.04); k.noise(0.7, 1700, 0.12, 0.03); },

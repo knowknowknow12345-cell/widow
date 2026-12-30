@@ -1,5 +1,5 @@
 /** Vite emits fingerprinted sheets. Start decoding all at boot, with nonblocking retries for the bar. */
-const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png', '../../assets/characters/interlude02/*.png', '../../assets/scenes/*/*.png'], {
+const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png', '../../assets/characters/stage03/*.png', '../../assets/characters/interlude02/*.png', '../../assets/scenes/*/*.png'], {
   eager: true,
   query: '?url',
   import: 'default',
