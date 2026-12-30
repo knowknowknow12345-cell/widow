@@ -56,6 +56,8 @@ export class MovementController {
   flags: MovementFlags = { infiniteAirDash: false, ceilingCling: true };
   /** AT part REVERSE: may a running dash be turned around? (GameWorld asks the loadout.) */
   canTurnDash: () => boolean = () => false;
+  /** AT part ACCELERATION MODULE: factor on the speed of ground and air dashes. */
+  dashBoost: () => number = () => 1;
   /** Gravity of the place she is in (null: the ordinary one). */
   field: GravityField | null = null;
   /** Wall / ceiling movement and corner transitions. */
@@ -259,7 +261,7 @@ export class MovementController {
     if (p.airDashesLeft > 0 || this.flags.infiniteAirDash) {
       if (!this.flags.infiniteAirDash) p.airDashesLeft--;
       p.airDashFromDashJump = p.dashJump;
-      p.dashFrames = frames(t.airDashDuration);
+      this.airDashStart();
       p.vel.y = 0;
       p.jumpCutArmed = false;
       p.setMove('airDash');
@@ -448,7 +450,7 @@ export class MovementController {
       return;
     }
     p.dashFrames--;
-    p.vel.x = p.dashDir * (p.swimming ? this.t.waterDashSpeed : this.t.dashSpeed) * p.speedMul;
+    p.vel.x = p.dashDir * (p.swimming ? this.t.waterDashSpeed : this.t.dashSpeed * this.dashBoost()) * p.speedMul;
     if (p.jumpBuffer > 0 && !p.actionLock) {
       // dash jump: keeps the dash-jump speed even if C is released afterwards
       this.doDashJump(p.dashDir);
@@ -467,6 +469,23 @@ export class MovementController {
     if (p.moveFrames % 4 === 0) this.fx?.dust(p.cx, p.feetY, p.dashDir, 1);
   }
 
+  /** Frames and px of a new air dash. The distance is that of the ordinary one, tick for tick, whatever its speed. */
+  private airDashStart(): void {
+    const p = this.p, n = frames(this.t.airDashDuration);
+    p.dashRoom = n * this.t.airDashSpeed * this.dt;
+    p.dashFrames = Math.ceil(n / this.dashBoost() - 1e-9);
+  }
+
+  /** Speed (px/s) of an air or ceiling dash for this tick; a faster one spends its px and ends exactly where the slow one does. */
+  airDashSpeed(): number {
+    const p = this.p, t = this.t, k = this.dashBoost();
+    if (p.swimming) return t.waterDashSpeed;
+    if (k === 1) return t.airDashSpeed;
+    const v = Math.min(t.airDashSpeed * k, p.dashRoom / this.dt);
+    p.dashRoom -= v * this.dt;
+    return v;
+  }
+
   /** Air dash: same input as the ground dash (hold C, release ends it, airDashDuration is the maximum). */
   private stepAirDash(input: InputState): void {
     const p = this.p, t = this.t;
@@ -477,7 +496,7 @@ export class MovementController {
     }
     this.turnDash(input);
     p.dashFrames--;
-    p.vel.x = p.dashDir * (p.swimming ? t.waterDashSpeed : t.airDashSpeed);
+    p.vel.x = p.dashDir * this.airDashSpeed();
     p.vel.y = 0;
     this.integrate();
     if (p.wallDir === p.dashDir && input.axisX() === p.dashDir && this.surface.canClingWall(p.dashDir)) {

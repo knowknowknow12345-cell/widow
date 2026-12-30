@@ -12,7 +12,7 @@ const store = (): KeyValueStorage => { const m = new Map<string, string>(); retu
 
 describe('AT parts: data and loadout', () => {
   it('has the eight parts of the spec with their costs, and nothing else', () => {
-    expect(Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].cost]))).toEqual({ scanner: 1, deflector: 3, ricochet: 2, refresh: 3, repeater: 2, reverse: 1, release: 2, gill: 3 });
+    expect(Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].cost]))).toEqual({ scanner: 1, deflector: 3, ricochet: 2, refresh: 3, repeater: 2, reverse: 1, release: 2, gill: 3, absorber: 3, accelerator: 2, recycler: 2 });
     expect(JSON.stringify(PARTS).toLowerCase()).not.toMatch(/phantom|infinity|팬텀|인피니티/);
     const s2 = STAGE_AT_ITEMS.stage02;
     expect(s2).toHaveLength(8);

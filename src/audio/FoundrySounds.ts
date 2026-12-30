@@ -7,6 +7,11 @@ export const FOUNDRY_SOUNDS: Record<string, (k: SoundKit) => void> = {
   phonePick: (k) => { k.tone(1175, 0, 0.05, 0.035, 'sine'); k.tone(1568, 0.05, 0.08, 0.03, 'sine'); k.noise(0.05, 2400, 0.07, 0.02); k.band(0.4, 2100, 0.8, 0.03, 0.1, 0.05); },
   phoneEnd: (k) => { k.noise(0.03, 2200, 0.08); for (let i = 0; i < 3; i++) k.tone(480, 0.12 + i * 0.26, 0.15, 0.026, 'sine'); },
   routeIn: (k) => { k.tone(880, 0, 0.05, 0.035, 'triangle'); k.tone(1319, 0.045, 0.16, 0.035, 'triangle'); k.noise(0.03, 5200, 0.05); },
+  // ---- recovery items, the core on the scanner
+  dropOut: (k) => { k.tone(740, 0, 0.05, 0.03, 'triangle'); k.tone(1109, 0.05, 0.07, 0.028, 'triangle'); },
+  healSmall: (k) => { [659, 880, 1319].forEach((f, i) => k.tone(f, i * 0.055, 0.16, 0.05, 'triangle')); k.band(0.25, 5200, 3, 0.03, 0.02, 0.1); },
+  healLarge: (k) => { [523, 659, 880, 1319, 1760].forEach((f, i) => k.tone(f, i * 0.06, 0.3, 0.055, 'triangle')); k.sweep(440, 1760, 0, 0.45, 0.04, 'sine'); k.band(0.5, 5200, 2, 0.05, 0.05, 0.2); },
+  scanPingCore: (k) => { k.tone(1480, 0, 0.07, 0.06, 'sine'); k.tone(2217, 0.07, 0.16, 0.055, 'sine'); },
   // ---- the AT machines
   robotSpot: (k) => { k.tone(988, 0, 0.05, 0.04, 'square'); k.tone(1319, 0.07, 0.09, 0.04, 'square'); },
   atCharge: (k) => { k.sweep(260, 1500, 0, 0.6, 0.05, 'triangle'); k.band(0.6, 3200, 6, 0.05, 0, 0.45); },

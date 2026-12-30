@@ -16,7 +16,8 @@ export interface AcquireCard { head: string; core: boolean; code: string; name: 
 
 /** `capacity`: the maximum after the item. */
 export function acquireCard(id: AtItemId, capacity: number): AcquireCard {
+  if (id === 'core_foundry') return { head: 'AT CAPACITY CORE', core: true, code: 'AT CAPACITY INCREASED', name: '최대 AT 증가', text: `${Math.max(AT_CAPACITY_START, capacity - 1)} → ${capacity}`, foot: '' };
   if (isCoreId(id)) return { head: ACQUIRE_TEXT.core, core: true, code: ACQUIRE_TEXT.coreUp, name: 'AT 코어', text: `${Math.max(AT_CAPACITY_START, capacity - 1)} → ${capacity}`, foot: '' };
   const p = PARTS[id];
-  return { head: ACQUIRE_TEXT.part, core: false, code: p.code, name: p.name, text: p.effect, foot: `${ACQUIRE_TEXT.cost} : ${p.cost}` };
+  return { head: ACQUIRE_TEXT.part, core: false, code: p.code, name: p.name, text: p.origin ? `${p.origin} ${p.effect}` : p.effect, foot: `${ACQUIRE_TEXT.cost} : ${p.cost}` };
 }

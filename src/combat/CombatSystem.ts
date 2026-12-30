@@ -125,8 +125,10 @@ export class CombatSystem {
     w.sounds.push('shieldBlock');
   }
 
-  defeat(e: Enemy): void {
+  /** `slain`: by her own hand (else a machine did it). */
+  defeat(e: Enemy, slain = true): void {
     e.hp = 0;
+    e.slain = slain;
     e.incapacitate();
     if (!e.def.atBoss && !e.def.humanoid) e.vel.y = -160; // these bosses do not hop: their defeat is played
     e.onDefeat?.();
@@ -185,8 +187,10 @@ export class CombatSystem {
     w.thread.abort('hurt');
     w.combat.cancel();
     const dir = Math.sign(p.cx - srcX) || -p.facing;
-    p.vel.x = dir * (opt.knockbackX ?? 180);
-    p.vel.y = opt.knockbackY ?? -200;
+    // AT part IMPACT ABSORBER: a blow does not move her at all; everything else about being hit stays
+    const still = w.parts.has('absorber');
+    p.vel.x = still ? 0 : dir * (opt.knockbackX ?? 180);
+    p.vel.y = still ? 0 : opt.knockbackY ?? -200;
     p.dashJump = false;
     if (p.crouching) w.movement.standUp();
     if (w.collision.overlapsSolid(p.box)) w.collision.depenetrate(p.box);

@@ -1,6 +1,6 @@
 import { FIXED_DT } from '../core/GameTime';
 import type { GameWorld } from '../core/GameWorld';
-import { overlaps, type Solid } from '../physics/Collision';
+import { type AABB, overlaps, type Solid } from '../physics/Collision';
 import type { ConveyorSpec, ScrapCrateSpec, ScrapRunSpec } from './GimmickData';
 import type { MovingSolids } from './MovingSolids';
 
@@ -171,6 +171,9 @@ export class ScrapRun {
       s.disabled = false;
     }
   }
+
+  /** A thing lying in front of it is gone. */
+  eats(b: AABB): boolean { return this.state === 'run' && b.x < this.front - SCRAP.inset && b.x > this.front - 700; }
 
   /** After everyone moved: the screen goes on, the front with it; what it touches is gone. */
   postUpdate(): void {

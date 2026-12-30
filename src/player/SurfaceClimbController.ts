@@ -297,7 +297,7 @@ export class SurfaceClimbController {
     mv.turnDash(input);
     p.dashFrames--;
     w.moveY(p.box, -1.5); // stay flush with the ceiling
-    const dir = p.dashDir, r = w.moveX(p.box, dir * (p.swimming ? t.waterDashSpeed : t.airDashSpeed) * this.dt);
+    const dir = p.dashDir, r = w.moveX(p.box, dir * mv.airDashSpeed() * this.dt);
     p.vel.set(r.moved / this.dt, 0);
     mv.refreshContacts();
     if (r.hit) {

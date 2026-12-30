@@ -427,6 +427,15 @@ export class GimmickSystem {
     }
   }
 
+  /** Speed (px/s) of the running belt a body rests on, 0 without one. */
+  beltUnder(b: AABB): number {
+    for (const cv of this.conveyors) if (cv.speed && (!cv.run || this.scrap?.running) && this.standsOn(b, cv.x, cv.y, cv.w)) return cv.speed;
+    return 0;
+  }
+
+  /** Molten metal, a blade or the scrap crusher takes a thing lying here. */
+  swallows(b: AABB): boolean { return this.foundry.at(b) || !!this.scrap?.eats(b); }
+
   /** An ordinary compressor came down on a body: it is hurt once and thrown out to the nearer side (`crush` moves it). */
   private squeeze(c: CrusherState, b: AABB): void {
     const w = this.w, x = c.spec.x + c.spec.w / 2, total = c.spec.idle + c.spec.warn + c.spec.down + c.spec.hold + c.spec.up;
@@ -437,7 +446,7 @@ export class GimmickSystem {
     this.pressed.set(e, c.spec.id + n);
     e.hp -= damage; e.flash = 6;
     w.fx.text(e.cx, e.box.y - 6, `${damage}`, '#ffb070');
-    if (e.hp <= 0) { e.hp = 0; e.incapacitate(); }
+    if (e.hp <= 0) w.combatSys.defeat(e, false);
   }
 
   postUpdate(): void {

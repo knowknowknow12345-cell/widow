@@ -24,6 +24,7 @@ import { drawStraightFx, preloadStraightFx } from './StraightFx';
 import { DebugRenderer } from './DebugRenderer';
 import { StealthRenderer } from './StealthRenderer';
 import { SCANNER } from '../config/AtParts';
+import { drawDrops } from './DropRenderer';
 import { AT_ITEM } from '../gimmicks/GimmickData';
 import { ACQUIRE } from '../story/AcquireText';
 import { drawAbsorb, drawPartIcon } from './PartIcons';
@@ -126,6 +127,7 @@ export class Renderer {
     this.updateAnimation(raw); // springs get the smooth position; drawing uses the snapped one
     this.combatR.drawGroundMarks(g);
     this.enemyR.draw(g, this.frame);
+    drawDrops(g, w.drops, alpha, performance.now() / 1000);
     this.drawAfterImages();
     // wire spin: the jointed rig (and its weapon) is replaced by the spinning body image
     const spinTicks = w.thread.phase === 'spin' ? w.thread.phaseFrames : w.combat.spinAttackFrames;
@@ -386,6 +388,11 @@ export class Renderer {
     g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(6, 6, 112, 27);
     g.fillStyle = '#3a1020'; g.fillRect(10, 10, 100, 6);
     g.fillStyle = '#ff5a7a'; g.fillRect(10, 10, Math.round(100 * Math.max(0, p.hp) / t.maxHp), 6);
+    if (p.healed) { // a recovery item: the bar fills from where it was, the new part glows green
+      const k = 1 - (1 - Math.min(1, p.healed.t / 0.45)) ** 3, a = 100 * p.healed.from / t.maxHp, b = 100 * Math.max(0, p.hp) / t.maxHp, e = a + (b - a) * k;
+      if (b > a) { g.fillStyle = '#3a1020'; g.fillRect(10 + Math.round(e), 10, Math.round(b) - Math.round(e), 6); g.fillStyle = p.healed.t < 0.7 ? '#6dff8e' : '#b6ffc6'; g.fillRect(10 + Math.round(a), 10, Math.round(e - a), 6); g.fillStyle = '#f0fff2'; g.fillRect(10 + Math.round(e) - 1, 9, 2, 8); }
+      g.strokeStyle = `rgba(109,255,142,${(1 - p.healed.t).toFixed(2)})`; g.strokeRect(8.5, 8.5, 103, 9);
+    }
     g.fillStyle = '#20103a'; g.fillRect(10, 19, 100, 4);
     g.fillStyle = t.mpEnabled ? PAL.thread : 'rgba(255,79,168,0.35)';
     g.fillRect(10, 19, Math.round(100 * Math.max(0, p.mp) / t.maxMp), 4);
@@ -435,9 +442,11 @@ export class Renderer {
     if (w.parts.has('scanner')) {
       const sx = 126, near = w.scanner.distance !== null, on = w.scanner.sincePing < SCANNER.blink;
       g.fillStyle = 'rgba(10,6,18,0.72)'; g.fillRect(sx, 32, 26, 26);
-      if (on) { g.fillStyle = 'rgba(79,214,232,0.45)'; g.fillRect(sx, 32, 26, 26); }
+      const core = near && w.scanner.core; // a core answers in its own colour, with a small crystal in the corner
+      if (on) { g.fillStyle = core ? 'rgba(255,90,180,0.5)' : 'rgba(79,214,232,0.45)'; g.fillRect(sx, 32, 26, 26); }
       drawPartIcon(g, 'scanner', sx + 13, 45, 0.6, on ? 1 : near ? 0.7 : 0.35);
-      if (on) { g.strokeStyle = '#c8fbff'; g.lineWidth = 1; g.strokeRect(sx + 0.5, 32.5, 25, 25); }
+      if (core) for (let i = -3; i <= 3; i++) { g.fillStyle = on ? '#ffffff' : '#ff5ab4'; g.fillRect(sx + 21 - (3 - Math.abs(i)), 37 + i, (3 - Math.abs(i)) * 2 + 1, 1); }
+      if (on) { g.strokeStyle = core ? '#ffd0ec' : '#c8fbff'; g.lineWidth = 1; g.strokeRect(sx + 0.5, 32.5, 25, 25); }
     }
     this.air.draw(g, w, performance.now() / 1000);
     // zone + flags

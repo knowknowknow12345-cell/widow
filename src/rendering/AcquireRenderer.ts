@@ -48,8 +48,9 @@ export function drawAcquireCard(g: G, id: AtItemId, capacity: number, t: number,
     g.fillStyle = '#ffffff'; g.font = BIG; g.fillText(c.code, x, top + 36);
     g.font = FONT_BOLD; g.fillStyle = '#ffb3dc'; g.fillText(c.name, x, top + 64);
     g.font = FONT; g.fillStyle = '#f3e6cf';
-    wrap(g, c.text, VIEW_W - x - 24).forEach((l, i) => g.fillText(l, x, top + 86 + i * 15));
-    g.font = FONT_BOLD; g.fillStyle = '#ff4fa8'; g.fillText(c.foot, x, top + 122);
+    const lines = wrap(g, c.text, VIEW_W - x - 24);
+    lines.forEach((l, i) => g.fillText(l, x, top + (lines.length > 2 ? 82 : 86) + i * (lines.length > 2 ? 14 : 15)));
+    g.font = FONT_BOLD; g.fillStyle = '#ff4fa8'; g.fillText(c.foot, x, top + (lines.length > 2 ? 128 : 122));
   }
   g.font = FONT; g.textAlign = 'center';
   if (!c.core) { g.fillStyle = '#c9b8d8'; g.fillText(ACQUIRE_TEXT.note, VIEW_W / 2, cy + H / 2 + 24); }

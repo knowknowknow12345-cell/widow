@@ -74,6 +74,10 @@ export class Enemy {
   patrolDir: 1 | -1 = 1;
   /** Swallowed by a machine: nothing of it is left to draw or to drop. */
   lost = false;
+  /** Beaten by her (not by a machine or a fall). */
+  slain = false;
+  /** Its one draw for a recovery item was made (combat/Drops). */
+  looted = false;
   /** Front shield of an AT shield robot: 0 = off, 1 = up. It stops blows from the front only while it is up. */
   shield = 0;
   /** Ticks since the shield last stopped something (visual only). */
@@ -145,7 +149,7 @@ export class Enemy {
    *   scale together; HP, damage and attack data are unchanged.
    */
   reset(sizeScale = this.sizeScale): void {
-    this.lost = false;
+    this.lost = this.slain = this.looted = false;
     this.shield = this.behind = 0;
     this.blocked = 99;
     this.sizeScale = sizeScale;

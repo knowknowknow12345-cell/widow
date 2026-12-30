@@ -103,6 +103,7 @@ export class EnemyManager {
         e.bindTimer = Math.max(0, e.bindTimer - dt);
       }
       if (e.down) {
+        if (!e.looted) w.drops.defeated(e);
         e.downTimer++;
         if (e.severed) updateSevered(e.severed, w);
         this.physics(e, true);

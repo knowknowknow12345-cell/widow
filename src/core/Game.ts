@@ -199,6 +199,7 @@ export class Game {
 
   /** Creates the world, renderer and debug panel; what an earlier stage on this page left is let go. */
   private createWorld(world: GameWorld): void {
+    world.drops.reseed(Date.now()); // real play: other dice every time (tests keep the fixed ones)
     if (this.debug) {
       if (this.debug.visible) this.debug.toggle(); // gives the keyboard back
       this.debug.root.remove();

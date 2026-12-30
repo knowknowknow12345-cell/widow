@@ -1,4 +1,4 @@
-import { SCANNER } from '../config/AtParts';
+import { isCoreId, SCANNER } from '../config/AtParts';
 import type { GameWorld } from '../core/GameWorld';
 import { FIXED_DT } from '../core/GameTime';
 import { AT_ITEM } from './GimmickData';
@@ -14,6 +14,8 @@ export class Scanner {
   distance: number | null = null;
   /** Seconds since the last ping (the HUD icon blinks with it). */
   sincePing = Infinity;
+  /** The nearest one is a core, not a part (its own signal, STAGE 03 명세 15.2). */
+  core = false;
   private wait = 0;
 
   constructor(private w: GameWorld) {}
@@ -27,13 +29,17 @@ export class Scanner {
     this.sincePing += FIXED_DT;
     if (!w.parts.has('scanner') || this.hold || p.dead) { this.wait = 0; return; }
     let d = Infinity;
-    for (const it of w.gimmicks.atItems) if (!it.taken) d = Math.min(d, Math.hypot(it.x - p.cx, it.y - AT_ITEM.lift - p.cy));
+    this.core = false;
+    for (const it of w.gimmicks.atItems) {
+      const q = it.taken ? Infinity : Math.hypot(it.x - p.cx, it.y - AT_ITEM.lift - p.cy);
+      if (q < d) { d = q; this.core = isCoreId(it.item); }
+    }
     if (d > SCANNER.range) { this.wait = 0; return; }
     this.distance = d;
     this.wait += FIXED_DT;
     if (this.wait < Scanner.interval(d) && this.sincePing !== Infinity) return;
     this.wait = 0;
     this.sincePing = 0;
-    w.sounds.push('scanPing');
+    if (this.core) w.sounds.push('scanPingCore'); else w.sounds.push('scanPing');
   }
 }

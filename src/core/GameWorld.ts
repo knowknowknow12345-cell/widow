@@ -19,7 +19,8 @@ import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
 import { allUnlocked, type AbilityUnlocks } from '../story/Abilities';
-import { SANDBOX_PARTS, type AtItemId, type Loadout } from '../config/AtParts';
+import { DASH_BOOST, SANDBOX_PARTS, type AtItemId, type Loadout } from '../config/AtParts';
+import { Drops, type DropKind } from '../combat/Drops';
 import { Scanner } from '../gimmicks/Scanner';
 import { GimmickSystem } from '../gimmicks/GimmickSystem';
 
@@ -32,6 +33,8 @@ export type WorldEvent =
   | { type: 'lever'; id: string; label: string }
   | { type: 'record'; id: string }
   | { type: 'atItem'; id: AtItemId }
+  /** A recovery item of a beaten enemy was picked up: what it really healed. */
+  | { type: 'heal'; kind: DropKind; amount: number }
   | { type: 'zoneLock'; id: string; label: string }
   | { type: 'zoneClear'; id: string }
   | { type: 'bossPhase'; phase: number }
@@ -91,6 +94,8 @@ export class GameWorld {
   readonly combatSys: CombatSystem;
   readonly enemyMgr: EnemyManager;
   readonly skills: ThreadSkills;
+  /** Recovery items on the floor. */
+  readonly drops = new Drops(this);
   hazards: GravityWell[] = [];
   /** Deaths / respawns (tests + debug). */
   deaths = 0;
@@ -137,6 +142,7 @@ export class GameWorld {
     this.checkpoint = { ...this.zone.spawn };
     this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
     this.movement.canTurnDash = () => this.parts.has('reverse');
+    this.movement.dashBoost = () => (this.parts.has('accelerator') ? DASH_BOOST : 1);
     this.thread = new ThreadController(this);
     this.combat = new CombatController(this);
     this.combatSys = new CombatSystem(this);
@@ -164,6 +170,7 @@ export class GameWorld {
     this.hazards = [];
     this.gimmicks?.onRespawn();
     this.fx.clear();
+    this.drops.clear();
     this.time.hitstopFrames = 0;
     this.player.reset(this.checkpoint.x, this.checkpoint.y, this.tuning);
     this.snapCamera();
@@ -219,6 +226,8 @@ export class GameWorld {
     this.enemyMgr.update(this.flags.aiStop);
     this.combatSys.updateProjectiles();
     this.gimmicks.postUpdate();
+    this.drops.update();
+    if (p.healed && (p.healed.t += FIXED_DT) > 1) p.healed = null;
     this.scanner.update();
     this.updatePlayerStatus();
     this.spawnAfterImages();

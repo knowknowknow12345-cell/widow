@@ -128,7 +128,7 @@ function info(g: G, id: PartId, on: boolean, over: boolean, m: CustomizeMenu, wr
     g.font = FONT; for (const l of wrap(g, body, w - 28)) { T(g, l, x + 17, yy, c); yy += 13; }
     yy += 4;
   };
-  part('효과', p.effect, C.text); part('작동 조건', p.condition, C.dim); part('주의', p.caution, C.dim);
+  part('효과', p.origin ? `${p.origin} ${p.effect}` : p.effect, C.text); part('작동 조건', p.condition, C.dim); part('주의', p.caution, C.dim);
   if (m.lesson) return;
   g.textAlign = 'center'; T(g, on ? 'Z — 해제' : over ? CUSTOMIZE_TEXT.full : 'Z — 장착', x + w / 2, y + 245, on ? C.soft : over ? '#ff6a7a' : C.text, FONT_BOLD); g.textAlign = 'left';
 }

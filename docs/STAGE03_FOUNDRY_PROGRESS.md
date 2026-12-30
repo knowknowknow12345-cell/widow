@@ -12,10 +12,10 @@
 | 01 | 기존 시스템 분석, 이동 수치 측정 | 완료 |
 | 02 | 정보상 연락 이벤트, MISSION SELECT, 네 스테이지 데이터, 저장 | 완료 (STAGE 03 출격은 맵이 생기는 PHASE 07에서 연결) |
 | 03 | 공통 환경 시스템 (컨베이어, 압축기, 톱날, 용암, 즉사, 증기, 이동 발판) | 로직 완료, 그림은 PHASE 07 |
-| 04 | 신규 적 4종 | 미착수 |
-| 05 | 회복 아이템 드롭 | 미착수 |
-| 06 | 신규 AT 파츠 3종, 최대 AT 증가 코어 | 미착수 |
-| 07 | STAGE 03 맵, 그래픽 | 미착수 |
+| 04 | 신규 적 4종 | 완료 |
+| 05 | 회복 아이템 드롭 | 완료 |
+| 06 | 신규 AT 파츠 3종, 최대 AT 증가 코어 | 완료 (맵 배치는 PHASE 07) |
+| 07 | STAGE 03 맵, 그래픽 | 진행 중 |
 | 08 | 중간보스 SCRAP CRUSHER | 미착수 |
 | 09 | 통합 | 미착수 |
 | 10 | 배포 | 미착수 |
@@ -74,7 +74,35 @@
 - `src/gimmicks/ScrapRun.ts`: 강제 스크롤, 벨트 속도, 분쇄 구역, 상자, 닫히는 격벽, 진행률, 초기화.
 - 테스트 `tests/foundrygimmicks.test.ts`.
 
+## PHASE 04 — 신규 적 4종
+
+- 두뇌 `src/enemies/AtRobots.ts`, 정의 `EnemyDefs.ts`(`atFlyer`, `atShield`, `atCrusher`, `atTurret`), 그림 `src/rendering/RobotPeople.ts` + `assets/characters/stage03/`(`scripts/build_stage03_robots.py`, 코드로 그린 도트).
+- 체력 / 접촉 피해 / 공격 피해: 비행 35 / 8 / 8, 방패 60 / 10 / 10, 압쇄 90 / 10 / 15, 포탑 30 / - / 8.
+- 방패는 앞을 막고 뒤와 위쪽 뒤로 넘어가면 맞는다. 압쇄 로봇은 경직되지 않는다. 포탑은 바닥·천장·벽(`mount`)에 단다.
+- 확인: `npm run build && node scripts/robot-shots.mjs [outDir]`. 테스트 `tests/atrobots.test.ts`.
+
+## PHASE 05 — 회복 드롭 (모든 스테이지 공통)
+
+- `src/combat/Drops.ts`(`GameWorld.drops`), 그림 `src/rendering/DropRenderer.ts`(코드로 찍은 도트).
+- 적 한 명이 쓰러질 때 한 번만 추첨: 소형 8%(+20), 대형 1%(+60), 없음 91%. 재순환 회로 장착 중 16% / 2% / 82%(플레이어가 처치한 적만).
+- 보스, 이야기 인물, 훈련 표적, 허수아비는 제외. 분쇄기에 먹힌 적과 낙사한 적은 남기지 않는다.
+- 10초 뒤 사라지고 마지막 3초는 깜박인다. 용암, 톱날, 분쇄 구역에 닿으면 사라진다. 동시에 14개까지.
+- 테스트 `tests/drops.test.ts`(20만 회 추첨 비율 포함).
+
+## PHASE 06 — AT 파츠 3종, 코어
+
+- `absorber` 충격 완충기: 넉백 0px. 피해, 경직, 피격 무적은 그대로.
+- `accelerator` 가속 모듈: 지상·공중 대시 속도 ×1.15. 지상은 시간이 같아 거리도 ×1.15, 공중(천장 대시 포함)은 남은 거리(`player.dashRoom`)로 끊어서 최대 거리가 실측 오차 0.01px 안에서 같다. 수중 대시와 대시 어택 돌진은 그대로.
+- `recycler` AT 재순환 회로: 드롭 확률 ×2. AT 회복 없음.
+- 코어 `core_foundry`: 최대 AT +1(영구, 한 번).
+- 스캐너: 가장 가까운 것이 코어이면 다른 소리와 분홍색 표시.
+- 테스트 `tests/foundryparts.test.ts`.
+
 ## 임시로 정한 수치
+
+- AT 파츠 장착 비용(명세에 없음): 충격 완충기 3, 가속 모듈 2, AT 재순환 회로 2.
+- 코어의 증가량 +1(기존 최대 AT 규칙을 따름).
+- 신규 적의 체력, 피해, 속도(위 PHASE 04).
 
 - RESEARCH / FUNDS / PERSONNEL ROUTE: 명세에 영문 표기가 없는 세 경로의 임시 표기.
 
@@ -84,4 +112,4 @@
 
 ## 다음 작업
 
-PHASE 04.
+PHASE 07: 맵, 그래픽, 디렉터.
