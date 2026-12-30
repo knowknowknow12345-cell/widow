@@ -21,7 +21,7 @@ export function furnaceFrame(clip: string, t: number): number {
 /** Seconds until a clip that does not loop stands still. */
 export const clipLength = (clip: string): number => CLIPS[clip].frames.length / CLIPS[clip].fps;
 
-/** The cel she shows: the clock has one for every sixteenth of a turn, the spin one for every eighth. */
+/** The cel she shows: the clock turns the whole of her, one for every twenty-fourth of a turn, the spin has one for every eighth. */
 export function furnaceCel(s: FurnaceState): number {
   if (s.clip === 'clock' || s.clip === 'spin') { const f = CLIPS[s.clip].frames, n = f.length; return f[((Math.floor((s.turn / TURN) * n + (s.clip === 'clock' ? 0.5 : 0)) % n) + n) % n]; }
   return furnaceFrame(s.clip, s.clipT);

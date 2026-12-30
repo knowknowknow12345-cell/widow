@@ -17,6 +17,13 @@ let PROJ_ID = 1;
 let SHOT_ID = 1;
 let BLAST_ID = 1;
 
+/** The two blows with the melee weapon that push (사용자 요청): the third cut of the sword, the second thrust of the spear. */
+const PUSHES: ReadonlySet<string> = new Set(['sword3', 'spear2']);
+/** Made while walking on. */
+const WALKING: ReadonlySet<string> = new Set(['swordWalk', 'spearWalk']);
+/** Machines never give way to a blade; anyone else only to those two. Needles, bombs and shots push as ever. */
+export const knocksBack = (a: AttackData, e: Enemy): boolean => !isSwordHit(a) || (PUSHES.has(a.id) && !e.def.robot && !e.def.turret && !e.def.atBoss);
+
 /** Frames of the bomb blast visual (center flash, threads, ring) — about 10 frames. */
 export const BLAST_FRAMES = 10;
 
@@ -82,12 +89,20 @@ export class CombatSystem {
     e.hitSway = 24;
     const boss = !!e.def.boss;
     // bosses have super armour except during their recovery window (stagger > 0)
-    if (!e.def.armored && (!boss || e.stagger > 0 || e.vulnerable)) e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
+    if (!e.def.armored && (!boss || e.stagger > 0 || e.vulnerable)) {
+      e.hitstun = Math.max(e.hitstun, Math.round(a.hitstun * (e.def.elite ? 0.6 : 1)));
+      e.cutInPassing = WALKING.has(a.id);
+    }
     // bosses are not knocked around (no forced stagger, spec 11.5)
     if (!e.def.stationary && (!boss || e.vulnerable)) {
-      e.vel.x = a.knockback.x * dir * e.def.weight;
-      e.vel.y = a.knockback.y * Math.min(1, e.def.weight * 1.4);
-      if (e.vel.y < 0) e.grounded = false;
+      if (knocksBack(a, e)) {
+        e.vel.x = a.knockback.x * dir * e.def.weight;
+        e.vel.y = a.knockback.y * Math.min(1, e.def.weight * 1.4);
+        if (e.vel.y < 0) e.grounded = false;
+      } else { // cut where it is
+        e.vel.x = 0;
+        if (e.def.flying) e.vel.y = 0;
+      }
     }
     // getting hit makes anyone aware
     if (e.def.ai && e.alert !== 'combat') { e.alert = 'combat'; e.awareness = 1.5; e.aiTimer = 0; alertNearby(w, e); }

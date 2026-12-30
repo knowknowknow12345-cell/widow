@@ -2,7 +2,7 @@ import data from '../../../assets/characters/stage03/furnace.json';
 import { FIXED_DT } from '../../core/GameTime';
 import type { GameWorld } from '../../core/GameWorld';
 import type { Enemy } from '../../enemies/Enemy';
-import { furnaceState, type FurnaceState } from '../../enemies/FurnaceAI';
+import { clockCentre, clockRate, furnaceState, type FurnaceState } from '../../enemies/FurnaceAI';
 import { FURNACE as D } from '../../enemies/FurnaceData';
 import { CELS, furnaceCel, hammerHead, hammerPose } from '../../enemies/FurnaceRig';
 import { readySheet } from '../StageArt';
@@ -54,7 +54,8 @@ export function flame(g: G, x: number, y: number, h: number, t: number, seed: nu
   }
 }
 
-const FIRE = new Set(['chargePrep', 'chargeHold', 'charge', 'raise', 'raiseHold', 'slam', 'slamLift', 'spinPrep', 'spinHold', 'spin', 'clockPrep', 'clock', 'crash', 'rip', 'roar']);
+const furnacePhase = (w: GameWorld): 0 | 1 => (w.gimmicks.furnace?.boss?.phase ? 1 : 0);
+const FIRE = new Set(['chargePrep', 'chargeHold', 'charge', 'raise', 'raiseHold', 'slam', 'cutDown', 'cutUp', 'cutLow', 'cutDownAir', 'cutUpAir', 'cutLowAir', 'raiseAir', 'spinPrep', 'spinHold', 'spin', 'clockPrep', 'clockHold', 'clock', 'crash', 'rip', 'roar']);
 
 /**
  * FURNACE on the stage (최종보스 명세 9, 10, 14–18). Reads state only. The hammer is drawn by the same numbers that hurt
@@ -92,7 +93,7 @@ export class FurnaceSprite {
   draw(g: G, e: Enemy): void {
     const im = readySheet(data.src), room = this.w.gimmicks.furnace, s = furnaceState(e), t = performance.now() / 1000;
     if (!im) return;
-    const hot = !!room?.torn && !e.down, guard = e.guard, on = !!guard?.active && !e.down, fast = !e.down && Math.abs(e.vel.x) > 380 && s.mode !== 'scene';
+    const hot = !!room?.torn && !e.down, guard = e.guard, on = !!guard?.active && !e.down, fast = !e.down && Math.abs(e.vel.x) > 380 && (s.mode === 'charge' || s.mode === 'spin');
     if (fast) for (let i = 4; i > 0; i--) { // where she was a moment ago
       const c = tinted(i % 2 ? '#ff7a1e' : '#a8240c');
       if (!c) break;
@@ -143,7 +144,30 @@ export class FurnaceSprite {
       for (let i = 0; i < 14; i++) { const q = (t * 5 + i / 14) % 1, w = Math.max(2, Math.round((1 - q) * 15)); F(g, q < 0.2 ? '#fff6d0' : q < 0.5 ? '#ffb03a' : q < 0.8 ? '#ff6a1e' : '#a8240c', x + back * (12 + q * len), y - w / 2 + Math.sin(i * 2.3 + t * 20) * q * 7, 6, w); }
       return;
     }
+    if (!e.down && s.mode === 'barrage' && s.step !== 'recover') this.charge(g, s, x, y, t);
+    if (!e.down && s.clip === 'clock' && s.step === 'active') { this.muzzle(g, s, t); return; }
     for (let i = 0; i < n; i++) flame(g, x - 15 + i * (30 / Math.max(1, n - 1)), y - 7 + (i % 2) * 5, 14 + (i % 3) * 6 + (hot ? 5 : 0), t, i * 5 + 2, hot);
+  }
+
+  /** Lava running together in the head before a swing: the brighter, the sooner. */
+  private charge(g: G, s: FurnaceState, x: number, y: number, t: number): void {
+    const B = D.barrage, p = furnacePhase(this.w), k = s.step === 'prepare' ? Math.min(1, s.t / B.raise[p]) : Math.max(0, (s.t - B.launch - B.hold) / (B.every[p] - B.launch - B.hold));
+    if (k <= 0) return;
+    glow(g, x, y, 20 + k * 34, '255,170,60', 0.16 + k * 0.36, 4);
+    for (let i = 0; i < 12; i++) { const u = (t * 2.4 + rnd(i)) % 1, a = rnd(i + 30) * TURN + u * 2.2, q = (1 - u) * 46 + 4; g.globalAlpha = u * k; F(g, u > 0.6 ? '#fff0b8' : '#ff8c1e', x + Math.cos(a) * q, y + Math.sin(a) * q, 2, 2); }
+    g.globalAlpha = k * (0.6 + 0.4 * Math.sin(t * 34)); F(g, '#fff6d0', x - 5, y - 5, 10, 10); g.globalAlpha = 1;
+  }
+
+  /** Going round: the jet out of the hammer, in the very direction the next shot takes, and the arc of fire it has drawn. */
+  private muzzle(g: G, s: FurnaceState, t: number): void {
+    const C = D.clock, y0 = -C.body, r = clockRate(s.t), c = Math.cos(s.turn), q = Math.sin(s.turn);
+    for (let i = 1; i < 26; i++) {
+      const a = s.turn - s.dir * i * 0.075 * (0.4 + 0.6 * r), u = 1 - i / 26, h = Math.max(2, Math.round(3 + u * 10));
+      g.globalAlpha = u * 0.62; F(g, i < 5 ? '#ffe27a' : i < 11 ? '#ff9a2e' : i < 18 ? '#ec4a1c' : '#8a1c0a', Math.cos(a) * (C.reach + 6) - h / 2, y0 + Math.sin(a) * (C.reach + 6) - h / 2, h, h);
+    }
+    g.globalAlpha = 1;
+    const firing = s.count % (C.burst + C.rest) < C.burst, len = firing ? 26 + Math.sin(t * 90) * 8 : 9;
+    for (let i = 0; i < 9; i++) { const u = i / 8, w = Math.max(2, Math.round((firing ? 15 : 7) * (1 - u) + Math.sin(t * 70 + i * 2) * 1.4)); F(g, u < 0.25 ? '#fffbe0' : u < 0.5 ? '#ffd86a' : u < 0.8 ? '#ff8c1e' : '#d8380c', c * (C.reach + 14 + u * len) - w / 2, y0 + q * (C.reach + 14 + u * len) - w / 2, w, w); }
   }
 
   /** The ring the head runs on: half of it behind her, half before her. */
@@ -182,11 +206,15 @@ export class FurnaceSprite {
       g.globalAlpha = 0.3 + 0.4 * blink; for (let x = room.x0 + 4; x < room.x1; x += 14) F(g, '#ff5a1e', x, y - D.spin.half, 7, 1);
       g.strokeStyle = '#ffb03a'; g.lineWidth = 2; g.beginPath(); g.ellipse(e.cx, y, D.spin.reach * k, 12 * k, 0, 0, TURN); g.stroke();
       for (const d of [-1, 1]) for (let j = 0; j < 6; j++) { const x = e.cx + d * (D.spin.reach + 16 + ((t * 60) % 12)); F(g, '#ffb48a', x - d * j, y - j, 2, 1); F(g, '#ffb48a', x - d * j, y + j, 2, 1); }
-    } else if (s.mode === 'clock') {
-      const x = e.cx + 3, y = e.feetY - 70, k = Math.min(1, s.t / 0.6);
+    } else if (s.mode === 'clock' && s.t > D.clock.rise) { // fire drawn in from all sides; the ring shows which way round
+      const { x, y } = clockCentre(e), k = Math.min(1, (s.t - D.clock.rise) / (D.clock.prepare - D.clock.rise)), R = D.clock.reach + 26;
+      for (let i = 0; i < 42; i++) {
+        const u = (t * (0.9 + rnd(i) * 0.5) + rnd(i + 60)) % 1, a = rnd(i + 7) * TURN + s.dir * u * 1.1, q = 24 + (1 - u) * 150;
+        g.globalAlpha = u * (0.35 + 0.65 * k); F(g, u > 0.7 ? '#fff0b8' : i % 2 ? '#ff9a3c' : '#ff5a1e', x + Math.cos(a) * q, y + Math.sin(a) * q, u > 0.6 ? 3 : 2, u > 0.6 ? 3 : 2);
+      }
       g.globalAlpha = 0.35 + 0.35 * blink;
-      for (let i = 0; i < 24; i++) { const a = -Math.PI / 2 + (i / 24) * TURN * k; F(g, i % 6 ? '#ff7a1e' : '#ffe27a', x + Math.cos(a) * 82 - 1, y + Math.sin(a) * 82 - 1, i % 6 ? 2 : 4, i % 6 ? 2 : 4); }
-      const a = -Math.PI / 2 + (t * 1.6) % TURN; for (let j = 0; j < 7; j++) F(g, '#ffe27a', x + Math.cos(a - j * 0.07) * 92 - 1, y + Math.sin(a - j * 0.07) * 92 - 1, 3, 3); // which way round
+      for (let i = 0; i < 24; i++) { const a = -Math.PI / 2 + s.dir * (i / 24) * TURN * k; F(g, i % 6 ? '#ff7a1e' : '#ffe27a', x + Math.cos(a) * R - 1, y + Math.sin(a) * R - 1, i % 6 ? 2 : 4, i % 6 ? 2 : 4); }
+      for (const o of [0, Math.PI]) { const a = s.dir * ((t * 2.4) % TURN) + o; for (let n = 0; n < 9; n++) F(g, n < 2 ? '#fff6d0' : '#ffb03a', x + Math.cos(a - s.dir * n * 0.06) * (R + 9) - 1, y + Math.sin(a - s.dir * n * 0.06) * (R + 9) - 1, 4 - (n >> 2), 4 - (n >> 2)); }
     }
     g.globalAlpha = 1;
   }

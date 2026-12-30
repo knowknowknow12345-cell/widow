@@ -124,7 +124,7 @@ export class EnemyManager {
       this.physics(e, true);
       // contact damage
       if (e.landGrace && !overlaps(e.box, w.player.box)) e.landGrace = false;
-      if (e.def.contactDamage > 0 && e.canAct && !e.noContact && !e.landGrace && !aiStop && overlaps(e.box, w.player.box)) {
+      if (e.def.contactDamage > 0 && e.hurtsToTouch && !e.noContact && !e.landGrace && !aiStop && overlaps(e.box, w.player.box)) {
         w.combatSys.hurtPlayer(e.contactDamage(), e.cx, { attacker: e, ...e.contactKnock });
       }
     }

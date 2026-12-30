@@ -185,7 +185,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - STAGE 03의 최종보스는 **FURNACE**(퍼니스)다(사용자 명세). 쓰러뜨리면 화염 흡수 → 결과 화면 → MISSION SELECT이고 `clearRoute`가 첫 클리어를 한 번만 센다. 시설의 기업명은 짓지 않는다. 세부 규칙은 아래 'AT 흡수 · FURNACE' 절이다.
 - 맵은 `src/stages/FoundryStage.ts`(`FS`), 이야기는 `Stage03Director`, 고정 문장은 `Stage03Text.ts`·`RoutesText.ts`에만 있고 고치지 않는다(`tests/fixtures/stage03-lines.txt`와 한 글자씩 비교).
 - 중간보스 SCRAP CRUSHER는 `src/gimmicks/ScrapRun.ts`(강제 스크롤, 벨트, 톱날, 상자, 격벽, 초기화)다. 가속 모듈 없이 깰 수 있어야 하고 안에 수집품을 두지 않는다. 진행률은 위치로 계산한다. 연출이 끝나는 틱에 `scriptSpeedMul`이 1이어야 한다(남으면 달리기가 벨트에 밀린다).
-- 용암(`lava`)·톱날(`saw`)·분쇄 구역은 무적·파츠와 무관한 즉사(`killPlayer`), 일반 압축기(`crusher`에 `damage`)는 피해와 넉백, 증기는 일반 피해, 벨트는 땅에 선 사람만 옮긴다.
+- 용암(`lava`)·톱날(`saw`)·분쇄 구역은 무적·파츠와 무관한 즉사(`killPlayer`), 압축기(`crusher`)는 모두 압사(즉사, 사용자 요청: 피해형 압축기를 다시 만들지 않는다), 증기는 일반 피해, 벨트는 땅에 선 사람만 옮긴다.
 - 적 4종은 `src/enemies/AtRobots.ts`(`EnemyDef.robot`), 그림 `RobotPeople`이다. 회복 드롭(`src/combat/Drops.ts`: HP 소형·대형, 특수 AT 캡슐)은 모든 스테이지 공통이고 적 하나에 한 번만 추첨한다.
 - 그림: `FoundryRenderer` + `src/rendering/foundry/`. 시트는 `scripts/build_stage03_backdrop|rooms|props|robots.py`(공용 `foundry_pixels.py`), 카드는 `build_mission_cards.py`로만 만든다 → `assets/characters/stage03/`. 전화 자세는 `scripts/author_anim_v14.py`(v5를 다시 돌리면 이것도 다시 돌린다).
 - 개발용 진입 `?stage=missions[&first]`, `?stage=stage03[&from=<체크포인트>]`(저장 안 함, `from=finalGate`가 FURNACE 앞). 확인: `npm run build && node scripts/stage03-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(실제 키로 끝까지, `LIMIT`초), `stage03-shots.mjs`, `robot-shots.mjs`, `routes-shots.mjs`. 테스트: `tests/stage03*.test.ts`, `foundrygimmicks`, `foundryparts`, `atrobots`, `drops`, `routes`. 지형을 바꾸면 `stage03map`, `stage03route`, `stage03crusher`를 모두 돌린다.
@@ -197,8 +197,11 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 중력 내려꽂아 베기 = 공중 ↓+X, 화염 올려베기 = 지상 ↑+X. 실 검·실 창만 된다. 화염 돌진 베기는 폐기됐다(다시 넣지 않는다). 화염 올려베기는 전진·상승하지 않고 발이 바닥에 붙어 있으며, 불은 검격 순간에만 있다. 클립은 `scripts/author_anim_v15.py`(v5를 다시 돌리면 이것도 다시 돌린다. 다음 빈 번호는 v16).
 - 속성 오브젝트는 `src/gimmicks/AttrObjects.ts`(취약한 천장, 말린 사다리, 얼음, 용접물 등) 하나로 만든다. 일반 공격으로는 절대 반응하지 않는다. 필수 진행로에 두지 않는다(특수 AT가 없어도 스테이지는 끝까지 갈 수 있어야 한다). STAGE 03의 가속 모듈만 예외로 중력이 있어야 얻는다.
 - 흡수 장면(`AbsorbScene`)과 FURNACE의 대사는 사용자 원문이다(`AbsorbText.ts`, `Stage03Text.ts`). 고치거나 더하지 않는다.
-- FURNACE: 수치 `src/enemies/FurnaceData.ts`, 두뇌 `FurnaceAI.ts`, 자세·망치 `FurnaceRig.ts`, 방 `src/gimmicks/FurnaceRoom.ts`, 그림 `src/rendering/foundry/FurnaceSprite.ts`·`FurnaceArena.ts`. 패턴은 넷뿐이다(폭발 돌진, 연속 내려찍기, 회전 분쇄, 2페이즈의 용암 시계). 공중 폭격, 화염 기둥, 회전 중 탄막을 넣지 않는다. 그린 망치·고리 = 판정이다.
-- 난이도는 준비·간격·속도·회복 시간으로만 맞춘다. 용암 시계의 `every`는 9틱이다. 8로 줄이면 자동 플레이어가 24판 중 10판을 졌다(`tests/furnacefight.test.ts`). 파츠·특수 AT 없이 깰 수 있어야 한다.
+- FURNACE: 수치 `src/enemies/FurnaceData.ts`, 두뇌 `FurnaceAI.ts`, 자세·망치 `FurnaceRig.ts`, 방 `src/gimmicks/FurnaceRoom.ts`, 그림 `src/rendering/foundry/FurnaceSprite.ts`·`FurnaceArena.ts`. 패턴은 넷뿐이다(폭발 돌진, 용암 검기, 회전 분쇄, 2페이즈의 나선 화염). 공중 폭격, 화염 기둥, 회전 분쇄 중 탄막을 넣지 않는다. 바닥 충격파는 삭제됐다(사용자 요청). 다시 넣지 않는다. 그린 망치·고리 = 판정이다.
+- 난이도는 준비·간격·속도·회복 시간으로만 맞춘다. 파츠·특수 AT 없이 깰 수 있어야 한다(`tests/furnacefight.test.ts`).
+- 벽에 가만히 붙어 있으면 맞고, 벽에서 오르내리면 피할 수 있어야 한다(사용자 요청, `tests/furnacedodge.test.ts`). 용암 검기는 첫 네 번이 네 높이를 한 번씩, 그 뒤는 위도우의 높이다. 고철(`SCRAP`)은 회전 분쇄가 부딪힌 벽에만 떨어지고 피해는 30이다. 나선 화염의 `turn`·`every`·`burst`·`rest`·`speed`는 모든 조합을 계산해 고른 한 묶음이다. 하나만 바꾸면 안전지대나 피할 수 없는 곳이 생기므로 바꾼 뒤 `furnacedodge`를 돌린다. 탄막 각도 = 망치 각도(`s.turn`)다.
+- 시설 피해 규칙(사용자 요청, `tests/facilitydamage.test.ts`): 접촉은 비행 24·지상 20, 시설 적의 총알과 방패 로봇의 주먹은 30.
+- 검 넉백(사용자 요청): `CombatSystem.knocksBack`. 로봇·포탑·AT 보스는 검에 밀리지 않고, 일반 적은 세 번째 베기(`sword3`)와 창의 두 번째 찌르기(`spear2`)에만 밀린다. 걸으며 벤 적은 경직 중에도 접촉 피해를 준다(`Enemy.cutInPassing`): 옆걸음 베기가 무적처럼 되지 않게 한다.
 - 전투 시트는 `scripts/build_furnace.py`, 스탠딩은 `scripts/build_standing_furnace.mjs`로만 만든다(코드로 그린 그림, 이미지 생성 없음).
 - 확인: `npm run build && node scripts/absorb-shots.mjs [outDir] [harbor,objects,menu]`, `furnace-shots.mjs [outDir] [scene,p1,shift,p2,end] [배율]`, `furnace-play.mjs [outDir] [최대 판 수] [촬영 간격(초)]`(실제 키로 결과 화면까지). 테스트: `tests/absorb`, `furnace*.test.ts`. 개발용 진입 `?stage=stage03&from=finalGate`, `?stage=stage02&from=bossGate`.
 

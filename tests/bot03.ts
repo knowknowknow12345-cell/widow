@@ -128,10 +128,10 @@ export class Bot03 extends Bot {
     for (let i = 0; i < 9000 && s.state === 'run' && !p.dead; i++) {
       if (isWallMove(p.move)) { yield p.clingDir > 0 ? ['up'] : ['up', 'jump']; continue; }
       if (p.move === 'corner') { yield []; continue; }
-      if (!p.grounded) { yield ['right']; continue; }
+      if (!p.grounded) { yield this.held ? [] : ['right']; continue; }
       const cr = w.gimmicks.crushers.find((q) => q.spec.run && q.spec.x + q.spec.w > p.box.x - 4 && q.spec.x - p.cx < 100);
       if (cr && cr.spec.x > p.box.x + p.box.w - 2) {
-        const ok = cr.phase === 'idle' || cr.phase === 'warn' && cr.k < 0.35 || cr.phase === 'up' && cr.k > 0.75;
+        const ok = cr.phase === 'up' ? cr.k > 0.75 : this.passes(cr, 560);
         if (!ok) { yield cr.spec.x - (p.box.x + p.box.w) < 26 ? [] : ['right']; continue; }
         for (let k = 0; k < 16 && p.grounded; k++) yield ['right', 'dash']; yield ['right']; continue;
       }
@@ -143,6 +143,18 @@ export class Bot03 extends Bot {
     }
   }
 
+  /** In the air towards a press that is about to come down (they kill): she lets go of the arrow and lands before it. */
+  private get held(): boolean {
+    const b = this.p.box, r = b.x + b.w;
+    return this.w.gimmicks.crushers.some((q) => q.spec.run && q.spec.x > r - 2 && q.spec.x - r < 70 && !this.passes(q, 450));
+  }
+
+  /** Long enough before it falls to be out on the other side of it at `v` px/s; or it goes up again by the time she is there. */
+  private passes(q: Bot03['w']['gimmicks']['crushers'][number], v: number): boolean {
+    const s = q.spec, left = q.phase === 'warn' ? s.warn * (1 - q.k) : q.phase === 'idle' ? s.idle * (1 - q.k) + s.warn : q.phase === 'up' && q.k > 0.5 ? s.up * (1 - q.k) + s.idle + s.warn : 0;
+    return left > (s.x + s.w - this.p.box.x) / v + 0.08;
+  }
+
   private *vault(): Play {
     const p = this.p, c = this.w.collision;
     yield ['right', 'dash']; yield ['right', 'dash', 'jump'];
@@ -150,7 +162,8 @@ export class Bot03 extends Bot {
       if (isWallMove(p.move) || p.move === 'corner') return;
       const over = !c.solidAt(p.cx, p.feetY + 60) && !c.solidAt(p.cx + 60, p.feetY + 60);
       if (p.vel.y > 60 && over && p.airDashesLeft > 0 && p.feetY > 40 * TILE) { yield ['right']; for (let k = 0; k < 11; k++) yield ['right', 'dash']; }
-      yield i < 26 ? ['right', 'jump'] : ['right'];
+      const on: Action[] = this.held ? [] : ['right'];
+      yield i < 26 ? [...on, 'jump'] : on;
     }
   }
 }

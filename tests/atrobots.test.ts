@@ -16,7 +16,7 @@ const slash = (w: GameWorld) => { step(w, [], ['attack']); run(w, 14); };
 describe('the first values (명세 9.1–9.4)', () => {
   it('HP and damage', () => {
     expect((['atFlyer', 'atShield', 'atCrusher', 'atTurret'] as const).map((k) => ENEMY_DEFS[k].hp)).toEqual([35, 60, 90, 30]);
-    expect([SHIELD.damage, PRESS.damage]).toEqual([10, 15]);
+    expect([SHIELD.damage, PRESS.damage]).toEqual([30, 15]);
   });
 });
 
@@ -28,7 +28,7 @@ describe('AT drone', () => {
     expect(n).toBeGreaterThanOrEqual(DRONE.windup - 2); expect(n).toBeGreaterThan(30);
     const s = shots(w)[0]; expect(Math.abs((s.y + ((w.player.cx - s.x) / s.vx) * s.vy) - w.player.cy)).toBeLessThan(14);
     let open = 0; while (e.attack) { run(w, 1); open++; } expect(open).toBeGreaterThanOrEqual(40);
-    run(w, 60); expect(from - w.player.hp).toBe(8);
+    run(w, 60); expect(from - w.player.hp).toBe(30);
   });
   it('keeps its distance, but backs away only so far: the sword alone reaches it', () => {
     const w = world({ kind: 'atFlyer', x: 460, y: 400 }), e = w.enemies[0]; w.flags.god = true;
@@ -57,7 +57,7 @@ describe('AT shield bearer', () => {
     const { w, e } = guarded(); place(w, 280); until(w, () => !!e.attack, 200); run(w, 8); expect(e.shield).toBe(0);
     slash(w); expect(e.hp).toBeLessThan(60);
     const c = guarded(); c.w.flags.god = false; place(c.w, 280); until(c.w, () => !!c.e.attack, 200); let n = 0; while (c.w.player.hp === 100 && n < 99) { run(c.w, 1); n++; }
-    expect(n).toBeGreaterThanOrEqual(28); expect(c.w.player.hp).toBe(90); let open = 0; while (c.e.attack) { run(c.w, 1); open++; } expect(open).toBeGreaterThan(35);
+    expect(n).toBeGreaterThanOrEqual(28); expect(c.w.player.hp).toBe(70); let open = 0; while (c.e.attack) { run(c.w, 1); open++; } expect(open).toBeGreaterThan(35);
   });
 });
 
@@ -81,7 +81,7 @@ describe('AT turret', () => {
       if (mount === 'ceiling') expect(e.box.y).toBe(y); else expect(mount === 'right' ? e.box.x + e.box.w : e.box.x).toBe(x);
       until(w, () => !!e.attack, 400); let n = 0; while (!shots(w).length && n < 200) { run(w, 1); n++; }
       expect(n).toBeGreaterThanOrEqual(GUN.windup - 2); const s = shots(w)[0]; expect(Math.abs(Math.atan2(s.vy, s.vx) - e.aim)).toBeLessThan(0.001);
-      run(w, 70); expect([mount, w.player.hp]).toEqual([mount, 92]);
+      run(w, 70); expect([mount, w.player.hp]).toEqual([mount, 70]);
       expect(until(w, () => !!e.attack, 300)).toBeGreaterThan(30); expect(e.box.y).toBe(e.prevY);
     }
   });

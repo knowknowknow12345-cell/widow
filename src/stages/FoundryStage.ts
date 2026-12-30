@@ -35,7 +35,7 @@ export type FoundryPropKind =
   | 'fsAssembler' | 'fsHanging' | 'fsVessel' | 'fsConduit' | 'fsBeltBg' | 'fsExit' | 'fsHangMark' | 'fsWindow' | 'fsSparks' | 'fsToolbox' | 'fsBooster' | 'fsDimLamp' | 'fsRoller';
 
 /** Existing guards of the first stages, a little harder than there (first values, to be confirmed). */
-const GUARD = { damageMul: 1.5, contactDamage: 10, shotDamage: 14 } as const;
+const GUARD = { damageMul: 1.5, contactDamage: 20, shotDamage: 30 } as const;
 
 export function buildFoundryStage(): StageData {
   const TILE = 16, T = (t: number): number => Math.round(t * TILE);
@@ -59,8 +59,8 @@ export function buildFoundryStage(): StageData {
     room(x, top, w, bottom - top, 'duct');
     g.push({ id: did, kind: 'automaticDoor', rect: { x: T(x), y: T(top), w: T(w), h: T(bottom) - T(top) }, initial: o.open ? 'open' : 'closed', sensor: o.sensor, look: 'bulkhead' });
   };
-  const press = (x: number, w: number, top: number, bottom: number, h: number, beam: number, offset: number, o: { run?: boolean; damage?: number; idle?: number } = {}): void => {
-    g.push({ id: `press${n++}`, kind: 'crusher', x: T(x), w: T(w), top: T(top), bottom: T(bottom), h: T(h), idle: o.idle ?? 0.9, warn: 0.7, down: 0.18, hold: 0.3, up: 0.7, offset, columnTop: T(beam), damage: o.damage ?? 25, run: o.run });
+  const press = (x: number, w: number, top: number, bottom: number, h: number, beam: number, offset: number, o: { run?: boolean; idle?: number } = {}): void => {
+    g.push({ id: `press${n++}`, kind: 'crusher', x: T(x), w: T(w), top: T(top), bottom: T(bottom), h: T(h), idle: o.idle ?? 0.9, warn: 0.7, down: 0.18, hold: 0.3, up: 0.7, offset, columnTop: T(beam), run: o.run });
   };
   const steam = (x: number, y: number, dir: 'up' | 'down' | 'left' | 'right', length: number, offset: number): void => {
     g.push({ id: `steam${n++}`, kind: 'electricEmitter', look: 'steam', x: T(x), y: T(y), dir, length: T(length), width: 28, cycle: { off: 1.3, warn: 0.7, on: 0.9, offset }, damage: 20 });
@@ -318,7 +318,7 @@ export function buildFoundryStage(): StageData {
     const block = (h: number, w = 3): Put => (x) => r(x, U - h, w, h, 'machine');
     const crate = (w = 2.5, h = 2.5, look: ScrapCrateSpec['look'] = 'crate'): Put => (x) => { crates.push({ x: T(x), y: T(U), w: T(w), h: T(h), look }); };
     const wreck = crate(3, 3, 'wreck'), drum = crate(2, 2, 'drum');
-    const squash = (offset: number, w = 5): Put => (x) => press(x, w, 35, U, 6, RUN.ceil, offset, { run: true, damage: 20, idle: 0.8 });
+    const squash = (offset: number, w = 5): Put => (x) => press(x, w, 35, U, 6, RUN.ceil, offset, { run: true, idle: 0.8 });
     const fly = (row: number): Put => (x) => foe('atFlyer', x, row, until);
     const shield: Put = (x) => foe('atShield', x, U, until);
     const gun: Put = (x) => foe('atTurret', x, RUN.ceil, { mount: 'ceiling', ...until });

@@ -9,6 +9,7 @@ import type { SpriteFx } from '../core/Effects';
 import SPIN_META from '../../assets/effects/spin/meta.json';
 import { SPIN_EFFECT_FRAME_COUNT, SPIN_FX_KIND } from '../config/SpinFx';
 import { BLAST_FRAMES } from '../combat/CombatSystem';
+import type { Projectile } from '../combat/Projectile';
 import { STAND_HEIGHT } from '../config/CharacterScale';
 
 // Sword slash frames (assets/effects/sword/<kind>/01..10.png), loaded once at start-up.
@@ -294,7 +295,8 @@ export class CombatRenderer {
         g.fillStyle = '#0d4a63'; g.fillRect(x - 5, y - 3, 10, 6); g.fillRect(x - 3, y - 5, 6, 10);
         g.fillStyle = '#6fe9ff'; g.fillRect(x - 4, y - 2, 8, 4); g.fillRect(x - 2, y - 4, 4, 8);
         g.fillStyle = t % 4 < 2 ? '#ffffff' : '#ffd6ec'; g.fillRect(x - 2, y - 2, 4, 4);
-      } else if (pr.kind === 'lava') { // molten metal: dark rim, orange, a white heart that is easy to follow
+      } else if (pr.kind === 'lava' && pr.gravity === undefined) drawFireBolt(g, pr);
+      else if (pr.kind === 'lava') { // molten metal: dark rim, orange, a white heart that is easy to follow
         const x = Math.round(pr.x), y = Math.round(pr.y), r = pr.radius, l = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / l, uy = pr.vy / l, n = Math.round(pr.life * 60);
         for (let i = 4; i > 0; i--) { const q = Math.max(1, r - i), o = ((n + i) % 3) - 1; g.fillStyle = i > 2 ? '#c22e0a' : '#ff7a1e'; g.globalAlpha = 0.85 - i * 0.15; g.fillRect(Math.round(pr.x - ux * i * 4 - uy * o - q / 2), Math.round(pr.y - uy * i * 4 + ux * o - q / 2), q, q); }
         g.globalAlpha = 1;
@@ -402,4 +404,15 @@ export class CombatRenderer {
     }
     g.globalAlpha = 1;
   }
+}
+
+/** One shot of the fire spiral: a bolt pointing the way it flies, white in front, tongues and sparks behind. Never smaller than it hurts. */
+function drawFireBolt(g: CanvasRenderingContext2D, pr: Projectile): void {
+  const l = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / l, uy = pr.vy / l, r = pr.radius, n = Math.round(pr.life * 60) + pr.id * 7;
+  const at = (back: number, side: number, q: number, c: string): void => { g.fillStyle = c; g.fillRect(Math.round(pr.x - ux * back - uy * side - q / 2), Math.round(pr.y - uy * back + ux * side - q / 2), q, q); };
+  for (let i = 0; i < 4; i++) { const u = ((n * 0.09 + i * 0.25) % 1); g.globalAlpha = 1 - u; at(12 + u * 26, Math.sin(i * 2.4 + n * 0.3) * (2 + u * 6), i % 2 ? 2 : 1, u < 0.4 ? '#ffe27a' : '#ff6a1e'); }
+  g.globalAlpha = 1;
+  for (let i = 6; i > 0; i--) at(3 + i * 3.4, (((n >> 1) + i) % 3 - 1) * (i > 3 ? 2 : 1), Math.max(2, r * 2 + 2 - i * 1.6 | 0), i > 4 ? '#8a1c0a' : i > 2 ? '#d8380c' : '#ff7a1e');
+  const x = Math.round(pr.x), y = Math.round(pr.y), round = (q: number, c: string, dx = 0, dy = 0): void => { g.fillStyle = c; const k = Math.max(1, Math.round(q * 0.4)); g.fillRect(x + dx - q, y + dy - q + k, q * 2, (q - k) * 2); g.fillRect(x + dx - q + k, y + dy - q, (q - k) * 2, q * 2); };
+  round(r + 2, '#7a1406'); round(r + 1, '#ff6a1e'); round(r - 1, '#ffc23a', Math.round(ux), Math.round(uy)); round(r - 3, '#fffbe0', Math.round(ux * 2), Math.round(uy * 2));
 }
