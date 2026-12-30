@@ -3,11 +3,13 @@ import type { PlaceId } from './MemoriesText';
 import { acquire, togglePart } from '../config/AtParts';
 import type { KeyValueStorage } from '../config/Storage';
 import { buildCheonhangStage } from '../stages/CheonhangStage';
+import { routePoints } from '../stages/RouteStages';
 import { buildLabStage } from '../stages/LabStage';
 import { newGameUnlocks } from './Abilities';
 import { RAID_HINTS } from './RaidDirector';
 import { departStage02, newRaidSave, newStage01, RAID_SAVE_KEY, loadRaidSave, writeRaidSave, type Interlude02State, type RaidSave } from './RaidSave';
 import { STAGE02_LESSONS } from './Stage02Director';
+import { departRoute } from './Routes';
 import { TERMINALS } from './Stage01Text';
 import { TRADE_FILES } from './Stage02AfterText';
 
@@ -139,6 +141,18 @@ export function routesSave(first = false): RaidSave {
   return s;
 }
 
+/** Out on STAGE 03: from its beginning (the call outside) or at a checkpoint. Past the disposal line it is behind her. */
+export function stage03Save(from: string | null = null): RaidSave {
+  const s = routesSave(), ids = routePoints('stage03').map((c) => c.id), at = from ? ids.indexOf(from) : -1;
+  departRoute(s, 'stage03');
+  if (at >= 0) Object.assign(s.routes.stages.stage03, { beacon: from, beacons: ids.slice(0, at + 1), seen: ['call'], midBoss: at >= ids.indexOf('furnace') });
+  return s;
+}
+const STAGE03_SECTIONS: readonly Section[] = [
+  { id: 's3start', group: 'STAGE 03', label: '폐기물 야적장', note: 'STAGE 03 시작 · 정보상의 통화', save: () => stage03Save() },
+  ...routePoints('stage03').map((c) => ({ id: `s3${c.id}`, group: 'STAGE 03', label: c.id === 'crusher' ? 'SCRAP CRUSHER 직전' : c.label, note: c.id === 'crusher' ? '중간보스' : '', save: () => stage03Save(c.id) })),
+];
+
 export const SECTIONS: readonly Section[] = [
   { id: 'lab', group: '연구 시설', label: '상층 연구실', note: '오프닝 직후 · 튜토리얼', save: () => ({ ...newRaidSave(), openingSeen: true }) },
   { id: 'office', group: 'STAGE 01', label: '사무 구역', note: 'STAGE 01 시작', save: () => atBeacon('office') },
@@ -164,6 +178,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'memFight', group: 'MEMORIES', label: '획득 무기 전투', note: 'STAGE 02 진입로 · 실 창, 실 총, 차지 공격', save: () => memoriesFightSave() },
   { id: 'memDone', group: 'MEMORIES', label: '휴식 기간 종료', note: '아지트 · 실 총 보유', save: () => memoriesSave(['shooting_range']) },
   { id: 'routes', group: 'MISSION SELECT', label: '네 개의 경로', note: '아지트 · 정보상의 연락 뒤', save: () => routesSave() },
+  ...STAGE03_SECTIONS,
 ];
 
 /** The player's own progress while a section save is in use. `wft.save.v1` is never touched. */

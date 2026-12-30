@@ -330,7 +330,7 @@ export class GimmickSystem {
     // belts: a grounded rider is carried; the jump leaves the belt (no carry in the air, no speed kept)
     const carried = new Set<AABB>(); // on the seam of two belts only one of them pulls
     for (const cv of this.conveyors) {
-      if (!cv.speed || (cv.run && !this.scrap?.running)) continue;
+      if (!cv.speed || (cv.run && !this.scrap?.pulls)) continue;
       if (p.grounded && !p.dead && !carried.has(p.box) && this.standsOn(p.box, cv.x, cv.y, cv.w)) {
         carried.add(p.box);
         w.collision.moveX(p.box, cv.speed * dt);
@@ -431,7 +431,7 @@ export class GimmickSystem {
 
   /** Speed (px/s) of the running belt a body rests on, 0 without one. */
   beltUnder(b: AABB): number {
-    for (const cv of this.conveyors) if (cv.speed && (!cv.run || this.scrap?.running) && this.standsOn(b, cv.x, cv.y, cv.w)) return cv.speed;
+    for (const cv of this.conveyors) if (cv.speed && (!cv.run || this.scrap?.pulls) && this.standsOn(b, cv.x, cv.y, cv.w)) return cv.speed;
     return 0;
   }
 

@@ -1,6 +1,6 @@
 import { VIEW_H, VIEW_W } from '../camera/Camera';
 import type { AtItemId } from '../config/AtParts';
-import { ACQUIRE, ACQUIRE_TEXT, acquireCard } from '../story/AcquireText';
+import { ACQUIRE, ACQUIRE_TEXT, GAUGE, acquireCard } from '../story/AcquireText';
 import { FONT, FONT_BOLD } from './Fonts';
 import { drawPartIcon, partColor } from './PartIcons';
 
@@ -43,6 +43,17 @@ export function drawAcquireCard(g: G, id: AtItemId, capacity: number, t: number,
     g.font = HUGE; g.fillStyle = '#9a8eae'; g.fillText(a, x, top + 96);
     g.fillStyle = '#ff4fa8'; for (let i = 0; i < 9; i++) g.fillRect(x + 62 + i, top + 108 + i, 2, 19 - i * 2); g.fillRect(x + 40, top + 115, 24, 5);
     g.globalAlpha *= pop; g.fillStyle = '#ffffff'; g.fillText(b, x + 88, top + 96 - Math.round((1 - pop) * 8));
+    g.globalAlpha = Math.max(0, Math.min(1, (s - 0.14) / 0.2));
+    // the gauge of her capacity: every unit she had, and the new one filling up
+    const n = Number(b), k = Math.max(0, Math.min(1, (s - GAUGE.at) / GAUGE.seconds)), cw = Math.min(22, Math.floor(200 / n)), gx = x, gy = top + 142;
+    g.fillStyle = '#241a38'; g.fillRect(gx - 3, gy - 3, cw * (n - 1) + 4 + Math.round(cw * k), 16);
+    g.fillStyle = '#ff4fa8'; g.fillRect(gx - 3, gy - 3, 1, 16); g.fillRect(gx + cw * (n - 1) + Math.round(cw * k), gy - 3, 1, 16);
+    for (let i = 0; i < n; i++) {
+      const fill = i < n - 1 ? 1 : k, w = Math.round((cw - 3) * fill);
+      g.fillStyle = i < n - 1 ? '#a83a78' : '#ff4fa8'; g.fillRect(gx + i * cw, gy, w, 10);
+      g.fillStyle = i < n - 1 ? '#d96aa6' : '#ffffff'; g.fillRect(gx + i * cw, gy, w, 2);
+      if (i === n - 1 && k > 0 && k < 1) for (let q = 0; q < 6; q++) { const u = (clock * 2.3 + q * 0.17) % 1; g.fillStyle = '#ffd0ea'; g.fillRect(gx + i * cw + w + Math.round((1 - u) * 34), gy + 5 + Math.round(Math.sin(q * 2.1) * (1 - u) * 18), 2, 2); }
+    }
     g.globalAlpha = pop;
   } else {
     g.fillStyle = '#ffffff'; g.font = BIG; g.fillText(c.code, x, top + 36);

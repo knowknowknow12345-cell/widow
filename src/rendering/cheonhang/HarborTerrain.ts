@@ -1,6 +1,6 @@
 import rooms from '../../../assets/characters/stage02/rooms.json';
 import type { Solid } from '../../physics/Collision';
-import type { Room, StageData } from '../../stages/StageData';
+import type { Prop, Room, StageData } from '../../stages/StageData';
 import { FONT } from '../Fonts';
 import { sheet } from '../StageArt';
 import { F, blit, glow, hasArt, hash, hazard, line, mod, type G } from './HarborDraw';
@@ -12,9 +12,9 @@ const PAD = 14, S = N + PAD * 2;
 /** Chunks kept (the whole map would be about a thousand). */
 const KEEP = 56;
 
-interface Look {
+export interface Look {
   /** Material (rooms.json); none: a picture of its own or drawn below. */
-  mat?: keyof typeof rooms.materials;
+  mat?: string;
   /** Top edge: highlight, second line, band. Side faces: light, band. Underside: light, band. */
   top: [string, string, string]; side: [string, string]; under: [string, string];
   /** Joints in the top band every this many px; warning stripes where the ground drops away. */
@@ -47,6 +47,25 @@ const PAINTS: Record<number, string[]> = {
   288: ['navy', 'grey', 'teal', 'dark', 'rust', 'navy', 'pale', 'teal'], 256: ['teal', 'navy', 'grey', 'rust', 'navy'], 160: ['navy', 'teal', 'grey', 'rust'],
 };
 
+/** What a stage gives this class: its sheets, the looks of its solids, its standing props. */
+export interface TerrainKit {
+  rooms: Record<string, { src: string; w: number; h: number }>;
+  materials: Record<string, number>;
+  mat: { src: string; cols: number; size: number };
+  looks: Record<string, Look>;
+  /** Rooms with closed walls: darker towards the solids around them. */
+  closed: ReadonlySet<string>;
+  /** Eaves and corner posts: outline, body, light, shade. */
+  caps: readonly [string, string, string, string, string, string];
+  /** Grated walks: light, second line, body, bars, post. */
+  walk: readonly [string, string, string, string, string];
+  props(g: G, p: Prop): void;
+  bounds(p: Prop): { x: number; y: number; w: number; h: number };
+  /** Draws a solid without a material (true: done). */
+  solid?(g: G, s: Solid, ax: number, ay: number): boolean;
+}
+const HARBOR: TerrainKit = { rooms: rooms.rooms, materials: rooms.materials, mat: rooms.mat, looks: LOOKS, closed: CLOSED, caps: ['#070b13', '#33475b', '#a9bfcf', '#1b2836', '#8ba1b4', '#2a3b4d'], walk: ['#d6e3ec', '#5d7891', '#20344b', '#7f9bb5', '#466583'], props: drawStaticProp, bounds: propBounds };
+
 /**
  * Everything of the map that never moves, in cached 256 px chunks: back walls, standing props, then the
  * solids with their material, an edge on every open side and a shade that deepens with the distance from
@@ -62,7 +81,7 @@ export class HarborTerrain {
   private far = new Uint8Array(S * S);
   private skins: string[] = [];
 
-  constructor(private stage: StageData) {
+  constructor(private stage: StageData, private kit: TerrainKit = HARBOR) {
     this.shade.width = this.shade.height = N;
     this.skins = [...new Set(stage.solids.map((s) => s.skin ?? ''))];
   }
@@ -95,7 +114,7 @@ export class HarborTerrain {
 
   private build(ax: number, ay: number): HTMLCanvasElement | null {
     const hit = (r: { x: number; y: number; w: number; h: number }, m = 0): boolean => r.x < ax + CHUNK + m && r.x + r.w > ax - m && r.y < ay + CHUNK + m && r.y + r.h > ay - m;
-    const inside = (this.stage.rooms ?? []).filter((r) => hit(r)), props = (this.stage.props ?? []).filter((p) => hit(propBounds(p)));
+    const inside = (this.stage.rooms ?? []).filter((r) => hit(r)), props = (this.stage.props ?? []).filter((p) => hit(this.kit.bounds(p)));
     const solids = this.stage.solids.filter((s) => hit(s, PAD * CELL));
     if (!inside.length && !props.length && !solids.some((s) => hit(s, 12))) return null;
     const c = this.spare.pop() ?? document.createElement('canvas');
@@ -104,7 +123,7 @@ export class HarborTerrain {
     g.imageSmoothingEnabled = false;
     g.translate(-ax, -ay);
     for (const r of inside) this.room(g, r, ax, ay);
-    for (const p of props) drawStaticProp(g, p);
+    for (const p of props) this.kit.props(g, p);
     this.fields(solids, inside, ax, ay);
     for (const s of solids) if (hit(s, 12)) this.solid(g, s, ax, ay);
     this.depth(g, ax, ay);
@@ -117,7 +136,7 @@ export class HarborTerrain {
 
   private room(g: G, r: Room, ax: number, ay: number): void {
     const x0 = Math.max(r.x, ax), x1 = Math.min(r.x + r.w, ax + CHUNK), y0 = Math.max(r.y, ay), y1 = Math.min(r.y + r.h, ay + CHUNK);
-    const art = rooms.rooms[r.theme as keyof typeof rooms.rooms], im = sheet(art.src);
+    const art = this.kit.rooms[r.theme], im = sheet(art.src);
     g.clearRect(x0, y0, x1 - x0, y1 - y0);
     if (r.theme === 'truss') F(g, 'rgba(6,11,22,0.34)', x0, y0, x1 - x0, y1 - y0); // the harbour stays behind the structure
     g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
@@ -146,7 +165,7 @@ export class HarborTerrain {
       const x0 = Math.max(0, Math.round((r.x - ox) / CELL)), x1 = Math.min(S, Math.round((r.x + r.w - ox) / CELL)), y0 = Math.max(0, Math.round((r.y - oy) / CELL)), y1 = Math.min(S, Math.round((r.y + r.h - oy) / CELL));
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) put(y * S + x);
     };
-    for (const r of inside) if (CLOSED.has(r.theme)) fill(r, (i) => { wall[i] = 1; });
+    for (const r of inside) if (this.kit.closed.has(r.theme)) fill(r, (i) => { wall[i] = 1; });
     for (const s of solids) {
       if (s.oneWay) continue;
       const k = this.skins.indexOf(s.skin ?? '') + 1;
@@ -172,7 +191,7 @@ export class HarborTerrain {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = (y + PAD) * S + x + PAD, k = this.occ[i], f = this.far[i];
       let a = 0;
-      if (k) { if (LOOKS[this.skins[k - 1]]) a = Math.min(0.62, Math.max(0, (f - 6) * 0.034)); }
+      if (k) { if (this.kit.looks[this.skins[k - 1]]) a = Math.min(0.62, Math.max(0, (f - 6) * 0.034)); }
       else if (this.wall[i]) a = Math.max(0, 0.46 - f * 0.055);
       const o = (y * N + x) * 4;
       d.data[o] = 4; d.data[o + 1] = 7; d.data[o + 2] = 14; d.data[o + 3] = Math.round(a * 255);
@@ -185,15 +204,16 @@ export class HarborTerrain {
 
   private solid(g: G, s: Solid, ax: number, ay: number): void {
     if (s.oneWay) return;
-    const look = LOOKS[s.skin ?? ''], x1 = s.x + s.w, y1 = s.y + s.h;
+    const look = this.kit.looks[s.skin ?? ''], x1 = s.x + s.w, y1 = s.y + s.h;
     if (look?.mat) {
       const x = Math.max(s.x, ax), y = Math.max(s.y, ay), w = Math.min(x1, ax + CHUNK) - x, h = Math.min(y1, ay + CHUNK) - y;
       if (w <= 0 || h <= 0) return;
-      const id = rooms.materials[look.mat], m = rooms.mat;
+      const id = this.kit.materials[look.mat], m = this.kit.mat;
       g.drawImage(sheet(m.src), (id % m.cols) * m.size + x - ax, Math.floor(id / m.cols) * m.size + y - ay, w, h, x, y, w, h);
       if (s.skin === 'bridge') this.bridge(g, s);
       return;
     }
+    if (this.kit.solid?.(g, s, ax, ay)) return;
     switch (s.skin) {
       case 'half': blit(g, 'tarp', s.x, s.y); break;
       case 'truck': case 'cab': case 'barrier': case 'wreckSlab': case 'ventBlock': blit(g, s.skin, s.x, s.y); break;
@@ -281,9 +301,10 @@ export class HarborTerrain {
   }
 
   private catwalk(g: G, s: Solid): void {
-    F(g, '#0a0f18', s.x, s.y - 1, s.w, 9); F(g, '#d6e3ec', s.x, s.y, s.w, 1); F(g, '#5d7891', s.x, s.y + 1, s.w, 2); F(g, '#20344b', s.x, s.y + 3, s.w, 4);
-    for (let x = s.x + 3; x < s.x + s.w - 4; x += 7) F(g, '#7f9bb5', x, s.y + 3, 1, 4);
-    for (const x of [s.x + 6, s.x + s.w - 10]) { F(g, '#0a0f18', x - 1, s.y + 8, 6, 9); F(g, '#466583', x, s.y + 8, 4, 8); }
+    const [top, second, body, bar, post] = this.kit.walk;
+    F(g, '#0a0f18', s.x, s.y - 1, s.w, 9); F(g, top, s.x, s.y, s.w, 1); F(g, second, s.x, s.y + 1, s.w, 2); F(g, body, s.x, s.y + 3, s.w, 4);
+    for (let x = s.x + 3; x < s.x + s.w - 4; x += 7) F(g, bar, x, s.y + 3, 1, 4);
+    for (const x of [s.x + 6, s.x + s.w - 10]) { F(g, '#0a0f18', x - 1, s.y + 8, 6, 9); F(g, post, x, s.y + 8, 4, 8); }
     hazard(g, s.x, s.y + 7, s.w, 2, 10);
   }
 
@@ -298,11 +319,11 @@ export class HarborTerrain {
       const cell = (i: number, j: number): [number, number] => (ny ? [i, j] : [j, i]);
       for (let j = 0; j < N; j++) for (let i = 0; i < N;) {
         const [x, y] = cell(i, j), k = at(x, y);
-        if (!k || at(x + nx, y + ny) || !LOOKS[skins[k - 1]]) { i++; continue; }
+        if (!k || at(x + nx, y + ny) || !this.kit.looks[skins[k - 1]]) { i++; continue; }
         const sl = isSlick(x, y);
         let e = i + 1;
         for (; e < N; e++) { const [u, v] = cell(e, j); if (at(u, v) !== k || at(u + nx, v + ny) || isSlick(u, v) !== sl) break; }
-        put(LOOKS[skins[k - 1]], sl, i, e, j);
+        put(this.kit.looks[skins[k - 1]], sl, i, e, j);
         i = e;
       }
     };
@@ -330,13 +351,13 @@ export class HarborTerrain {
 
   /** Eaves and corner posts where a back wall ends against the open air. */
   private caps(g: G, ax: number, ay: number): void {
-    const { occ, wall } = this, open = (i: number): boolean => !occ[i] && !wall[i];
+    const { occ, wall } = this, [ink, body, lit, low, side, back] = this.kit.caps, open = (i: number): boolean => !occ[i] && !wall[i];
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = (y + PAD) * S + x + PAD, px = ax + x * CELL, py = ay + y * CELL;
       if (occ[i] || !wall[i]) continue;
-      if (open(i - S)) { F(g, '#070b13', px, py - 1, CELL, 10); F(g, '#33475b', px, py, CELL, 8); F(g, '#a9bfcf', px, py, CELL, 1); F(g, '#1b2836', px, py + 6, CELL, 2); }
-      if (open(i - 1)) { F(g, '#070b13', px - 1, py, 6, CELL); F(g, '#33475b', px, py, 4, CELL); F(g, '#8ba1b4', px, py, 1, CELL); }
-      if (open(i + 1)) { F(g, '#070b13', px - 1, py, 6, CELL); F(g, '#2a3b4d', px, py, 4, CELL); F(g, '#8ba1b4', px + 3, py, 1, CELL); }
+      if (open(i - S)) { F(g, ink, px, py - 1, CELL, 10); F(g, body, px, py, CELL, 8); F(g, lit, px, py, CELL, 1); F(g, low, px, py + 6, CELL, 2); }
+      if (open(i - 1)) { F(g, ink, px - 1, py, 6, CELL); F(g, body, px, py, 4, CELL); F(g, side, px, py, 1, CELL); }
+      if (open(i + 1)) { F(g, ink, px - 1, py, 6, CELL); F(g, back, px, py, 4, CELL); F(g, side, px + 3, py, 1, CELL); }
     }
   }
 
@@ -345,7 +366,7 @@ export class HarborTerrain {
     const at = (x: number, y: number): number => (x < -PAD || y < -PAD || x >= N + PAD || y >= N + PAD ? 1 : this.occ[(y + PAD) * S + x + PAD]);
     for (let y = 0; y < N; y++) for (let x = -10; x < N + 10; x++) {
       const k = at(x, y);
-      if (!k || at(x, y - 1) || !LOOKS[this.skins[k - 1]]?.drop) continue;
+      if (!k || at(x, y - 1) || !this.kit.looks[this.skins[k - 1]]?.drop) continue;
       for (const dir of [-1, 1] as const) {
         if (at(x + dir, y) || at(x + dir, y + 6)) continue;
         const px = ax + x * CELL + (dir > 0 ? CELL - 40 : 0);

@@ -34,6 +34,10 @@ export const FOUNDRY_SOUNDS: Record<string, (k: SoundKit) => void> = {
   scrapChew: (k) => { k.noise(0.28, 800, 0.34); k.band(0.35, 2200, 2, 0.16, 0.02, 0.02); k.sweep(240, 60, 0, 0.3, 0.09, 'sawtooth'); },
   scrapBreak: (k) => { k.noise(0.2, 1200, 0.26); k.tone(140, 0, 0.12, 0.08, 'square'); },
   scrapAlarm: (k) => { for (const t of [0, 0.24, 0.48]) { k.tone(660, t, 0.12, 0.05, 'square'); k.tone(495, t + 0.12, 0.1, 0.045, 'square'); } },
+  scrapStart: (k) => { k.sweep(28, 74, 0, 1.6, 0.16, 'sawtooth'); k.noise(1.5, 240, 0.3); for (const t of [0, 0.32, 0.58, 0.8, 0.98, 1.13]) k.noise(0.08, 700, 0.22, t); k.band(1.2, 2600, 7, 0.07, 0.6, 0.6); },
+  scrapWarning: (k) => { for (const t of [0, 0.55]) { k.sweep(440, 880, t, 0.42, 0.06, 'square'); k.sweep(330, 660, t, 0.42, 0.035, 'sawtooth'); } k.noise(0.5, 260, 0.4); k.tone(55, 0, 1.2, 0.1, 'sawtooth'); },
+  /** The core: the gauge grows by one. */
+  atGauge: (k) => { k.sweep(330, 990, 0, 0.55, 0.05, 'triangle'); k.tone(1319, 0.5, 0.5, 0.05, 'triangle'); k.tone(1976, 0.56, 0.6, 0.035, 'sine'); k.band(0.6, 4800, 3, 0.05, 0.1, 0.4); },
   scrapGate: (k) => { k.noise(1.2, 260, 0.26); k.tone(70, 0, 1.2, 0.07, 'sawtooth'); for (const t of [0, 0.3, 0.6, 0.9]) k.tone(880, t, 0.14, 0.05, 'square'); },
   scrapSlam: (k) => { k.noise(0.5, 380, 0.6); k.sweep(130, 36, 0, 0.6, 0.2, 'sine'); k.band(0.7, 1500, 5, 0.08, 0.03, 0.02); },
   lavaSplash: (k) => { k.noise(0.35, 700, 0.3); k.band(0.8, 3000, 1, 0.1, 0.1, 0.1); },

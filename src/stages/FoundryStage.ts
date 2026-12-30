@@ -49,6 +49,7 @@ export function buildFoundryStage(): StageData {
   const item = (what: AtItemId, x: number, row: number): void => { g.push({ id: `at_${what}`, kind: 'atItem', item: what, x: T(x), y: T(row) }); };
   const belt = (x0: number, x1: number, row: number, speed: number): void => { g.push({ id: `belt${n++}`, kind: 'conveyor', x: T(x0), y: T(row), w: T(x1 - x0), speed }); };
   const door = (did: string, x: number, w: number, top: number, bottom: number, o: { sensor?: number; open?: boolean } = {}): void => {
+    room(x, top, w, bottom - top, 'duct');
     g.push({ id: did, kind: 'automaticDoor', rect: { x: T(x), y: T(top), w: T(w), h: T(bottom) - T(top) }, initial: o.open ? 'open' : 'closed', sensor: o.sensor, look: 'bulkhead' });
   };
   const press = (x: number, w: number, top: number, bottom: number, h: number, beam: number, offset: number, o: { run?: boolean; damage?: number; idle?: number } = {}): void => {
@@ -144,7 +145,7 @@ export function buildFoundryStage(): StageData {
   foe('atTurret', 433, 42, { mount: 'ceiling' });
   foe('atCrusher', 438, G);
   // --- up the wall to the upper level; the thread reaches the ceiling over the shaft too
-  room(440, 26, 90, 34, 'press');
+  room(440, 26, 90, 18, 'press'); room(440, 44, 90, 16, 'press');
   floor(448, 462, U, 'press');
   roof(440, 506, 26, 'press');
   foe('atTurret', 440, 34, { mount: 'left' });
@@ -181,11 +182,11 @@ export function buildFoundryStage(): StageData {
   roof(RUN.exit, 1778, 35, 'plant', { noThread: true });
   roof(1778, 1798, 32, 'plant');
   floor(RUN.exit, 1798, U, 'plant');
-  room(RUN.exit, 32, 22, 12, 'press');
+  room(RUN.exit, 35, 2, 9, 'duct'); room(1778, 32, 20, 12, 'press');
   beacon('furnace', 1786, U, '용광로 구역');
   heal(1791, U, 50);
   roof(1798, 1940, 20, 'furnace');
-  room(1798, 20, 178, 46, 'furnace');
+  room(1798, 20, 178, 28, 'furnace'); room(1798, 48, 178, 18, 'furnace');
   const pool = (x0: number, x1: number, y = 48, bottom = 56): void => { lava(x0, x1, y, bottom); floor(x0, x1, bottom, 'furnace'); };
   pool(1798, 1813);                                       // a dash jump
   floor(1813, 1828, U, 'furnace');
@@ -222,7 +223,7 @@ export function buildFoundryStage(): StageData {
   // ================================================================== 06 AT 병기 재조립 구역
   roof(1940, 2052, 14, 'lab');
   floor(1948, 2036, 30, 'lab');
-  room(1976, 14, 76, 48, 'assembly');
+  room(1976, 14, 60, 16, 'assembly'); room(2036, 14, 16, 48, 'assembly');
   steam(1960, 30, 'up', 6, 0.3);
   r(1974, 14, 2, 7, 'lab');
   beacon('assembly', 1982, 30, 'AT 병기 재조립 구역');

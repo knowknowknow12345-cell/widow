@@ -12,6 +12,9 @@ export const ACQUIRE_TEXT = {
 /** Seconds: the thing glows and is drawn into her, then the card opens; it cannot be closed before `close`. */
 export const ACQUIRE = { absorb: 0.75, close: 1.6, /** Seconds she cannot be hurt after control is back. */ safe: 0.75 } as const;
 
+/** A core: the gauge of her AT capacity grows by one (seconds after the card opens, how long). */
+export const GAUGE = { at: 0.2, seconds: 0.62 } as const;
+
 export interface AcquireCard { head: string; core: boolean; code: string; name: string; text: string; foot: string }
 
 /** `capacity`: the maximum after the item. */

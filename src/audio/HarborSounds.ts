@@ -140,7 +140,7 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
 };
 
 /** Beds of sound under a place, and what is heard in them now and then. */
-export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull' | 'tape' | 'ward' | 'range' | 'pier' | 'peak';
+export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull' | 'tape' | 'ward' | 'range' | 'pier' | 'peak' | 'yard' | 'plant' | 'furnace';
 export interface AmbienceBed {
   /** Looping noise (hissing if it is `highpass`): filter, loudness, and how slowly / deeply it swells (Hz, 0–1). */
   noise: { type: BiquadFilterType; freq: number; gain: number; swell: number; depth: number }[];
@@ -158,6 +158,34 @@ export const AMBIENCES: Record<Exclude<AmbienceKind, 'city'>, AmbienceBed> = {
       { min: 7, max: 15, play: (k) => { k.tone(1175, 0, 1.6, 0.007, 'sine'); k.tone(1568, 0, 1.1, 0.004, 'sine'); } },
       { min: 24, max: 45, play: (k) => { k.band(2.6, 110, 6, 0.3, 0, 0.7); k.tone(98, 0.1, 2.6, 0.02, 'sawtooth'); } },
       { min: 11, max: 22, play: (k) => k.band(0.9, 520, 9, 0.05, 0, 0.05) },
+    ],
+  },
+  /** STAGE 03. The scrap yard: wind over the heaps, the plant far off, sheet metal settling. */
+  yard: {
+    noise: [{ type: 'lowpass', freq: 340, gain: 0.12, swell: 0.09, depth: 0.7 }, { type: 'lowpass', freq: 90, gain: 0.1, swell: 0.3, depth: 0.2 }],
+    hum: [[49, 0.01]],
+    now: [
+      { min: 5, max: 12, play: (k) => { const f = rnd(310, 520); k.band(1.1, f, 14, 0.05, 0, 0.25); k.tone(f, 0.05, 0.6, 0.004, 'sine'); } },
+      { min: 9, max: 19, play: (k) => { k.noise(0.3, 300, 0.09); k.band(0.7, 1300, 6, 0.024, 0.05, 0.03); } },
+      { min: 24, max: 44, play: (k) => { k.tone(131, 0, 1.8, 0.014, 'sawtooth'); k.band(1.8, 260, 5, 0.12, 0, 0.4); } },
+    ],
+  },
+  /** Inside: belts, motors, a press somewhere behind the wall. */
+  plant: {
+    noise: [{ type: 'lowpass', freq: 210, gain: 0.15, swell: 0.7, depth: 0.25 }, { type: 'bandpass', freq: 1500, gain: 0.01, swell: 2.4, depth: 0.5 }],
+    hum: [[50, 0.013], [100, 0.005]],
+    now: [
+      { min: 2.4, max: 2.4, play: (k) => { k.noise(0.16, 170, 0.15); k.band(0.25, 900, 4, 0.02, 0.03, 0.02); } },
+      { min: 6, max: 14, play: (k) => k.band(0.8, 3900, 1, 0.028, 0, 0.1) },
+    ],
+  },
+  /** The furnaces: a deep roar, metal bubbling. */
+  furnace: {
+    noise: [{ type: 'lowpass', freq: 150, gain: 0.34, swell: 0.35, depth: 0.35 }, { type: 'lowpass', freq: 620, gain: 0.05, swell: 1.1, depth: 0.5 }],
+    hum: [[41, 0.012]],
+    now: [
+      { min: 0.6, max: 1.9, play: (k) => { const f = rnd(90, 170); k.sweep(f, f * 1.7, 0, 0.11, 0.028, 'sine'); } },
+      { min: 5, max: 11, play: (k) => k.band(1.2, 2800, 0.8, 0.032, 0, 0.2) },
     ],
   },
   /** INTERLUDE 02: an old tape running; and a hospital room, its monitor counting. */

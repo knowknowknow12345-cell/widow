@@ -20,6 +20,8 @@ export const SCRAP = {
   slam: 0.22,
   /** The camera stops this far before the exit; the saws do not. */
   hold: 400,
+  /** While the scene runs it rolls in to here (px before the start; harmless until the run), from this much further back, in so many seconds. */
+  rest: 352, from: 190, rollIn: 2.4,
 } as const;
 
 export interface CrateState { spec: ScrapCrateSpec; solid: Solid; live: boolean; moving: boolean; vy: number; prevX: number; prevY: number }
@@ -38,6 +40,9 @@ export class ScrapRun {
   /** Left edge of the driven screen, and the front that kills. */
   left = 0;
   front = -1e9;
+  /** Where the front was a tick ago (renderer), and for how long the machine has been awake (s). */
+  prevFront = -1e9;
+  awake = 0;
   /** Belt (share of her running speed) and scroll right now. */
   belt = 0;
   scroll = 0;
@@ -70,12 +75,14 @@ export class ScrapRun {
     return Math.max(0, Math.min(1, (this.w.player.cx - this.spec.start) / (this.spec.exit.x - this.spec.start)));
   }
   get running(): boolean { return this.state === 'run'; }
+  /** The belt carries what stands on it. */
+  get pulls(): boolean { return this.state === 'run' || (this.state === 'ready' && this.belt > 0); }
   /** How close the saws are, 0 (far) .. 1 (at her back). */
   get danger(): number { return this.state === 'run' ? Math.max(0, Math.min(1, 1 - (this.w.player.box.x - this.front) / 240)) : 0; }
   /** Where the screen is driven to (null: the camera is free). */
   get view(): { x: number; y: number } | null { return this.state === 'run' ? { x: this.left, y: this.viewY } : null; }
 
-  /** The bulkhead behind her shuts, the lamps turn, the machine wakes. Nothing carries or kills yet. */
+  /** The bulkhead behind her shuts, the lamps turn, the machine wakes. With a belt it carries; nothing kills yet. */
   wake(belt = 0): void {
     if (this.state !== 'idle' && this.state !== 'ready') return;
     if (this.state === 'idle') { this.state = 'ready'; this.setDoor(this.spec.door, false); for (const c of this.crates) this.place(c); }
@@ -88,7 +95,7 @@ export class ScrapRun {
     this.state = 'run'; this.time = 0; this.leg = -1;
     this.left = Math.max(0, this.w.camera.x); this.viewY = this.w.camera.y;
     this.belt = this.spec.legs[0].belt * 0.4;
-    this.front = this.left - 20;
+    this.front = Math.max(this.front, this.left - 20);
     this.w.events.push({ type: 'scrap', kind: 'begin', n: 0 });
   }
 
@@ -100,7 +107,7 @@ export class ScrapRun {
 
   reset(): void {
     if (this.state === 'done' || this.state === 'clear') { this.state = 'done'; this.gate = 0; this.closing = false; this.slam = 0; this.front = -1e9; this.belt = 0; this.applyBelt(); this.gateSolid.disabled = true; for (const c of this.crates) this.remove(c); this.setDoor(this.spec.door, true); return; }
-    this.state = 'idle'; this.time = 0; this.left = 0; this.front = -1e9; this.belt = 0; this.scroll = 0; this.leg = -1; this.gate = 0; this.closing = false; this.chewed = 0; this.slam = 0;
+    this.state = 'idle'; this.time = 0; this.awake = 0; this.left = 0; this.front = -1e9; this.belt = 0; this.scroll = 0; this.leg = -1; this.gate = 0; this.closing = false; this.chewed = 0; this.slam = 0;
     this.gateSolid.disabled = true;
     for (const c of this.crates) this.remove(c);
     this.applyBelt();
@@ -112,11 +119,17 @@ export class ScrapRun {
 
   private applyBelt(): void { const v = -this.belt * this.w.tuning.runSpeed; for (const b of this.belts()) if (b.run) b.speed = v; }
 
-  snapshot(): void { for (const c of this.crates) { c.prevX = c.solid.x; c.prevY = c.solid.y; } }
+  snapshot(): void { this.prevFront = this.front; for (const c of this.crates) { c.prevX = c.solid.x; c.prevY = c.solid.y; } }
 
   /** Before anyone moves: belt, crates, the closing bulkhead. */
   preUpdate(): void {
     if (this.state === 'clear' || this.state === 'done') { this.shut(); return; }
+    if (this.state === 'ready' && this.belt > 0) {
+      this.awake += FIXED_DT;
+      const k = Math.min(1, this.awake / SCRAP.rollIn);
+      this.front = this.spec.start - SCRAP.rest - SCRAP.from * (1 - k) * (1 - k);
+      if (Math.floor(this.awake * 2.5) !== Math.floor((this.awake - FIXED_DT) * 2.5)) this.w.sounds.push('scrapGrind');
+    }
     if (this.state !== 'run') return;
     const w = this.w, p = w.player, legs = this.spec.legs, dt = FIXED_DT;
     this.time += dt;

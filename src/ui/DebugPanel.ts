@@ -2,6 +2,7 @@ import { STANDING_SETTINGS } from '../config/Standings';
 import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
+import { Stage03Director } from '../story/Stage03Director';
 import { RIG_DATA } from '../animation/CharacterRig';
 import MANIFEST from '../../assets/characters/protagonist/parts/manifest.json';
 import type { InputManager } from '../core/InputManager';
@@ -139,6 +140,16 @@ export class DebugPanel {
         items: [
           { kind: 'button', label: '모든 능력 해금 (이번 실행만, 저장 안 함)', run: () => { s2.devUnlockAll(); this.flash('모두 해금 (저장 안 함)'); } },
           ...w.gimmicks.checkpoints.map((c): Item => ({ kind: 'button', label: `체크포인트 · ${c.label}`, run: () => s2.devGoTo(c.id) })),
+        ],
+      });
+    }
+    const s3 = w.director instanceof Stage03Director ? w.director : null;
+    if (s3) {
+      groups.push({
+        title: '개발용 · STAGE 03 중공업 제련 시설',
+        items: [
+          ...w.gimmicks.checkpoints.map((c): Item => ({ kind: 'button', label: `체크포인트 · ${c.label}`, run: () => s3.devGoTo(c.id) })),
+          { kind: 'button', label: '마지막 격벽 열기 (개발용, 최종보스 없음)', run: () => { w.gimmicks.setDoor('bossGate', true); this.flash('격벽 개방 (저장 안 함)'); } },
         ],
       });
     }

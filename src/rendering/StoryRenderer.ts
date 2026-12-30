@@ -11,8 +11,10 @@ import { StoryDirector, TITLE_SECONDS } from '../story/StoryDirector';
 import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
 import { HideoutDirector } from '../story/HideoutDirector';
 import { Stage02Director } from '../story/Stage02Director';
+import { Stage03Director } from '../story/Stage03Director';
 import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
+import { drawStage03Caption, drawStage03Ui } from './Stage03UiRenderer';
 import { drawStage02Caption, drawStage02Clear, drawStage02Ui } from './Stage02UiRenderer';
 import { drawAcquireCard } from './AcquireRenderer';
 import { drawCallStrip } from './CallRenderer';
@@ -73,7 +75,7 @@ export class StoryRenderer {
    * resolution, then the pixel UI buffer is scaled over it (nearest), so the box covers the waist and the
    * world canvas stays pixel art. Without one, everything goes on `g`.
    */
-  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director | MemoryDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
+  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director | Stage03Director | MemoryDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.clock += dt;
@@ -101,12 +103,15 @@ export class StoryRenderer {
       if (d.lesson && d.phase === 'play') this.drawHint(u, lessonPanel(d.lesson.hint), d.lesson.alpha, d.lesson.done, d.w.abilities.wire ? 242 : 184);
       drawStage02Ui(u, d, this.clock);
       if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
+    } else if (d instanceof Stage03Director) {
+      drawStage03Ui(u, d, this.clock);
+      if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
     }
     const pastTalks = d instanceof MemoryDirector && d.pastTalks ? d.glitch : null;
-    if (d instanceof HideoutDirector && d.call) drawCallStrip(u, d.call, this.clock, v.speakerName === CALL_TEXT.who && v.shown < v.text.length);
+    if ((d instanceof HideoutDirector || d instanceof Stage03Director) && d.call) drawCallStrip(u, d.call, this.clock, v.speakerName === CALL_TEXT.who && v.shown < v.text.length);
     this.drawDialogue(u, v, pastTalks);
     const fade = v.fade;
     if (fade > 0) { u.fillStyle = `rgba(0,0,0,${fade})`; u.fillRect(0, 0, VIEW_W, VIEW_H); }
@@ -114,6 +119,7 @@ export class StoryRenderer {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
     else if (d instanceof Stage02Director) { drawStage02Caption(u, d); drawStage02Clear(u, d, this.clock); }
+    else if (d instanceof Stage03Director) drawStage03Caption(u, d);
     else if (d instanceof MemoryDirector) { /* its caption goes under the fade */ }
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 

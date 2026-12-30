@@ -27,11 +27,12 @@ import { newSave, type SaveData } from '../story/SaveData';
 import { buildLabStage } from '../stages/LabStage';
 import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { ROUTE_STAGES, routePoints } from '../stages/RouteStages';
-import { activeRoute, ROUTES, type RouteId } from '../story/Routes';
+import { activeRoute, leaveRoute, ROUTES, type RouteId } from '../story/Routes';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
+import { Stage03Director } from '../story/Stage03Director';
 import { departStage02, hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, routesSave, useSection } from '../story/PresetSaves';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, routesSave, stage03Save, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
@@ -82,6 +83,8 @@ export class Game {
   /** The hideout as home base (after INTERLUDE 01). */
   base: HideoutDirector | null = null;
   stage02: Stage02Director | null = null;
+  /** Out on a selectable stage. */
+  route: Stage03Director | null = null;
   /** MEMORIES: the choice of the place (its own mode, no world) and the place she is in. */
   memories: MemoriesMenu | null = null;
   private memoriesR: MemoriesRenderer | null = null;
@@ -146,6 +149,8 @@ export class Game {
       if (at) this.startMemory(memoriesSave([], at), false);
       else this.startMemories(memoriesSave(q.get('rest') === '2' ? ['shooting_range'] : [], null), false);
     }
+    // dev entry (never saved): STAGE 03, `&from=<checkpoint>`, `&open` with the last gate open
+    else if (stage === 'stage03') this.startRoute('stage03', stage03Save(q.get('from')), false, q.has('open'));
     // dev entry (never saved): MISSION SELECT, `&first` with its long opening
     else if (stage === 'missions') this.startMissionSelect(routesSave(q.has('first')), false);
     else if (stage === 'interlude01') {
@@ -208,6 +213,7 @@ export class Game {
     if (world.director !== this.story) this.story = null;
     if (world.director !== this.base) this.base = null;
     if (world.director !== this.stage02) this.stage02 = null;
+    if (world.director !== this.route) this.route = null;
     if (world.director !== this.memory) this.memory = null;
     this.world = world;
     this.pauseMenu = null;
@@ -335,8 +341,17 @@ export class Game {
   }
 
   /** Out on a selectable stage, from its beginning or from the checkpoint in the save. */
-  startRoute(id: RouteId, save: RaidSave, persist = true): void {
-    this.startMissionSelect(save, persist); // (its map comes with STAGE 03)
+  startRoute(id: RouteId, save: RaidSave, persist = true, openGate = false): void {
+    const build = ROUTE_STAGES[id];
+    if (!build || id !== 'stage03') { this.startMissionSelect(save, persist); return; } // not made yet: never entered
+    this.sfx.stopAll();
+    const tuning = createTuning();
+    loadTuning(tuning, this.storage);
+    const world = new GameWorld(tuning, build()), write = (): void => { if (persist) writeRaidSave(this.storage, save); };
+    this.route = new Stage03Director(world, save, { save: write }, openGate);
+    this.createWorld(world);
+    this.saveLoadout = write;
+    this.leaveMission = () => { leaveRoute(save, id); write(); this.startBase(save, persist); };
   }
 
   /** MEMORIES: which place to visit. ESC goes back to the hideout (its right-hand door leads here again). */
@@ -467,6 +482,7 @@ export class Game {
     if (this.story) while (this.story.sounds.length) this.sfx.play(this.story.sounds.shift()!);
     if (this.raid) while (this.raid.sounds.length) this.sfx.play(this.raid.sounds.shift()!);
     if (this.base) while (this.base.sounds.length) this.sfx.play(this.base.sounds.shift()!);
+    if (this.route) while (this.route.sounds.length) this.sfx.play(this.route.sounds.shift()!);
     if (this.stage02) while (this.stage02.sounds.length) this.sfx.play(this.stage02.sounds.shift()!);
     if (this.memory) while (this.memory.sounds.length) this.sfx.play(this.memory.sounds.shift()!);
     this.sfx.underwater(w.player.submerged);
@@ -475,8 +491,11 @@ export class Game {
   }
 
   private openPause(): PauseMenu {
-    return new PauseMenu(this.world, () => this.saveLoadout());
+    return new PauseMenu(this.world, () => this.saveLoadout(), this.route ? this.leaveMission : null);
   }
+
+  /** Back to the hideout from a selectable stage. */
+  private leaveMission: () => void = () => { /* set by startRoute */ };
 
   /** The loadout is the running save's own object: writing that save keeps the change. */
   private saveLoadout: () => void = () => { /* test map: nothing is saved */ };
