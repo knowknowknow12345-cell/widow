@@ -75,7 +75,7 @@ export class CombatSystem {
     if (kin === 'immune') { this.nullify(e, dir); return; }
     const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier * AFFINITY_MUL[kin]);
     w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
-    if (e.def.humanoid) { hurtHumanoid(e, dmg); w.sounds.push(e.def.kind === 'furnace' ? 'furnaceHurt' : 'victorHit'); }
+    if (e.def.humanoid) { hurtHumanoid(e, dmg); if (e.def.kind === 'furnace') w.sounds.push('furnaceHurt'); else w.sounds.push('victorHit'); }
     else if (!e.def.infinite) e.hp -= dmg;
     e.flash = 6;
     e.hitDir = dir;

@@ -42,7 +42,7 @@ describe('chances', () => {
   });
   it('bosses, story people, dummies and targets leave nothing; one enemy is asked once per life', () => {
     const none = Object.values(ENEMY_DEFS).filter((d) => !leavesDrop({ def: d } as never)).map((d) => d.kind);
-    expect(none.sort()).toEqual(['atBoss', 'boss', 'chief', 'doctor', 'dummy', 'flameDummy', 'infiniteDummy', 'trainingDummy', 'trainingDummyFar', 'trainingDummyHigh', 'victorCross']);
+    expect(none.sort()).toEqual(['atBoss', 'boss', 'chief', 'doctor', 'dummy', 'flameDummy', 'furnace', 'infiniteDummy', 'trainingDummy', 'trainingDummyFar', 'trainingDummyHigh', 'victorCross']);
     const w = gimmickWorld([], [], [{ kind: 'melee', x: 500, y: 400 }]); w.combatSys.defeat(w.enemies[0]); run(w, 200); w.combatSys.defeat(w.enemies[0]); run(w, 10); expect(w.drops.drawn).toBe(1);
     w.enemies[0].reset(); w.combatSys.defeat(w.enemies[0]); run(w, 2); expect(w.drops.drawn).toBe(2);
   });

@@ -10,7 +10,7 @@ import { newGameUnlocks } from './Abilities';
 import { RAID_HINTS } from './RaidDirector';
 import { departStage02, newRaidSave, newStage01, RAID_SAVE_KEY, loadRaidSave, writeRaidSave, type Interlude02State, type RaidSave } from './RaidSave';
 import { STAGE02_LESSONS } from './Stage02Director';
-import { departRoute } from './Routes';
+import { clearRoute, departRoute } from './Routes';
 import { TERMINALS } from './Stage01Text';
 import { TRADE_FILES } from './Stage02AfterText';
 
@@ -150,9 +150,24 @@ export function stage03Save(from: string | null = null): RaidSave {
   if (at >= 0) Object.assign(s.routes.stages.stage03, { beacon: from, beacons: ids.slice(0, at + 1), seen: ['call'], midBoss: at >= ids.indexOf('furnace') });
   return s;
 }
+/** FURNACE beaten, her last words still to come: behind the last gate. */
+function afterFurnace(): RaidSave {
+  const s = stage03Save('finalGate');
+  Object.assign(s.routes.stages.stage03, { bossSeen: true, bossDefeated: true, reachedEnd: true });
+  return s;
+}
+/** STAGE 03 cleared for the first time, both techniques hers. */
+export function clearedStage03(): RaidSave {
+  const s = afterFurnace();
+  Object.assign(s.routes.stages.stage03, { bossDead: true, active: false });
+  s.absorb = absorb(s.absorb, 'flame');
+  clearRoute(s, 'stage03');
+  return s;
+}
 const STAGE03_SECTIONS: readonly Section[] = [
   { id: 's3start', group: 'STAGE 03', label: '폐기물 야적장', note: 'STAGE 03 시작 · 정보상의 통화', save: () => stage03Save() },
-  ...routePoints('stage03').map((c) => ({ id: `s3${c.id}`, group: 'STAGE 03', label: c.id === 'crusher' ? 'SCRAP CRUSHER 직전' : c.label, note: c.id === 'crusher' ? '중간보스' : '', save: () => stage03Save(c.id) })),
+  ...routePoints('stage03').map((c) => ({ id: `s3${c.id}`, group: 'STAGE 03', label: c.id === 'crusher' ? 'SCRAP CRUSHER 직전' : c.id === 'finalGate' ? 'FURNACE 직전' : c.label, note: c.id === 'crusher' ? '중간보스' : c.id === 'finalGate' ? '최종보스' : '', save: () => stage03Save(c.id) })),
+  { id: 's3after', group: 'STAGE 03', label: 'FURNACE 처치 후', note: '격벽 안쪽 · 마지막 대화와 화염 능력 흡수', save: () => afterFurnace() },
 ];
 
 export const SECTIONS: readonly Section[] = [
@@ -181,6 +196,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'memDone', group: 'MEMORIES', label: '휴식 기간 종료', note: '아지트 · 실 총 보유', save: () => memoriesSave(['shooting_range']) },
   { id: 'routes', group: 'MISSION SELECT', label: '네 개의 경로', note: '아지트 · 정보상의 연락 뒤', save: () => routesSave() },
   ...STAGE03_SECTIONS,
+  { id: 'routesFlame', group: 'MISSION SELECT', label: 'STAGE 03 클리어 후', note: '중력·화염 능력 보유', save: () => clearedStage03() },
 ];
 
 /** The player's own progress while a section save is in use. `wft.save.v1` is never touched. */

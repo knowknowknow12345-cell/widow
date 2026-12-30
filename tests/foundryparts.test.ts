@@ -50,7 +50,7 @@ describe('owning them', () => {
   it('the descriptions are the user’s; nothing is put on by itself; the costs hold her to her capacity', () => {
     expect(`${PARTS.absorber.origin} ${PARTS.absorber.effect}`).toBe('산업용 로봇에 사용되던 충격 흡수 장치를 개량한 AT 파츠. 피격 시 발생하는 넉백을 무효화한다.');
     expect(`${PARTS.accelerator.origin} ${PARTS.accelerator.effect}`).toBe('고속 폐기물 운반 로봇에 사용되던 가속 장치. 지상 및 공중 대시 속도를 증가시킨다. 공중 대시의 최대 이동 거리는 증가하지 않는다.');
-    expect(`${PARTS.recycler.origin} ${PARTS.recycler.effect}`).toBe('폐기된 AT 장비에 남아 있는 에너지를 회수하기 위해 제작된 재순환 회로. 적 처치 시 체력 회복 아이템의 드롭 확률을 증가시킨다.');
+    expect(`${PARTS.recycler.origin} ${PARTS.recycler.effect}`).toBe('폐기된 AT 장비에 남아 있는 에너지를 회수하기 위해 제작된 재순환 회로. 적을 처치했을 때 HP 및 특수 AT 회복 아이템이 드롭될 확률이 증가한다.');
     const s = newAtParts(); for (const id of ['absorber', 'accelerator', 'recycler'] as const) expect(acquire(s, id)).toBe(true);
     expect(s.equipped).toEqual([]); expect([togglePart(s, 'absorber'), togglePart(s, 'accelerator'), togglePart(s, 'recycler')]).toEqual(['on', 'on', 'full']);
   });

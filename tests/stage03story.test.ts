@@ -96,7 +96,7 @@ describe('the last gate (최종보스 명세 11)', () => {
 
 describe('구간 선택: STAGE 03', () => {
   it('every section starts in control at its checkpoint with its own past', () => {
-    const list = SECTIONS.filter((q) => q.group === 'STAGE 03'); expect(list.length).toBe(9);
+    const list = SECTIONS.filter((q) => q.group === 'STAGE 03'); expect(list.length).toBe(10); // + FURNACE 처치 후 (최종보스 명세)
     for (const q of list) {
       const s = stage(reload(q.save()), true), at = s.save.routes.stages.stage03.beacon;
       if (at) s.go(150); else s.hear(() => s.d.phase === 'play');

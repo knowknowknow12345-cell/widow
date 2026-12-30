@@ -897,10 +897,20 @@ async function stage03() {
   await phase('acquire'); await p.waitForTimeout(1500); await p.screenshot({ path: 'screenshots/e2e-stage03-part.png' });
   await until(() => { if (window.__game.route.phase === 'play') return true; return window.__game.route.phaseTime > 3; }); await key('KeyZ'); await phase('play');
   const part = await p.evaluate(() => { const s = window.__game.route.save.atParts; return [s.owned.includes('absorber'), s.equipped.includes('absorber')]; });
+  check('STAGE 03: a hidden part is hers but not put on', part[0] && !part[1], JSON.stringify(part));
+
+  // FURNACE: through the last gate, her scene (left out as from the second time on), the fight, her end, the flame, the result, MISSION SELECT
   await p.goto(`${base}?stage=stage03&from=finalGate`); await until(() => window.__game?.route?.phase === 'play'); await p.locator('canvas').first().focus();
-  await p.keyboard.down('ArrowRight'); await until(() => !!window.__game.route.toast, undefined, 10000); await p.keyboard.up('ArrowRight'); await p.screenshot({ path: 'screenshots/e2e-stage03-gate.png' });
-  const gate = await p.evaluate(() => { const g = window.__game; return { note: g.route.toast.text, open: g.world.gimmicks.doors.get('bossGate').open, clear: g.route.save.routes.stages.stage03.clear }; });
-  check('STAGE 03: a hidden part is hers but not put on; the last gate stays shut, says so and clears nothing', part[0] && !part[1] && !gate.open && !gate.clear && gate.note.includes('준비 중'), JSON.stringify({ part, gate }));
+  await p.keyboard.down('ArrowRight'); await until(() => window.__game.route.phase === 'boss', undefined, 15000); await p.keyboard.up('ArrowRight');
+  await until(() => window.__game.route.dialogue.view.waiting, undefined, 20000); await p.waitForTimeout(400); await p.screenshot({ path: 'screenshots/e2e-furnace-line.png' });
+  const her = await p.evaluate(() => { const g = window.__game; g.route.s.bossSeen = true; return { who: g.route.dialogue.view.speakerName, shut: !g.world.gimmicks.doors.get('bossGate').open }; });
+  await p.waitForTimeout(80); await key('KeyC'); await until(() => window.__game.world.gimmicks.furnace.stage === 'fight'); await p.waitForTimeout(700); await p.screenshot({ path: 'screenshots/e2e-furnace-fight.png' });
+  const fought = await p.evaluate(() => { const g = window.__game, w = g.world, f = w.gimmicks.furnace, out = { bar: !!g.route.bossBar, hp: f.boss.hp, clear: g.route.save.routes.stages.stage03.clear }; w.player.sceneSafe = false; w.combatSys.defeat(f.boss); return out; });
+  await phase('finale'); await p.waitForTimeout(300); await p.keyboard.down('KeyC'); await phase('absorb'); await p.keyboard.up('KeyC'); await p.waitForTimeout(300);
+  await p.keyboard.down('KeyC'); await phase('absorbCard'); await p.keyboard.up('KeyC'); await p.waitForTimeout(3300); await key('KeyZ'); await phase('clear'); await p.waitForTimeout(2900); await p.screenshot({ path: 'screenshots/e2e-furnace-clear.png' });
+  const end = await p.evaluate(() => { const s = window.__game.route.save, r = s.routes; return { clear: r.stages.stage03.clear, cleared: r.cleared, flame: s.absorb.owned.includes('flame'), rest: r.secondRest }; });
+  await key('KeyZ'); await until(() => window.__game.mode === 'routes', undefined, 8000); await p.waitForTimeout(900); await p.screenshot({ path: 'screenshots/e2e-furnace-select.png' });
+  check('FURNACE: the gate shuts behind her, her line, the fight with its bar; her death leaves the flame, the result is counted once and MISSION SELECT opens', her.who === 'FURNACE' && her.shut && fought.bar && fought.hp === 600 && !fought.clear && end.clear && end.cleared.join() === 'stage03' && end.flame && !end.rest, JSON.stringify({ her, fought, end }));
 
   // pictures that never come (the robots) or come at the third try (the yard): the first entry must go on by itself
   const lost = await browser.newPage(), faults = [], tries = {};
