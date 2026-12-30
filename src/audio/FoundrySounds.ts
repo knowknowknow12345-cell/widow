@@ -1,0 +1,31 @@
+import type { SoundKit } from './HarborSounds';
+
+/** Sounds of the selectable stages: the telephone, MISSION SELECT, STAGE 03 (중공업 제련 시설). All generated. */
+export const FOUNDRY_SOUNDS: Record<string, (k: SoundKit) => void> = {
+  // ---- the telephone
+  phoneBuzz: (k) => { for (const t of [0, 0.3]) { for (let i = 0; i < 9; i++) k.tone(154 + (i % 2) * 9, t + i * 0.022, 0.026, 0.085, 'square'); k.band(0.22, 330, 5, 0.12, t, 0.02); } },
+  phonePick: (k) => { k.tone(1175, 0, 0.05, 0.035, 'sine'); k.tone(1568, 0.05, 0.08, 0.03, 'sine'); k.noise(0.05, 2400, 0.07, 0.02); k.band(0.4, 2100, 0.8, 0.03, 0.1, 0.05); },
+  phoneEnd: (k) => { k.noise(0.03, 2200, 0.08); for (let i = 0; i < 3; i++) k.tone(480, 0.12 + i * 0.26, 0.15, 0.026, 'sine'); },
+  routeIn: (k) => { k.tone(880, 0, 0.05, 0.035, 'triangle'); k.tone(1319, 0.045, 0.16, 0.035, 'triangle'); k.noise(0.03, 5200, 0.05); },
+  // ---- STAGE 03: machines and molten metal
+  steamWarn: (k) => { k.band(0.45, 5200, 3, 0.05, 0, 0.35); },
+  steam: (k) => { k.band(0.9, 4200, 0.7, 0.2, 0, 0.04); k.noise(0.7, 1700, 0.12, 0.03); },
+  sawRun: (k) => { k.band(0.5, 2700, 9, 0.045, 0, 0.12); k.tone(312, 0, 0.5, 0.012, 'sawtooth'); },
+  sawDeath: (k) => { k.band(0.5, 3400, 4, 0.3, 0, 0.02); k.noise(0.3, 900, 0.4); k.sweep(900, 180, 0, 0.45, 0.08, 'sawtooth'); },
+  scrapGrind: (k) => { k.band(0.5, 520, 1.4, 0.13, 0, 0.1); k.noise(0.45, 220, 0.16); k.tone(58, 0, 0.45, 0.05, 'sawtooth'); },
+  scrapGrindNear: (k) => { k.band(0.5, 900, 1.2, 0.26, 0, 0.08); k.noise(0.45, 340, 0.28); k.tone(58, 0, 0.45, 0.08, 'sawtooth'); k.band(0.4, 3100, 8, 0.1, 0.05, 0.1); },
+  scrapChew: (k) => { k.noise(0.28, 800, 0.34); k.band(0.35, 2200, 2, 0.16, 0.02, 0.02); k.sweep(240, 60, 0, 0.3, 0.09, 'sawtooth'); },
+  scrapBreak: (k) => { k.noise(0.2, 1200, 0.26); k.tone(140, 0, 0.12, 0.08, 'square'); },
+  scrapAlarm: (k) => { for (const t of [0, 0.24, 0.48]) { k.tone(660, t, 0.12, 0.05, 'square'); k.tone(495, t + 0.12, 0.1, 0.045, 'square'); } },
+  scrapGate: (k) => { k.noise(1.2, 260, 0.26); k.tone(70, 0, 1.2, 0.07, 'sawtooth'); for (const t of [0, 0.3, 0.6, 0.9]) k.tone(880, t, 0.14, 0.05, 'square'); },
+  scrapSlam: (k) => { k.noise(0.5, 380, 0.6); k.sweep(130, 36, 0, 0.6, 0.2, 'sine'); k.band(0.7, 1500, 5, 0.08, 0.03, 0.02); },
+  lavaSplash: (k) => { k.noise(0.35, 700, 0.3); k.band(0.8, 3000, 1, 0.1, 0.1, 0.1); },
+  lavaDeath: (k) => { k.noise(0.4, 600, 0.45); k.band(1.3, 3600, 0.9, 0.22, 0.08, 0.06); k.sweep(300, 60, 0, 0.6, 0.1, 'sine'); },
+  // ---- MISSION SELECT: a point, four threads running out, four cards struck on, the name
+  routeOpen: (k) => {
+    k.sweep(98, 196, 0, 0.75, 0.09, 'sine'); k.sweep(620, 2600, 0.28, 0.5, 0.022, 'sine'); k.band(0.5, 4600, 2, 0.07, 0.3, 0.35);
+    [196, 233, 294, 349].forEach((f, i) => { const t = 0.75 + i * 0.28; k.noise(0.13, 900, 0.34, t); k.sweep(f, f * 0.5, t, 0.2, 0.09, 'sawtooth'); k.tone(f * 4, t, 0.3, 0.022, 'triangle'); });
+    k.noise(0.5, 420, 0.4, 1.9); [147, 220, 294, 440].forEach((f) => k.tone(f, 1.9, 1.3, 0.035, 'sawtooth')); k.sweep(1760, 880, 1.9, 0.5, 0.02, 'triangle');
+  },
+  routeGo: (k) => { k.band(0.35, 2400, 1.1, 0.26, 0, 0.05); k.sweep(180, 720, 0, 0.3, 0.05, 'sawtooth'); k.noise(0.4, 300, 0.4, 0.05); k.tone(880, 0.05, 0.5, 0.03, 'triangle'); k.tone(1319, 0.12, 0.6, 0.026, 'triangle'); },
+};

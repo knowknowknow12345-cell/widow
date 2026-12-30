@@ -1,3 +1,4 @@
+import { FOUNDRY_SOUNDS } from './FoundrySounds';
 import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './HarborSounds';
 
 /**
@@ -46,6 +47,8 @@ const BGM_STYLES: Record<string, BgmStyle> = {
     [82.4, 246.9], [123.5], [196], [246.9, 329.6], [392], [329.6], [246.9, 293.7], [196],
     [110, 277.2], [164.8], [220], [277.2, 329.6], [440], [369.9], [329.6], [277.2],
   ] },
+  /** MISSION SELECT: a cool walking bass, the board waiting. */
+  mission: { bass: [49, 0.01, 49, 58.3, 0.01, 49, 73.4, 65.4], step: 0.15, cutoff: 640, gain: 0.85, hats: true, kick: 8, lead: [392, 0.01, 0.01, 466.2, 0.01, 440, 0.01, 0.01] },
   /** STAGE 02 boss: heavy and swaggering; in his second phase faster, higher and with the lead never resting. */
   victor: { bass: [36.7, 36.7, 43.7, 36.7, 36.7, 55, 51.9, 43.7], step: 0.135, cutoff: 820, gain: 1.15, hats: true, kick: 4, lead: [293.7, 0.01, 349.2, 311.1, 293.7, 0.01, 261.6, 277.2] },
   victor2: { bass: [38.9, 46.2, 38.9, 58.3, 38.9, 46.2, 55, 61.7], step: 0.112, cutoff: 1050, gain: 1.2, hats: true, kick: 2, lead: [311.1, 370, 466.2, 440, 311.1, 370, 554.4, 523.3] },
@@ -238,7 +241,8 @@ export class Sfx {
       case 'muffleOn': this.underwater(true); break;
       case 'muffleOff': this.underwater(false); break;
       case 'hullAmbience': this.startAmbience('hull'); break;
-      default: HARBOR_SOUNDS[id]?.(this.kit); break;
+      case 'bgmMission': this.startBgm('mission'); break;
+      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id])?.(this.kit); break;
     }
   }
 

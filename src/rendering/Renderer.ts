@@ -29,6 +29,7 @@ import { ACQUIRE } from '../story/AcquireText';
 import { drawAbsorb, drawPartIcon } from './PartIcons';
 import { HideoutRenderer } from './HideoutRenderer';
 import { HideoutDirector } from '../story/HideoutDirector';
+import { drawCallWorld } from './CallRenderer';
 import { drawBasePrompt } from './HideoutUiRenderer';
 import { StoryRenderer } from './StoryRenderer';
 import { StoryDirector } from '../story/StoryDirector';
@@ -160,6 +161,7 @@ export class Renderer {
     this.combatR.drawTexts(g);
     if (w.director instanceof RaidDirector) this.s1Ui.drawWorld(g, w.director.s1, performance.now() / 1000);
     if (w.director instanceof HideoutDirector) drawBasePrompt(g, w.director, performance.now() / 1000);
+    if (w.director instanceof HideoutDirector && w.director.call) drawCallWorld(g, w.director.call, Math.round(pos.x), feetY - 96, this.anim.socketWorld('handL', pos.x, feetY, this.anim.facing), this.anim.facing);
     if (w.director instanceof Stage02Director) drawStage02World(g, w.director, performance.now() / 1000);
     if (w.director instanceof Stage02Director) drawHandThread(g, w.director, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
     if (w.director instanceof Stage02Director && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
@@ -180,7 +182,7 @@ export class Renderer {
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const mem = w.director instanceof MemoryDirector ? w.director : null;
     const hudOff = mem ? true : dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
-      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
+      : raid ? raid.cutscene || raid.dialogue.view.fade > 0 : base ? base.phase === 'enter' || base.phase === 'talk' || base.phase === 'call' || base.phase === 'leaving' || base.phase === 'customize' || base.phase === 'acquire' || base.missionScreen
       : s2?.cutscene ?? false;
     if (!hudOff) this.drawHud();
     if (this.ui) {

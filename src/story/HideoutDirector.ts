@@ -9,7 +9,10 @@ import { DialogueRunner, type SequenceStep } from './Dialogue';
 import { openNextPeriod } from './Memories';
 import { MEMORIES_TEXT, TEMP_REST_END, TEMP_REST_START } from './MemoriesText';
 import { missionList, type MissionEntry } from './Missions';
+import { PhoneCall } from './PhoneCall';
 import type { HideoutProgress, RaidSave } from './RaidSave';
+import { contactDue, openSecondRest, ROUTE_IDS } from './Routes';
+import { CONTACT_LINES, CONTACT_SEND } from './RoutesText';
 import { lineFromData } from './Speakers';
 
 /** Fixed text of the base (아지트 명세). Do not reword or add lines. */
@@ -41,10 +44,12 @@ export interface HideoutCallbacks {
   outing?(save: RaidSave): (() => void) | null;
   /** Her rest begins (MEMORIES): opens the choice of the places, after the fade out. Absent: nothing happens. */
   rest?(): void;
+  /** MISSION SELECT opens, after the fade out. Absent: the informant does not call. */
+  routes?(): void;
 }
 
-/** enter: fade in · acquire: a part handed in late · talk: a line of Widow's · customize: the sofa · missions: mission screen · ask / notice: box over it. */
-export type HideoutPhase = 'enter' | 'free' | 'acquire' | 'talk' | 'customize' | 'missions' | 'ask' | 'notice' | 'leaving';
+/** enter: fade in · acquire: a part handed in late · talk: a line of Widow's · call: the informant on the telephone · customize: the sofa · missions: mission screen · ask / notice: box over it. */
+export type HideoutPhase = 'enter' | 'free' | 'acquire' | 'talk' | 'call' | 'customize' | 'missions' | 'ask' | 'notice' | 'leaving';
 
 /**
  * The hideout as home base: a safe room between missions. The case board opens the mission screen (raids),
@@ -62,9 +67,13 @@ export class HideoutDirector implements WorldDirector {
   /** Mission screen: listed cases, the selected one, and the selected answer of the question. */
   readonly missions: readonly MissionEntry[];
   selected = 0;
+  /** The board has the four routes too: the row under the missions leads to MISSION SELECT. */
+  readonly routeRow: boolean;
   choice = 0;
   /** The customising screen while it is open. */
   menu: CustomizeMenu | null = null;
+  /** The informant's call (null: none in this visit). */
+  call: PhoneCall | null = null;
   /** The part on the card (phase 'acquire') and seconds since. */
   acquired: { id: AtItemId; t: number } | null = null;
   /** 0..1, the board coming closer. */
@@ -77,6 +86,7 @@ export class HideoutDirector implements WorldDirector {
     w.combat.loadout = save.weapons;
     w.combat.ensureWeaponUnlocked();
     this.missions = missionList(save);
+    this.routeRow = !!cb.routes && save.routes.contacted;
     this.mark({ entered: true });
     this.dialogue.setFade(1);
     this.dialogue.play([
@@ -94,6 +104,7 @@ export class HideoutDirector implements WorldDirector {
   /** First visit since the parts: she looks at the thing she was given. */
   private arrive(late: boolean): void {
     const h = this.save.hideout, m = this.save.memories;
+    if (this.cb.rest) openSecondRest(this.save); // two of the selectable stages are done: the next period opens (no scene of its own yet)
     if (this.cb.rest && openNextPeriod(this.save)) {
       this.cb.save(this.save);
       this.talk([{ type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.2 }, ...TEMP_REST_START.map((d): SequenceStep => ({ type: 'line', line: lineFromData(d) }))], () => this.fadeOut(() => this.cb.rest!()));
@@ -102,9 +113,10 @@ export class HideoutDirector implements WorldDirector {
     if (m.state === 'done' && !m.returned) { // the rest is over: back in the main story
       this.save.memories = { ...m, returned: true };
       this.cb.save(this.save);
-      this.talk([{ type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.2 }, ...TEMP_REST_END.map((d): SequenceStep => ({ type: 'line', line: lineFromData(d) }))], () => { this.phase = 'free'; });
+      this.talk([{ type: 'wait', seconds: BASE_CAPTION_SECONDS - 1.2 }, ...TEMP_REST_END.map((d): SequenceStep => ({ type: 'line', line: lineFromData(d) }))], () => { if (!this.contact()) this.phase = 'free'; });
       return;
     }
+    if (this.contact()) return; // she was back already, from before there was a call
     if (this.save.atParts.tutorialDone) { if (h.readySeen) this.phase = 'free'; else this.ready(); return; }
     if (h.arrivalSeen && !late) { this.phase = 'free'; return; }
     this.phase = 'talk';
@@ -112,6 +124,29 @@ export class HideoutDirector implements WorldDirector {
       { type: 'wait', seconds: late ? 0.3 : BASE_CAPTION_SECONDS - 1.7 }, // the place name goes first
       { type: 'line', line: lineFromData({ speaker: 'widow', text: BASE_TEXT.arrive }) },
     ], () => { this.mark({ arrivalSeen: true }); this.phase = 'free'; });
+  }
+
+  /**
+   * The informant calls (선택형 스테이지 명세 2): once, the first time she is back from a rest. Her telephone buzzes,
+   * the controls are gone, they talk, the four routes arrive, he hangs up, and MISSION SELECT opens.
+   */
+  private contact(): boolean {
+    if (!this.cb.routes || !contactDue(this.save)) return false;
+    const call = (this.call = new PhoneCall(this.w, this.sounds));
+    this.w.combat.cancel();
+    this.phase = 'call';
+    this.dialogue.play([{ type: 'wait', seconds: 0.9 }, ...call.steps(CONTACT_LINES, CONTACT_SEND)], () => {
+      this.save.routes.contacted = true;
+      this.cb.save(this.save);
+      this.openRoutes();
+    });
+    return true;
+  }
+
+  /** To MISSION SELECT, over a short fade. */
+  private openRoutes(): void {
+    this.phase = 'leaving';
+    this.dialogue.play([{ type: 'fade', to: 1, seconds: 0.45 }], () => this.cb.routes!());
   }
 
   private talk(steps: SequenceStep[], then: () => void): void {
@@ -134,10 +169,14 @@ export class HideoutDirector implements WorldDirector {
     return Math.max(0, Math.min(1, (t - 0.2) / 0.4, (T - t) / 0.6));
   }
 
-  /** Spot the guide points at: the sofa until a part was put on, then the board until it was opened. */
+  /** The row of the four routes is selected. */
+  get onRoutes(): boolean { return this.routeRow && this.selected === this.missions.length; }
+
+  /** Spot the guide points at: the sofa until a part was put on, then the board until it was opened (and again for the four routes, until she set out for one). */
   get guideSpot(): 'sofa' | 'board' | null {
     if (this.phase !== 'free' || this.save.memories.state === 'select') return null;
-    return !this.save.atParts.tutorialDone ? 'sofa' : !this.save.hideout.missionTutorialDone ? 'board' : null;
+    const r = this.save.routes;
+    return !this.save.atParts.tutorialDone ? 'sofa' : !this.save.hideout.missionTutorialDone || (this.routeRow && ROUTE_IDS.every((id) => !r.stages[id].entered)) ? 'board' : null;
   }
   get guiding(): boolean { return this.guideSpot !== null; }
 
@@ -157,7 +196,8 @@ export class HideoutDirector implements WorldDirector {
 
   update(input: InputState, _events: readonly WorldEvent[]): InputState {
     this.time += FIXED_DT;
-    const talking = this.phase === 'talk';
+    const talking = this.phase === 'talk' || this.phase === 'call';
+    if (this.phase === 'call') this.call!.update();
     this.dialogue.update(talking ? input : InputState.EMPTY);
     while (this.dialogue.sounds.length) this.sounds.push(this.dialogue.sounds.shift()!);
     if (talking) return InputState.EMPTY; // also on the tick it ends: the closing Z never jumps
@@ -189,9 +229,9 @@ export class HideoutDirector implements WorldDirector {
         const e = this.missions[this.selected];
         if (back) { this.sounds.push('menu'); this.phase = 'free'; break; }
         if (turn) {
-          const i = Math.max(0, Math.min(this.missions.length - 1, this.selected + turn));
+          const i = Math.max(0, Math.min(this.missions.length - (this.routeRow ? 0 : 1), this.selected + turn));
           if (i !== this.selected) { this.selected = i; this.sounds.push('paper'); }
-        } else if (ok && e?.status === 'available') { this.sounds.push('confirm'); this.choice = 0; this.phase = 'ask'; }
+        } else if (ok && this.onRoutes) { this.sounds.push('confirm'); this.openRoutes(); } else if (ok && e?.status === 'available') { this.sounds.push('confirm'); this.choice = 0; this.phase = 'ask'; }
         break;
       }
       case 'ask':
@@ -211,7 +251,7 @@ export class HideoutDirector implements WorldDirector {
     switch (spot.id) {
       case 'board':
         this.sounds.push('paper');
-        this.selected = Math.max(0, this.missions.findIndex((e) => e.status === 'available'));
+        this.selected = this.routeRow ? this.missions.length : Math.max(0, this.missions.findIndex((e) => e.status === 'available'));
         this.missionOpen = 0;
         this.phase = 'missions';
         if (!this.save.hideout.missionTutorialDone) this.mark({ missionTutorialDone: true });

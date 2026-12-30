@@ -11,8 +11,10 @@ import {
   type RecordSpec, type Rect, type RecoveryPickupSpec, ZONE_DROP,
 } from './GimmickData';
 import { BossRoom } from './BossRoom';
+import { Foundry } from './Foundry';
 import { Levers } from './Levers';
 import { MovingSolids } from './MovingSolids';
+import { ScrapRun } from './ScrapRun';
 import { Spikes } from './Spikes';
 import { Water } from './Water';
 
@@ -112,6 +114,10 @@ export class GimmickSystem {
   readonly solids: MovingSolids;
   readonly levers: Levers;
   readonly water: Water;
+  /** Molten metal and saw blades. */
+  readonly foundry: Foundry;
+  /** The disposal line of STAGE 03, if the stage has one. */
+  scrap: ScrapRun | null = null;
   /** The room of the humanoid boss, if the stage has one. */
   bossRoom: BossRoom | null = null;
   /** Checkpoints touched so far (kept across deaths; restored from the save). */
@@ -123,12 +129,15 @@ export class GimmickSystem {
   private prevPhase = new Map<string, string>();
   /** Trap id → activation (cycle index) that already hurt the player: one hit per activation. */
   private trapHit = new Map<string, number>();
+  /** Enemy → the stroke of a compressor it was caught by. */
+  private pressed = new WeakMap<Enemy, string>();
 
   constructor(private w: GameWorld, specs: GimmickSpec[] = []) {
     this.spikes = new Spikes(w);
     this.solids = new MovingSolids(w, (id, x, y) => this.sound(id, x, y), (x, y) => this.near(x, y));
     this.levers = new Levers(w, (s, instant) => this.throwLever(s, instant));
     this.water = new Water(w);
+    this.foundry = new Foundry(w, (id, x, y) => this.sound(id, x, y));
     for (const s of specs) this.add(s);
   }
 
@@ -146,7 +155,7 @@ export class GimmickSystem {
   private add(s: GimmickSpec): void {
     const c = this.w.collision;
     switch (s.kind) {
-      case 'conveyor': this.conveyors.push(s); break;
+      case 'conveyor': this.conveyors.push({ ...s }); break;
       case 'movingPlatform': {
         const p0 = s.path[0];
         const solid: Solid = { id: 900000 + this.platforms.length, x: p0.x - s.w / 2, y: p0.y, w: s.w, h: 6, oneWay: true };
@@ -177,6 +186,9 @@ export class GimmickSystem {
       case 'atItem': this.atItems.push({ ...s, taken: false }); break;
       case 'combatZone': this.zones.push({ spec: s, state: 'idle', t: 0, wave: -1, drops: [], hatches: this.makeHatches(s) }); break;
       case 'spikes': this.spikes.add(s); break;
+      case 'lava': this.foundry.addLava(s); break;
+      case 'scrapRun': this.scrap = new ScrapRun(this.w, s, () => this.conveyors, this.solids, (id, open) => this.setDoor(id, open)); break;
+      case 'saw': this.foundry.addSaw(s); break;
       case 'fallingContainer': this.solids.addContainer(s); break;
       case 'movingBlock': this.solids.addBlock(s); break;
       case 'lever': this.levers.add(s); break;
@@ -285,6 +297,8 @@ export class GimmickSystem {
     this.time += dt;
     this.solids.preUpdate(this.time);
     this.water.preUpdate();
+    this.foundry.preUpdate(this.time);
+    this.scrap?.preUpdate();
     this.bossRoom?.preUpdate();
     const riders = [p.box, ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => e.box)];
     // moving platforms: move, then carry whoever stood on them (one-way: never pushes, never crushes)
@@ -315,6 +329,7 @@ export class GimmickSystem {
     }
     // belts: a grounded rider is carried; the jump leaves the belt (no carry in the air, no speed kept)
     for (const cv of this.conveyors) {
+      if (!cv.speed || (cv.run && !this.scrap?.running)) continue;
       if (p.grounded && !p.dead && this.standsOn(p.box, cv.x, cv.y, cv.w)) {
         w.collision.moveX(p.box, cv.speed * dt);
         if (Math.floor(this.time * 3) !== Math.floor((this.time - dt) * 3)) this.sound('conveyor', p.cx, p.feetY);
@@ -337,7 +352,7 @@ export class GimmickSystem {
     }
     // crushers
     for (const c of this.crushers) {
-      const st = GimmickSystem.crusherState(c.spec, this.time);
+      const st = GimmickSystem.crusherState(c.spec, c.spec.run ? this.scrap?.running ? this.scrap.time : -(c.spec.offset ?? 0) : this.time);
       const prev = this.prevPhase.get(c.spec.id);
       if (prev !== st.phase) {
         const cx = c.spec.x + c.spec.w / 2;
@@ -359,8 +374,9 @@ export class GimmickSystem {
       const prev = this.prevPhase.get(f.id);
       if (prev !== ph) {
         const x = f.x, y = f.y;
-        if (ph === 'warn') this.sound('electricWarn', x, y);
-        if (ph === 'on') this.sound('electric', x, y);
+        const steam = 'look' in f && f.look === 'steam';
+        if (ph === 'warn') this.sound(steam ? 'steamWarn' : 'electricWarn', x, y);
+        if (ph === 'on') this.sound(steam ? 'steam' : 'electric', x, y);
         this.prevPhase.set(f.id, ph);
       }
     }
@@ -394,7 +410,8 @@ export class GimmickSystem {
       if (!bd.alive || !overlaps(sol, b)) continue;
       const ox = Math.min(b.x + b.w, sol.x + sol.w) - Math.max(b.x, sol.x);
       if (c.phase === 'down' && ox >= CRUSH_MIN_OVERLAP) {
-        if (bd.crush()) {
+        if (c.spec.damage !== undefined) this.squeeze(c, b);
+        else if (bd.crush()) {
           c.crushed = true; sol.disabled = true;
           this.sound('crusherHit', cx, c.spec.bottom);
           w.fx.burst(b.x + b.w / 2, b.y + b.h, 16, '#ff4fa8', 160, 0.5, 300, 2);
@@ -410,9 +427,24 @@ export class GimmickSystem {
     }
   }
 
+  /** An ordinary compressor came down on a body: it is hurt once and thrown out to the nearer side (`crush` moves it). */
+  private squeeze(c: CrusherState, b: AABB): void {
+    const w = this.w, x = c.spec.x + c.spec.w / 2, total = c.spec.idle + c.spec.warn + c.spec.down + c.spec.hold + c.spec.up;
+    const n = Math.floor(((c.spec.run ? this.scrap?.time ?? 0 : this.time) + (c.spec.offset ?? 0)) / total), damage = c.spec.damage!;
+    if (b === w.player.box) { this.trapHurt(c.spec.id, n, damage, x, { knockbackX: 260, knockbackY: -160 }); return; }
+    const e = w.enemies.find((q) => q.box === b);
+    if (!e || this.pressed.get(e) === c.spec.id + n) return;
+    this.pressed.set(e, c.spec.id + n);
+    e.hp -= damage; e.flash = 6;
+    w.fx.text(e.cx, e.box.y - 6, `${damage}`, '#ffb070');
+    if (e.hp <= 0) { e.hp = 0; e.incapacitate(); }
+  }
+
   postUpdate(): void {
     const w = this.w, p = w.player, b = p.box;
     this.spikes.postUpdate();
+    this.foundry.postUpdate(this.time);
+    this.scrap?.postUpdate();
     this.bossRoom?.postUpdate();
     this.levers.postUpdate(FIXED_DT);
     this.water.postUpdate();
@@ -591,6 +623,7 @@ export class GimmickSystem {
     }
     for (const pk of this.pickups) pk.taken = false;
     this.bossRoom?.reset();
+    this.scrap?.reset();
     for (const z of this.zones) {
       if (z.state !== 'locked') continue;
       z.state = 'idle'; z.t = 0; z.wave = -1; z.drops = [];

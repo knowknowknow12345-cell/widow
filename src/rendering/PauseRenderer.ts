@@ -2,7 +2,7 @@ import { VIEW_H, VIEW_W } from '../camera/Camera';
 import { WEAPON_INFO, weaponStats } from '../config/Weapons';
 import type { WeaponId } from '../combat/AttackData';
 import { weaponUnlocked } from '../story/Abilities';
-import { PAUSE_ITEMS, PAUSE_TEXT, WEAPON_ROWS, type PauseMenu } from '../story/PauseMenu';
+import { PAUSE_TEXT, WEAPON_ROWS, type PauseItem, type PauseMenu } from '../story/PauseMenu';
 import { FONT, FONT_BOLD } from './Fonts';
 import { drawLock, drawWeaponIcon } from './WeaponIcons';
 
@@ -21,7 +21,7 @@ export function drawPauseMenu(game: G, ui: G | null, m: PauseMenu): void {
   if (!buffer) { buffer = document.createElement('canvas'); buffer.width = VIEW_W; buffer.height = VIEW_H; }
   const g = buffer.getContext('2d')!;
   g.clearRect(0, 0, VIEW_W, VIEW_H);
-  page(g, m);
+  drawPausePage(g, m);
   const out = ui ?? game;
   out.save();
   out.setTransform(1, 0, 0, 1, 0, 0);
@@ -31,10 +31,11 @@ export function drawPauseMenu(game: G, ui: G | null, m: PauseMenu): void {
   out.restore();
 }
 
-function page(g: G, m: PauseMenu): void {
+/** Its pages, on a 640x360 canvas. `tab`: the page beside WEAPONS can be turned to (MISSION SELECT: her AT parts). */
+export function drawPausePage(g: G, m: PauseMenu, tab: string | null = null): void {
   g.save();
   g.textAlign = 'left'; g.textBaseline = 'top';
-  if (m.page === 'main') main(g, m); else weapons(g, m);
+  if (m.page === 'weapons') weapons(g, m, tab); else { main(g, m); if (m.page === 'leave') leave(g, m); }
   g.restore();
 }
 
@@ -50,22 +51,38 @@ function keys(g: G, list: readonly (readonly [string, string])[]): void {
 }
 
 function main(g: G, m: PauseMenu): void {
+  const items = m.items, h = 74 + items.length * 34, top = Math.round((VIEW_H - h) / 2) - 5, name: Record<PauseItem, string> = { resume: PAUSE_TEXT.resume, weapons: PAUSE_TEXT.weapons, leave: PAUSE_TEXT.leave };
   R(g, 'rgba(5,6,13,0.62)', 0, 0, VIEW_W, VIEW_H);
-  slant(g, 'rgba(15,18,40,0.92)', 210, 104, 220, 142, 18); slant(g, C.pink, 210, 104, 3, 142, 18);
-  T(g, PAUSE_TEXT.title, 246, 116, C.text, BIG);
-  PAUSE_ITEMS.forEach((id, i) => {
-    const y = 158 + i * 34, on = i === m.item;
+  slant(g, 'rgba(15,18,40,0.92)', 210, top, 220, h, 18); slant(g, C.pink, 210, top, 3, h, 18);
+  T(g, PAUSE_TEXT.title, 246, top + 12, C.text, BIG);
+  items.forEach((id, i) => {
+    const y = top + 54 + i * 34, on = i === m.item;
     slant(g, on ? '#2c1638' : C.panel, 236, y, 168, 26, 6);
     if (on) { slant(g, C.pink, 230 - Math.floor(m.time * 2.5) % 2, y, 3, 26, 6); R(g, C.pink, 236, y + 25, 168, 1); }
-    T(g, id === 'resume' ? PAUSE_TEXT.resume : PAUSE_TEXT.weapons, 254, y + 7, on ? C.text : C.dim, on ? FONT_BOLD : FONT);
+    T(g, name[id], 254, y + 7, on ? C.text : C.dim, on ? FONT_BOLD : FONT);
     if (id === 'weapons') T(g, PAUSE_TEXT.weaponsNote, 336, y + 7, on ? C.soft : C.faint);
   });
   keys(g, [['↑↓', '선택'], ['Z', '결정'], ['ESC', '재개']]);
 }
 
+/** Back to the hideout from the middle of a mission: asked first. */
+function leave(g: G, m: PauseMenu): void {
+  const w = 316, h = 104, x = (VIEW_W - w) / 2, y = 122, cx = VIEW_W / 2;
+  R(g, 'rgba(5,6,13,0.6)', 0, 0, VIEW_W, VIEW_H);
+  slant(g, '#0c0e20', x, y, w, h, 14); slant(g, C.pink, x, y, 3, h, 14); slant(g, C.pink, x, y + h - 1, w, 1, 0); slant(g, C.dark, x + 14, y, w, 1, 0);
+  g.textAlign = 'center';
+  T(g, PAUSE_TEXT.leaveAsk, cx + 6, y + 14, C.text, FONT_BOLD); T(g, PAUSE_TEXT.leaveNote, cx + 6, y + 32, C.dim);
+  PAUSE_TEXT.leaveOptions.forEach((t, i) => {
+    const on = i === m.choice, yy = y + 58 + i * 19;
+    T(g, t, cx + 4, yy, on ? '#ffffff' : C.faint, on ? FONT_BOLD : FONT);
+    if (on) { const k = Math.ceil(g.measureText(t).width / 2) + 10; R(g, C.pink, cx - k, yy + 4, 4, 4); R(g, C.pink, cx + k + 4, yy + 4, 4, 4); }
+  });
+  g.textAlign = 'left';
+}
+
 const LIST = { x: 22, w: 266, row: 38 };
 
-function weapons(g: G, m: PauseMenu): void {
+function weapons(g: G, m: PauseMenu, tab: string | null): void {
   const { combat: c, abilities } = m.w;
   R(g, '#080914', 0, 0, VIEW_W, VIEW_H);
   slant(g, C.navy, -40, 44, 330, VIEW_H, 60);
@@ -107,7 +124,7 @@ function weapons(g: G, m: PauseMenu): void {
     slant(g, '#ff3a5a', x, yy, w, 22, 6); slant(g, '#2a0612', x + 2, yy + 2, w - 4, 18, 5);
     g.textAlign = 'center'; T(g, PAUSE_TEXT.busy, x + w / 2 + 3, yy + 5, '#ffffff', FONT_BOLD); g.textAlign = 'left';
   }
-  keys(g, [['↑↓', '무기 선택'], ['Z', '장착'], ['ESC', '뒤로']]);
+  keys(g, [['↑↓', '무기 선택'], ['Z', '장착'], ...(tab ? [['←→', tab] as const] : []), ['ESC', '뒤로']]);
 }
 
 function row(g: G, m: PauseMenu, id: WeaponId, x: number, y: number, sel: boolean): void {

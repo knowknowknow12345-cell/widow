@@ -15,9 +15,11 @@ import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
 import { drawStage02Caption, drawStage02Clear, drawStage02Ui } from './Stage02UiRenderer';
 import { drawAcquireCard } from './AcquireRenderer';
+import { drawCallStrip } from './CallRenderer';
 import { drawCustomize, drawCustomizeBack } from './CustomizeRenderer';
 import { drawMissionScreen } from './MissionRenderer';
 import type { DialogueView } from '../story/Dialogue';
+import { CALL_TEXT } from '../story/RoutesText';
 import { FONT, FONT_BOLD } from './Fonts';
 import { PortraitStage } from './PortraitStage';
 
@@ -104,6 +106,7 @@ export class StoryRenderer {
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
     }
     const pastTalks = d instanceof MemoryDirector && d.pastTalks ? d.glitch : null;
+    if (d instanceof HideoutDirector && d.call) drawCallStrip(u, d.call, this.clock, v.speakerName === CALL_TEXT.who && v.shown < v.text.length);
     this.drawDialogue(u, v, pastTalks);
     const fade = v.fade;
     if (fade > 0) { u.fillStyle = `rgba(0,0,0,${fade})`; u.fillRect(0, 0, VIEW_W, VIEW_H); }

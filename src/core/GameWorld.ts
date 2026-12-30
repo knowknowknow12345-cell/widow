@@ -34,7 +34,8 @@ export type WorldEvent =
   | { type: 'atItem'; id: AtItemId }
   | { type: 'zoneLock'; id: string; label: string }
   | { type: 'zoneClear'; id: string }
-  | { type: 'bossPhase'; phase: number };
+  | { type: 'bossPhase'; phase: number }
+  | { type: 'scrap'; kind: 'begin' | 'leg' | 'closing' | 'clear'; n: number };
 
 /**
  * Story layer hook (opening / tutorial). DOM-free. It runs at the start of each
@@ -205,6 +206,7 @@ export class GameWorld {
     this.camera.prevY = this.camera.y;
     for (const e of this.enemies) { e.prevX = e.box.x; e.prevY = e.box.y; if (e.severed) snapshotSevered(e.severed); }
     this.gimmicks.solids.snapshot();
+    this.gimmicks.scrap?.snapshot();
     if (this.director?.holdsWorld) return;
     if (!this.time.tick()) { this.bufferDuringHitstop(input); return; } // hitstop: gameplay frozen
     this.applyFlags();
@@ -227,6 +229,8 @@ export class GameWorld {
     this.fx.followY = p.box.y + p.box.h;
     this.fx.update(FIXED_DT);
     this.updateFrame();
+    const drive = this.gimmicks.scrap?.view;
+    if (drive) { this.camera.drive(drive.x, drive.y); return; }
     const f = this.cameraFocus;
     if (f) { this.camera.update(f.x, f.y, 0, 0, this.tuning, FIXED_DT, false, !!this.frame?.fixed); return; }
     const c = this.cameraTarget();

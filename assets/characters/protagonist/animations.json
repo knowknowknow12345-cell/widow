@@ -442,6 +442,11 @@
    [0, {"ThighNear": -99, "ShinNear": 88, "FootNear": 11, "ThighFar": -79, "ShinFar": 78, "FootFar": 1, "JacketTailNear": 8, "JacketTailFar": -30, "rootY": 15, "Spine": 5, "Head": 15, "UpperArmNear": -30, "ForearmNear": -52, "UpperArmFar": -26, "ForearmFar": -74}],
    [0.5, {"ThighNear": -99, "ShinNear": 88, "FootNear": 11, "ThighFar": -79, "ShinFar": 78, "FootFar": 1, "JacketTailNear": 8, "JacketTailFar": -30, "rootY": 15, "Spine": 6, "Head": 16, "UpperArmNear": -30, "ForearmNear": -52, "UpperArmFar": -26, "ForearmFar": -74}],
    [1, {"ThighNear": -99, "ShinNear": 88, "FootNear": 11, "ThighFar": -79, "ShinFar": 78, "FootFar": 1, "JacketTailNear": 8, "JacketTailFar": -30, "rootY": 15, "Spine": 5, "Head": 15, "UpperArmNear": -30, "ForearmNear": -52, "UpperArmFar": -26, "ForearmFar": -74}]
+  ]},
+  "phoneCall": {"duration": 1, "loop": false, "impact": 0, "order": {"upper_arm_near": 131, "forearm_near": 132, "hand_near": 133}, "keys": [
+   [0, {"Spine": 0, "Head": 0, "UpperArmNear": 0, "ForearmNear": 0, "HandNear": 0}],
+   [0.45, {"Spine": 1, "Head": 2, "UpperArmNear": 22, "ForearmNear": -148, "HandNear": 0}],
+   [1, {"Spine": 0, "Head": 5, "UpperArmNear": 84, "ForearmNear": -228, "HandNear": 8}]
   ]}
  }
 }

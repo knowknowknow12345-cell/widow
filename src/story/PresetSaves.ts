@@ -131,6 +131,14 @@ export function memoriesFightSave(): RaidSave {
   return s;
 }
 
+/** The informant has called: the four routes are hers to choose from. `first`: MISSION SELECT was not opened yet. */
+export function routesSave(first = false): RaidSave {
+  const s = memoriesSave(['shooting_range']);
+  s.memories = { ...s.memories, returned: true };
+  s.routes = { ...s.routes, contacted: true, opened: !first };
+  return s;
+}
+
 export const SECTIONS: readonly Section[] = [
   { id: 'lab', group: '연구 시설', label: '상층 연구실', note: '오프닝 직후 · 튜토리얼', save: () => ({ ...newRaidSave(), openingSeen: true }) },
   { id: 'office', group: 'STAGE 01', label: '사무 구역', note: 'STAGE 01 시작', save: () => atBeacon('office') },
@@ -155,6 +163,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'memSecond', group: 'MEMORIES', label: '두 번째 자유행동', note: '시험용 · 사격장을 방문한 뒤, 남은 두 곳 중 한 곳', save: () => memoriesSave(['shooting_range'], null) },
   { id: 'memFight', group: 'MEMORIES', label: '획득 무기 전투', note: 'STAGE 02 진입로 · 실 창, 실 총, 차지 공격', save: () => memoriesFightSave() },
   { id: 'memDone', group: 'MEMORIES', label: '휴식 기간 종료', note: '아지트 · 실 총 보유', save: () => memoriesSave(['shooting_range']) },
+  { id: 'routes', group: 'MISSION SELECT', label: '네 개의 경로', note: '아지트 · 정보상의 연락 뒤', save: () => routesSave() },
 ];
 
 /** The player's own progress while a section save is in use. `wft.save.v1` is never touched. */

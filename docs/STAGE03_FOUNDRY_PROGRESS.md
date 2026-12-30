@@ -10,8 +10,8 @@
 | PHASE | 내용 | 상태 |
 |---|---|---|
 | 01 | 기존 시스템 분석, 이동 수치 측정 | 완료 |
-| 02 | 정보상 연락 이벤트, MISSION SELECT, 네 스테이지 데이터, 저장 | 작업 중 |
-| 03 | 공통 환경 시스템 (컨베이어, 압축기, 톱날, 용암, 즉사, 증기, 이동 발판) | 미착수 |
+| 02 | 정보상 연락 이벤트, MISSION SELECT, 네 스테이지 데이터, 저장 | 완료 (STAGE 03 출격은 맵이 생기는 PHASE 07에서 연결) |
+| 03 | 공통 환경 시스템 (컨베이어, 압축기, 톱날, 용암, 즉사, 증기, 이동 발판) | 로직 완료, 그림은 PHASE 07 |
 | 04 | 신규 적 4종 | 미착수 |
 | 05 | 회복 아이템 드롭 | 미착수 |
 | 06 | 신규 AT 파츠 3종, 최대 AT 증가 코어 | 미착수 |
@@ -56,9 +56,27 @@
 - 즉사: `CombatSystem.killPlayer()`가 무적, 체력, 피해 감소를 거치지 않는 별도 경로다.
 - 스테이지는 데이터(`StageData`), 기믹은 `GimmickSystem`, 이야기는 디렉터(`WorldDirector`), 저장은 `wft.save.v2`(`RaidSave`, 없는 필드는 기본값).
 
+## PHASE 02 — 연락과 MISSION SELECT
+
+- 연락: `HideoutDirector.contact` + `PhoneCall`. 첫 MEMORIES를 끝내고 아지트에 서면 한 번만 온다(`contactDue`). 이 기능이 생기기 전에 이미 돌아온 저장도 다음에 아지트에 들어올 때 온다. 대사는 `RoutesText.ts`, 원문 대조는 `tests/fixtures/stage03-lines.txt`.
+- 네 스테이지: `Routes.ts`(데이터, 저장, 규칙) + `RouteStages.ts`(맵 연결). 새 스테이지는 `built: true`와 맵 하나로 열린다.
+- 화면: `MissionSelectMenu` / `MissionSelectRenderer`, 카드 그림 `scripts/build_mission_cards.py`. 장비 화면은 기존 WEAPONS·AT PARTS 화면을 그대로 쓴다(`EquipMenu`).
+- 아지트의 사건 게시판에도 "네 개의 경로" 항목이 생긴다(다시 들어가는 길).
+- 두 번째 MEMORIES: `openSecondRest`. 서로 다른 두 스테이지의 첫 클리어가 조건이고, 아직 두 번째 스테이지가 없으므로 정식 플레이에서는 열리지 않는다.
+- 전화 자세: `scripts/author_anim_v14.py`(`phoneCall`, v5를 다시 돌리면 이것도 다시 돌린다).
+- 확인: `npm run build && node scripts/routes-shots.mjs [outDir] [call,open,cards,equip,board]`(실제 키). 개발용 진입 `?stage=missions[&first]`. 테스트 `tests/routes.test.ts`.
+
+## PHASE 03 — 환경 장치
+
+- `src/gimmicks/Foundry.ts`: 용암(`lava`), 톱날(`saw`). 접촉 즉사는 `killPlayer` 경로라 무적·파츠·최대 체력과 무관하다.
+- 일반 압축기: 기존 `crusher`에 `damage`를 주면 피해 + 밀어내기(즉사 없음). `damage`가 없으면 STAGE 01 그대로 압사.
+- 증기: `electricEmitter`의 `look: 'steam'`(판정 = 그림).
+- `src/gimmicks/ScrapRun.ts`: 강제 스크롤, 벨트 속도, 분쇄 구역, 상자, 닫히는 격벽, 진행률, 초기화.
+- 테스트 `tests/foundrygimmicks.test.ts`.
+
 ## 임시로 정한 수치
 
-구현하면서 채운다.
+- RESEARCH / FUNDS / PERSONNEL ROUTE: 명세에 영문 표기가 없는 세 경로의 임시 표기.
 
 ## 발견한 오류
 
@@ -66,4 +84,4 @@
 
 ## 다음 작업
 
-PHASE 02.
+PHASE 04.

@@ -185,9 +185,10 @@ export class MovingSolids {
 
   /**
    * Moves the solid by (dx, dy) with everything attached to it, then clears its way. `falling`: whoever
-   * is under it is crushed (a dead body is left lying: the solid passes through it).
+   * is under it is crushed (a dead body is left lying: the solid passes through it). `pinned`: what happens
+   * instead of death when it holds someone against terrain (a light thing gives way itself).
    */
-  private move(sol: Solid, dx: number, dy: number, falling: boolean): void {
+  move(sol: Solid, dx: number, dy: number, falling: boolean, pinned?: () => boolean): void {
     const w = this.w, p = w.player, c = w.collision;
     const holds = this.holdsPlayer(sol);
     const riders = w.enemies.filter((e) => !e.def.stationary && !e.def.flying && e.box.x + e.box.w > sol.x && e.box.x < sol.x + sol.w && Math.abs(e.box.y + e.box.h - sol.y) <= 2);
@@ -210,8 +211,8 @@ export class MovingSolids {
       if (kill()) { w.sounds.push('crushDeath'); w.fx.burst(b.x + b.w / 2, b.y + b.h, 18, '#ff4fa8', 170, 0.5, 300, 2); return; }
       c.depenetrate(b); // nobody dies in god mode: out of the way
     };
-    if (!p.dead) clear(p.box, () => w.combatSys.killPlayer());
-    for (const e of w.enemies) if (!e.down && !e.def.stationary) clear(e.box, () => this.crushEnemy(e));
+    if (!p.dead) clear(p.box, pinned ?? (() => w.combatSys.killPlayer()));
+    for (const e of w.enemies) if (!e.down && !e.def.stationary) clear(e.box, pinned ?? (() => this.crushEnemy(e)));
   }
 
   private crushEnemy(e: Enemy): boolean { e.hp = 0; e.incapacitate(); return true; }

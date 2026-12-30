@@ -73,6 +73,8 @@ export class Enemy {
   aiTimer = 0;
   patrolDir: 1 | -1 = 1;
   /** No contact damage right now (a boss hanging in its rig, a cutscene). */
+  /** Swallowed by a machine: nothing of it is left to draw or to drop. */
+  lost = false;
   noContact = false;
   /** Dropping in through a ceiling hatch (combat zone): no AI, no attacks, no contact until it is ready. */
   dropping = false;
@@ -135,6 +137,7 @@ export class Enemy {
    *   scale together; HP, damage and attack data are unchanged.
    */
   reset(sizeScale = this.sizeScale): void {
+    this.lost = false;
     this.sizeScale = sizeScale;
     this.box.w = Math.round(this.def.w * sizeScale);
     this.box.h = Math.round(this.def.h * sizeScale);
