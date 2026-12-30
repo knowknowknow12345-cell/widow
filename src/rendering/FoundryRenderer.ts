@@ -5,6 +5,7 @@ import { HarborTerrain } from './cheonhang/HarborTerrain';
 import type { G } from './cheonhang/HarborDraw';
 import { FoundryBackdrop } from './foundry/FoundryBackdrop';
 import { FoundryMachines } from './foundry/FoundryMachines';
+import { FurnaceArena } from './foundry/FurnaceArena';
 import { drawFoundryLive, foundryBounds, isLive } from './foundry/FoundryScenery';
 import { FOUNDRY_KIT, FoundryCovers } from './foundry/FoundryTerrain';
 
@@ -20,6 +21,7 @@ export class FoundryRenderer {
   private terrain: HarborTerrain;
   private covers: FoundryCovers;
   private machines: FoundryMachines;
+  private arena: FurnaceArena;
   private live: { p: Prop; b: ReturnType<typeof foundryBounds> }[];
   private last = 0;
   private vignette: HTMLCanvasElement | null = null;
@@ -28,6 +30,7 @@ export class FoundryRenderer {
     this.terrain = new HarborTerrain({ ...stage, props: (stage.props ?? []).filter((p) => !isLive(p)) }, FOUNDRY_KIT);
     this.covers = new FoundryCovers({ ...stage, props: [] });
     this.machines = new FoundryMachines(w);
+    this.arena = new FurnaceArena(w);
     this.live = (stage.props ?? []).filter(isLive).map((p) => ({ p, b: foundryBounds(p) }));
   }
 
@@ -41,6 +44,7 @@ export class FoundryRenderer {
     const t = this.t;
     this.terrain.draw(g, camX, camY, viewW, viewH);
     for (const { p, b } of this.live) if (b.x < camX + viewW && b.x + b.w > camX && b.y < camY + viewH && b.y + b.h > camY) drawFoundryLive(g, p, t);
+    this.arena.drawBack(g, t);
     this.machines.alpha = this.alpha;
     this.machines.draw(g, t);
   }
@@ -50,6 +54,7 @@ export class FoundryRenderer {
     const t = this.t, dt = Math.min(0.05, Math.max(0, t - this.last));
     this.last = t;
     this.machines.drawFront(g, t);
+    this.arena.drawFront(g, t, this.alpha);
     this.covers.draw(g, this.w.player.box, { x: camX, y: camY, w: viewW, h: viewH }, dt, t, (id) => this.w.gimmicks.attr.get(id)?.opened ?? false);
   }
 

@@ -42,6 +42,28 @@ export const FOUNDRY_SOUNDS: Record<string, (k: SoundKit) => void> = {
   scrapSlam: (k) => { k.noise(0.5, 380, 0.6); k.sweep(130, 36, 0, 0.6, 0.2, 'sine'); k.band(0.7, 1500, 5, 0.08, 0.03, 0.02); },
   lavaSplash: (k) => { k.noise(0.35, 700, 0.3); k.band(0.8, 3000, 1, 0.1, 0.1, 0.1); },
   lavaDeath: (k) => { k.noise(0.4, 600, 0.45); k.band(1.3, 3600, 0.9, 0.22, 0.08, 0.06); k.sweep(300, 60, 0, 0.6, 0.1, 'sine'); },
+  // ---- FURNACE: iron, fire and her laugh (syllables of a falling voice, no words)
+  furnaceStep: (k) => { k.noise(0.07, 520, 0.2); k.tone(92, 0, 0.06, 0.05, 'square'); },
+  furnaceDrag: (k) => { k.band(0.5, 2600, 9, 0.12, 0, 0.12); k.band(0.5, 900, 3, 0.16, 0, 0.1); k.noise(0.45, 300, 0.12); },
+  furnaceVent: (k) => { k.band(0.6, 1500, 0.8, 0.22, 0, 0.3); k.sweep(70, 190, 0, 0.55, 0.08, 'sawtooth'); },
+  furnaceLock: (k) => { k.tone(784, 0, 0.06, 0.05, 'square'); k.tone(1175, 0.07, 0.1, 0.05, 'square'); },
+  furnaceCharge: (k) => { k.noise(0.7, 1300, 0.42); k.sweep(260, 60, 0, 0.7, 0.13, 'sawtooth'); k.band(0.6, 3000, 1, 0.14, 0, 0.04); },
+  furnaceBlast: (k) => { k.noise(0.8, 520, 0.62); k.sweep(150, 30, 0, 0.7, 0.24, 'sine'); k.band(0.7, 2600, 1, 0.18, 0.02, 0.02); k.noise(0.2, 4200, 0.2); },
+  furnaceSwing: (k) => { k.band(0.24, 900, 1.2, 0.26, 0, 0.1); k.sweep(320, 120, 0, 0.2, 0.05, 'triangle'); },
+  furnaceSlam: (k) => { k.noise(0.4, 480, 0.55); k.sweep(130, 34, 0, 0.45, 0.22, 'sine'); k.tone(220, 0, 0.2, 0.06, 'square'); k.band(0.4, 2100, 1, 0.12, 0.03, 0.03); },
+  furnaceHit: (k) => { k.noise(0.16, 1400, 0.4); k.sweep(260, 70, 0, 0.2, 0.14, 'square'); },
+  furnaceHurt: (k) => { k.noise(0.07, 2600, 0.24); k.tone(311, 0, 0.07, 0.06, 'square'); },
+  furnacePull: (k) => { k.band(0.5, 1700, 7, 0.14, 0, 0.25); k.noise(0.12, 900, 0.34, 0.5); k.sweep(110, 60, 0.48, 0.2, 0.12, 'square'); },
+  furnaceWhirl: (k) => { k.band(0.34, 700, 1.4, 0.3, 0, 0.14); k.sweep(150, 230, 0, 0.3, 0.05, 'sawtooth'); },
+  furnaceScrape: (k) => { k.band(0.32, 3300, 6, 0.24, 0, 0.02); k.noise(0.16, 1300, 0.28); },
+  furnaceShot: (k) => { k.noise(0.09, 1700, 0.16); k.sweep(420, 150, 0, 0.12, 0.06, 'square'); },
+  furnaceSteam: (k) => { k.band(1.6, 4200, 0.7, 0.24, 0, 0.05); k.noise(1.2, 1500, 0.13, 0.05); },
+  furnaceDrop: (k) => { k.noise(0.3, 600, 0.45); k.tone(196, 0, 0.5, 0.07, 'triangle'); k.tone(294, 0.02, 0.4, 0.05, 'triangle'); k.noise(0.12, 900, 0.2, 0.28); },
+  furnaceRip: (k) => { k.band(0.45, 2800, 5, 0.3, 0, 0.05); k.noise(0.18, 2000, 0.4, 0.05); k.tone(1480, 0.1, 0.35, 0.05, 'triangle'); },
+  furnaceLaugh: (k) => { for (const [i, f] of [523, 494, 466, 523, 440, 392].entries()) { k.sweep(f, f * 0.8, i * 0.115, 0.09, 0.05, 'sawtooth'); k.band(0.08, 1500, 3, 0.07, i * 0.115, 0.02); } },
+  furnaceWeak: (k) => { for (const [i, f] of [392, 349, 311].entries()) { k.sweep(f, f * 0.78, i * 0.24, 0.12, 0.028, 'triangle'); k.band(0.12, 1200, 2, 0.05, i * 0.24, 0.03); } },
+  furnaceCard: (k) => { k.noise(0.5, 380, 0.55); k.sweep(110, 36, 0, 0.8, 0.2, 'sine'); for (const t of [0.12, 0.42]) { k.sweep(466, 932, t, 0.24, 0.05, 'square'); k.sweep(349, 698, t, 0.24, 0.035, 'sawtooth'); } k.band(1.1, 1800, 0.8, 0.16, 0.3, 0.3); },
+  lavaDrop: (k) => { k.noise(0.12, 900, 0.14); k.band(0.25, 3400, 1, 0.05, 0.02, 0.05); },
   // ---- MISSION SELECT: a point, four threads running out, four cards struck on, the name
   routeOpen: (k) => {
     k.sweep(98, 196, 0, 0.75, 0.09, 'sine'); k.sweep(620, 2600, 0.28, 0.5, 0.022, 'sine'); k.band(0.5, 4600, 2, 0.07, 0.3, 0.35);

@@ -8,6 +8,7 @@ import type { Severed } from '../enemies/Sever';
 import { GUARD_ANCHOR, doctorCut, severedSprite, warmSevered } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 import { VictorSprite } from './cheonhang/VictorSprite';
+import { FurnaceSprite } from './foundry/FurnaceSprite';
 import { RobotPeople, paintRobot, robotPart, type RobotKind } from './RobotPeople';
 import { PortPeople, paintPort, portPart, type PortRole } from './PortPeople';
 
@@ -29,7 +30,8 @@ export class EnemyRenderer {
   private port: PortPeople;
   private robots: RobotPeople;
   private victor: VictorSprite;
-  constructor(private w: GameWorld) { this.cutting = w.stage.enemies.some((e) => e.kind.startsWith('guard')); this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.victor = new VictorSprite(w); this.atR = new AtBossRenderer(w); }
+  private furnace: FurnaceSprite;
+  constructor(private w: GameWorld) { this.cutting = w.stage.enemies.some((e) => e.kind.startsWith('guard')); this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.victor = new VictorSprite(w); this.furnace = new FurnaceSprite(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
@@ -40,7 +42,7 @@ export class EnemyRenderer {
       if (e.box.x > this.w.camera.x + this.w.camera.viewW + margin || e.box.x + e.box.w < this.w.camera.x - margin) continue;
       if (e.severed && e.severed.layout !== 'doctor') { this.drawSevered(g, e, e.severed); continue; }
       if (e.def.atBoss) this.atR.drawTelegraphs(g, e, now);
-      if (e.def.humanoid) this.victor.drawTelegraph(g, e, now);
+      if (e.def.humanoid) (e.def.kind === 'furnace' ? this.furnace : this.victor).drawTelegraph(g, e, now);
       if (e.def.turret) this.drawTurretAim(g, e, frame);
       g.save();
       this.ox = (e.prevX - e.box.x) * (1 - this.alpha);
@@ -58,7 +60,7 @@ export class EnemyRenderer {
       }
       this.k = (e.def.boss ? BOSS_SCALE : ENEMY_SCALE) * e.sizeScale;
       if (e.def.atBoss) { this.atR.draw(g, e); g.restore(); continue; }
-      if (e.def.humanoid) { this.victor.draw(g, e); g.restore(); continue; }
+      if (e.def.humanoid) { (e.def.kind === 'furnace' ? this.furnace : this.victor).draw(g, e); g.restore(); continue; }
       if (e.def.story || e.def.guard) {
         this.people.draw(g, e);
         g.restore();

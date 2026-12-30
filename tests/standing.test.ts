@@ -17,7 +17,7 @@ describe('standing illustrations (body + head parts)', () => {
     expect(STANDINGS.han_soyul.displayName).toBe('한소율');
   });
 
-  it.each(['furnace', 'han_soyul', 'informant', 'victor_cross'])('%s: every file exists on the canvas its config says', (id) => {
+  it.each(['han_soyul', 'informant', 'victor_cross'])('%s: every file exists on the canvas its config says', (id) => {
     const c = STANDINGS[id], dir = `assets/portraits/${id}`;
     expect(size(`${dir}/${c.body.file}`)).toEqual([c.body.width, c.body.height]);
     for (const f of Object.values(c.expressions)) {
@@ -56,8 +56,8 @@ describe('standing illustrations (body + head parts)', () => {
   });
 
   it('dialogue data makes a line', () => {
-    const l = lineFromData({ speaker: 'furnace', 'han_soyul', expression: 'worried', text: 'x' });
-    expect(l).toMatchObject({ speakerName: '한소율', portraitId: 'furnace', 'han_soyul', expressionId: 'worried', portraitPosition: 'left' });
+    const l = lineFromData({ speaker: 'han_soyul', expression: 'worried', text: 'x' });
+    expect(l).toMatchObject({ speakerName: '한소율', portraitId: 'han_soyul', expressionId: 'worried', portraitPosition: 'left' });
   });
 
   it('the slot fades between characters, never within one', () => {
@@ -65,7 +65,7 @@ describe('standing illustrations (body + head parts)', () => {
     const alphas: [string, number][] = [];
     st.standing.draw = (_g, c, e, _t, a) => { alphas.push([`${c.id}:${e}`, a]); };
     const g = { canvas: { width: 1920, height: 1080 } } as unknown as CanvasRenderingContext2D;
-    const v = { box: 1, portrait: 1, portraitId: 'furnace', 'han_soyul', expressionId: 'neutral', era: '', body: '', portraitPosition: 'left' } as DialogueView;
+    const v = { box: 1, portrait: 1, portraitId: 'han_soyul', expressionId: 'neutral', era: '', body: '', portraitPosition: 'left' } as DialogueView;
     const run = (n: number) => { alphas.length = 0; for (let i = 0; i < n; i++) st.draw(g, v, 0, 1 / 60); return [...alphas]; };
     run(40);
     v.expressionId = 'smile';
@@ -180,6 +180,6 @@ describe("Widow's standing illustration", () => {
   it('the dev check shows all nine', () => {
     const l = standingTest('widow');
     expect(l.slice(0, 9).map((x) => [x.era, x.expressionId])).toEqual(all.map((x) => [...x]));
-    expect(standingTest('furnace', 'han_soyul')).toHaveLength(5);
+    expect(standingTest('han_soyul')).toHaveLength(5);
   });
 });

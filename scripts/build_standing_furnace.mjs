@@ -1,7 +1,7 @@
 // FURNACE, standing illustration for the dialogue: drawn by code as flat cel-shaded shapes (heavy ink, two tones and
 // spotted blacks, hair in big clumps), rasterised with Chromium. No outside picture.
 //   node scripts/build_standing_furnace.mjs [check.png]
-// Writes assets/portraits/furnace/{body/default.png, body/hammer.png, default/head_base.png, default/<mood>.png,
+// Writes assets/portraits/furnace/{body/default.png, body/hammer.png, default/head_base.png, default/expressions/{<mood>/face,shared/fringe}.png,
 // default/expression_config.json, portrait_config.json}. One head base, only eyes, brows and mouth change: the face never moves.
 // Units: px of a 1920x1080 screen. Everything looks to the right; the game mirrors it.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -203,10 +203,10 @@ async function raster(x, y, w, h, inner, file) {
 await raster(0, 0, BODY.w, BODY.h, body(false), `${DIR}/body/default.png`);
 await raster(0, 0, BODY.w, BODY.h, body(true), `${DIR}/body/hammer.png`);
 await raster(0, 0, HEAD.w, HEAD.h, headBase(), `${DIR}/default/head_base.png`);
-await raster(0, 0, HEAD.w, HEAD.h, fringe(), `${DIR}/default/fringe.png`);
-for (const m of MOODS) await raster(FACE.x, FACE.y, FACE.w, FACE.h, face(m), `${DIR}/default/${m}.png`);
+await raster(0, 0, HEAD.w, HEAD.h, fringe(), `${DIR}/default/expressions/shared/fringe.png`);
+for (const m of MOODS) await raster(FACE.x, FACE.y, FACE.w, FACE.h, face(m), `${DIR}/default/expressions/${m}/face.png`);
 const part = (p, file, r, z) => ({ part: p, file: `default/${file}.png`, x: r.x * K, y: r.y * K, w: r.w * K, h: r.h * K, z, visible: true }), all = { x: 0, y: 0, w: HEAD.w, h: HEAD.h };
-writeFileSync(`${DIR}/default/expression_config.json`, `{\n${MOODS.map((m) => `  "${m}": ${JSON.stringify([part('face', m, FACE, 1), part('fringe', 'fringe', all, 2)])}`).join(',\n')}\n}\n`);
+writeFileSync(`${DIR}/default/expression_config.json`, `{\n${MOODS.map((m) => `  "${m}": ${JSON.stringify([part('face', `expressions/${m}/face`, FACE, 1), part('fringe', 'expressions/shared/fringe', all, 2)])}`).join(',\n')}\n}\n`);
 const bodyOf = (n) => `{ "file": "body/${n}.png", "width": ${BODY.w * K}, "height": ${BODY.h * K}, "neck": [${BODY.neck.map((v) => v * K)}] }`;
 writeFileSync(`${DIR}/portrait_config.json`, `{
   "system": "standing",

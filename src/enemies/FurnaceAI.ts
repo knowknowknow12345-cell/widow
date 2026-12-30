@@ -67,7 +67,7 @@ export function resetFurnace(e: Enemy): void {
   e.immune = true;
   e.noContact = true;
   e.hurtbox.active = false;
-  e.alert = 'combat';
+  e.alert = 'calm';
 }
 
 export function startFurnace(e: Enemy): void {

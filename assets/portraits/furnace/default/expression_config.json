@@ -1,10 +1,10 @@
 {
-  "grin": [{"part":"face","file":"default/grin.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "laugh": [{"part":"face","file":"default/laugh.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "taunt": [{"part":"face","file":"default/taunt.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "excited": [{"part":"face","file":"default/excited.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "angry": [{"part":"face","file":"default/angry.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "flustered": [{"part":"face","file":"default/flustered.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "tired": [{"part":"face","file":"default/tired.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
-  "last": [{"part":"face","file":"default/last.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}]
+  "grin": [{"part":"face","file":"default/expressions/grin/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "laugh": [{"part":"face","file":"default/expressions/laugh/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "taunt": [{"part":"face","file":"default/expressions/taunt/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "excited": [{"part":"face","file":"default/expressions/excited/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "angry": [{"part":"face","file":"default/expressions/angry/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "flustered": [{"part":"face","file":"default/expressions/flustered/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "tired": [{"part":"face","file":"default/expressions/tired/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}],
+  "last": [{"part":"face","file":"default/expressions/last/face.png","x":450,"y":495,"w":495,"h":450,"z":1,"visible":true},{"part":"fringe","file":"default/expressions/shared/fringe.png","x":0,"y":0,"w":1440,"h":1200,"z":2,"visible":true}]
 }

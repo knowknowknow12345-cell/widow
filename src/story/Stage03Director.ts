@@ -300,12 +300,16 @@ export class Stage03Director implements WorldDirector {
     const b = this.scene('shift');
     this.quiet();
     this.go('bossShift');
+    this.dialogue.camera = b.view;
     this.dialogue.play(b.steps(), () => this.endShift(false));
   }
   private endShift(skipped: boolean): void {
     this.boss!.end(skipped);
     this.boss = null;
     this.cutBox();
+    this.dialogue.camera = null;
+    this.view.cut(null);
+    this.w.cameraFocus = null;
     this.room.overheat();
     this.sounds.push('furnaceCard');
     this.banner = { ...FURNACE_PHASES[1], t: 0 };
@@ -500,7 +504,7 @@ export class Stage03Director implements WorldDirector {
     const p = this.w.player, room = this.room, q = this.phase;
     if (q === 'boss' || q === 'bossCard' || q === 'bossShift' || q === 'finale' || q === 'absorb' || q === 'absorbCard') return '';
     if (!room.contains(p.cx, p.cy)) return null;
-    return room.stage === 'fight' ? 'bgmFurnace' : room.stage === 'overheat' ? 'bgmFurnace2' : room.stage === 'open' ? null : '';
+    return room.stage === 'fight' ? 'bgmIgnition' : room.stage === 'overheat' ? 'bgmOverheat' : room.stage === 'open' ? null : '';
   }
 
   /** Her own steps while a scene runs: to `walkX`. */

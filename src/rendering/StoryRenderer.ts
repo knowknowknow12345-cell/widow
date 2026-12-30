@@ -15,7 +15,7 @@ import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
 import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
-import { drawStage03Caption, drawStage03Ui } from './Stage03UiRenderer';
+import { drawStage03Caption, drawStage03Result, drawStage03Ui } from './Stage03UiRenderer';
 import { drawStage02Caption, drawStage02Clear, drawStage02Ui } from './Stage02UiRenderer';
 import { drawAcquireCard } from './AcquireRenderer';
 import { drawAbsorbCard, drawTechniqueLesson } from './AbilityCard';
@@ -125,7 +125,7 @@ export class StoryRenderer {
       if (d.phase === 'title' || d.phase === 'next') this.drawTitle(u, d.phaseTime, d.phase === 'next', TITLE_SECONDS);
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
     else if (d instanceof Stage02Director) { drawStage02Caption(u, d); drawStage02Clear(u, d, this.clock); }
-    else if (d instanceof Stage03Director) drawStage03Caption(u, d);
+    else if (d instanceof Stage03Director) { drawStage03Caption(u, d); drawStage03Result(u, d, this.clock); }
     else if (d instanceof MemoryDirector) { /* its caption goes under the fade */ }
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 

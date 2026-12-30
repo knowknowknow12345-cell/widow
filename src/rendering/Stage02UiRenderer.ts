@@ -67,13 +67,13 @@ export function drawStage02Ui(g: G, d: Stage02Director, clock: number): void {
 const VICTOR_BAR: BossBarLook = { frame: '#3a1f6e', glow: '180,140,255', fill1: ['#6d3fd0', '#a877ff'], fill2: ['#c23cff', '#ff5ad8'], notch: true, slim: true };
 
 /** Scene she has watched before (명세 50). */
-function drawSkip(g: G, clock: number): void {
+export function drawSkip(g: G, clock: number, edge = '#7a4fd8', light = '#d9c8ff'): void {
   g.save();
   g.font = FONT; g.textBaseline = 'middle'; g.textAlign = 'right';
   const w = Math.ceil(g.measureText(BOSS_SKIP).width) + 16;
   g.fillStyle = 'rgba(8,6,16,0.75)'; g.fillRect(VIEW_W - w - 8, 8, w, 18);
-  g.fillStyle = '#7a4fd8'; g.fillRect(VIEW_W - w - 8, 8, 1, 18); g.fillRect(VIEW_W - 9, 8, 1, 18);
-  g.fillStyle = Math.floor(clock * 1.6) % 2 ? '#d9c8ff' : '#ffffff';
+  g.fillStyle = edge; g.fillRect(VIEW_W - w - 8, 8, 1, 18); g.fillRect(VIEW_W - 9, 8, 1, 18);
+  g.fillStyle = Math.floor(clock * 1.6) % 2 ? light : '#ffffff';
   g.fillText(BOSS_SKIP, VIEW_W - 16, 18);
   g.restore();
 }
@@ -99,7 +99,7 @@ export function drawStage02Clear(g: G, d: Stage02Director, clock: number): void 
 }
 
 /** Letters `h` px tall out of the bold pixel font (12 px, whole steps), leaning like everything on this card. */
-function bigText(g: G, s: string, x: number, y: number, k: number, color: string, shade: string): void {
+export function bigText(g: G, s: string, x: number, y: number, k: number, color: string, shade: string): void {
   g.save();
   g.translate(Math.round(x), Math.round(y));
   g.transform(k, 0, -0.22 * k, k, 0, 0);

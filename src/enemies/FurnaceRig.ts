@@ -27,10 +27,12 @@ export function furnaceCel(s: FurnaceState): number {
   return furnaceFrame(s.clip, s.clipT);
 }
 
+const LAID = new Set(['kneel', 'kneelTalk', 'kneelLaugh', 'fall', 'dead']);
 /** Where the hammer is. null: spun round flat (`spinRing`), or not in her hands. */
 export function hammerPose(s: FurnaceState): HammerPose | null {
   const h = CELS[furnaceCel(s)][2];
   if (!h) return null;
+  if (s.scripted && LAID.has(s.clip)) return { x: -112, y: h[1], angle: 180 - h[2], over: false }; // the last scene: out of her reach behind her, nobody stands on it
   return { x: h[0], y: h[1], angle: s.clip === 'clock' ? (s.turn * 180) / Math.PI : h[2], over: h[3] === 1 };
 }
 
