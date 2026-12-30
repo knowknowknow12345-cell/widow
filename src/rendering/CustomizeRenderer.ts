@@ -107,7 +107,8 @@ function row(g: G, id: PartId, x: number, y: number, sel: boolean, on: boolean, 
   slant(g, sel ? '#2c1638' : C.panel, x, y, w, h, 6);
   if (sel) { slant(g, C.pink, x, y, w, 1, 0.5); slant(g, C.pink, x, y + h - 1, w, 1, 0.5); slant(g, C.pink, x - 5 - blink, y, 3, h, 6); }
   drawPartIcon(g, id, x + 22, y + h / 2, 0.7, on || sel ? 1 : 0.75);
-  T(g, p.name, x + 40, y + 7, on || sel ? C.text : C.dim, sel ? FONT_BOLD : FONT);
+  g.font = sel ? FONT_BOLD : FONT;
+  T(g, p.name, x + (g.measureText(p.name).width > 82 ? 35 : 40), y + 7, on || sel ? C.text : C.dim, sel ? FONT_BOLD : FONT); // the longest keeps clear of its cost
   for (let i = 0; i < p.cost; i++) slant(g, on ? C.pink : '#565a86', x + 144 - (p.cost - i) * 8, y + 9, 5, 9, 2);
   if (on) { slant(g, C.pink, x + w - 52, y + 5, 44, 16, 4); T(g, '장착', x + w - 38, y + 7, '#ffffff'); }
   else { slant(g, '#262a4e', x + w - 52, y + 5, 44, 16, 4); T(g, '미장착', x + w - 44, y + 7, C.faint); }
@@ -119,16 +120,21 @@ function info(g: G, id: PartId, on: boolean, over: boolean, m: CustomizeMenu, wr
   g.fillStyle = '#191d3e'; g.beginPath(); g.moveTo(x + w - 66, y + 1); g.lineTo(x + w - 1, y + 1); g.lineTo(x + w - 1, y + 66); g.fill();
   g.save(); g.globalAlpha *= 0.5; g.strokeStyle = col; g.beginPath(); for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI * 2 + m.time * 0.3; const q: [number, number] = [cx + Math.cos(a) * 37, cy + Math.sin(a) * 37]; if (i) g.lineTo(...q); else g.moveTo(...q); } g.stroke(); g.restore();
   drawPartIcon(g, id, cx, cy + Math.round(Math.sin(m.time * 2) * 1.5), 1.6);
-  T(g, p.code, x + 90, y + 18, C.pink, FONT_BOLD);
-  T(g, p.name, x + 90, y + 34, C.text, FONT_BOLD);
+  g.font = FONT_BOLD;
+  const code = wrap(g, p.code, w - 94), two = code.length > 1 ? 8 : 0;
+  code.forEach((l, i) => T(g, l, x + 90, y + 18 - two + i * 14, C.pink, FONT_BOLD));
+  T(g, p.name, x + 90, y + 34 + two / 2, C.text, FONT_BOLD);
   T(g, `AT COST : ${p.cost}`, x + 90, y + 54, C.soft);
-  let yy = y + 82;
+  g.font = FONT;
+  const effect = p.origin ? `${p.origin} ${p.effect}` : p.effect, lines = [effect, p.condition, p.caution].reduce((n, t) => n + wrap(g, t, w - 28).length, 0);
+  const tight = 82 + lines * 13 + 54 > 243, step = tight ? 12 : 13; // a long text closes up instead of running into the key below
+  let yy = y + (tight ? 78 : 82);
   const part = (head: string, body: string, c: string): void => {
-    R(g, C.pink, x + 10, yy + 2, 2, 9); T(g, head, x + 17, yy, C.soft); yy += 14;
-    g.font = FONT; for (const l of wrap(g, body, w - 28)) { T(g, l, x + 17, yy, c); yy += 13; }
-    yy += 4;
+    R(g, C.pink, x + 10, yy + 2, 2, 9); T(g, head, x + 17, yy, C.soft); yy += tight ? 13 : 14;
+    g.font = FONT; for (const l of wrap(g, body, w - 28)) { T(g, l, x + 17, yy, c); yy += step; }
+    yy += tight ? 3 : 4;
   };
-  part('효과', p.origin ? `${p.origin} ${p.effect}` : p.effect, C.text); part('작동 조건', p.condition, C.dim); part('주의', p.caution, C.dim);
+  part('효과', effect, C.text); part('작동 조건', p.condition, C.dim); part('주의', p.caution, C.dim);
   if (m.lesson) return;
   g.textAlign = 'center'; T(g, on ? 'Z — 해제' : over ? CUSTOMIZE_TEXT.full : 'Z — 장착', x + w / 2, y + 245, on ? C.soft : over ? '#ff6a7a' : C.text, FONT_BOLD); g.textAlign = 'left';
 }

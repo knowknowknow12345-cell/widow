@@ -1,7 +1,7 @@
 /**
  * AT 파츠와 AT 코어 (AT 파츠 명세 2–14): data only. A part is owned for good, never used up, never owned
  * twice; what limits a loadout is its total cost against the AT capacity. Parts are put on and taken off at
- * the hideout's sofa only (`story/Customize`), the effects live where the action they change lives and ask
+ * the hideout's sofa and MISSION SELECT only (`story/Customize`), the effects live where the action they change lives and ask
  * `GameWorld.parts`. A new part = one entry here + its effect.
  */
 export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'reverse', 'release', 'gill', 'absorber', 'accelerator', 'recycler'] as const;
