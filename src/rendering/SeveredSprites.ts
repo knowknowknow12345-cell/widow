@@ -1,6 +1,6 @@
 import people from '../../assets/characters/stage01/people.json';
 import type { PartName } from '../enemies/Sever';
-import { sheet } from './StageArt';
+import { readySheet, sheet } from './StageArt';
 
 type Poly = [number, number][];
 interface CutPlan { head: Poly; armB: Poly; armF: Poly; hip: number; mid: number; /** Cut faces per part, cell px. */ faces: Partial<Record<PartName, [number, number, number, number][]>> }
@@ -100,6 +100,14 @@ function maskedCel(role: 'doctor' | 'guard' | 'guardRanged' | 'guardElite', id: 
     }
   }
   return c;
+}
+
+const WARM = (['guard', 'guardRanged', 'guardElite'] as const).flatMap((role) => (['head', 'armB', 'armF', 'torso', 'legB', 'legF'] as const).map((part) => [role, part] as const));
+/** Cuts one guard part ahead of time (one a frame, so that the first kill does not cost a frame). False: all done. */
+export function warmSevered(): boolean {
+  const next = WARM.find(([role, part]) => !cache.has(role + part));
+  if (next && readySheet(people[next[0]].src)) severedSprite(next[0], next[0] === 'guardElite' ? 'guardElite' : 'guard', next[1]);
+  return !!next;
 }
 
 /** One guard part cut from its sheet, whole-pixel mask, with raw cut faces. Built once per role and part. */

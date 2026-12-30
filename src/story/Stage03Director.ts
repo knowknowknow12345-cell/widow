@@ -164,7 +164,7 @@ export class Stage03Director implements WorldDirector {
       case 'call': return this.script();
       case 'scrap': return this.against();
       case 'warning':
-        if (this.phaseTime >= this.warningSeconds) this.startRun();
+        if (this.phaseTime >= this.warningSeconds) { this.startRun(); return input; } // from here on her own speed
         return this.against();
       case 'acquire':
         if (this.phaseTime >= ACQUIRE.absorb && this.phaseTime - FIXED_DT < ACQUIRE.absorb) { if (isCoreId(this.acquired)) this.sounds.push('atCore'); else this.sounds.push('atPart'); }
@@ -197,8 +197,9 @@ export class Stage03Director implements WorldDirector {
     const t = run.spec.trigger;
     if (run.state === 'idle' && p.grounded && p.cx >= t.x && p.cx < t.x + t.w * 3) { if (this.s.seen.includes(SEEN.scrap)) this.warn(true); else this.wakeScene(); return; }
     if (p.cx > this.point('finalGate').x - 90 && !this.s.reachedEnd) this.persist({ reachedEnd: true });
-    if (!this.atGate && p.cx > this.point('finalGate').x - 40 && !this.w.gimmicks.doors.get('bossGate')?.open) this.say(FINAL_GATE_NOTE, 'warn');
-    this.atGate = p.cx > this.point('finalGate').x - 60;
+    const near = p.cx > this.point('finalGate').x - (this.atGate ? 90 : 40);
+    if (near && !this.atGate && !this.w.gimmicks.doors.get('bossGate')?.open) this.say(FINAL_GATE_NOTE, 'warn');
+    this.atGate = near;
   }
   private atGate = false;
 

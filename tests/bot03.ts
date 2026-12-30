@@ -38,11 +38,27 @@ export class Bot03 extends Bot {
     yield* this.until(() => c.phase === 'idle', [], 400);
   }
 
-  /** Rides: from a standing spot onto a raft once it is where `when` says. */
   /** Jumps onto a raft once it is where `when` says, steering to where it really is. */
+  private get flyers() { return this.fights ? this.w.enemies.filter((e) => !e.down && e.def.flying && Math.abs(e.cx - this.p.cx) < 400 && Math.abs(e.cy - this.p.cy) < 300) : []; }
+  /** Nothing in the air is about to fire at her: the moment to leave firm ground. */
+  private get calm(): boolean { return !this.w.combatSys.projectiles.some((q) => !q.dead && q.team === 'enemy') && this.flyers.every((e) => !e.attack && (e.cooldown > 34 || !e.canSeePlayer || e.alert !== 'combat')); }
+  private *still(): Play { for (let i = 0; i < 500 && !this.calm; i++) yield []; }
+  /** Over firm ground between x0 and x1 (tiles): jumps at whatever flies there and cuts it down. */
+  private *sweep(x0: number, x1: number): Play {
+    const p = this.p;
+    for (let i = 0; i < 1500; i++) {
+      const e = this.flyers.find((q) => q.cx > (x0 - 3) * TILE && q.cx < (x1 + 3) * TILE);
+      if (!e) { if (p.grounded) return; yield []; continue; }
+      if (this.w.combatSys.projectiles.some((q) => !q.dead && q.team === 'enemy' && Math.abs(q.x - p.cx) < 90) && p.grounded) { yield [e.cx > p.cx ? 'right' : 'left', 'jump']; continue; }
+      const to = Math.max(x0 * TILE, Math.min(x1 * TILE, e.cx)), d = to - p.cx, k: Keys = Math.abs(d) < 6 ? [] : [d > 0 ? 'right' : 'left'];
+      const near = Math.abs(e.cx - p.cx) < 100;
+      if (p.grounded) yield near && i % 3 === 0 ? [...k, 'jump'] : k;
+      else yield [...k, ...(p.vel.y < 0 ? ['jump' as const] : []), ...(near && Math.abs(e.cy - p.cy) < 90 && i % 2 ? ['attack' as const] : [])];
+    }
+  }
   private *board(q: { x: number; y: number; w: number }, when: () => boolean): Play {
     const p = this.p, to = (): Keys => { const d = q.x + q.w / 2 - p.cx; return Math.abs(d) < 5 ? [] : [d > 0 ? 'right' : 'left']; };
-    yield* this.until(when, [], 2000);
+    yield* this.until(() => when() && this.calm, [], 4000);
     for (let i = 0; i < 90 && (i < 4 || !p.grounded); i++) yield i < 26 ? [...to(), 'jump'] : to();
     for (let i = 0; i < 20; i++) yield to();
   }
@@ -50,18 +66,18 @@ export class Bot03 extends Bot {
   private *fires(): Play {
     yield* this.go(1797); yield* this.leap(1815); yield* this.steamOff(1821); yield* this.go(1827);
     const [a, b] = this.w.gimmicks.platforms.map((q) => q.solid), at = (v: number, t: number): boolean => Math.abs(v / TILE - t) < 1;
-    yield* this.board(a, () => at(a.x, 1830)); yield* this.until(() => a.x > 1836 * TILE && b.y > 38 * TILE, [], 3000);
+    yield* this.board(a, () => at(a.x, 1830)); yield* this.until(() => a.x > 1836 * TILE && b.y > 40.5 * TILE, [], 3000);
     yield* this.board(b, () => true); yield* this.until(() => at(b.x, 1848) && b.y > 38 * TILE, [], 1836);
-    yield* this.jump(1858); yield* this.steamOff(1862); yield* this.go(1869); yield* this.leap(1881.5); yield* this.leap(1894); yield* this.go(1900);
+    yield* this.leap(1859); yield* this.sweep(1857, 1868); yield* this.steamOff(1862); yield* this.go(1869); yield* this.still(); yield* this.leap(1881.5); yield* this.still(); yield* this.leap(1894); yield* this.go(1900);
   }
 
   private *rafts(): Play {
     const [a, b] = this.w.gimmicks.platforms.slice(2).map((q) => q.solid);
-    yield* this.go(1917 - 1.6); yield* this.board(a, () => a.x < 1924 * TILE);
+    yield* this.go(1908); yield* this.sweep(1896, 1916); yield* this.go(1917 - 1.6); yield* this.board(a, () => a.x < 1924 * TILE);
     yield* this.until(() => a.x > 1930 * TILE && b.y > 38 * TILE && b.y < 47 * TILE, [], 3000); yield* this.board(b, () => true);
     yield* this.until(() => b.y < 37 * TILE, [], 900); yield* this.jump(1951);
     if (isWallMove(this.p.move)) yield* this.mount();
-    yield* this.steamOff(1960); yield* this.go(1983);
+    yield* this.sweep(1951, 1975); yield* this.steamOff(1960); yield* this.go(1983);
   }
 
   private *steamOff(x: number): Play {
@@ -92,6 +108,14 @@ export class Bot03 extends Bot {
 
   /** The disposal line, by what is in front of her: blades and high blocks with a dash jump, walls up and over, presses when they rise. */
   *escape(): Play {
+    let n = 0;
+    for (const k of this.running()) { // on the way she only cuts at what hangs in the air in front of her
+      const p = this.p, near = this.fights && !p.grounded && p.vel.y < 60 && p.move !== 'dash' && p.move !== 'airDash' && this.w.enemies.some((e) => !e.down && e.def.flying && Math.abs(e.cx - p.cx) < 120 && Math.abs(e.cy - p.cy) < 100);
+      yield near && ++n % 2 ? [...k, 'attack'] : k;
+    }
+  }
+
+  private *running(): Play {
     const w = this.w, p = this.p, s = w.gimmicks.scrap!, c = w.collision;
     const solid = (dx: number, dy: number): boolean => { const q = c.solidAt(p.cx + dx, p.feetY + dy); return !!q; };
     for (let i = 0; i < 9000 && s.state === 'run' && !p.dead; i++) {
@@ -106,7 +130,8 @@ export class Bot03 extends Bot {
       }
       let gap = 0, wall = 0;
       for (let d = 14; d <= 90; d += 8) { if (!gap && !solid(d, 6)) gap = d; if (!wall && (solid(d, -10) || solid(d, -30))) wall = d; }
-      if (gap && gap < 40 || wall && wall < 74) { yield* this.vault(); continue; }
+      const guard = this.fights && this.w.enemies.some((e) => !e.down && !e.def.flying && !e.def.stationary && e.box.x > p.box.x && e.box.x - p.cx < 84 && Math.abs(e.box.y + e.box.h - p.feetY) < 20);
+      if (guard || gap && gap < 40 || wall && wall < 74) { yield* this.vault(); continue; }
       yield p.move === 'dash' ? ['right', 'dash'] : i % 2 ? ['right', 'dash'] : ['right']; // dash after dash
     }
   }

@@ -196,12 +196,12 @@ export function buildFoundryStage(): StageData {
   raft(5, [[1848, U - 1], [1848, U - 7], [1841, U - 7]], 60, 0.6);
   r(1840, 20, 8, 1.5, 'beam');
   floor(1856, 1870, U, 'furnace');
-  foe('atFlyer', 1866, 35);
+  foe('atFlyer', 1873, 34);                               // sees her only from the landing on: nothing shoots at the rafts
   steam(1862, U, 'up', 6, 0.8);
   pool(1870, 1892);                                       // a pillar in the middle, lit beams over it
   r(1879.5, 42, 4, 14, 'furnace');
   r(1876, 20, 12, 1.5, 'beam');
-  foe('atFlyer', 1886, 32);
+  foe('atFlyer', 1910, 30);                               // over firm ground
   // --- the island with a hollow under it: down over its far edge to a shelf, and in under the way she came
   floor(1892, 1895, U, 'furnace');
   r(1895, U, 21, 6, 'furnace');
@@ -218,7 +218,7 @@ export function buildFoundryStage(): StageData {
   pool(1921, 1948, 58, 64);
   raft(5, [[1923, U], [1932, U]], 80);
   raft(5, [[1941, U + 4], [1941, U - 8]], 70);
-  foe('atFlyer', 1936, 34);
+  foe('atFlyer', 1966, 20);                               // over the landing, not over the rafts
 
   // ================================================================== 06 AT 병기 재조립 구역
   roof(1940, 2052, 14, 'lab');

@@ -5,7 +5,7 @@ import { PAL } from './Palette';
 import { BOSS_SCALE, ENEMY_SCALE } from '../config/CharacterScale';
 import { AtBossRenderer } from './AtBossRenderer';
 import type { Severed } from '../enemies/Sever';
-import { GUARD_ANCHOR, doctorCut, severedSprite } from './SeveredSprites';
+import { GUARD_ANCHOR, doctorCut, severedSprite, warmSevered } from './SeveredSprites';
 import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 import { VictorSprite } from './cheonhang/VictorSprite';
 import { RobotPeople, paintRobot, robotPart, type RobotKind } from './RobotPeople';
@@ -21,16 +21,19 @@ export class EnemyRenderer {
   private ox = 0;
   private oy = 0;
 
+  /** Guards about: their cut parts are made ahead, one at a time. */
+  private cutting: boolean;
   readonly atR: AtBossRenderer;
 
   private people: FacilityPeople;
   private port: PortPeople;
   private robots: RobotPeople;
   private victor: VictorSprite;
-  constructor(private w: GameWorld) { this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.victor = new VictorSprite(w); this.atR = new AtBossRenderer(w); }
+  constructor(private w: GameWorld) { this.cutting = w.stage.enemies.some((e) => e.kind.startsWith('guard')); this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.victor = new VictorSprite(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
+    if (this.cutting && frame % 3 === 0) this.cutting = warmSevered();
     for (const e of this.w.enemies) {
       if (e.lost) continue;
       const margin = e.def.atBoss ? 260 : e.severed ? 320 : 60;
