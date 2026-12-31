@@ -27,6 +27,9 @@ describe('STAGE 04: what lies in it', () => {
     expect(of('checkpoint').map((c) => c.id)).toEqual(['implant', 'tissue', 'phantomGate', 'carapaceGate', 'analysis', 'central', 'finalLab']);
     expect(of('record').map((c) => c.id)).toEqual(['rec_support', 'rec_plan', 'rec_fit', 'rec_mutation', 'rec_isolation', 'rec_director']);
   });
+  it('nobody reaches her while she stands at a checkpoint (명세 47, 49)', () => {
+    for (const c of of('checkpoint')) { const w = biolabWorld([], true); w.checkpoint = { x: c.x, y: c.y }; w.respawn(); for (let i = 0; i < 1500; i++) w.update(InputState.EMPTY); expect(w.player.hp, c.id).toBe(w.tuning.maxHp); }
+  });
   it('living obstacles of every kind, none of the machines of the other stages, all five failures', () => {
     for (const k of ['tissue', 'tentacle', 'sensor', 'gland', 'pulse', 'bioCore', 'bioGate', 'cell', 'ambush'] as const) expect(of(k).length, k).toBeGreaterThan(0);
     for (const k of ['conveyor', 'crusher', 'saw', 'lava', 'water', 'spikes', 'fallingContainer', 'electricEmitter', 'scrapRun', 'movingPlatform']) expect(G.some((g) => (g.kind as string) === k), k).toBe(false);

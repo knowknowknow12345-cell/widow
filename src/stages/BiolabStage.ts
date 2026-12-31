@@ -234,7 +234,7 @@ export function buildBiolabStage(): StageData {
   // ================================================================== 09 AT 에너지 분석실
   open(712, 770, 44, 72, 'data'); open(770, 803, 56, 72, 'data');
   beacon('analysis', 717, 72, 'AT 에너지 분석실');
-  block(728, 64, 10, 8, 'data'); walk(746, 60, 10); foe('bioSpitter', 734, 64); foe('bioWalker', 752, 72);
+  block(728, 64, 10, 8, 'data'); walk(746, 60, 10); foe('bioSpitter', 751, 60); foe('bioWalker', 752, 72); // the spitter out of reach of the checkpoint
   heal(765, 72, 50);
   // the store over the hall: its membrane hangs on three knots
   knot('kSa', 741, 44, 'down'); knot('kSb', 712, 53, 'right'); knot('kSc', 770, 54, 'left'); foe('bioCrawler', 756, 44, { mount: 'ceiling' });
