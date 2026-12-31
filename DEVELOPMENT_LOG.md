@@ -15,7 +15,7 @@
 - ✅ 끝: 최종 연구실 문의 "개발 중" 안내. 클리어로 기록하지 않는다.
 - ❌ 만들지 않음(명세 1): 장윤지의 AT 이식, 변이, 보스전, 스테이지 클리어.
 - 바꾼 테스트: `sections`(STAGE 04 묶음은 `stage04story`가 검사), `standing`(장윤지 추가), e2e의 "미구현 스테이지 거부"는 STAGE 04가 열려서 STAGE 05로 검사한다. e2e에 `stage04` 부분을 더했다.
-- ✅ 검증: Vitest 1208/1208, tsc, build, e2e(`/widow/`) 일곱 부분, pages-check, 실제 브라우저에서 실제 키로 MISSION SELECT부터 마지막 문까지(파츠 없음, 사망 0)와 도전 구역 둘·창고 둘.
+- ✅ 검증: Vitest 1208/1208, tsc, build, e2e 102/102(`/widow/`), pages-check, 실제 브라우저에서 실제 키로 MISSION SELECT부터 마지막 문까지(파츠 없음, 사망 0)와 도전 구역 둘·창고 둘.
 - 🟡 난이도는 자동 플레이어로만 쟀다. 소리는 귀로 확인하지 못했다.
 - 미검증: Safari·Firefox, 저사양 기기. 기준 문서 `docs/STAGE04_BIOLAB_PROGRESS.md`.
 
