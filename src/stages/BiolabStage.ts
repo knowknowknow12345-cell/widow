@@ -280,7 +280,7 @@ export function buildBiolabStage(): StageData {
     solids.push({ id: id++, x: T(i + X0), y: T(j + Y0), w: T(w), h: T(h), skin: skins[c - 1] });
   }
 
-  const zone = (zid: string, name: string, x0: number, x1: number, sx: number, row: number, bgm: string, more: Partial<Zone> = {}): Zone => ({ id: zid, name, x0: T(x0), x1: T(x1), spawn: { x: T(sx), y: T(row) }, noCheckpoint: true, bgm, ambience: 'labAmbience', ...more });
+  const zone = (zid: string, name: string, x0: number, x1: number, sx: number, row: number, bgm: string, more: Partial<Zone> = {}): Zone => ({ id: zid, name, x0: T(x0), x1: T(x1), spawn: { x: T(sx), y: T(row) }, noCheckpoint: true, bgm, ambience: 'biolabAmbience', ...more });
   const zones: Zone[] = [
     { ...zone('entry', '지하 연구소 진입로', -4, 112, 8, 40, 'bgmBiolab'), noCheckpoint: false }, // first: she begins here
     zone('phantomLab', '신경 반응 시험실', BL.phantom.x0, 652, 580, 36, 'bgmNerve', { y0: T(BL.top), y1: T(38) }),

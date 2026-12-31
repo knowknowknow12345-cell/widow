@@ -213,7 +213,7 @@ export class Stage04Director implements WorldDirector {
   }
 
   private updateMusic(): void {
-    const z = this.w.zone, quiet = this.phase === 'opening', bgm = quiet ? '' : z.bgm ?? '', ambience = quiet ? 'labAmbience' : z.ambience ?? '';
+    const z = this.w.zone, quiet = this.phase === 'opening', bgm = quiet ? '' : z.bgm ?? '', ambience = quiet ? 'biolabAmbience' : z.ambience ?? '';
     if (bgm !== this.bgm) { this.bgm = bgm; this.sounds.push(bgm || 'bgmStop'); }
     if (ambience !== this.ambience) { this.ambience = ambience; this.sounds.push('ambienceStop'); if (ambience) this.sounds.push(ambience); }
   }

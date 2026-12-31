@@ -97,7 +97,8 @@ function walker(e: Enemy, w: GameWorld): void {
       if (w.collision.touching(e.box, a.dir > 0 ? 'right' : 'left') || !w.collision.solidAt(e.cx + a.dir * 30, e.feetY + 8)) { e.vel.x = 0; a.frame = a.windup + a.active; }
     } else if (a.id === 'burst' && a.frame < a.active) e.vel.x = a.dir * 210;
     else e.vel.x = approach(e.vel.x, 0, 1500 * FIXED_DT);
-    if (a.frame === a.windup && a.id !== 'burst') w.sounds.push(a.id === 'rush' ? 'failureRush' : 'clawSwing');
+    const runs = a.id === 'rush';
+    if (a.frame === a.windup && a.id !== 'burst') w.sounds.push(runs ? 'failureRush' : 'clawSwing');
     strike(e, w, a.id === 'rush' ? RUSH.damage : a.id === 'burst' ? BURST.damage : REACH.damage, 200);
     if (a.frame >= a.windup + a.active + a.recovery) finish(e);
     return;

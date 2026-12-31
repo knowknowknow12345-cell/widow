@@ -140,7 +140,7 @@ export const HARBOR_SOUNDS: Record<string, (k: SoundKit) => void> = {
 };
 
 /** Beds of sound under a place, and what is heard in them now and then. */
-export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull' | 'tape' | 'ward' | 'range' | 'pier' | 'peak' | 'yard' | 'plant' | 'furnace';
+export type AmbienceKind = 'city' | 'sea' | 'deep' | 'hull' | 'tape' | 'ward' | 'range' | 'pier' | 'peak' | 'yard' | 'plant' | 'furnace' | 'biolab';
 export interface AmbienceBed {
   /** Looping noise (hissing if it is `highpass`): filter, loudness, and how slowly / deeply it swells (Hz, 0–1). */
   noise: { type: BiquadFilterType; freq: number; gain: number; swell: number; depth: number }[];
@@ -177,6 +177,16 @@ export const AMBIENCES: Record<Exclude<AmbienceKind, 'city'>, AmbienceBed> = {
     now: [
       { min: 2.4, max: 2.4, play: (k) => { k.noise(0.16, 170, 0.15); k.band(0.25, 900, 4, 0.02, 0.03, 0.02); } },
       { min: 6, max: 14, play: (k) => k.band(0.8, 3900, 1, 0.028, 0, 0.1) },
+    ],
+  },
+  /** STAGE 04: ventilation and neon tubes, something dripping, and now and then a slow breath in the walls. */
+  biolab: {
+    noise: [{ type: 'lowpass', freq: 190, gain: 0.17, swell: 0.16, depth: 0.5 }, { type: 'bandpass', freq: 640, gain: 0.012, swell: 0.21, depth: 0.8 }],
+    hum: [[60, 0.009], [120, 0.007], [241, 0.002]],
+    now: [
+      { min: 2.5, max: 6, play: (k) => { const f = rnd(900, 1500); k.sweep(f, f * 1.5, 0, 0.06, 0.012, 'sine'); } },
+      { min: 6, max: 13, play: (k) => { k.band(1.5, 300, 3, 0.1, 0, 0.7); k.band(1.3, 240, 3, 0.08, 1.5, 0.3); } },
+      { min: 14, max: 30, play: (k) => { const f = rnd(120, 190); k.sweep(f, f * 0.7, 0, 1.1, 0.009, 'sawtooth'); k.band(1.1, 560, 5, 0.03, 0, 0.3); } },
     ],
   },
   /** The furnaces: a deep roar, metal bubbling. */
