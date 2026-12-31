@@ -13,6 +13,8 @@ import { RAID_TITLE_SECONDS, type RaidDirector } from '../story/RaidDirector';
 import { HideoutDirector } from '../story/HideoutDirector';
 import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
+import { Stage04Director } from '../story/Stage04Director';
+import { drawStage04Caption, drawStage04Ui } from './Stage04UiRenderer';
 import type { LessonText } from '../story/Stage02Text';
 import { drawBaseBox, drawBaseCaption } from './HideoutUiRenderer';
 import { drawStage03Caption, drawStage03Result, drawStage03Ui } from './Stage03UiRenderer';
@@ -77,7 +79,7 @@ export class StoryRenderer {
    * resolution, then the pixel UI buffer is scaled over it (nearest), so the box covers the waist and the
    * world canvas stays pixel art. Without one, everything goes on `g`.
    */
-  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director | Stage03Director | MemoryDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
+  draw(g: CanvasRenderingContext2D, d: StoryDirector | RaidDirector | HideoutDirector | Stage02Director | Stage03Director | Stage04Director | MemoryDirector, now: number, hi: CanvasRenderingContext2D | null = null): void {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     this.clock += dt;
@@ -112,6 +114,9 @@ export class StoryRenderer {
       drawStage03Ui(u, d, this.clock);
       if (d.abilityCard) drawAbsorbCard(u, d.abilityCard, d.phaseTime, this.clock, wrap);
       if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
+    } else if (d instanceof Stage04Director) {
+      drawStage04Ui(u, d, this.clock);
+      if (d.acquired) drawAcquireCard(u, d.acquired, d.save.atParts.capacity, d.phaseTime, this.clock, wrap);
     } else {
       if (d.hintView && d.phase === 'play' && !d.dialogue.blocking) this.drawHint(u, d.hintView.hint, d.hintView.alpha, d.hintView.done);
       // (the old "not built yet" note at the bulkhead is gone: STAGE 01 continues behind it)
@@ -126,6 +131,7 @@ export class StoryRenderer {
     } else if (d instanceof HideoutDirector) drawBaseCaption(u, d);
     else if (d instanceof Stage02Director) { drawStage02Caption(u, d); drawStage02Clear(u, d, this.clock); }
     else if (d instanceof Stage03Director) { drawStage03Caption(u, d); drawStage03Result(u, d, this.clock); }
+    else if (d instanceof Stage04Director) drawStage04Caption(u, d);
     else if (d instanceof MemoryDirector) { /* its caption goes under the fade */ }
     else if (d.phase === 'title') this.drawTitle(u, d.phaseTime, false, RAID_TITLE_SECONDS);
 

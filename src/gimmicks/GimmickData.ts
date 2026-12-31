@@ -215,7 +215,8 @@ export interface RecoveryPickupSpec extends Base { kind: 'recoveryPickup'; x: nu
  * Optional record lying in a side room (STAGE 02 명세 32): touching it raises a `record` event once; the
  * story layer shows its text and keeps it in the save. Feet position, like a pickup.
  */
-export interface RecordSpec extends Base { kind: 'record'; x: number; y: number }
+/** `ask`: it lies there until she looks into it (↑, standing at it: `recordNear`, `readRecord`), as often as she likes. */
+export interface RecordSpec extends Base { kind: 'record'; x: number; y: number; ask?: boolean }
 
 /**
  * AT part or core lying hidden in the stage (AT 파츠 명세 15, 16): touching it raises an `atItem` event once;

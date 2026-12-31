@@ -31,8 +31,9 @@ import { activeRoute, leaveRoute, ROUTES, type RouteId } from '../story/Routes';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
+import { Stage04Director } from '../story/Stage04Director';
 import { departStage02, hasLegacySave, loadRaidSave, newRaidSave, writeRaidSave, type RaidSave } from '../story/RaidSave';
-import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, routesSave, stage03Save, useSection } from '../story/PresetSaves';
+import { baseSave, canRestoreOwn, restoreOwn, SECTIONS, afterStage02Save, stage02Save, memoriesSave, routesSave, stage03Save, stage04Save, useSection } from '../story/PresetSaves';
 import { Sfx } from '../audio/Sfx';
 import { Interlude01Director } from '../story/Interlude01Director';
 import { InterludeRenderer } from '../rendering/interlude/InterludeRenderer';
@@ -84,7 +85,7 @@ export class Game {
   base: HideoutDirector | null = null;
   stage02: Stage02Director | null = null;
   /** Out on a selectable stage. */
-  route: Stage03Director | null = null;
+  route: Stage03Director | Stage04Director | null = null;
   /** MEMORIES: the choice of the place (its own mode, no world) and the place she is in. */
   memories: MemoriesMenu | null = null;
   private memoriesR: MemoriesRenderer | null = null;
@@ -152,6 +153,8 @@ export class Game {
     }
     // dev entry (never saved): STAGE 03, `&from=<checkpoint>`, `&open` with the last gate open
     else if (stage === 'stage03') this.startRoute('stage03', stage03Save(q.get('from')), false);
+    // dev entry (never saved): STAGE 04, `&from=<checkpoint>`, `&parts=phantom,carapace` worn
+    else if (stage === 'stage04') this.startRoute('stage04', stage04Save(q.get('from'), q.get('parts')?.split(',')), false);
     // dev entry (never saved): MISSION SELECT, `&first` with its long opening
     else if (stage === 'missions') this.startMissionSelect(routesSave(q.has('first')), false);
     else if (stage === 'interlude01') {
@@ -344,15 +347,17 @@ export class Game {
   /** Out on a selectable stage, from its beginning or from the checkpoint in the save. */
   startRoute(id: RouteId, save: RaidSave, persist = true): void {
     const build = ROUTE_STAGES[id];
-    if (!build || id !== 'stage03') { this.startMissionSelect(save, persist); return; } // not made yet: never entered
+    if (!build || (id !== 'stage03' && id !== 'stage04')) { this.startMissionSelect(save, persist); return; } // not made yet: never entered
     this.sfx.stopAll();
     const tuning = createTuning();
     loadTuning(tuning, this.storage);
     const world = new GameWorld(tuning, build()), write = (): void => { if (persist) writeRaidSave(this.storage, save); };
-    this.route = new Stage03Director(world, save, { save: write, cleared: () => { leaveRoute(save, id); write(); this.startMissionSelect(save, persist); } });
+    const home = (): void => { leaveRoute(save, id); write(); this.startBase(save, persist); };
+    this.route = id === 'stage04' ? new Stage04Director(world, save, { save: write, leave: home })
+      : new Stage03Director(world, save, { save: write, cleared: () => { leaveRoute(save, id); write(); this.startMissionSelect(save, persist); } });
     this.createWorld(world);
     this.saveLoadout = write;
-    this.leaveMission = () => { leaveRoute(save, id); write(); this.startBase(save, persist); };
+    this.leaveMission = home;
   }
 
   /** MEMORIES: which place to visit. ESC goes back to the hideout (its right-hand door leads here again). */

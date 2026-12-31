@@ -308,6 +308,13 @@ export class GimmickSystem {
     }
   }
 
+  /** A record she stands at and can look into. */
+  recordNear(): (RecordSpec & { taken: boolean }) | null {
+    const p = this.w.player;
+    return p.dead || !p.grounded ? null : this.records.find((r) => r.ask && Math.abs(p.cx - r.x) <= 24 && Math.abs(p.feetY - r.y) < 6) ?? null;
+  }
+  readRecord(id: string): void { for (const r of this.records) if (r.id === id) r.taken = true; }
+
   // ------------------------------------------------------------------ tick
 
   preUpdate(): void {
@@ -517,7 +524,7 @@ export class GimmickSystem {
         w.sounds.push('atTouch');
       }
       for (const rc of this.records) {
-        if (rc.taken || Math.abs(p.cx - rc.x) > 18 || rc.y < b.y - 4 || rc.y - 24 > b.y + b.h) continue;
+        if (rc.ask || rc.taken || Math.abs(p.cx - rc.x) > 18 || rc.y < b.y - 4 || rc.y - 24 > b.y + b.h) continue;
         rc.taken = true;
         w.events.push({ type: 'record', id: rc.id });
         w.sounds.push('record');
