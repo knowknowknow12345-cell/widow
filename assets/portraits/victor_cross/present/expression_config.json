@@ -1,0 +1,30 @@
+{
+  "default": [
+    {"part": "eyes", "file": "present/expressions/default/eyes.png", "x": 153, "y": 200, "w": 322, "h": 264, "z": 1, "visible": true},
+    {"part": "mouth", "file": "present/expressions/default/mouth.png", "x": 210, "y": 390, "w": 263, "h": 189, "z": 2, "visible": true},
+    {"part": "nose", "file": "present/expressions/default/nose.png", "x": 219, "y": 333, "w": 107, "h": 143, "z": 3, "visible": true}
+  ],
+  "serious": [
+    {"part": "eyes", "file": "present/expressions/serious/eyes.png", "x": 150, "y": 200, "w": 325, "h": 264, "z": 1, "visible": true},
+    {"part": "mouth", "file": "present/expressions/serious/mouth.png", "x": 210, "y": 390, "w": 263, "h": 189, "z": 2, "visible": true},
+    {"part": "nose", "file": "present/expressions/serious/nose.png", "x": 219, "y": 333, "w": 107, "h": 143, "z": 3, "visible": true}
+  ],
+  "exhausted": [
+    {"part": "eyes", "file": "present/expressions/exhausted/eyes.png", "x": 155, "y": 200, "w": 320, "h": 264, "z": 1, "visible": true},
+    {"part": "mouth", "file": "present/expressions/exhausted/mouth.png", "x": 210, "y": 390, "w": 263, "h": 189, "z": 2, "visible": true},
+    {"part": "nose", "file": "present/expressions/exhausted/nose.png", "x": 219, "y": 333, "w": 107, "h": 143, "z": 3, "visible": true},
+    {"part": "sweat", "file": "present/expressions/exhausted/sweat.png", "x": 339, "y": 209, "w": 149, "h": 150, "z": 5, "visible": true}
+  ],
+  "lecherous": [
+    {"part": "eyes", "file": "present/expressions/lecherous/eyes.png", "x": 150, "y": 200, "w": 325, "h": 264, "z": 1, "visible": true},
+    {"part": "mouth", "file": "present/expressions/lecherous/mouth.png", "x": 210, "y": 390, "w": 263, "h": 189, "z": 2, "visible": true},
+    {"part": "nose", "file": "present/expressions/lecherous/nose.png", "x": 219, "y": 333, "w": 107, "h": 143, "z": 3, "visible": true},
+    {"part": "blush", "file": "present/expressions/lecherous/blush.png", "x": 199, "y": 337, "w": 267, "h": 130, "z": 4, "visible": true}
+  ],
+  "surprised": [
+    {"part": "eyes", "file": "present/expressions/surprised/eyes.png", "x": 151, "y": 200, "w": 324, "h": 264, "z": 1, "visible": true},
+    {"part": "mouth", "file": "present/expressions/surprised/mouth.png", "x": 210, "y": 390, "w": 263, "h": 189, "z": 2, "visible": true},
+    {"part": "nose", "file": "present/expressions/surprised/nose.png", "x": 219, "y": 333, "w": 107, "h": 143, "z": 3, "visible": true},
+    {"part": "sweat", "file": "present/expressions/surprised/sweat.png", "x": 349, "y": 202, "w": 139, "h": 156, "z": 5, "visible": true}
+  ]
+}

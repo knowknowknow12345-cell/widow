@@ -2,12 +2,51 @@
   "system": "standing",
   "id": "victor_cross",
   "displayName": "빅터",
-  "body": { "file": "body.png", "width": 1860, "height": 1635, "neck": [906,651] },
-  "head": { "width": 900, "height": 930, "neck": [438,780], "scale": 1 },
-  "expressions": { "neutral": "neutral.png", "grin": "grin.png", "whoa": "whoa.png" },
-  "defaultExpression": "neutral",
-  "facing": "right",
-  "screen": { "side": "right", "scale": 0.573333, "x": -40, "hairTop": -22 },
-  "breath": { "enabled": true, "amplitude": 2.8, "inhale": 1.5, "hold": 0.2, "exhale": 1.7, "rest": 0.4, "variation": 0.06 },
-  "fade": { "enabled": true, "seconds": 0.25 }
+  "bodies": {
+    "default": {
+      "file": "body.png",
+      "width": 2048,
+      "height": 1800,
+      "neck": [
+        978,
+        224
+      ]
+    }
+  },
+  "defaultBody": "default",
+  "eras": {
+    "present": {
+      "base": "present/head_base.png",
+      "width": 864,
+      "height": 808,
+      "neck": [
+        363.33,
+        790.67
+      ],
+      "scale": 0.75,
+      "defaultExpression": "default"
+    }
+  },
+  "defaultEra": "present",
+  "facing": "left",
+  "screen": {
+    "side": "right",
+    "scale": 0.74,
+    "x": 672,
+    "hairTop": 18,
+    "cut": 1
+  },
+  "breath": {
+    "enabled": true,
+    "amplitude": 2.8,
+    "inhale": 1.5,
+    "hold": 0.2,
+    "exhale": 1.7,
+    "rest": 0.4,
+    "variation": 0.06
+  },
+  "fade": {
+    "enabled": true,
+    "seconds": 0.25
+  }
 }

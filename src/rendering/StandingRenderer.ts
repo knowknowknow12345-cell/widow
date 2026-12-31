@@ -80,7 +80,7 @@ export class StandingRenderer {
     b.save();
     b.setTransform(1, 0, 0, 1, 0, 0);
     b.beginPath();
-    b.rect(0, 0, W, H * (o.cut ?? CUT));
+    b.rect(0, 0, W, H * (o.cut ?? c.screen.cut ?? CUT));
     b.clip();
     b.setTransform(L.mirror ? -1 : 1, 0, 0, 1, L.mirror ? W : 0, 0);
     b.imageSmoothingEnabled = true;

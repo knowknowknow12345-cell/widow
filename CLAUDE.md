@@ -8,7 +8,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
   - 원격: `origin` = https://github.com/knowknowknow12345-cell/widow, 기본 브랜치 `master`(사용자 요청으로 연결). 강제 푸시하지 않는다. Codex 등 다른 에이전트용 같은 규칙은 `AGENTS.md`에 있다. 규칙을 바꾸면 둘 다 고친다.
   - 사용자가 달리 요청하지 않는 한 Widow 작업은 검증 후 최신 `master`에 병합하고 `origin/master`에 푸시한 뒤 반영을 확인한다.
 - 구현되지 않은 기능을 완료로 표시하지 않는다. 직접 검증하지 못한 항목은 DEVELOPMENT_LOG.md에 "미검증"으로 남긴다.
-- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v3/source/`, 한소율은 `assets/portraits/han_soyul/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
+- 외부 유료 에셋을 쓰지 않는다. 주인공은 사용자가 준 이미지(`assets/characters/protagonist/source/`, 현재 기준은 4등신 파츠 시트 `parts_sheet_4head.webp`와 전신 레퍼런스 `reference_4head.webp`)에서 만든 파츠만 쓰고, 검격 이펙트는 사용자가 준 시트(`assets/effects/sword/source/`)에서 자른 프레임을, 실 검은 사용자가 준 검 이미지(`assets/weapons/thread_sword/source/`)에서 만든 스프라이트를 쓴다. 대화 스탠딩 일러스트는 사용자가 준 그림(`assets/portraits/widow_v3/source/`, 한소율은 `assets/portraits/han_soyul/source/`, 빅터는 `assets/portraits/victor_cross/source/`)에서 잘라 낸다(이전 픽셀 초상화 `assets/portraits/widow/`는 백업으로만 남았다). 대화창 조각은 이전 목업(`assets/portraits/widow/source/original.webp`)에서 잘라 낸 것 그대로다. 글꼴은 Galmuri11(SIL OFL, `assets/fonts/galmuri/`)이다. 그 외 그래픽은 코드로 그린다. 원본 이미지는 절대 덮어쓰지 않는다.
 - 확정 조작키(←→↑↓ 이동/방향, Z 점프, X 공격·차지, C 대시, V 와이어, A/S 무기, ESC 일시정지)를 바꾸지 않는다. 마우스를 게임플레이에 쓰지 않는다. Enter(`confirm`)는 대화·메뉴 전용이고 게임 조작에는 쓰지 않는다. 예외는 STAGE 01 데이터 보관실 단말 조사(명세가 허용한 임시 조사 키)뿐이다. 아지트의 상호작용은 Z다(아래 '아지트' 절).
 - 미확정 시스템(암살, 잠입)은 테스트 입력으로만 둔다. 라벨에 `[테스트]`를 붙이고, 정식 키와 겹치지 않게 한다. 벽·천장 매달리기는 정식 기능이다("와이어 방향 제한 및 벽·천장 이동" 요구사항).
 - 폐기된 시스템(웹스윙, 진자, 로프 길이/장력, 가드, 패링, 방패, 마우스 조준)을 다시 넣지 않는다.
@@ -277,7 +277,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
 - 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
 - 정보상(`informant`)의 원본은 `assets/portraits/informant/source/`(덮어쓰지 않는다)이고 `python3 scripts/build_standing_informant.py`가 목 경계만 다듬는다. 표정은 사용자가 준 `default` 하나뿐이라, 없는 표정은 `default`로 나온다. 화면 오른쪽에 서서 왼쪽을 본다(원본 방향 그대로).
-- 빅터(`victor_cross`)는 코드로 그린 그림이다: `scripts/build_standing_victor.mjs`가 스탠딩을, `scripts/build_victor.py`가 전투 시트를 만든다.
+- 빅터(`victor_cross`)는 사용자가 준 그림이다(기준 문서 `docs/VICTOR_ART_PROGRESS.md`). 원본 `assets/characters/victor/source/`, `assets/portraits/victor_cross/source/`를 덮어쓰지 않는다. 전투 시트는 `python3 scripts/build_victor_parts.py`(관절 파츠 19개) 다음 `build_victor.py`로, 스탠딩은 `build_victor_standing.py`로만 만들고 `check_victor_standing.py`로 확인한다. 표정은 `default`/`serious`/`exhausted`/`lecherous`/`surprised`뿐이다. 그림을 바꿔도 클립의 fps·프레임 수(= 공격 타이밍)는 바꾸지 않는다(`tests/victorart.test.ts`).
 - 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.
 - 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`, 위도우는 `node scripts/widow-standing-shots.mjs [outDir] [배율]`.
 

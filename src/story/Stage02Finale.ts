@@ -50,7 +50,7 @@ export class Stage02Finale {
     const run = (f: () => void) => ({ type: 'event' as const, run: f });
     const wait = (seconds: number) => ({ type: 'wait' as const, seconds });
     const he = (i: number, clip: string, rest: string, o: { cutAt?: number; typingSpeed?: number } = {}): SequenceStep => ({
-      type: 'line', line: { ...lineFromData({ speaker: 'victor_cross', expression: 'whoa', text: L[i] }), ...o, onStart: () => setClip(s, clip), onComplete: () => setClip(s, rest) },
+      type: 'line', line: { ...lineFromData({ speaker: 'victor_cross', expression: 'exhausted', text: L[i] }), ...o, onStart: () => setClip(s, clip), onComplete: () => setClip(s, rest) },
     });
     return [
       ...(this.late ? [] : [

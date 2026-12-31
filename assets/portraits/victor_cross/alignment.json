@@ -1,0 +1,227 @@
+{
+ "canvas": [
+  1296,
+  1212
+ ],
+ "shippedScale": 0.6667,
+ "headToBody": 0.25,
+ "pitOfThroat": {
+  "head": [
+   545,
+   1186
+  ],
+  "body": [
+   489,
+   112
+  ]
+ },
+ "expressions": {
+  "default": {
+   "source": "source/head_default.webp",
+   "affine": [
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ]
+  },
+  "serious": {
+   "source": "source/head_serious.webp",
+   "affine": [
+    [
+     1.002,
+     0.0029,
+     -1.7187
+    ],
+    [
+     -0.0006,
+     1.0003,
+     0.4436
+    ]
+   ],
+   "marks": 252,
+   "medianErrorPx": 0.93,
+   "warpPx": {
+    "hairLine": [
+     -0.3,
+     0.3
+    ],
+    "glassesHinge": [
+     -0.4,
+     0.0
+    ],
+    "noseTip": [
+     -1.6,
+     0.0
+    ],
+    "ear": [
+     0.3,
+     0.2
+    ],
+    "earring": [
+     0.1,
+     -0.1
+    ],
+    "chin": [
+     -3.6,
+     0.7
+    ]
+   },
+   "skinTone": [
+    0.955,
+    0.949,
+    0.893
+   ]
+  },
+  "exhausted": {
+   "source": "source/head_exhausted.webp",
+   "affine": [
+    [
+     1.0045,
+     0.0053,
+     -6.2291
+    ],
+    [
+     -0.0012,
+     1.0003,
+     1.2655
+    ]
+   ],
+   "marks": 195,
+   "medianErrorPx": 1.37,
+   "warpPx": {
+    "hairLine": [
+     -2.2,
+     -0.1
+    ],
+    "glassesHinge": [
+     0.5,
+     3.2
+    ],
+    "noseTip": [
+     -1.6,
+     0.0
+    ],
+    "ear": [
+     1.4,
+     -0.1
+    ],
+    "earring": [
+     1.4,
+     -0.2
+    ],
+    "chin": [
+     -3.0,
+     -0.7
+    ]
+   },
+   "skinTone": [
+    0.97,
+    0.951,
+    0.862
+   ]
+  },
+  "lecherous": {
+   "source": "source/head_lecherous.webp",
+   "affine": [
+    [
+     1.0046,
+     0.0031,
+     -3.2217
+    ],
+    [
+     -0.0009,
+     0.9997,
+     1.0904
+    ]
+   ],
+   "marks": 170,
+   "medianErrorPx": 1.14,
+   "warpPx": {
+    "hairLine": [
+     0.6,
+     -0.5
+    ],
+    "glassesHinge": [
+     -0.3,
+     0.7
+    ],
+    "noseTip": [
+     -9.1,
+     0.0
+    ],
+    "ear": [
+     0.4,
+     0.3
+    ],
+    "earring": [
+     0.5,
+     -0.2
+    ],
+    "chin": [
+     -5.8,
+     0.8
+    ]
+   },
+   "skinTone": [
+    0.906,
+    0.906,
+    0.833
+   ]
+  },
+  "surprised": {
+   "source": "source/head_surprised.webp",
+   "affine": [
+    [
+     1.0529,
+     0.0129,
+     -66.9278
+    ],
+    [
+     0.0052,
+     1.042,
+     1.4153
+    ]
+   ],
+   "marks": 128,
+   "medianErrorPx": 1.86,
+   "warpPx": {
+    "hairLine": [
+     -1.1,
+     1.9
+    ],
+    "glassesHinge": [
+     -0.5,
+     3.9
+    ],
+    "noseTip": [
+     -6.8,
+     0.0
+    ],
+    "ear": [
+     0.4,
+     -0.3
+    ],
+    "earring": [
+     0.6,
+     0.7
+    ],
+    "chin": [
+     -11.7,
+     3.0
+    ]
+   },
+   "skinTone": [
+    0.941,
+    0.906,
+    0.792
+   ]
+  }
+ }
+}

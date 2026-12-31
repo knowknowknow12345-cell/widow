@@ -40,7 +40,7 @@ export interface StandingConfig {
   /** Which way the art looks. It is mirrored when that would look off the screen. */
   facing: 'left' | 'right';
   /** On a 1920x1080 screen: px per body px, body canvas left edge, gap above the hair. */
-  screen: { side: 'left' | 'right'; scale: number; x: number; hairTop: number };
+  screen: { side: 'left' | 'right'; scale: number; x: number; hairTop: number; /** Where the figure ends, as a share of the screen height (default: behind the dialogue box). 1 when it is wider than the box. */ cut?: number };
   /** `amplitude`: neck travel in 1080p px. Seconds for the rest. */
   breath: BreathConfig & { enabled: boolean; amplitude: number };
   fade: { enabled: boolean; seconds: number };

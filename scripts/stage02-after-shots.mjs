@@ -82,6 +82,9 @@ const G = {
     await h.until("w.player.move === 'dash'"); await h.shot('12-dash0'); await h.wait(4); await h.shot('12-dash1');
     await h.until("s.clip === 'cut'"); await h.shot('13-cut00');
     last = 0; for (const t of [6, 16, 20, 26, 34, 46, 70, 100]) { await h.wait(t - last); last = t; await h.shot(`13-cut${String(t).padStart(2, '0')}`); }
+    // what is left of him goes into her thread (scene, then the card of the technique)
+    await lines(h, '13-absorb', "d.phase === 'absorbCard'"); await h.wait(90); await h.shot('13-card');
+    for (let i = 0; i < 20 && await h.run(() => window.__game.stage02.phase === 'absorbCard'); i++) { await h.tap('Enter'); await h.wait(20); }
     await h.until("d.phase === 'play'"); await h.wait(20); await h.shot('14-free');
     await h.until('w.player.cx > b.x1 - 10', 300, ['ArrowRight']); await h.shot('15-door');
     await h.page.close();

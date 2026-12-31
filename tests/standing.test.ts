@@ -17,7 +17,8 @@ describe('standing illustrations (body + head parts)', () => {
     expect(STANDINGS.han_soyul.displayName).toBe('한소율');
   });
 
-  it.each(['han_soyul', 'informant', 'victor_cross'])('%s: every file exists on the canvas its config says', (id) => {
+  // 빅터 is a base head + expression parts since his own pictures arrived (tests/victorart.test.ts)
+  it.each(['han_soyul', 'informant'])('%s: every file exists on the canvas its config says', (id) => {
     const c = STANDINGS[id], dir = `assets/portraits/${id}`;
     expect(size(`${dir}/${c.body.file}`)).toEqual([c.body.width, c.body.height]);
     for (const f of Object.values(c.expressions)) {

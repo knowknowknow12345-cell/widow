@@ -221,7 +221,7 @@ docs/dev/     개발자 전용 비공개 스토리 설정 (STORY_SETTINGS_DEV.md
 - 표정 추가(머리 통짜 그림 인물) = 같은 캔버스(한소율 1312×1199)와 같은 목 접합점의 머리 PNG + 설정의 `expressions` 한 줄. 표정을 임의로 그리지 않는다. 없는 표정은 `defaultExpression`(neutral)으로 나온다.
 - 몸과 머리는 목 접합점(`body.neck`, `head.neck`)에서 만난다. 호흡은 발바닥을 고정하고 목을 `breath.amplitude`(1080p px)만큼 올리며 머리는 접합점을 그대로 따라간다. 머리 비율은 바꾸지 않는다. `tests/standing.test.ts`가 검사한다.
 - 정보상(`informant`)의 원본은 `assets/portraits/informant/source/`(덮어쓰지 않는다)이고 `python3 scripts/build_standing_informant.py`가 목 경계만 다듬는다. 표정은 사용자가 준 `default` 하나뿐이라, 없는 표정은 `default`로 나온다. 화면 오른쪽에 서서 왼쪽을 본다(원본 방향 그대로).
-- 빅터(`victor_cross`)는 코드로 그린 그림이다: `scripts/build_standing_victor.mjs`(스탠딩), `scripts/build_victor.py`(전투 시트).
+- 빅터(`victor_cross`)는 사용자가 준 그림이다(기준 문서 `docs/VICTOR_ART_PROGRESS.md`). 원본 `assets/characters/victor/source/`, `assets/portraits/victor_cross/source/`를 덮어쓰지 않는다. 전투 시트는 `python3 scripts/build_victor_parts.py`(관절 파츠 19개) 다음 `build_victor.py`로, 스탠딩은 `build_victor_standing.py`로만 만들고 `check_victor_standing.py`로 확인한다. 표정은 `default`/`serious`/`exhausted`/`lecherous`/`surprised`뿐이다. 그림을 바꿔도 클립의 fps·프레임 수(= 공격 타이밍)는 바꾸지 않는다(`tests/victorart.test.ts`).
 - 한소율 원본은 `assets/portraits/han_soyul/source/`(덮어쓰지 않는다). `python3 scripts/build_standing_han_soyul.py`가 배경 잡티 제거, 목 절단면·절단선 제거만 해서 PNG를 만든다(다시 그리기·색 보정 없음).
 - 대화창 디자인은 그대로다. 인물은 대화창 뒤(`CUT`)에서 끝난다.
 - 확인: `?stage=raid4&from=lab&talk=<id>[&say=<대사>]`(임시 테스트, 저장 안 함, 정식 시나리오 아님), `npm run build && node scripts/standing-shots.mjs [outDir] [id]`, 위도우는 `node scripts/widow-standing-shots.mjs [outDir] [배율]`.
