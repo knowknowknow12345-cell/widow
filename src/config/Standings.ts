@@ -21,7 +21,11 @@ export interface EraConfig extends HeadConfig {
   /** The body of this era (left out: the character's default one). A line can still ask for another. */
   body?: string;
   expressions: Record<string, PartConfig[]>;
+  /** The head in pieces instead of one base (`<era>/head_layers.json`): each strand of hair with its own place in the order. */
+  layers?: LayerConfig[];
 }
+/** A piece of the head all expressions share. `behind`: drawn before the body (hair down the back, the neck in its collar). */
+export interface LayerConfig extends PartConfig { behind?: boolean }
 
 export interface StandingConfig {
   system: 'standing';
@@ -52,12 +56,14 @@ export interface BreathConfig { inhale: number; hold: number; exhale: number; re
 const FILES = import.meta.glob('../../assets/portraits/*/portrait_config.json', { eager: true, import: 'default' }) as Record<string, Partial<StandingConfig>>;
 const PARTS = import.meta.glob('../../assets/portraits/*/*/expression_config.json', { eager: true, import: 'default' }) as Record<string, Record<string, PartConfig[]>>;
 
+const LAYERS = import.meta.glob('../../assets/portraits/*/*/head_layers.json', { eager: true, import: 'default' }) as Record<string, LayerConfig[]>;
+
 /** Fills in what a config leaves out, so that both kinds read the same. */
 function complete(raw: Partial<StandingConfig>): StandingConfig {
   const c = { ...raw, dir: raw.dir ?? raw.id! } as StandingConfig;
   if (raw.eras) {
     c.eras = Object.fromEntries(Object.entries(raw.eras).map(([era, e]) =>
-      [era, { ...e, expressions: PARTS[`../../assets/portraits/${c.dir}/${era}/expression_config.json`] ?? {} }]));
+      [era, { ...e, expressions: PARTS[`../../assets/portraits/${c.dir}/${era}/expression_config.json`] ?? {}, layers: LAYERS[`../../assets/portraits/${c.dir}/${era}/head_layers.json`] }]));
     c.head = c.eras[c.defaultEra];
     c.body = c.bodies[c.defaultBody];
     c.defaultExpression = c.eras[c.defaultEra].defaultExpression;
@@ -92,11 +98,12 @@ export function expressionOf(c: StandingConfig, id: string, era = ''): string {
 }
 
 /** What to draw for a line's body, era and expression; everything unknown falls back to its default. */
-export interface StandingLook { bodyId: string; era: string; expression: string; body: BodyConfig; head: EraConfig; parts: PartConfig[] }
+export interface StandingLook { bodyId: string; era: string; expression: string; body: BodyConfig; head: EraConfig; /** Over the body, then under it: lowest first. */ parts: PartConfig[]; behind: PartConfig[] }
 export function lookOf(c: StandingConfig, expression: string, era = '', bodyId = ''): StandingLook {
   const e = has(c.eras, era) ? era : c.defaultEra, b = has(c.bodies, bodyId) ? bodyId : c.eras[e].body ?? c.defaultBody;
   const head = c.eras[e], x = expressionOf(c, expression, e);
-  return { bodyId: b, era: e, expression: x, body: c.bodies[b], head, parts: head.expressions[x].filter((p) => p.visible).sort((p, q) => p.z - q.z) };
+  const order = (l: PartConfig[]) => l.filter((p) => p.visible).sort((p, q) => p.z - q.z), layers = head.layers ?? [];
+  return { bodyId: b, era: e, expression: x, body: c.bodies[b], head, parts: order([...layers.filter((p) => !p.behind), ...head.expressions[x]]), behind: order(layers.filter((p) => p.behind)) };
 }
 
 /** Every picture of a character (preloading). */
@@ -104,6 +111,7 @@ export function filesOf(c: StandingConfig): string[] {
   const eras = Object.values(c.eras);
   return [...new Set([
     ...Object.values(c.bodies).map((b) => b.file), ...eras.flatMap((e) => (e.base ? [e.base] : [])),
+    ...eras.flatMap((e) => (e.layers ?? []).map((p) => p.file)),
     ...eras.flatMap((e) => Object.values(e.expressions).flat().map((p) => p.file)),
   ])];
 }

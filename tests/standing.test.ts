@@ -99,7 +99,10 @@ describe("Widow's standing illustration", () => {
 
   it.each(all)('%s / %s: the parts lie inside the head and are the files the config describes', (era, name) => {
     const e = w.eras[era], parts = e.expressions[name];
-    expect(size(`${dir}/${e.base}`)).toEqual([e.width, e.height]);
+    // the past head is in pieces, not one base picture (user request: hair behind and before the body)
+    if (e.base) expect(size(`${dir}/${e.base}`)).toEqual([e.width, e.height]);
+    for (const p of e.layers ?? []) { expect(size(`${dir}/${p.file}`)).toEqual([p.w, p.h]); expect(p.x + p.w).toBeLessThanOrEqual(e.width); expect(p.y + p.h).toBeLessThanOrEqual(e.height); }
+    expect(!!e.base).toBe(!e.layers);
     const names = parts.map((p) => p.part);
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(expect.arrayContaining(['eye_left', 'eye_right', 'eyebrow_left', 'eyebrow_right', 'mouth']));
@@ -123,11 +126,11 @@ describe("Widow's standing illustration", () => {
     expect(lookOf(w, 'rage', 'future', 'armor')).toMatchObject({ era: 'present', expression: 'rage', bodyId: 'default' });
     for (const [era, name] of all) {
       const l = lookOf(w, name, era);
-      expect(l.head.base).toBe(`${era}/head_base.png`);
-      expect(l.parts.every((p) => p.file.startsWith(`${era}/expressions/${name}/`))).toBe(true);
+      expect(l.head.base).toBe(era === 'past' ? null : `${era}/head_base.png`);
+      expect([...l.parts, ...l.behind].every((p) => p.file.startsWith(`${era}/expressions/${name}/`) || p.file.startsWith('past/layers/') && era === 'past')).toBe(true);
       expect(l.parts.map((p) => p.z)).toEqual([...l.parts.map((p) => p.z)].sort((a, b) => a - b));
     }
-    expect(filesOf(w)).toHaveLength(4 + all.reduce((n, [era, e]) => n + w.eras[era].expressions[e].length, 0));
+    expect(filesOf(w)).toHaveLength(3 + w.eras.past.layers!.length + all.reduce((n, [era, e]) => n + w.eras[era].expressions[e].length, 0));
   });
 
   // the past has a body of its own now (user request): neck and head stay where they were, each body hangs from its own neck

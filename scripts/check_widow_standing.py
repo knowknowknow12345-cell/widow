@@ -44,8 +44,24 @@ def label(img, xy, text, size=26, fill=(60, 50, 70)):
     d.text(xy, text, font=f, fill=fill)
 
 
+def pieces(era):
+    f = ROOT / era / 'head_layers.json'
+    return json.loads(f.read_text()) if f.exists() else []
+
+
+def base_of(era, behind=None):
+    """The head without an expression: its one picture, or its pieces (behind: only those behind or before the body)."""
+    if not pieces(era):
+        return rgba(ROOT / era / 'head_base.png')
+    img = Image.new('RGBA', (CONF['eras'][era]['width'], CONF['eras'][era]['height']))
+    for p in sorted(pieces(era), key=lambda p: (not p.get('behind'), p['z'])):
+        if behind is None or bool(p.get('behind')) == behind:
+            img.alpha_composite(rgba(ROOT / p['file']), (p['x'], p['y']))
+    return img
+
+
 def face(era, parts):
-    img = rgba(ROOT / era / 'head_base.png')
+    img = base_of(era)
     for p in sorted(parts, key=lambda p: p['z']):
         if p['visible']:
             img.alpha_composite(rgba(ROOT / p['file']), (p['x'], p['y']))
@@ -65,6 +81,11 @@ def standing(era, head, box, z):
         layer = Image.new('RGBA', out.size)
         layer.paste(s, (round(x * z), round(y * z)))
         out.alpha_composite(layer)
+    if pieces(era):
+        front, back = np.array(head), np.array(base_of(era, False))
+        put(base_of(era, True), h['scale'], h['neck'])
+        front[back[..., 3] == 0] = 0                                # the pieces before the body, with the expression on them
+        head = Image.fromarray(front)
     put(rgba(ROOT / b['file']), 1, b['neck'])
     put(head, h['scale'], h['neck'])
     return out
@@ -80,7 +101,7 @@ def main():
     check(len(names) == 9, f'nine expressions: {[n for _, n in names]}')
 
     for era in table:
-        base = np.array(rgba(ROOT / era / 'head_base.png')).astype(int)
+        base = np.array(base_of(era)).astype(int)
         h, w = base.shape[:2]
         allowed = np.zeros((h, w), bool)
         for x0, y0, x1, y1 in FACE[era]:
@@ -113,7 +134,7 @@ def main():
             if d.any():
                 check(False, f'{era}: {first} and {n} differ outside the face')
         check(True, f'{era}: all expressions compared with one another')
-    files = [hashlib.sha1((ROOT / e / 'head_base.png').read_bytes()).hexdigest() for e in table]
+    files = [hashlib.sha1(base_of(e).tobytes()).hexdigest() for e in table]
     check(len(set(files)) == len(files), 'one head base per era, two different ones')
 
     # ---- sheets

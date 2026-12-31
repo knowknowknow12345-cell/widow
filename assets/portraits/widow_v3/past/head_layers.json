@@ -1,0 +1,10 @@
+[
+  {"part": "hair_back", "file": "past/layers/hair_back.png", "x": 11, "y": 362, "w": 689, "h": 883, "z": -4, "visible": true, "behind": true},
+  {"part": "hair_back_far", "file": "past/layers/hair_back_far.png", "x": 1019, "y": 658, "w": 241, "h": 386, "z": -3, "visible": true, "behind": true},
+  {"part": "neck", "file": "past/layers/neck.png", "x": 578, "y": 557, "w": 287, "h": 310, "z": -2, "visible": true, "behind": true},
+  {"part": "face", "file": "past/layers/face.png", "x": 529, "y": 242, "w": 573, "h": 501, "z": -8, "visible": true},
+  {"part": "hair_shoulder_far", "file": "past/layers/hair_shoulder_far.png", "x": 778, "y": 582, "w": 423, "h": 662, "z": -7, "visible": true},
+  {"part": "hair_side_near", "file": "past/layers/hair_side_near.png", "x": 640, "y": 532, "w": 149, "h": 566, "z": -6, "visible": true},
+  {"part": "hair_side_far", "file": "past/layers/hair_side_far.png", "x": 992, "y": 233, "w": 227, "h": 454, "z": -5, "visible": true},
+  {"part": "hair_front", "file": "past/layers/hair_front.png", "x": 322, "y": 3, "w": 800, "h": 883, "z": -4, "visible": true}
+]
