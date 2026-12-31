@@ -4,13 +4,21 @@ import physicsJson from '../../assets/characters/protagonist/physics.json';
 
 const D = Math.PI / 180;
 
-export interface SpringJointParams { bone: string; stiffness: number; damping: number; maxAngle: number; minAngle?: number }
-export interface ChainParams { gravity: number; inertia: number; drag: number; turnImpulse?: number; hangSpeed: number; joints: SpringJointParams[] }
+export interface SpringJointParams {
+  bone: string; stiffness: number; damping: number; maxAngle: number; minAngle?: number;
+  /** Seconds the pull of the movement takes to arrive here (hair: longer toward the tips). */
+  delay?: number;
+  /** Degrees of slow sway while nothing moves. */
+  sway?: number;
+  /** Most it turns toward the world floor when the body hangs (degrees; without it, all the way). */
+  maxHang?: number;
+}
+export interface ChainParams { gravity: number; inertia: number; drag: number; turnImpulse?: number; hangSpeed: number; /** Slow sway: swings per second. */ swayRate?: number; joints: SpringJointParams[] }
 export interface BustParams {
   enabled: boolean; stiffness: number; damping: number; strengthX: number; strengthY: number; rotationStrength: number;
   maxX: number; maxY: number; maxRotation: number; landingRebound: number; breathing: number; breathRate: number;
 }
-export interface PhysicsParams { fixedStep: number; maxSteps: number; teleportDistance: number; ponytail: ChainParams; bust: BustParams; jacket: ChainParams }
+export interface PhysicsParams { fixedStep: number; maxSteps: number; teleportDistance: number; ponytail: ChainParams; bust: BustParams; jacket: ChainParams; /** Loose locks beside the face, each on its own. */ locks?: ChainParams }
 
 /** Default parameters from physics.json (deep-copied so live tuning never mutates the import). */
 export function defaultPhysics(): PhysicsParams {
@@ -29,6 +37,7 @@ export interface BodyMotion {
   grounded: boolean;
 }
 
+const NONE: ChainParams = { gravity: 0, inertia: 0, drag: 0, hangSpeed: 10, joints: [] };
 const finite = (v: number) => (Number.isFinite(v) ? v : 0);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 function wrap(a: number): number {
@@ -65,19 +74,31 @@ export class SpringChain {
   theta: number[];
   omega: number[];
   hang = 0;
+  private time = 0;
+  /** The pull as it has arrived at each joint. */
+  private pull: { x: number; y: number }[] = [];
   constructor(public params: ChainParams, private serial: boolean) {
     this.theta = params.joints.map(() => 0);
     this.omega = params.joints.map(() => 0);
   }
 
-  reset(): void { this.theta.fill(0); this.omega.fill(0); }
+  reset(): void { this.theta.fill(0); this.omega.fill(0); this.pull = []; }
+
+  /** Other parameters; a joint both have goes on where it is. */
+  use(p: ChainParams): void {
+    const at = (v: number[], bone: string) => v[this.params.joints.findIndex((j) => j.bone === bone)] ?? 0;
+    [this.theta, this.omega] = [p.joints.map((j) => at(this.theta, j.bone)), p.joints.map((j) => at(this.omega, j.bone))];
+    this.pull = [];
+    this.params = p;
+  }
 
   /** world-ish force on the chain (rig axes): -a·inertia - v·drag + gravity error */
   step(rig: CharacterRig, h: number, anchor: PointTracker, facing: number, hangTarget: boolean, turned: boolean): void {
     const p = this.params;
     this.hang += ((hangTarget ? 1 : 0) - this.hang) * Math.min(1, h * p.hangSpeed);
-    const fx = -anchor.ax * facing * p.inertia - anchor.vx * facing * p.drag;
-    const fy = -anchor.ay * p.inertia - anchor.vy * p.drag;
+    this.time += h;
+    const Fx = -anchor.ax * facing * p.inertia - anchor.vx * facing * p.drag;
+    const Fy = -anchor.ay * p.inertia - anchor.vy * p.drag;
     // gravity the authored pose does not already contain: world down minus the body's own down
     const br = rig.bodyRotation;
     const gx = p.gravity * (0 - -Math.sin(br)), gy = p.gravity * (1 - Math.cos(br));
@@ -88,7 +109,12 @@ export class SpringChain {
       const base = this.serial && i > 0 ? parentDir + bone.restAngle + bone.angle : bone.parent!.worldRotation + bone.restAngle + bone.angle;
       // hanging from a wall / ceiling: the whole chain wants to point at the world floor
       const down = Math.PI / 2;
-      const target = (!this.serial || i === 0) ? wrap(down - base) * this.hang : 0;
+      let target = (!this.serial || i === 0) ? wrap(down - base) * this.hang : 0;
+      if (j.maxHang !== undefined) target = clamp(target, -j.maxHang * D, j.maxHang * D);
+      if (j.sway) target += j.sway * D * Math.sin(this.time * Math.PI * 2 * (p.swayRate ?? 0.25) - i * 0.9);
+      const f = this.pull[i] ??= { x: 0, y: 0 }, k = j.delay ? Math.min(1, h / j.delay) : 1;
+      f.x += (Fx - f.x) * k; f.y += (Fy - f.y) * k;
+      const fx = f.x, fy = f.y;
       const dir = base + this.theta[i];
       const ux = Math.cos(dir), uy = Math.sin(dir);
       const len = Math.max(2, bone.length);
@@ -162,6 +188,7 @@ export class CharacterPhysics {
   readonly ponytail: SpringChain;
   readonly jacket: SpringChain;
   readonly bust: BustSpring;
+  readonly locks: SpringChain;
   private head = new PointTracker();
   private hip = new PointTracker();
   private chest = new PointTracker();
@@ -177,18 +204,20 @@ export class CharacterPhysics {
     this.ponytail = new SpringChain(params.ponytail, true);
     this.jacket = new SpringChain(params.jacket, false);
     this.bust = new BustSpring(params.bust);
+    this.locks = new SpringChain(params.locks ?? NONE, false);
   }
 
   /** Replace parameters (debug panel / import). */
   setParams(p: PhysicsParams): void {
     this.params = p;
-    this.ponytail.params = p.ponytail;
-    this.jacket.params = p.jacket;
+    this.ponytail.use(p.ponytail);
+    this.jacket.use(p.jacket);
+    this.locks.use(p.locks ?? NONE);
     this.bust.params = p.bust;
   }
 
   reset(): void {
-    this.ponytail.reset(); this.jacket.reset(); this.bust.reset();
+    this.ponytail.reset(); this.jacket.reset(); this.bust.reset(); this.locks.reset();
     this.acc = 0;
     this.sinceSample = 0;
   }
@@ -227,6 +256,7 @@ export class CharacterPhysics {
         for (let i = 0; i < steps; i++) {
           this.ponytail.step(rig, h, this.head, m.facing, m.hang, turned && i === 0);
           this.jacket.step(rig, h, this.hip, m.facing, m.hang, false);
+          this.locks.step(rig, h, this.head, m.facing, m.hang, turned && i === 0);
           this.bust.step(h, this.chest, m.facing);
         }
         this.acc -= span;
@@ -234,6 +264,7 @@ export class CharacterPhysics {
     }
     this.ponytail.apply(rig);
     this.jacket.apply(rig);
+    this.locks.apply(rig);
     this.bust.apply(rig);
     rig.update();
   }

@@ -13,7 +13,9 @@ export const BONE_NAMES = [
 ] as const;
 /** Joints only a scene character's own rig has (정보상: hat, loose coat with an empty sleeve, strap). */
 export const SCENE_BONES = ['Hat', 'HairNear', 'HairFar', 'CoatBack', 'CoatNear', 'CoatFar', 'Sleeve', 'Strap', 'Tie'] as const;
-export type BoneName = (typeof BONE_NAMES)[number] | (typeof SCENE_BONES)[number];
+/** Joints only one look of the heroine has (loose hair of the past: the lower end of the mass, a lock on either side of the face). */
+export const LOOK_BONES = ['HairTip', 'HairSideNear', 'HairSideFar'] as const;
+export type BoneName = (typeof BONE_NAMES)[number] | (typeof SCENE_BONES)[number] | (typeof LOOK_BONES)[number];
 
 /**
  * A joint in the hierarchy. Each bone extends along its local +x axis by `length`.

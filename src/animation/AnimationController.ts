@@ -294,7 +294,7 @@ export class AnimationController {
     };
     for (const n of LOWER_BONES) rig.bone(n).angle = mix(n, full) * D;
     for (const n of UPPER_BONES) rig.bone(n).angle = mix(n, true) * D;
-    for (const n of SECONDARY_BONES) rig.bone(n).angle = mix(n, full) * D * (n.startsWith('Jacket') ? LOOKS[this.look].cloth : 1);
+    for (const n of SECONDARY_BONES) rig.bone(n).angle = mix(n, full) * D * LOOKS[this.look][n.startsWith('Jacket') ? 'cloth' : 'hair'];
     rig.rootOffsetY = mix('rootY', full);
     rig.rootOffsetX = mix('rootX', full);
 

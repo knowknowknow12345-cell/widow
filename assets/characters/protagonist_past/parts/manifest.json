@@ -1,5 +1,5 @@
 {
- "source": "source/reference_4head.webp",
+ "source": "source/reference_4head_loose.webp",
  "refCell": 12.572916666666666,
  "parts": {
   "beauty_mark": {
@@ -7,11 +7,11 @@
    "h": 1
   },
   "bust": {
-   "w": 11,
+   "w": 12,
    "h": 10
   },
   "collar": {
-   "w": 10,
+   "w": 9,
    "h": 6
   },
   "ear_protectors": {
@@ -54,9 +54,57 @@
    "w": 10,
    "h": 14
   },
+  "hair_back_lower": {
+   "w": 23,
+   "h": 16
+  },
+  "hair_back_middle": {
+   "w": 22,
+   "h": 18
+  },
+  "hair_back_root": {
+   "w": 15,
+   "h": 14
+  },
+  "hair_back_tip": {
+   "w": 20,
+   "h": 13
+  },
+  "hair_back_upper": {
+   "w": 20,
+   "h": 17
+  },
+  "hair_behind_lower": {
+   "w": 27,
+   "h": 11
+  },
+  "hair_behind_middle": {
+   "w": 27,
+   "h": 11
+  },
+  "hair_behind_root": {
+   "w": 26,
+   "h": 10
+  },
+  "hair_behind_tip": {
+   "w": 25,
+   "h": 10
+  },
+  "hair_behind_upper": {
+   "w": 26,
+   "h": 11
+  },
   "hair_front": {
-   "w": 16,
-   "h": 4
+   "w": 17,
+   "h": 14
+  },
+  "hair_side_far": {
+   "w": 8,
+   "h": 16
+  },
+  "hair_side_near": {
+   "w": 6,
+   "h": 14
   },
   "hand_far": {
    "w": 5,
@@ -67,12 +115,12 @@
    "h": 8
   },
   "head_back": {
-   "w": 29,
-   "h": 32
+   "w": 28,
+   "h": 25
   },
   "head_base": {
-   "w": 29,
-   "h": 32
+   "w": 28,
+   "h": 30
   },
   "jacket_back": {
    "w": 23,
@@ -83,8 +131,8 @@
    "h": 22
   },
   "jacket_near": {
-   "w": 12,
-   "h": 29
+   "w": 11,
+   "h": 25
   },
   "jacket_tail_back": {
    "w": 25,
@@ -116,23 +164,11 @@
   },
   "neck": {
    "w": 7,
-   "h": 8
+   "h": 9
   },
   "pelvis": {
    "w": 17,
    "h": 15
-  },
-  "ponytail_middle": {
-   "w": 24,
-   "h": 20
-  },
-  "ponytail_root": {
-   "w": 28,
-   "h": 20
-  },
-  "ponytail_tip": {
-   "w": 25,
-   "h": 23
   },
   "shin_far": {
    "w": 8,
@@ -152,15 +188,15 @@
   },
   "torso": {
    "w": 16,
-   "h": 21
+   "h": 23
   },
   "upper_arm_far": {
    "w": 8,
    "h": 17
   },
   "upper_arm_near": {
-   "w": 13,
-   "h": 20
+   "w": 14,
+   "h": 19
   }
  }
 }

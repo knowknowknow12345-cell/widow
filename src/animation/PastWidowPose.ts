@@ -7,7 +7,7 @@ const LOOK = LOOKS.past;
 interface Back { hide: string[]; z: Record<string, number>; parts: RigPartDef[] }
 const BACK = (LOOK.rig as unknown as { back: Back }).back;
 /** What hangs and swings: never blended, the springs carry it over. */
-const LOOSE = new Set<string>([...LOOK.physics().ponytail.joints, ...LOOK.physics().jacket.joints].map((j) => j.bone));
+const LOOSE = new Set<string>([...LOOK.physics().ponytail.joints, ...LOOK.physics().jacket.joints, ...LOOK.physics().locks!.joints].map((j) => j.bone));
 
 /**
  * Widow of the past in a recollection, a figure beside the playable one: the same joints, parts and springs as the look
@@ -32,6 +32,9 @@ export class PastWidowPose {
   }
 
   static loose(bone: BoneName): boolean { return LOOSE.has(bone) || bone === 'Bust'; }
+
+  /** Nothing sways by itself any more (the dream: a body moves only when it speaks or acts). */
+  still(): void { for (const c of [this.physics.params.ponytail, this.physics.params.locks!]) for (const j of c.joints) j.sway = 0; }
 
   /** Eyes open or shut, and one of her mouths. */
   face(eyes: 'open' | 'shut', mouth: 'mouth_smile' | 'mouth_idle' | 'mouth_open' | 'mouth_grin'): void {
