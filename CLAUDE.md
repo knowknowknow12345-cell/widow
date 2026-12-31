@@ -236,7 +236,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## 선택형 스테이지 · STAGE 03 중공업 제련 시설 (선택형 스테이지 시스템 및 STAGE 03 구현)
 - 기준 문서는 `docs/STAGE03_FOUNDRY_PROGRESS.md`다(흐름, 실측값, 밸런스, 임시 수치, 확인 방법). 바꾸면 같이 고친다.
 - 첫 MEMORIES 뒤 아지트에서 정보상의 연락(`PhoneCall`)이 한 번 오고 MISSION SELECT가 열린다. 데이터·규칙·저장은 `src/story/Routes.ts`(`RaidSave.routes`), 화면은 `MissionSelectMenu`/`MissionSelectRenderer`다. 네 스테이지는 순서가 없고 MEMORIES 능력을 요구하지 않는다(실 검과 실 바늘로 충분해야 한다).
-- **STAGE 04 지하 생명공학 연구소, 05 불법 지하 카지노, 06 화물철도 차량기지는 선택 화면과 데이터만 있다**(`built: false`, 진입 거부). 맵·적·보스·시나리오를 지어내지 않는다. 두 번째 MEMORIES는 서로 다른 두 스테이지의 첫 클리어로만 열리고, 미구현 스테이지를 클리어 처리해서 열지 않는다.
+- **STAGE 05 불법 지하 카지노, 06 화물철도 차량기지는 선택 화면과 데이터만 있다**(`built: false`, 진입 거부). 맵·적·보스·시나리오를 지어내지 않는다. 두 번째 MEMORIES는 서로 다른 두 스테이지의 첫 클리어로만 열리고, 미구현 스테이지를 클리어 처리해서 열지 않는다.
 - STAGE 03의 최종보스는 **FURNACE**(퍼니스)다(사용자 명세). 쓰러뜨리면 화염 흡수 → 결과 화면 → MISSION SELECT이고 `clearRoute`가 첫 클리어를 한 번만 센다. 시설의 기업명은 짓지 않는다. 세부 규칙은 아래 'AT 흡수 · FURNACE' 절이다.
 - 맵은 `src/stages/FoundryStage.ts`(`FS`), 이야기는 `Stage03Director`, 고정 문장은 `Stage03Text.ts`·`RoutesText.ts`에만 있고 고치지 않는다(`tests/fixtures/stage03-lines.txt`와 한 글자씩 비교).
 - 중간보스 SCRAP CRUSHER는 `src/gimmicks/ScrapRun.ts`(강제 스크롤, 벨트, 톱날, 상자, 격벽, 초기화)다. 가속 모듈 없이 깰 수 있어야 하고 안에 수집품을 두지 않는다. 진행률은 위치로 계산한다. 연출이 끝나는 틱에 `scriptSpeedMul`이 1이어야 한다(남으면 달리기가 벨트에 밀린다).
@@ -244,6 +244,16 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 적 4종은 `src/enemies/AtRobots.ts`(`EnemyDef.robot`), 그림 `RobotPeople`이다. 회복 드롭(`src/combat/Drops.ts`: HP 소형·대형, 특수 AT 캡슐)은 모든 스테이지 공통이고 적 하나에 한 번만 추첨한다.
 - 그림: `FoundryRenderer` + `src/rendering/foundry/`. 시트는 `scripts/build_stage03_backdrop|rooms|props|robots.py`(공용 `foundry_pixels.py`), 카드는 `build_mission_cards.py`로만 만든다 → `assets/characters/stage03/`. 전화 자세는 `scripts/author_anim_v14.py`(v5를 다시 돌리면 이것도 다시 돌린다).
 - 개발용 진입 `?stage=missions[&first]`, `?stage=stage03[&from=<체크포인트>]`(저장 안 함, `from=finalGate`가 FURNACE 앞). 확인: `npm run build && node scripts/stage03-play.mjs [outDir] [체크포인트|-] [촬영 간격(초)]`(실제 키로 끝까지, `LIMIT`초), `stage03-shots.mjs`, `robot-shots.mjs`, `routes-shots.mjs`. 테스트: `tests/stage03*.test.ts`, `foundrygimmicks`, `foundryparts`, `atrobots`, `drops`, `routes`. 지형을 바꾸면 `stage03map`, `stage03route`, `stage03crusher`를 모두 돌린다.
+
+## STAGE 04 지하 생명공학 연구소 (지하 생명공학 연구소 스테이지 구현)
+- 기준 문서는 `docs/STAGE04_BIOLAB_PROGRESS.md`다(구역, 장애물, 적, 파츠, 확인 방법, 남은 것). 바꾸면 같이 고친다.
+- 최종 연구실 앞까지만 있다. **장윤지의 AT 이식, 변이한 모습, 보스전, 클리어를 만들지 않는다**(사용자가 따로 지시). 마지막 문은 "개발 중" 안내이고 클리어로 기록하지 않는다.
+- 오프닝 대사는 사용자 원문이다(`Stage04Text.ts`, `tests/fixtures/stage04-lines.txt`와 한 글자씩 비교). 연구 기록은 명세 41의 내용만 담는다. 장윤지에게 이미 AT 능력이 있다는 암시, 복제체·양산 계획, 남편, 정보상의 정체를 넣지 않는다. 실패체에 국적·인종을 나타내는 특징을 넣지 않는다.
+- 맵 `src/stages/BiolabStage.ts`(소스의 행 + `BL.drop` = 월드 행), 소품 `BiolabProps.ts`(그림 전용), 장애물 `src/gimmicks/Bio.ts`, 적 `src/enemies/Failures.ts`(`EnemyDef.failure`), 이야기 `Stage04Director`·`Stage04Opening`. 다른 스테이지의 장치(컨테이너, 물, 용암, 벨트, 톱날, 압축기, 전기 바닥, 가시)를 넣지 않는다. 조직에 끼어도 압사하지 않는다.
+- 필수 길과 두 도전 구역은 파츠·MEMORIES 무기·특수 AT 없이 갈 수 있어야 한다. 지형을 바꾸면 `stage04map`, `stage04route`를 모두 돌린다.
+- 연구 기록은 ↑로 조사한다(멈춰 있을 필요 없음, 닫기는 Z). Enter를 조사에 쓰지 않는다.
+- 그림은 `scripts/build_stage04_*.py`(공용 `biolab_pixels.py`), 장윤지 스탠딩은 `scripts/build_standing_yunji.mjs`로만 만든다. 장윤지 스탠딩은 임시가 될 수 있다: 정식 그림이 오면 `assets/portraits/jang_yunji/`의 파일만 바꾼다.
+- 개발용 진입 `?stage=stage04[&from=<체크포인트>][&parts=…]`(저장 안 함). 확인: `npm run build && node scripts/stage04-play.mjs [outDir] [way,phantom,carapace,superconductor,core_biolab]`(실제 키), `stage04-shots.mjs [outDir] [장소,… | opening | parts]`. 테스트: `tests/stage04*.test.ts`.
 
 ## AT 흡수 · 특수 AT · FURNACE (AT 능력 흡수 시스템 및 STAGE 03 최종보스 구현)
 - 기준 문서는 `docs/AT_ABSORPTION_PROGRESS.md`다(흐름, 수치, 저장, 확인 방법). 바꾸면 같이 고친다.
@@ -264,7 +274,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 - 기준 문서는 `docs/AT_PARTS_PROGRESS.md`다. 바꾸면 같이 고친다. 데이터는 `src/config/AtParts.ts`, 저장은 `RaidSave.atParts`.
 - 효과는 장착한 동안에만 작동한다. 효과 코드는 반드시 `GameWorld.parts`를 확인한다. 리프레시(와이어 연결 때 공중 대시 회복)와 릴리스(와이어 이동 중 Z·C 해제)를 항상 되는 동작으로 되돌리지 않는다.
 - 리버스는 달리는 대시의 `dashDir`·`facing`만 바꾼다(`MovementController.turnDash`). 남은 대시 시간, 공중 대시 횟수, `dashAttackUsed`를 건드리지 않고 무적도 주지 않는다. 벽 부착(미끄러지지 않음)은 파츠와 무관한 기본 능력이다. 저장의 옛 id `steel_grip`은 `REPLACED`로 `reverse`가 된다.
-- 장착·해제는 아지트 소파와 MISSION SELECT의 장비 화면에서만 한다(스테이지 안에서는 안 된다). 영구 소유, 중복 없음, 용량 6 + 코어 수. 팬텀·인피니티·애프터이미지는 만들지 않는다(사용자가 따로 지시).
+- 장착·해제는 아지트 소파와 MISSION SELECT의 장비 화면에서만 한다(스테이지 안에서는 안 된다). 영구 소유, 중복 없음, 용량 6 + 코어 수. 인피니티·애프터이미지는 만들지 않는다(사용자가 따로 지시). 팬텀(대시 중 무적)은 대시가 끝나는 틱에 끝나고 즉사를 막지 못한다. 등딱지는 닿은 곳과 진행 방향이 모두 뒤일 때만 막는다. 새 조합이 무적이나 대시를 끝없이 잇게 만들지 않는다(`stage04parts`).
 - 파츠는 진행에 필수가 아니다. STAGE 02는 파츠 없이 끝까지 갈 수 있어야 하고(`stage02route`), 숨은 아이템도 파츠 없이 얻을 수 있어야 한다(`stage02items`). STAGE 03의 가속 모듈은 중력 테크닉이 필요하다(사용자 명세).
 - STAGE 02 지형을 바꾸면 위쪽 차단 검사 `tests/stage02seal.test.ts`도 돌린다.
 - STAGE 02 오프닝은 `Stage02Opening`이다. 대사는 명세 원문이고 고치지 않는다. 처음 출발할 때 한 번만 나온다(`stage02.openingSeen`). 상대의 정체와 거래가 끊긴 이유, 직원의 이름과 결말을 넣지 않는다.
@@ -292,7 +302,7 @@ WIDOW, FORGOTTEN THREAD 웹 2D 하이스피드 액션 프로토타입, 개정 2 
 ## 명령
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run test` — Vitest. 변경 후 항상 실행한다.
-- `npm run build && npm run e2e` — 실제 Chromium E2E. 여섯 부분(`play`, `raid`, `home`, `stage02`, `memories`, `stage03`)이 동시에 돌고, 하나만 돌리려면 `node scripts/e2e.mjs <부분>`. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
+- `npm run build && npm run e2e` — 실제 Chromium E2E. 일곱 부분(`play`, `raid`, `home`, `stage02`, `memories`, `stage03`, `stage04`)이 동시에 돌고, 하나만 돌리려면 `node scripts/e2e.mjs <부분>`. 결과 스크린샷은 `screenshots/`(git 제외)에 저장된다.
   - 브라우저에서 동작이 바뀌는 변경을 했다면 실행한다. e2e는 `dist/`를 쓰므로 반드시 build를 먼저 한다.
 - GitHub Pages 배포는 `.github/workflows/pages.yml`이 `master` 푸시마다 한다(`dist/`만 배포, 저장소 Settings > Pages > Source는 "GitHub Actions"). Vercel은 따로 배포한다. 자산 경로는 상대 경로를 유지한다(`base: './'`, 코드에 `/assets/…` 금지). 확인: `npm run build && node scripts/pages-check.mjs [배포 주소]`, `E2E_BASE=/widow/ npm run e2e`.
 - `node scripts/pose-gallery.mjs` — 모든 애니메이션 클립의 포즈 시트를 `screenshots/pose-gallery.png`로 만든다(dev 서버 사용).

@@ -5,7 +5,7 @@ import { fromBehind } from '../src/combat/Carapace';
 import { GUARD_LIT } from '../src/combat/CombatSystem';
 import { SpecialAt } from '../src/combat/SpecialAt';
 import type { GameWorld } from '../src/core/GameWorld';
-import { makeWorld, run, step } from './helpers';
+import { makeWorld, run, step, until } from './helpers';
 
 const NEW = ['phantom', 'carapace', 'superconductor'] as const;
 const on = (w: GameWorld, ...p: PartId[]) => { w.parts = new Set(p); };
@@ -135,5 +135,36 @@ describe('AT 초전도 (명세 35)', () => {
     w.special.load({ owned: ['gravity', 'flame'], gauge: { gravity: half, flame: half } } as never);
     expect(w.special.can('gravity')).toBe(false); on(w, 'superconductor'); expect(w.special.can('gravity')).toBe(true);
     expect(w.special.use('gravity')).toBe(true); expect(w.special.amount('gravity')).toBe(0); expect(w.special.use('gravity')).toBe(false);
+  });
+});
+
+describe('combinations (명세 46): nothing adds up to no hurt at all, no dash without end', () => {
+  /** In the air, the air dash used, a wall 300 px to the right, the wire holding. */
+  const onWire = (...p: PartId[]): GameWorld => {
+    const w = makeWorld([{ x: 560, y: 0, w: 20, h: 400 }]); on(w, ...p); run(w, 5); step(w, ['jump'], ['jump']); run(w, 14, ['jump']); w.player.airDashesLeft = 0;
+    step(w, ['right', 'wire'], ['wire']); until(w, () => w.thread.phase === 'travel', 10); return w;
+  };
+  it('팬텀 + 리프레시: one more air dash per wire, as long as any other, and open to blows between them', () => {
+    const w = onWire('phantom', 'refresh'); expect(w.player.airDashesLeft).toBe(1);
+    expect(w.player.invulnerable).toBe(false); // the wire itself covers nothing
+    const long = (p: PartId[]): number => { const v = makeWorld(); on(v, ...p); step(v, ['jump'], ['jump']); run(v, 14, ['jump']); step(v, ['dash'], ['dash']); let n = 0; while (v.player.move === 'airDash') { n++; step(v, ['dash']); } expect(v.player.invulnerable).toBe(false); step(v, [], []); step(v, ['dash'], ['dash']); expect(v.player.move).not.toBe('airDash'); return n; };
+    expect(long(['phantom', 'refresh'])).toBe(long([]));
+  });
+  it('팬텀 + 리프레시 + 릴리스: off the wire into one covered dash, and no second one out of the same wire', () => {
+    const w = onWire('phantom', 'refresh', 'release'); run(w, 2, ['right']); step(w, ['right', 'dash'], ['dash']);
+    expect(w.player.move).toBe('airDash'); expect(w.player.airDashesLeft).toBe(0); expect(w.player.invulnerable).toBe(true);
+    step(w, ['right']); expect(w.player.invulnerable).toBe(false); expect(w.combatSys.hurtPlayer(20, w.player.cx + 40)).toBe('hit');
+  });
+  it('팬텀 + 릴리스: jumping off the wire is no dash', () => {
+    const w = onWire('phantom', 'release'); run(w, 2, ['right']); step(w, ['jump'], ['jump']);
+    expect(w.thread.phase).toBe('idle'); expect(w.player.invulnerable).toBe(false);
+  });
+  it('AT 초전도: 중력 낙하 베기 and 화염 올려베기 take half, once, when they are struck', () => {
+    for (const [id, air] of [['gravity', true], ['flame', false]] as const) for (const part of [false, true]) {
+      const w = makeWorld(); on(w, ...(part ? ['superconductor' as const] : [])); w.special.load({ owned: ['gravity', 'flame'], gauge: { gravity: 100, flame: 100 } } as never);
+      if (air) { step(w, ['jump'], ['jump']); run(w, 16, ['jump']); step(w, ['down', 'attack'], ['attack']); } else step(w, ['up', 'attack'], ['attack']);
+      run(w, 60, []); expect(w.special.amount(id), `${id} ${part}`).toBe(100 - (part ? AT_ABILITIES[id].cost / 2 : AT_ABILITIES[id].cost));
+      expect(w.special.amount(id === 'gravity' ? 'flame' : 'gravity')).toBe(100);
+    }
   });
 });

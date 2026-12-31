@@ -2,13 +2,14 @@
 // Usage: npm run build && npm run e2e            all parts side by side, each with its own server and browser
 //        node scripts/e2e.mjs <part>             one part: play (controls, zones), raid (opening, tutorial, sections),
 //                                                home (interlude, home base, setting out), stage02 (wire, spikes, water, last door),
-//                                                memories, stage03 (MISSION SELECT, the call, SCRAP CRUSHER, a part, the last gate)
+//                                                memories, stage03 (MISSION SELECT, the call, SCRAP CRUSHER, a part, the last gate),
+//                                                stage04 (the control room, a record, a part, the last door, home)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const PARTS = ['play', 'raid', 'home', 'stage02', 'memories', 'stage03'], part = process.argv[2];
+const PARTS = ['play', 'raid', 'home', 'stage02', 'memories', 'stage03', 'stage04'], part = process.argv[2];
 if (!part) {
   const runs = await Promise.all(PARTS.map((name) => new Promise((ok) => {
     const c = spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'pipe' });
@@ -865,15 +866,50 @@ async function memories() {
 }
 
 /** MISSION SELECT and STAGE 03 (dev entries, never saved): setting out, the disposal line and its retry, a hidden part, the last gate. */
+async function stage04() {
+  const p = await openPage(), errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+  const until = (f, arg, timeout = 20000) => p.waitForFunction(f, arg, { timeout }), key = async (k) => { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(120); };
+  const phase = (name, ms) => until((x) => window.__game.route?.phase === x, name, ms);
+  await p.goto(`${base}?stage=missions`); await until(() => window.__game?.mode === 'routes' && window.__game.routes.open >= 1); await p.locator('canvas').first().focus();
+  await key('ArrowRight'); await p.screenshot({ path: 'screenshots/e2e-stage04-select.png' }); await key('KeyZ'); await p.waitForTimeout(400); await key('KeyZ'); await phase('opening');
+  const said = [], places = new Set();
+  for (let i = 0; i < 900; i++) {
+    const s = await p.evaluate(() => { const d = window.__game.route, v = d.dialogue.view; return { phase: d.phase, wait: v.waiting, text: v.text, who: v.speakerName, place: d.opening?.place, open: d.opening?.doors.filter((k) => k === 1).length }; });
+    if (s.phase !== 'opening') break;
+    if (s.place) places.add(s.place);
+    if (s.open === 5 && !places.has('all open')) { places.add('all open'); await p.screenshot({ path: 'screenshots/e2e-stage04-cells.png' }); }
+    if (s.wait) { if (said.at(-1) !== s.text) said.push(s.text); if (said.length === 9) await p.screenshot({ path: 'screenshots/e2e-stage04-yunji.png' }); await key('Enter'); } else await p.waitForTimeout(40);
+  }
+  await phase('play', 25000);
+  const x0 = await p.evaluate(() => window.__game.world.player.cx); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(500); await p.keyboard.up('ArrowRight');
+  const a = await p.evaluate(() => ({ stage: window.__game.world.stage.id, x: window.__game.world.player.cx, saved: localStorage.getItem('wft.save.v2') }));
+  check('STAGE 04: from MISSION SELECT into the control room, ten lines, all five cells open, then she can move; a dev entry saves nothing', said.length === 10 && places.has('control') && places.has('all open') && a.stage === 'biolab' && a.x > x0 + 60 && a.saved === null, JSON.stringify({ lines: said.length, places: [...places], a, x0 }));
+
+  const put = (what) => p.evaluate((k) => { const w = window.__game.world, q = k === 'record' ? w.stage.gimmicks.find((g) => g.kind === 'record') : w.gimmicks.atItems.find((i) => i.item === k); w.enemyMgr.list.length = 0; w.player.reset(q.x, q.y, w.tuning); }, what);
+  await p.goto(`${base}?stage=stage04&from=analysis`); await phase('play'); await p.locator('canvas').first().focus();
+  await put('record'); await until(() => window.__game.world.player.grounded && window.__game.route.atRecord); await key('ArrowUp'); await phase('record'); await p.waitForTimeout(700); await p.screenshot({ path: 'screenshots/e2e-stage04-record.png' });
+  await key('KeyZ'); await phase('play');
+  await put('superconductor'); await phase('acquire'); await p.waitForTimeout(1500); await p.screenshot({ path: 'screenshots/e2e-stage04-part.png' });
+  await until(() => window.__game.route.phase === 'play' || window.__game.route.phaseTime > 3); await key('KeyZ'); await phase('play');
+  const part = await p.evaluate(() => { const s = window.__game.route.save.atParts; return [s.owned.includes('superconductor'), s.equipped.includes('superconductor')]; });
+  check('STAGE 04: ↑ opens a record, Z closes it; a part is hers but not put on', part[0] && !part[1], JSON.stringify(part));
+
+  await p.goto(`${base}?stage=stage04&from=finalLab`); await phase('play'); await p.locator('canvas').first().focus();
+  await p.keyboard.down('ArrowRight'); await phase('end', 25000); await p.keyboard.up('ArrowRight'); await p.waitForTimeout(700); await p.screenshot({ path: 'screenshots/e2e-stage04-end.png' });
+  const end = await p.evaluate(() => { const r = window.__game.route.save.routes; return { clear: r.stages.stage04.clear, cleared: r.cleared, reached: r.stages.stage04.reachedEnd }; });
+  await key('KeyZ'); await until(() => window.__game.world?.stage.id === 'hideoutBase' && !window.__game.route);
+  check('STAGE 04: the last door ends the way for now: not a clear, home again', !end.clear && !end.cleared.length && end.reached && !errs.length, JSON.stringify({ end, errs }));
+}
+
 async function stage03() {
   const p = await openPage();
   const until = (f, arg, timeout = 20000) => p.waitForFunction(f, arg, { timeout }), key = async (k) => { await p.keyboard.press(k, { delay: 40 }); await p.waitForTimeout(120); };
   const phase = (name) => until((x) => window.__game.route?.phase === x, name);
   const talk = async (end) => { const said = []; for (let i = 0; i < 1200; i++) { const s = await p.evaluate(() => { const d = window.__game.route, v = d.dialogue.view; return { phase: d.phase, wait: v.waiting, text: v.text }; }); if (s.phase === end) return said; if (s.wait) { if (said.at(-1) !== s.text) said.push(s.text); await key('KeyZ'); } else await p.waitForTimeout(40); } throw new Error('no ' + end); };
   await p.goto(`${base}?stage=missions`); await until(() => window.__game?.mode === 'routes' && window.__game.routes.open >= 1); await p.locator('canvas').first().focus();
-  await key('ArrowRight'); await key('KeyZ'); await p.waitForTimeout(400); await key('KeyZ'); await p.waitForTimeout(400);
+  await key('ArrowDown'); await key('KeyZ'); await p.waitForTimeout(400); await key('KeyZ'); await p.waitForTimeout(400); // STAGE 05 is only a card
   const refused = await p.evaluate(() => window.__game.mode);
-  await key('Escape'); await p.waitForTimeout(300); await key('ArrowLeft'); await key('KeyZ'); await p.waitForTimeout(400); await key('KeyZ');
+  await key('Escape'); await p.waitForTimeout(300); await key('ArrowUp'); await key('KeyZ'); await p.waitForTimeout(400); await key('KeyZ');
   await until(() => window.__game.route?.phase === 'call');
   const said = await talk('title'); await phase('play');
   const x0 = await p.evaluate(() => window.__game.world.player.cx);
@@ -1070,7 +1106,7 @@ async function stage02() {
 }
 
 try {
-  await { play, raid, home, stage02, memories, stage03 }[part]();
+  await { play, raid, home, stage02, memories, stage03, stage04 }[part]();
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   check('e2e run', false, String(e && e.stack || e));
