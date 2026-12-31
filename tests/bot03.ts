@@ -178,7 +178,7 @@ export function foundryWorld(parts: PartId[] = [], enemies = false): GameWorld {
 
 export interface Run { error: string | null; ticks: number; got: string[]; deaths: number; log: string[]; hurt: number }
 /** Presses what a plan says, tick by tick. `each`: looks on. */
-export function drive(w: GameWorld, bot: Bot03, plan: Play, max = 12000, each?: () => void): Run {
+export function drive(w: GameWorld, bot: Bot, plan: Play, max = 12000, each?: () => void): Run {
   const out: Run = { error: null, ticks: 0, got: [], deaths: 0, log: [], hurt: 0 };
   let prev: Action[] = [], hp = w.player.hp;
   try {

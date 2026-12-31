@@ -1,3 +1,4 @@
+import { drawAcid } from './biolab/BiolabDraw';
 import { loadArt } from './ArtLoader';
 import { drawEnemyBlasts, drawGrenade, drawPellet } from './PortShots';
 import type { GameWorld } from '../core/GameWorld';
@@ -295,7 +296,8 @@ export class CombatRenderer {
         g.fillStyle = '#0d4a63'; g.fillRect(x - 5, y - 3, 10, 6); g.fillRect(x - 3, y - 5, 6, 10);
         g.fillStyle = '#6fe9ff'; g.fillRect(x - 4, y - 2, 8, 4); g.fillRect(x - 2, y - 4, 4, 8);
         g.fillStyle = t % 4 < 2 ? '#ffffff' : '#ffd6ec'; g.fillRect(x - 2, y - 2, 4, 4);
-      } else if (pr.kind === 'lava' && pr.gravity === undefined) drawFireBolt(g, pr);
+      } else if (pr.kind === 'acid') drawAcid(g, pr.x, pr.y, pr.vx, pr.vy, Math.round(pr.life * 60));
+      else if (pr.kind === 'lava' && pr.gravity === undefined) drawFireBolt(g, pr);
       else if (pr.kind === 'lava') { // molten metal: dark rim, orange, a white heart that is easy to follow
         const x = Math.round(pr.x), y = Math.round(pr.y), r = pr.radius, l = Math.hypot(pr.vx, pr.vy) || 1, ux = pr.vx / l, uy = pr.vy / l, n = Math.round(pr.life * 60);
         for (let i = 4; i > 0; i--) { const q = Math.max(1, r - i), o = ((n + i) % 3) - 1; g.fillStyle = i > 2 ? '#c22e0a' : '#ff7a1e'; g.globalAlpha = 0.85 - i * 0.15; g.fillRect(Math.round(pr.x - ux * i * 4 - uy * o - q / 2), Math.round(pr.y - uy * i * 4 + ux * o - q / 2), q, q); }

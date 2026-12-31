@@ -1,3 +1,4 @@
+import { BIOLAB_SOUNDS } from './BiolabSounds';
 import { FOUNDRY_SOUNDS } from './FoundrySounds';
 import { ATTR_SOUNDS } from './AttrSounds';
 import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './HarborSounds';
@@ -8,7 +9,7 @@ import { AMBIENCES, HARBOR_SOUNDS, type AmbienceKind, type SoundKit } from './Ha
  * (no audio files). Browser only; created after the first key press (autoplay
  * rules). Unknown ids are ignored.
  */
-interface BgmStyle { bass: number[]; step: number; cutoff: number; gain: number; hats: boolean; kick: number; lead?: number[]; piano?: readonly (readonly number[])[] }
+interface BgmStyle { bass: number[]; step: number; cutoff: number; gain: number; hats: boolean; kick: number; lead?: number[]; /** Steps of the 32 that beat like a heart, instead of an even kick. */ pulse?: number[]; piano?: readonly (readonly number[])[] }
 /** BGM styles (all generated; no commercial music). */
 const BGM_STYLES: Record<string, BgmStyle> = {
   raid: { bass: [55, 55, 65.4, 55, 73.4, 55, 65.4, 49], step: 0.16, cutoff: 520, gain: 1, hats: true, kick: 8 },
@@ -55,6 +56,11 @@ const BGM_STYLES: Record<string, BgmStyle> = {
   foundry: { bass: [49, 49, 73.4, 49, 49, 58.3, 49, 69.3], step: 0.145, cutoff: 640, gain: 1, hats: true, kick: 4, lead: [392, 0.01, 0.01, 370, 0.01, 0.01, 293.7, 0.01] },
   furnace: { bass: [46.2, 46.2, 46.2, 55, 46.2, 69.3, 61.7, 55], step: 0.15, cutoff: 780, gain: 1.05, hats: true, kick: 4, lead: [370, 0.01, 466.2, 0.01, 440, 0.01, 0.01, 349.2] },
   crusher: { bass: [41.2, 41.2, 82.4, 41.2, 43.7, 41.2, 87.3, 61.7], step: 0.105, cutoff: 900, gain: 1.15, hats: true, kick: 4, lead: [329.6, 349.2, 329.6, 493.9, 329.6, 349.2, 466.2, 440] },
+  // ---- STAGE 04: low and uneasy, the beat of something alive under it, never quite where it is expected
+  biolab: { bass: [41.2, 0.01, 43.7, 41.2, 0.01, 58.3, 41.2, 38.9], step: 0.148, cutoff: 430, gain: 1.05, hats: true, kick: 64, pulse: [0, 2, 11, 16, 18, 25, 27], lead: [311.1, 0.01, 0.01, 329.6, 0.01, 0.01, 233.1, 0.01] },
+  flesh: { bass: [36.7, 36.7, 0.01, 38.9, 36.7, 0.01, 51.9, 49], step: 0.138, cutoff: 360, gain: 1.25, hats: true, kick: 64, pulse: [0, 2, 9, 11, 16, 18, 22, 27, 29], lead: [0.01, 277.2, 0.01, 0.01, 293.7, 0.01, 207.7, 0.01] },
+  nerve: { bass: [46.2, 0.01, 46.2, 49, 65.4, 0.01, 46.2, 69.3], step: 0.118, cutoff: 760, gain: 1, hats: true, kick: 64, pulse: [0, 6, 12, 16, 21, 26, 28], lead: [466.2, 0.01, 493.9, 349.2, 0.01, 466.2, 0.01, 329.6] },
+  vault: { bass: [38.9, 38.9, 41.2, 0.01, 38.9, 55, 0.01, 58.3], step: 0.128, cutoff: 560, gain: 1.2, hats: true, kick: 64, pulse: [0, 3, 8, 14, 16, 19, 26, 30], lead: [0.01, 0.01, 311.1, 0.01, 293.7, 0.01, 0.01, 220] },
   /** FURNACE: hammering and gleeful, off the beat; then the same running away with itself. */
   ignition: { bass: [41.2, 41.2, 49, 41.2, 61.7, 41.2, 58.3, 49], step: 0.12, cutoff: 980, gain: 1.15, hats: true, kick: 4, lead: [329.6, 392, 0.01, 466.2, 440, 0.01, 392, 370] },
   overheat: { bass: [43.7, 51.9, 43.7, 65.4, 43.7, 61.7, 58.3, 51.9], step: 0.098, cutoff: 1250, gain: 1.2, hats: true, kick: 2, lead: [349.2, 415.3, 523.3, 493.9, 349.2, 523.3, 622.3, 587.3] },
@@ -265,8 +271,13 @@ export class Sfx {
       case 'yardAmbience': this.startAmbience('yard'); break;
       case 'plantAmbience': this.startAmbience('plant'); break;
       case 'furnaceAmbience': this.startAmbience('furnace'); break;
+      case 'bgmBiolab': this.startBgm('biolab'); break;
+      case 'bgmFlesh': this.startBgm('flesh'); break;
+      case 'bgmNerve': this.startBgm('nerve'); break;
+      case 'bgmVault': this.startBgm('vault'); break;
+      case 'biolabAmbience': this.startAmbience('biolab'); break;
       case 'bgmMission': this.startBgm('mission'); break;
-      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id] ?? ATTR_SOUNDS[id])?.(this.kit); break;
+      default: (HARBOR_SOUNDS[id] ?? FOUNDRY_SOUNDS[id] ?? BIOLAB_SOUNDS[id] ?? ATTR_SOUNDS[id])?.(this.kit); break;
     }
   }
 
@@ -358,7 +369,7 @@ export class Sfx {
         const src = c.createBufferSource(), hp = c.createBiquadFilter(), hg = c.createGain();
         src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 6000; hg.gain.value = (i % 4 === 2 ? 0.03 : 0.012) * level;
         src.connect(hp); hp.connect(hg); hg.connect(m); src.start(next);
-        if (i % st.kick === 0) { // kick
+        if (st.pulse ? st.pulse.includes(i) : i % st.kick === 0) { // kick
           const o = c.createOscillator(), g = c.createGain();
           o.type = 'sine'; o.frequency.setValueAtTime(120, next); o.frequency.exponentialRampToValueAtTime(40, next + 0.12);
           g.gain.setValueAtTime(0.12 * level, next); g.gain.exponentialRampToValueAtTime(0.0001, next + 0.15);

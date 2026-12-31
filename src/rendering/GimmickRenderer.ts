@@ -11,7 +11,7 @@ export class GimmickRenderer {
   t = 0;
   /** Belts, platforms, presses, emitters and pits are the stage renderer's own (STAGE 03). */
   private readonly plain: boolean;
-  constructor(private w: GameWorld) { this.plain = w.stage.id !== 'foundry'; }
+  constructor(private w: GameWorld) { this.plain = w.stage.id !== 'foundry' && w.stage.id !== 'biolab'; }
 
   private F(g: CanvasRenderingContext2D, c: string, x: number, y: number, w: number, h: number): void {
     g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));

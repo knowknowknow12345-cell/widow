@@ -10,6 +10,7 @@ import { TURRET, turretMuzzle } from '../enemies/TurretAI';
 import { VictorSprite } from './cheonhang/VictorSprite';
 import { FurnaceSprite } from './foundry/FurnaceSprite';
 import { RobotPeople, paintRobot, robotPart, type RobotKind } from './RobotPeople';
+import { FailurePeople, failurePart, paintFailure, type FailureKind } from './FailurePeople';
 import { PortPeople, paintPort, portPart, type PortRole } from './PortPeople';
 
 /** Shared interpolation, stage-specific actor rigs and original training figures. */
@@ -29,9 +30,10 @@ export class EnemyRenderer {
   private people: FacilityPeople;
   private port: PortPeople;
   private robots: RobotPeople;
+  private failures: FailurePeople;
   private victor: VictorSprite;
   private furnace: FurnaceSprite;
-  constructor(private w: GameWorld) { this.cutting = w.stage.enemies.some((e) => e.kind.startsWith('guard')); this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.victor = new VictorSprite(w); this.furnace = new FurnaceSprite(w); this.atR = new AtBossRenderer(w); }
+  constructor(private w: GameWorld) { this.cutting = w.stage.enemies.some((e) => e.kind.startsWith('guard')); this.people = new FacilityPeople(w); this.port = new PortPeople(w); this.robots = new RobotPeople(w); this.failures = new FailurePeople(w); this.victor = new VictorSprite(w); this.furnace = new FurnaceSprite(w); this.atR = new AtBossRenderer(w); }
 
   draw(g: CanvasRenderingContext2D, frame: number): void {
     const now = performance.now() / 1000;
@@ -75,6 +77,12 @@ export class EnemyRenderer {
         this.port.draw(g, e);
         g.restore();
         if (!e.down) { this.drawStatus(g, e, frame); if (e.bound) this.drawBind(g, e, frame); }
+        continue;
+      }
+      if (e.def.failure) {
+        this.failures.draw(g, e);
+        g.restore();
+        if (!e.down && !e.caged) { this.drawStatus(g, e, frame); if (e.bound) this.drawBind(g, e, frame); }
         continue;
       }
       if (e.def.robot) {
@@ -132,6 +140,9 @@ export class EnemyRenderer {
         const role = e.def.kind as 'guard' | 'guardRanged' | 'guardElite';
         g.scale(s.scale, s.scale);
         g.drawImage(severedSprite(role, s.layout, q.name), -GUARD_ANCHOR[0] - mx, -GUARD_ANCHOR[1] - my);
+      } else if (e.def.failure) {
+        g.scale(s.scale, s.scale);
+        paintFailure(g, e.def.kind as FailureKind, failurePart(e.def.kind as FailureKind, q.name), -mx, -my);
       } else if (e.def.robot) {
         g.scale(s.scale, s.scale);
         paintRobot(g, e.def.kind as RobotKind, robotPart(e.def.kind as RobotKind, q.name), -mx, -my);

@@ -1,7 +1,7 @@
 import { completeEvent, confirmPlace, leavePlace, openNextPeriod } from './Memories';
 import type { PlaceId } from './MemoriesText';
 import { absorb } from '../config/AtAbilities';
-import { acquire, togglePart } from '../config/AtParts';
+import { acquire, isPartId, togglePart } from '../config/AtParts';
 import type { KeyValueStorage } from '../config/Storage';
 import { buildCheonhangStage } from '../stages/CheonhangStage';
 import { routePoints } from '../stages/RouteStages';
@@ -170,6 +170,21 @@ const STAGE03_SECTIONS: readonly Section[] = [
   { id: 's3after', group: 'STAGE 03', label: 'FURNACE 처치 후', note: '격벽 안쪽 · 마지막 대화와 화염 능력 흡수', save: () => afterFurnace() },
 ];
 
+/** Out on STAGE 04: from its beginning (the control room) or at a checkpoint. `parts`: hers and worn, as far as they fit. */
+export function stage04Save(from: string | null = null, parts: readonly string[] = []): RaidSave {
+  const s = routesSave(), ids = routePoints('stage04').map((c) => c.id), at = from ? ids.indexOf(from) : -1;
+  departRoute(s, 'stage04');
+  if (at >= 0) Object.assign(s.routes.stages.stage04, { beacon: from, beacons: ids.slice(0, at + 1).filter((id) => id === from || !WINGS.includes(id)), seen: ['opening'] });
+  for (const id of parts) if (isPartId(id)) { acquire(s.atParts, id); togglePart(s.atParts, id); }
+  return s;
+}
+/** Checkpoints of the two optional wings: nobody has to have touched them. */
+const WINGS = ['phantomGate', 'carapaceGate'];
+const STAGE04_SECTIONS: readonly Section[] = [
+  { id: 's4start', group: 'STAGE 04', label: '지하 연구소 진입로', note: 'STAGE 04 시작 · 중앙 관제실', save: () => stage04Save() },
+  ...routePoints('stage04').map((c) => ({ id: `s4${c.id}`, group: 'STAGE 04', label: c.label, note: c.id === 'phantomGate' ? '선택 도전 · 팬텀' : c.id === 'carapaceGate' ? '선택 도전 · 등딱지' : c.id === 'finalLab' ? '현재 구현의 끝' : '', save: () => stage04Save(c.id) })),
+];
+
 export const SECTIONS: readonly Section[] = [
   { id: 'lab', group: '연구 시설', label: '상층 연구실', note: '오프닝 직후 · 튜토리얼', save: () => ({ ...newRaidSave(), openingSeen: true }) },
   { id: 'office', group: 'STAGE 01', label: '사무 구역', note: 'STAGE 01 시작', save: () => atBeacon('office') },
@@ -196,6 +211,7 @@ export const SECTIONS: readonly Section[] = [
   { id: 'memDone', group: 'MEMORIES', label: '휴식 기간 종료', note: '아지트 · 실 총 보유', save: () => memoriesSave(['shooting_range']) },
   { id: 'routes', group: 'MISSION SELECT', label: '네 개의 경로', note: '아지트 · 정보상의 연락 뒤', save: () => routesSave() },
   ...STAGE03_SECTIONS,
+  ...STAGE04_SECTIONS,
   { id: 'routesFlame', group: 'MISSION SELECT', label: 'STAGE 03 클리어 후', note: '중력·화염 능력 보유', save: () => clearedStage03() },
 ];
 

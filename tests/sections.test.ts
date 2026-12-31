@@ -19,7 +19,7 @@ describe('section saves (구간 선택)', () => {
   it('every raid section starts in control, alive, in its own zone, with nothing extra unlocked', () => {
     // the warehouse beacon stands 2 tiles before the zone line
     const zones: Record<string, string> = { lab: 'lab', office: 'office', production: 'production', warehouse: 'production', power: 'power', postBoss: 'hangar', dataroom: 'hangar' };
-    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02' && q.group !== 'INTERLUDE 02' && q.group !== 'MEMORIES' && q.group !== 'MISSION SELECT' && q.group !== 'STAGE 03')) { // (these have tests of their own below)
+    for (const s of SECTIONS.filter((q) => q.group !== 'STAGE 02' && q.group !== 'INTERLUDE 02' && q.group !== 'MEMORIES' && q.group !== 'MISSION SELECT' && q.group !== 'STAGE 03' && q.group !== 'STAGE 04')) { // (these have tests of their own: below, STAGE 04 in stage04story)
       const save = s.save();
       expect(Object.values(save.abilities).some(Boolean), s.id).toBe(false);
       if (save.stage01.stageClear) continue;

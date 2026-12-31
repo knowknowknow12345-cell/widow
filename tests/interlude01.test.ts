@@ -166,7 +166,8 @@ describe('INTERLUDE 01 keeps the undisclosed story out of the game', () => {
     for (const f of files) {
       const text = readFileSync(f, 'utf8');
       // the one exception (STAGE 02 클리어 후 시나리오 28–32): his role is named as the speaker of the dream, in its text file only; the user's own words of MEMORIES in theirs
-      for (const b of banned) if (!(b === '남편' && (f === 'src/story/Interlude02Text.ts' || f === 'src/story/MemoriesText.ts' || f === 'src/story/MemoryScenes.ts'))) expect(text.includes(b) ? `${f}: ${b}` : '').toBe('');
+      // STAGE 04 명세 3, 6, 41 names the implant room and the study of implants openly: that word only, in its map and its text
+      for (const b of banned) if (!(b === '이식' && /^src\/(stages\/Biolab|story\/Stage04)/.test(f)) && !(b === '남편' && (f === 'src/story/Interlude02Text.ts' || f === 'src/story/MemoriesText.ts' || f === 'src/story/MemoryScenes.ts'))) expect(text.includes(b) ? `${f}: ${b}` : '').toBe('');
     }
   });
 });

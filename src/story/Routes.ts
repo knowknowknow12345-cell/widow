@@ -36,8 +36,10 @@ export const ROUTES: Readonly<Record<RouteId, RouteInfo>> = {
     text: '표면적으로는 산업 폐기물 처리 및 금속 재활용을 담당하는 중공업 시설.',
     known: '실제로는 폐기된 AT 장비, 파괴된 전투 로봇, 실패한 실험체를 회수하여 새로운 AT 장비와 병기로 재가공하고 있다.',
   },
+  stage04: { id: 'stage04', code: 'STAGE 04', route: 'RESEARCH ROUTE', kind: '연구', name: '지하 생명공학 연구소', color: '#3fd8a8', soft: '#b8ffe6', dark: '#103a34', built: true,
+    text: '지하 깊은 곳에 있는 생명공학 연구소. 외부와의 연락이 끊긴 지 오래되었다.',
+    known: '아포크라파의 지원으로 AT 에너지를 연구하던 시설. 지원이 끊긴 뒤에도 책임 연구원 장윤지와 연구원들이 연구를 계속해 왔다.' },
   // number, name and route only: what they are is not decided yet
-  stage04: { id: 'stage04', code: 'STAGE 04', route: 'RESEARCH ROUTE', kind: '연구', name: '지하 생명공학 연구소', color: '#3fd8a8', soft: '#b8ffe6', dark: '#103a34', built: false, text: '' },
   stage05: { id: 'stage05', code: 'STAGE 05', route: 'FUNDS ROUTE', kind: '자금', name: '불법 지하 카지노', color: '#f4c542', soft: '#fff0b0', dark: '#43300f', built: false, text: '' },
   stage06: { id: 'stage06', code: 'STAGE 06', route: 'PERSONNEL ROUTE', kind: '인력', name: '화물철도 차량기지', color: '#5a9cff', soft: '#c8deff', dark: '#142a52', built: false, text: '' },
 };
@@ -63,7 +65,7 @@ export interface RouteProgress {
   bossDead: boolean;
   /** Scenes played through: they never play again by themselves. */
   seen: string[];
-  /** Hints learned. */
+  /** Hints learned; in STAGE 04 the records she has read. */
   hints: string[];
   midBoss: boolean;
   /** She stood in front of the last door. Not a clear. */

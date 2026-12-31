@@ -21,7 +21,7 @@ import type { Hurtbox } from '../combat/Hurtbox';
 import { ThreadSkills } from '../thread/ThreadSkills';
 import { updateHazards, type GravityWell } from '../enemies/BossAI';
 import { allUnlocked, type AbilityUnlocks } from '../story/Abilities';
-import { DASH_BOOST, SANDBOX_PARTS, type AtItemId, type Loadout } from '../config/AtParts';
+import { DASH_BOOST, SPECIAL_COST, SANDBOX_PARTS, type AtItemId, type Loadout } from '../config/AtParts';
 import { Drops, type DropKind } from '../combat/Drops';
 import { Scanner } from '../gimmicks/Scanner';
 import { GimmickSystem } from '../gimmicks/GimmickSystem';
@@ -44,6 +44,8 @@ export type WorldEvent =
   | { type: 'heal'; kind: DropKind; amount: number }
   | { type: 'zoneLock'; id: string; label: string }
   | { type: 'zoneClear'; id: string }
+  /** 등딱지 took a blow from behind. */
+  | { type: 'guard' }
   | { type: 'bossPhase'; phase: number }
   | { type: 'scrap'; kind: 'begin' | 'leg' | 'closing' | 'clear'; n: number };
 
@@ -152,6 +154,8 @@ export class GameWorld {
     this.checkpoint = { ...this.zone.spawn };
     this.movement = new MovementController(this.player, this.collision, this.tuning, this.fx);
     this.movement.canTurnDash = () => this.parts.has('reverse');
+    this.player.phasing = () => this.parts.has('phantom') && this.dashing;
+    this.special.share = () => (this.parts.has('superconductor') ? SPECIAL_COST : 1);
     this.movement.dashBoost = () => (this.parts.has('accelerator') ? DASH_BOOST : 1);
     this.thread = new ThreadController(this);
     this.combat = new CombatController(this);
@@ -356,6 +360,7 @@ export class GameWorld {
   private updatePlayerStatus(): void {
     const p = this.player, t = this.tuning;
     if (p.invuln > 0) p.invuln--;
+    if (p.guardLit > 0) p.guardLit--;
     if (this.flags.infiniteHp && !p.dead) p.hp = t.maxHp;
     if (this.flags.infiniteMp || !t.mpEnabled) p.mp = t.maxMp;
     else if (!p.dead) p.mp = Math.min(t.maxMp, p.mp + t.mpRegen / 60);
@@ -365,7 +370,7 @@ export class GameWorld {
       if (p.deadFrames > 110) {
         this.deaths++;
         if (this.inBossArena()) { this.enemyMgr.reset(true); this.hazards = []; }
-        if (this.stage.enemiesReturn) { this.resetEnemies(); this.enemyMgr.dropPassed(this.gimmicks.activated); }
+        if (this.stage.enemiesReturn) { this.resetEnemies(); this.enemyMgr.dropPassed(this.gimmicks.activated); this.gimmicks.bio.emptyCells(); }
         this.respawn();
       }
     }
@@ -383,6 +388,12 @@ export class GameWorld {
     return this.player.cx >= a.x0 && this.player.cx <= a.x1;
   }
 
+  /** In a dash on the ground, in the air or along a ceiling, an attack out of it included. */
+  get dashing(): boolean {
+    const m = this.player.move;
+    return m === 'dash' || m === 'airDash' || m === 'ceilingDash' || this.combat.dashOn;
+  }
+
   /** True in the states that leave afterimages (spec 9.4). Not the wire spin: the rig is hidden then (body ball). */
   leavesAfterImages(): boolean {
     const p = this.player;
@@ -396,10 +407,11 @@ export class GameWorld {
     if (!this.leavesAfterImages() || t.afterImageMax <= 0) { this.afterImageTimer = 0; return; }
     this.afterImageTimer -= FIXED_DT;
     if (this.afterImageTimer > 0) return;
-    this.afterImageTimer += Math.max(FIXED_DT, t.afterImageInterval);
+    this.afterImageTimer += Math.max(FIXED_DT, t.afterImageInterval * (p.phasing() ? 0.55 : 1));
     if (this.afterImageTimer < 0) this.afterImageTimer = 0;
-    fx.afterImages.push({ x: p.cx, y: p.feetY, facing: p.facing, life: t.afterImageLife, maxLife: t.afterImageLife, pose: null, color: '#ff4fa8' });
-    while (fx.afterImages.length > t.afterImageMax) fx.afterImages.shift();
+    const more = p.phasing() ? 1.5 : 1; // 팬텀: the same trail, denser and longer
+    fx.afterImages.push({ x: p.cx, y: p.feetY, facing: p.facing, life: t.afterImageLife * more, maxLife: t.afterImageLife * more, pose: null, color: p.phasing() ? '#ff8ad0' : '#ff4fa8' });
+    while (fx.afterImages.length > t.afterImageMax * (more > 1 ? 2 : 1)) fx.afterImages.shift();
   }
 
   private updateZone(): void {

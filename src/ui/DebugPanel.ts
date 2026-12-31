@@ -3,6 +3,7 @@ import { StoryDirector } from '../story/StoryDirector';
 import { RaidDirector } from '../story/RaidDirector';
 import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
+import { Stage04Director } from '../story/Stage04Director';
 import { RIG_DATA } from '../animation/CharacterRig';
 import MANIFEST from '../../assets/characters/protagonist/parts/manifest.json';
 import type { InputManager } from '../core/InputManager';
@@ -153,6 +154,8 @@ export class DebugPanel {
         ],
       });
     }
+    const s4 = w.director instanceof Stage04Director ? w.director : null;
+    if (s4) groups.push({ title: '개발용 · STAGE 04 지하 생명공학 연구소', items: w.gimmicks.checkpoints.map((c): Item => ({ kind: 'button', label: `체크포인트 · ${c.label}`, run: () => s4.devGoTo(c.id) })) });
     const raid = w.director instanceof RaidDirector ? w.director : null;
     if (raid) {
       // developer-only: never saved (명세 20: unlock timing is not decided)

@@ -69,7 +69,7 @@ describe('MISSION SELECT (명세 3·4)', () => {
   };
   it('four stages with the names of the spec; only what has a map can be entered', () => {
     expect(ROUTE_IDS.map((id) => [ROUTES[id].code, ROUTES[id].name, ROUTES[id].kind, ROUTES[id].built])).toEqual([
-      ['STAGE 03', '중공업 제련 시설', '물자', true], ['STAGE 04', '지하 생명공학 연구소', '연구', false], ['STAGE 05', '불법 지하 카지노', '자금', false], ['STAGE 06', '화물철도 차량기지', '인력', false]]);
+      ['STAGE 03', '중공업 제련 시설', '물자', true], ['STAGE 04', '지하 생명공학 연구소', '연구', true], ['STAGE 05', '불법 지하 카지노', '자금', false], ['STAGE 06', '화물철도 차량기지', '인력', false]]);
     for (const id of ROUTE_IDS) expect(!!ROUTE_STAGES[id], id).toBe(ROUTES[id].built);
     const s = routesSave(); for (const id of ROUTE_IDS) expect(routeTally(s.atParts, id)).toEqual({ parts: [0, 3], cores: [0, 1] });
   });
@@ -79,7 +79,7 @@ describe('MISSION SELECT (명세 3·4)', () => {
     expect([at('left'), at('up'), at('right'), at('right'), at('down'), at('left'), at('down'), at('up'), at('up')]).toEqual(['stage03', 'stage03', 'stage04', 'stage04', 'stage06', 'stage05', 'equip', 'stage05', 'stage03']);
   });
   it('a stage that is not built can be looked at, refuses, and changes nothing', () => {
-    for (const [keys, id] of [[['right'], 'stage04'], [['down'], 'stage05'], [['right', 'down'], 'stage06']] as const) {
+    for (const [keys, id] of [[['down'], 'stage05'], [['right', 'down'], 'stage06']] as const) {
       const s = routesSave(), { m, log, tap, wait } = open(s);
       tap(...keys, 'jump'); expect([m.page, m.id]).toEqual(['detail', id]);
       tap('jump'); expect(m.refused).not.toBeNull(); wait(200);
@@ -116,7 +116,7 @@ describe('두 번째 MEMORIES (명세 3.3)', () => {
     expect(clearRoute(s, 'stage03')).toBe(true); expect(clearRoute(s, 'stage03')).toBe(false); // the same stage twice counts once
     expect([firstClears(s.routes), secondRestDue(s.routes)]).toEqual([1, false]);
     const a = base(s); a.till(() => a.d.phase === 'free'); expect(a.rest()).toBe(0);
-    s.routes.cleared.push('stage04'); // (as it will be once that stage exists)
+    s.routes.cleared.push('stage04'); // (its end is not made yet: nothing in the game does this)
     expect(secondRestDue(s.routes)).toBe(true);
     const been = [...s.memories.finished], b = base(s); expect(b.till(() => b.rest() > 0)).toBe(true);
     expect([s.routes.secondRest, s.memories.opened, secondRestDue(s.routes)]).toEqual([true, 2, false]);
@@ -137,8 +137,8 @@ describe('저장 (명세 18)', () => {
     const s = routesSave(); departRoute(s, 'stage03');
     Object.assign(s.routes.stages.stage03, { beacon: 'x', beacons: ['x'], levers: ['l'], seen: ['call'], hints: ['h'], midBoss: true, reachedEnd: true, zone: 'z' }); clearRoute(s, 'stage03');
     expect(reload(s).routes).toEqual(s.routes);
-    const raw = JSON.parse(JSON.stringify(s)); raw.routes.stages.stage04 = { active: true, clear: true, entered: true }; raw.routes.cleared = ['stage04', 'stage04', 7]; raw.routes.selected = 'nowhere'; raw.routes.stages.stage05 = 'x';
+    const raw = JSON.parse(JSON.stringify(s)); raw.routes.stages.stage05 = { active: true, clear: true, entered: true }; raw.routes.cleared = ['stage05', 'stage05', 7]; raw.routes.selected = 'nowhere'; raw.routes.stages.stage06 = 'x';
     const r = parseRaidSave(JSON.stringify(raw))!.routes;
-    expect([r.cleared, r.selected, r.stages.stage04.active, r.stages.stage04.clear]).toEqual([[], 'stage03', false, false]);
+    expect([r.cleared, r.selected, r.stages.stage05.active, r.stages.stage05.clear]).toEqual([[], 'stage03', false, false]);
   });
 });

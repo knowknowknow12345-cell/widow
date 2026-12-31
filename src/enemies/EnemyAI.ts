@@ -9,6 +9,7 @@ import { updateTurret } from './TurretAI';
 import { atBossHitRects, updateAtBoss } from './AtBossAI';
 import { updatePort } from './PortAI';
 import { robotHitRects, updateRobot } from './AtRobots';
+import { failureHitRects, updateFailure } from './Failures';
 import { furnaceHitRects, updateFurnace } from './FurnaceAI';
 import { updateVictor, victorHitRects } from './VictorAI';
 
@@ -196,6 +197,7 @@ export function updateEnemyAI(e: Enemy, w: GameWorld): void {
   if (e.def.kind === 'victorCross') { updateVictor(e, w); return; }
   if (e.def.kind === 'furnace') { updateFurnace(e, w); return; }
   if (e.def.turret) { updateTurret(e, w); return; }
+  if (e.def.failure) { updateFailure(e, w); return; }
   if (e.def.robot) { updateRobot(e, w); return; }
   if (e.def.port && e.def.port !== 'melee') { updatePort(e, w); return; }
   if (e.def.boss) { updateBoss(e, w); return; }
@@ -284,6 +286,7 @@ export function enemyHitRects(e: Enemy, w: GameWorld): { x: number; y: number; w
   if (e.def.kind === 'victorCross') return victorHitRects(e);
   if (e.def.kind === 'furnace') return furnaceHitRects(e);
   if (e.def.boss) return bossHitRects(e, w);
+  if (e.def.failure) return failureHitRects(e);
   if (e.def.robot) return robotHitRects(e);
   const a = e.attack;
   if (!a) return [];

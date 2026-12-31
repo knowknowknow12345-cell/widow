@@ -37,13 +37,13 @@ export class Bot {
   *tap(key: Action, held: Keys = [], after = 1): Play { yield [...held, key]; for (let i = 0; i < after; i++) yield held; }
 
   /** Steers toward tile x (keys for this tick). */
-  private toward(x: number, slack = 3): Keys {
+  protected toward(x: number, slack = 3): Keys {
     const d = T(x) - this.p.cx;
     return Math.abs(d) <= slack ? [] : [d > 0 ? 'right' : 'left'];
   }
 
   /** Nearest living enemy ahead (dir) within `reach` px on about her level. */
-  private foe(dir: number, reach: number): Enemy | null {
+  protected foe(dir: number, reach: number): Enemy | null {
     let best: Enemy | null = null;
     for (const e of this.w.enemies) {
       if (e.down || e.dropping) continue;
@@ -55,7 +55,7 @@ export class Bot {
   }
 
   /** Open, level ground from her to world x (so that she can run at him). */
-  private floorTo(x: number): boolean {
+  protected floorTo(x: number): boolean {
     const p = this.p, c = this.w.collision, dir = Math.sign(x - p.cx) || 1, y = p.feetY;
     if (p.swimming) return true;
     for (let d = 8; d < Math.abs(x - p.cx); d += 12) {
@@ -112,7 +112,7 @@ export class Bot {
   }
 
   /** An enemy shot is about to reach her (as she moves now) within `ticks`. */
-  private incoming(ticks = 13): boolean {
+  protected incoming(ticks = 13): boolean {
     const p = this.p, b = p.box;
     return this.w.combatSys.projectiles.some((s) => {
       if (s.dead || s.team !== 'enemy' || s.kind === 'grenade') return false;
@@ -136,7 +136,7 @@ export class Bot {
   }
 
   /** Hit a moment ago and still against a soldier: which way is out (a sword attack is never protected). */
-  private clinch(): Action | null {
+  protected clinch(): Action | null {
     const p = this.p, b = p.box;
     if (p.invuln <= 0) return null;
     const near = this.w.enemies.filter((e) => !e.down && !e.dropping && e.box.x < b.x + b.w + 10 && e.box.x + e.box.w > b.x - 10 && e.box.y < b.y + b.h && e.box.y + e.box.h > b.y);
@@ -147,7 +147,7 @@ export class Bot {
   }
 
   /** Attack key once, then hands off until the attack is over (or she is hit). */
-  private *strike(keys: Keys): Play {
+  protected *strike(keys: Keys): Play {
     yield [...keys, 'attack'];
     yield keys.filter((k) => k !== 'dash');
     for (let i = 0; i < 40 && this.w.combat.state === 'attack'; i++) yield [];

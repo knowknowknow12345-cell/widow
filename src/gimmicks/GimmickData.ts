@@ -215,7 +215,8 @@ export interface RecoveryPickupSpec extends Base { kind: 'recoveryPickup'; x: nu
  * Optional record lying in a side room (STAGE 02 명세 32): touching it raises a `record` event once; the
  * story layer shows its text and keeps it in the save. Feet position, like a pickup.
  */
-export interface RecordSpec extends Base { kind: 'record'; x: number; y: number }
+/** `ask`: it lies there until she looks into it (↑, standing at it: `recordNear`, `readRecord`), as often as she likes. */
+export interface RecordSpec extends Base { kind: 'record'; x: number; y: number; ask?: boolean }
 
 /**
  * AT part or core lying hidden in the stage (AT 파츠 명세 15, 16): touching it raises an `atItem` event once;
@@ -332,7 +333,68 @@ export interface AttrObjectSpec extends Base {
   again?: boolean;
 }
 
+export type Side = 'up' | 'down' | 'left' | 'right';
+
+/** Living wall (STAGE 04 명세 8): `rect` at rest, grows by `size` towards `dir`, shrinks again. Always a wall; hurts while it is grown. */
+export interface TissueSpec extends Base {
+  kind: 'tissue';
+  rect: Rect;
+  dir: Side;
+  size: number;
+  cycle: { rest: number; warn: number; grow: number; hold: number; shrink: number; offset?: number };
+  damage: number;
+}
+/** Tentacle on a surface (명세 9). `dir`: away from the surface. */
+export interface TentacleSpec extends Base {
+  kind: 'tentacle';
+  x: number;
+  y: number;
+  dir: Side;
+  /** How far it feels her and how far it strikes. */
+  reach: number;
+  windup: number;
+  rest: number;
+  damage: number;
+  /** Curled up and harmless until this sensor membrane is disturbed. */
+  sensor?: string;
+  /** Curled up until this ambush has come to that wave. */
+  ambush?: { id: string; wave: number };
+}
+/** Sheer sensing membrane (명세 10): walking through is safe; a blade or needles near it wake the tentacles named after it. */
+export interface SensorSpec extends Base { kind: 'sensor'; rect: Rect; delay: number; /** Seconds the tentacles stay awake. */ awake: number }
+/** Gland that spits a corrosive drop (명세 11); where the drop lands the surface is corrosive for a while. */
+export interface GlandSpec extends Base {
+  kind: 'gland';
+  x: number;
+  y: number;
+  dir: Side;
+  /** Direction (deg, 0 = right, 90 = down) and speed of the drop. */
+  aim: number;
+  speed: number;
+  gravity?: number;
+  every: number;
+  offset?: number;
+  damage: number;
+  ambush?: { id: string; wave: number };
+}
+/** Platform of living tissue (명세 12): stood on, it stirs for `stay` s, is gone for `gone` s and comes back. */
+export interface PulseSpec extends Base { kind: 'pulse'; x: number; y: number; w: number; stay: number; gone: number }
+/** Knot that keeps a membrane shut (명세 13). `dir`: away from the surface it sits on. */
+export interface BioCoreSpec extends Base { kind: 'bioCore'; x: number; y: number; dir: Side }
+/**
+ * Thick living membrane across a way. Shut until all `cores` are destroyed / the item `item` is hers;
+ * `initial: 'open'`: stands open and is shut and opened by an ambush.
+ */
+export interface BioGateSpec extends Base { kind: 'bioGate'; rect: Rect; cores?: string[]; item?: string; initial?: 'open' }
+/** Iron door of a cell: warns, opens, and what is in it (`EnemySpawn.cell`) comes out. Without `trigger` only an ambush opens it. */
+export interface CellSpec extends Base { kind: 'cell'; rect: Rect; trigger?: Rect; delay?: number; /** Which subject the plate names. */ label?: string }
+/** A fight between shut membranes: wave after wave of cells; afterwards the gates stand open for good. */
+export interface AmbushSpec extends Base { kind: 'ambush'; trigger: Rect; gates: string[]; waves: string[][]; label: string }
+
+export type BioSpec = TissueSpec | TentacleSpec | SensorSpec | GlandSpec | PulseSpec | BioCoreSpec | BioGateSpec | CellSpec | AmbushSpec;
+
 export type GimmickSpec =
+  | BioSpec
   | ConveyorSpec | MovingPlatformSpec | CrusherSpec | ElectricFloorSpec | ElectricEmitterSpec
   | HazardZoneSpec | AutomaticDoorSpec | CheckpointSpec | RecoveryPickupSpec | CombatZoneSpec
   | SpikesSpec | FallingContainerSpec | MovingBlockSpec | LeverSpec | WaterSpec | AirPocketSpec | CurrentSpec | RecordSpec | AtItemSpec | BossRoomSpec | FurnaceRoomSpec | LavaSpec | SawSpec | ScrapRunSpec | AttrObjectSpec;

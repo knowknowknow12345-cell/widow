@@ -325,7 +325,7 @@ export function updateAtBoss(e: Enemy, w: GameWorld): void {
           for (const z of s.zones) {
             if (p.box.x + p.box.w > z.x && p.box.x < z.x + z.w) {
               const dir = p.cx < z.x + z.w / 2 ? -1 : 1;
-              w.combatSys.hurtPlayer(AT.floor.damage, p.cx - dir * 10, { knockbackX: 160, knockbackY: -320 });
+              w.combatSys.hurtPlayer(AT.floor.damage, p.cx - dir * 10, { flow: 'all', knockbackX: 160, knockbackY: -320 });
             }
           }
         }
@@ -342,7 +342,7 @@ export function updateAtBoss(e: Enemy, w: GameWorld): void {
         const c = atCore(e);
         if (!s.hit && Math.hypot(p.cx - c.x, p.cy - c.y) < o.radius * s.burst + 10) {
           s.hit = true;
-          w.combatSys.hurtPlayer(o.damage, c.x, { attacker: e, knockbackX: 300, knockbackY: -300 });
+          w.combatSys.hurtPlayer(o.damage, c.x, { attacker: e, flow: 'all', knockbackX: 300, knockbackY: -300 });
         }
         if (s.t >= o.burst) { s.step = 'open'; s.t = 0; }
       } else if (s.t >= o.stun) { setMode(s, 'idle'); s.gap = P(s, AT.gap); }

@@ -170,7 +170,11 @@ export class Player {
   /** A cutscene keeps her unhurt whatever she does in it. */
   sceneSafe = false;
 
-  get invulnerable(): boolean { return this.sceneSafe || this.spinInvuln > 0 || (this.invuln > 0 && !this.swordOpen); }
+  /** 등딱지: ticks its shell still shines after a blow it took. */
+  guardLit = 0;
+  /** 팬텀: this very dash cannot be hit (set by GameWorld; nothing of it stays when the dash is over). */
+  phasing: () => boolean = () => false;
+  get invulnerable(): boolean { return this.sceneSafe || this.phasing() || this.spinInvuln > 0 || (this.invuln > 0 && !this.swordOpen); }
 
   /** Place feet at (x, y). */
   placeAt(x: number, y: number): void {

@@ -86,10 +86,14 @@ export class Enemy {
   blocked = 99;
   /** Ticks she has been behind it (it turns only after a while), and the turn itself. */
   behind = 0;
+  /** What a crawler holds on to. */
+  surface: 'floor' | 'ceiling' | 'left' | 'right' = 'floor';
   /** Where a gun points (radians, world). */
   aim = 0;
   /** No contact damage right now (a boss hanging in its rig, a cutscene). */
   noContact = false;
+  /** Behind the door of a cell, or part of the wall it hides in: nothing reaches it and it reaches nothing. */
+  caged = false;
   /** Dropping in through a ceiling hatch (combat zone): no AI, no attacks, no contact until it is ready. */
   dropping = false;
   /** Just landed from a ceiling hatch on top of the player: no contact damage until they first separate
@@ -159,7 +163,7 @@ export class Enemy {
    * from a cut made while walking: the blade ahead of her would clear the way through anybody (사용자 요청).
    */
   get hurtsToTouch(): boolean {
-    return this.canAct || (this.cutInPassing && !this.down && this.bindTimer <= 0 && this.stagger <= 0 && !this.pull && this.heavy <= 0);
+    return !this.caged && (this.canAct || (this.cutInPassing && !this.down && this.bindTimer <= 0 && this.stagger <= 0 && !this.pull && this.heavy <= 0));
   }
 
   /**
@@ -202,7 +206,10 @@ export class Enemy {
     this.floating = false;
     this.dropThrough = false;
     this.contactKnock = null;
-    this.hurtbox.active = !this.def.untargetable;
+    this.leaving = false;
+    this.caged = !!s.cell || this.def.failure === 'lurker';
+    this.surface = s.mount ?? 'floor';
+    this.hurtbox.active = !this.def.untargetable && !this.caged;
     this.noContact = false;
     this.dropping = false;
     this.landGrace = false;
@@ -211,6 +218,11 @@ export class Enemy {
     this.immune = false;
     this.guard?.reset();
   }
+
+  /** Its cell stands open / it has come out of the wall. */
+  /** Let out of its cell: it comes out the way it looks, off a ledge if need be, before it thinks of anything else. */
+  leaving = false;
+  free(): void { this.caged = false; this.hurtbox.active = !this.def.untargetable; }
 
   /** Puts the enemy out of the fight. */
   incapacitate(): void {
