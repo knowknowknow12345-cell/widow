@@ -1,3 +1,4 @@
+// (LOOK=past: Widow of the past)
 // Joint-gap check over every clip: renders each pose (outline off) and counts the opaque pixels that are
 // not connected to the main figure (minus loose strands that are separate inside their own part image).
 // A crack between joint parts shows up as a separate island.
@@ -15,7 +16,7 @@ await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(Stri
 const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('ERR', e));
-await page.goto(`http://127.0.0.1:${PORT}/?stage=test`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=test${process.env.LOOK === 'past' ? '&look=past' : ''}`);
 await page.waitForTimeout(800);
 const res = await page.evaluate(async () => {
   const { AnimationController } = await import('/src/animation/AnimationController.ts');
@@ -76,7 +77,7 @@ const res = await page.evaluate(async () => {
   // every clip on the whole body (debug preview path), physics off so only the joints are judged
   for (const name of Object.keys(CLIPS)) {
     for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-      const a = new AnimationController();
+      const a = new AnimationController(); a.setLook(new URLSearchParams(location.search).get('look') ?? 'present');
       a.display.secondaryPhysics = false;
       a.preview.clip = name; a.preview.playing = false; a.preview.time = t;
       a.update(1 / 60, base);
@@ -86,7 +87,7 @@ const res = await page.evaluate(async () => {
   // attack overlays through the real combat path (whole-body clips on the ground and in the air)
   for (const name of Object.keys(CLIPS).filter((n) => CLIPS[n].impact !== undefined)) {
     for (const air of [false, true]) for (const t of [0, 0.2, 0.5, 1]) {
-      const a = new AnimationController();
+      const a = new AnimationController(); a.setLook(new URLSearchParams(location.search).get('look') ?? 'present');
       a.display.secondaryPhysics = false;
       for (let i = 0; i < 4; i++) a.update(1 / 60, { ...base, move: air ? 'jump' : 'idle', vy: air ? -100 : 0, grounded: !air, upper: { clip: name, t, startupT: 0.15 } });
       out.push([`${name}${air ? '(air)' : ''}@${t}`, islands(a)]);

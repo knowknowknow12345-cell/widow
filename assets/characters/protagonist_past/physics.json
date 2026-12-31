@@ -1,0 +1,70 @@
+{
+ "_doc": "Secondary motion of the past look (fields as in ../protagonist/physics.json). Ponytail and body as today; the cardigan is shorter and heavier than the coat: it follows runs, stops and landings by a little. cloth: share of the coat's keyed swing in the clips.",
+ "fixedStep": 0.004167,
+ "maxSteps": 16,
+ "teleportDistance": 72,
+ "ponytail": {
+  "gravity": 1350,
+  "inertia": 0.75,
+  "drag": 1.2,
+  "turnImpulse": 6,
+  "hangSpeed": 10,
+  "joints": [
+   {
+    "bone": "PonytailRoot",
+    "stiffness": 140,
+    "damping": 16,
+    "maxAngle": 25
+   },
+   {
+    "bone": "PonytailMiddle",
+    "stiffness": 100,
+    "damping": 12,
+    "maxAngle": 40
+   },
+   {
+    "bone": "PonytailTip",
+    "stiffness": 70,
+    "damping": 9,
+    "maxAngle": 55
+   }
+  ]
+ },
+ "bust": {
+  "enabled": true,
+  "stiffness": 100,
+  "damping": 4.5,
+  "strengthX": 9,
+  "strengthY": 2,
+  "rotationStrength": 1,
+  "maxX": 1.2,
+  "maxY": 2,
+  "maxRotation": 4,
+  "landingRebound": 0.75,
+  "breathing": 0.5,
+  "breathRate": 0.3
+ },
+ "jacket": {
+  "gravity": 700,
+  "inertia": 0.34,
+  "drag": 0.55,
+  "hangSpeed": 10,
+  "joints": [
+   {
+    "bone": "JacketTailNear",
+    "stiffness": 170,
+    "damping": 15,
+    "minAngle": -9,
+    "maxAngle": 20
+   },
+   {
+    "bone": "JacketTailFar",
+    "stiffness": 170,
+    "damping": 15,
+    "minAngle": -9,
+    "maxAngle": 20
+   }
+  ]
+ },
+ "cloth": 0.45
+}

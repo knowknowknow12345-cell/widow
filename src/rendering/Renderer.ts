@@ -292,6 +292,7 @@ export class Renderer {
     this.lastTime = now;
     const w = this.world, p = w.player;
     if (w.time.paused || w.time.hitstopFrames > 0) dt = 0; // freeze poses during hitstop
+    this.anim.setLook(p.look);
     this.anim.update(dt, {
       move: p.move, facing: p.facing, feetX: pos.x, feetY: pos.y + p.box.h / 2, vx: p.vel.x, vy: p.vel.y,
       runSpeed: w.tuning.runSpeed, landFrames: p.landFrames, crouching: p.crouching,

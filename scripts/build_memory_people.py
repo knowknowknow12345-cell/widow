@@ -3,9 +3,9 @@
     python3 scripts/build_memory_people.py [preview.png]
 
 - EXTRAS: the people around her at the three places. Grey, hardly any face; each has a build, clothes and a head of its own.
-- PAST: she and her husband as she remembers them. TEMPORARY until their real designs are there: her head is the one of the
-  rig (INTERLUDE 02's, nothing redrawn), his has no features. To replace one, put its parts.png / rig.json (same joints) in
-  assets/characters/memories/past/<id>/; no code changes.
+- PAST: her husband as she remembers him. TEMPORARY until his real design is there: his head has no features. To replace
+  him, put his parts.png / rig.json (same joints) in assets/characters/memories/past/<id>/; no code changes. She herself is
+  the playable rig in its look `past` (scripts/build_past_widow.py, src/animation/PastWidowPose.ts), not made here.
 
 A figure is drawn standing, feet at (0, 0), facing right (`side`) or from behind (`back`), every part whole under the one
 that covers it, so that no joint opens when it bends. Writes extras/{parts.png,rig.json} and past/<id>/{parts.png,rig.json}.
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from harbor_pixels import rgb, canvas
-from build_interlude02_people import her_head, his_head, HAIR, KNIT, JEANS, SHIRT, CHINO, SKIN
+from build_interlude02_people import his_head, KNIT, SHIRT, CHINO, SKIN
 
 OUT = Path(__file__).resolve().parents[1] / 'assets' / 'characters' / 'memories'
 W, H, X, Y = 128, 136, 64, 122
@@ -32,7 +32,6 @@ G = {
     'snow': ('#7c7e86', '#a2a4ab', '#c4c6cb', '#e2e3e6'),
 }
 HIS_HAIR = ('#1c1719', '#332a2b', '#51433f', '#6b5a53')
-HERS = tuple(HAIR[i] for i in (0, 1, 3, 4))
 
 
 class Part:
@@ -244,7 +243,6 @@ class Look:
         j, y = self.j, self.y
         b = [['Root', None, 0, 0], ['Pelvis', 'Root', 0, j['hip'][1], 0, j['hip'][1] - 4], ['Spine', 'Pelvis', 0, y(-47), 0, y(-66)], ['Torso', 'Spine', 0, y(-47), 0, y(-66)], ['Neck', 'Torso', *j['neck'], j['head'][0], j['head'][1]], ['Head', 'Neck', *j['head'], j['head'][0], j['head'][1] - 23]]
         b += [['JacketTailNear', 'Pelvis', 0, y(-47), 0, y(-47) + max(8, self.tail)]]
-        if self.id.startswith('past_widow'): b += [['PonytailRoot', 'Head', -3, y(-85), -6, y(-66)], ['PonytailMiddle', 'PonytailRoot', -6, y(-66), -7, y(-46)]]
         for S, k in (('Near', 'n'), ('Far', 'f')):
             b += [['Shoulder' + S, 'Torso', *j['s' + k]], ['UpperArm' + S, 'Shoulder' + S, *j['s' + k], *j['e' + k]], ['Forearm' + S, 'UpperArm' + S, *j['e' + k], *j['w' + k]], ['Hand' + S, 'Forearm' + S, *j['w' + k], *j['h' + k]]]
             b += [['Thigh' + S, 'Pelvis', *j['t' + k], *j['k' + k]], ['Shin' + S, 'Thigh' + S, *j['k' + k], *j['a' + k]], ['Foot' + S, 'Shin' + S, *j['a' + k], j['a' + k][0] + 6, j['a' + k][1]]]
@@ -264,29 +262,6 @@ def soft(im):
             r, g, b, a = d[x, y]; l = (r * 3 + g * 6 + b) / 10
             if a and l < 110: k = .62 * (1 - l / 110); d[x, y] = tuple(round(c + (t - c) * k) for c, t in zip((r, g, b), (146, 104, 134))) + (a,)
     return im
-
-
-class PastWidow(Look):
-    """Loose hair, a jumper, jeans: as in the dream (INTERLUDE 02), in colour."""
-    def behind(self):
-        y = self.y
-        if self.view == 'back': return
-        self.part('hairLow', 'PonytailMiddle', lambda p: self.lock(p, (-12, y(-69)), (0, y(-69)), (0, y(-52)), (-4, y(-42)), (-7, y(-45)), (-11, y(-41)), (-13, y(-52))))
-        self.part('hairBack', 'PonytailRoot', lambda p: self.lock(p, (-10, y(-88)), (2, y(-90)), (3, y(-66)), (-1, y(-62)), (-12, y(-62)), (-13, y(-76))))
-
-    def lock(self, p, *pts):
-        p.poly(HERS, *pts); ys = [q[1] for q in pts]
-        for a, c in ((-9, HAIR[1]), (-5, HAIR[2]), (-2, HAIR[1])): p.line(c, (a, min(ys) + 4), (a - 1, max(ys) - 5))
-
-    def head_(self, p):
-        if self.view == 'side': p.paste(soft(her_head('bright')), 1 - 30, round(self.y(-73) - 40)); return
-        x = 0; o = self.y(-69) + 69
-        # a round head, the hair drawn in at the neck, then loose waves
-        p.poly(HERS, (-9, -73 + o), (-12, -80 + o), (-11, -87 + o), (-6, -92 + o), (0, -94 + o), (6, -92 + o), (11, -87 + o), (12, -80 + o), (9, -73 + o), (10, -66 + o), (12, -60 + o), (10, -54 + o), (11, -48 + o), (7, -43 + o), (4, -46 + o), (1, -42 + o), (-3, -46 + o), (-7, -42 + o), (-10, -47 + o), (-9, -54 + o), (-12, -60 + o), (-10, -66 + o), light=.12)
-        for a, c in ((-6, HAIR[2]), (-1, HAIR[1]), (5, HAIR[2])): p.line(c, (a * .5, -80 + o), (a, -71 + o), (a * 1.25, -62 + o), (a * .95, -54 + o), (a * 1.1, -48 + o))
-        p.line(HAIR[2], (-10, -78 + o), (-5, -74 + o)); p.line(HAIR[2], (10, -78 + o), (5, -74 + o))
-        p.line(HAIR[4], (-6, -88 + o), (0, -90.5 + o), (6, -88 + o))
-        if self.ears: k = G['coal']; p.line(k[1], (-11, -80 + o), (-10, -89 + o), (-4, -95 + o), (4, -95 + o), (10, -89 + o), (11, -80 + o), w=2); [p.disc(('#4a1f38', '#8a3a66', '#c45a92', '#e58ab4'), a, -78.5 + o, 3.4, 4.8) for a in (-11, 11)]
 
 
 class Husband(Look):
@@ -322,12 +297,9 @@ E_ = [
 ]
 KNITC, PINKISH = tuple(KNIT), tuple(SKIN)
 P_ = {
-    'husband': [Husband('husband', k=1.02, wide=1.04, top=SHIRT, style='jacket', inner=KNITC, pants=CHINO, shoes=('#2c3038', '#4a505c', '#6d7482', '#8f97a4'), skin=PINKISH, hair=HIS_HAIR, head='messy'),
-                Husband('husband_back', view='back', k=1.02, wide=1.04, top=SHIRT, style='jacket', pants=CHINO, shoes=('#2c3038', '#4a505c', '#6d7482', '#8f97a4'), skin=PINKISH, hair=HIS_HAIR, head='messy'),
-                Husband('husband_range', view='back', k=1.02, wide=1.04, top=SHIRT, style='jacket', pants=CHINO, shoes=('#2c3038', '#4a505c', '#6d7482', '#8f97a4'), skin=PINKISH, hair=HIS_HAIR, head='messy', ears=True)],
-    'past_widow': [PastWidow('past_widow', k=.97, wide=.9, leg=.88, top=KNITC, style='knit', pants=JEANS, shoes=('#8d8790', '#b7b0b8', '#dcd6dc', '#f6f2f4'), skin=PINKISH, hair=HERS, head='bob'),
-                   PastWidow('past_widow_back', view='back', k=.97, wide=.9, leg=.88, top=KNITC, style='knit', pants=JEANS, shoes=('#8d8790', '#b7b0b8', '#dcd6dc', '#f6f2f4'), skin=PINKISH, hair=HERS, head='bob'),
-                   PastWidow('past_widow_range', view='back', k=.97, wide=.9, leg=.88, top=KNITC, style='knit', pants=JEANS, shoes=('#8d8790', '#b7b0b8', '#dcd6dc', '#f6f2f4'), skin=PINKISH, hair=HERS, head='bob', ears=True)],
+    'husband': [Husband('husband', k=1.09, wide=1.04, top=SHIRT, style='jacket', inner=KNITC, pants=CHINO, shoes=('#2c3038', '#4a505c', '#6d7482', '#8f97a4'), skin=PINKISH, hair=HIS_HAIR, head='messy'),
+                Husband('husband_back', view='back', k=1.09, wide=1.04, top=SHIRT, style='jacket', pants=CHINO, shoes=('#2c3038', '#4a505c', '#6d7482', '#8f97a4'), skin=PINKISH, hair=HIS_HAIR, head='messy'),
+                Husband('husband_range', view='back', k=1.09, wide=1.04, top=SHIRT, style='jacket', pants=CHINO, shoes=('#2c3038', '#4a505c', '#6d7482', '#8f97a4'), skin=PINKISH, hair=HIS_HAIR, head='messy', ears=True)],
 }
 
 

@@ -4,12 +4,13 @@
   "dir": "widow_v3",
   "displayName": "위도우",
   "bodies": {
-    "default": { "file": "body/default.png", "width": 1024, "height": 1536, "neck": [487, 75.2] }
+    "default": { "file": "body/default.png", "width": 1024, "height": 1536, "neck": [487, 75.2] },
+    "past": { "file": "body/past.png", "width": 1024, "height": 1536, "neck": [482, 55.6] }
   },
   "defaultBody": "default",
   "eras": {
     "present": { "base": "present/head_base.png", "width": 1263, "height": 1246, "neck": [622, 988], "scale": 0.3, "defaultExpression": "neutral" },
-    "past": { "base": "past/head_base.png", "width": 1263, "height": 1246, "neck": [601, 774.5], "scale": 0.294, "defaultExpression": "gentle" }
+    "past": { "base": "past/head_base.png", "width": 1263, "height": 1246, "neck": [601, 774.5], "scale": 0.294, "body": "past", "defaultExpression": "gentle" }
   },
   "defaultEra": "present",
   "facing": "right",

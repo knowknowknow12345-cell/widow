@@ -1,6 +1,7 @@
 import { loadArt } from './ArtLoader';
 import type { AnimationController } from '../animation/AnimationController';
-import { CharacterRig, RIG_DATA } from '../animation/CharacterRig';
+import { CharacterRig } from '../animation/CharacterRig';
+import { LOOKS, type LookId } from '../animation/Looks';
 import { PAL } from './Palette';
 
 /** Offscreen canvas: big enough for the 96px figure rotated about the pelvis (ponytail included). */
@@ -8,39 +9,29 @@ const SIZE = 208;
 const OX = SIZE / 2; // offscreen x of the feet
 const OY = SIZE / 2 + CharacterRig.PELVIS_HEIGHT; // offscreen y of the feet (pelvis at the centre)
 
-/** Assembly target at game scale (debug side-by-side preview). */
-const REF_URL = (import.meta.glob('../../assets/characters/protagonist/source/reference_4head_game.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>);
-let refImage: HTMLImageElement | null = null;
-function referenceImage(): HTMLImageElement | null {
-  if (!refImage) {
-    const url = Object.values(REF_URL)[0];
-    if (!url || typeof Image === 'undefined') return null;
-    refImage = new Image();
-    refImage.src = url;
-  }
-  return refImage.complete && refImage.naturalWidth ? refImage : null;
-}
-
-/** Part images (assets/characters/protagonist/parts/*.png), bundled by Vite. */
-const PART_URLS = import.meta.glob('../../assets/characters/protagonist/parts/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Pictures of both looks, bundled by Vite: assets/characters/<look folder>/parts/<image>.png and the assembly target. */
+const URLS = import.meta.glob(['../../assets/characters/{protagonist,protagonist_past}/parts/*.png', '../../assets/characters/{protagonist,protagonist_past}/source/reference_4head_game.png'], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const IMAGES = new Map<string, HTMLImageElement>();
-function partImage(name: string): HTMLImageElement | null {
-  let im = IMAGES.get(name);
+/** `file`: path inside the look's folder. */
+function picture(look: LookId, file: string): HTMLImageElement | null {
+  const path = `../../assets/characters/${LOOKS[look].folder}/${file}`;
+  let im = IMAGES.get(path);
   if (!im) {
-    const url = Object.entries(PART_URLS).find(([k]) => k.endsWith(`/${name}.png`))?.[1];
-    if (!url) return null;
+    if (!URLS[path] || typeof Image === 'undefined') return null;
     im = new Image();
-    im.src = url;
-    IMAGES.set(name, im);
+    im.src = URLS[path];
+    IMAGES.set(path, im);
   }
   return im.complete && im.naturalWidth > 0 ? im : null;
 }
+/** Assembly target at game scale (debug side-by-side preview). */
+const referenceImage = (look: LookId) => picture(look, 'source/reference_4head_game.png');
 /** Start loading every part image (call once at boot). */
 export function preloadCharacterParts(): Promise<void> {
-  const names = Object.keys(PART_URLS).map((k) => k.slice(k.lastIndexOf('/') + 1, -4));
-  return Promise.all(names.map((n) => {
-    partImage(n);
-    return loadArt(IMAGES.get(n)!, Object.entries(PART_URLS).find(([k]) => k.endsWith(`/${n}.png`))![1]);
+  return Promise.all(Object.keys(URLS).filter((k) => k.includes('/parts/')).map((k) => {
+    const im = new Image();
+    IMAGES.set(k, im);
+    return loadArt(im, URLS[k]);
   })).then(() => undefined);
 }
 
@@ -54,6 +45,8 @@ export class CharacterRenderer {
   readonly canvas: HTMLCanvasElement;
   private g: CanvasRenderingContext2D;
   private pool: HTMLCanvasElement[] = [];
+  /** Look of the last figure painted. */
+  private look: LookId = 'present';
   /** extra 1px silhouette outline (off: the sprites have their own outlines) */
   outline = false;
 
@@ -65,16 +58,16 @@ export class CharacterRenderer {
   }
 
   /** Paint the character; returns the canvas and its offset (to add to the feet position). */
-  paint(anim: AnimationController, feetX: number, feetY: number, facing: number, opts: { flash?: boolean; tint?: string } = {}): void {
+  paint(anim: Pick<AnimationController, 'rig' | 'look'>, feetX: number, feetY: number, facing: number, opts: { flash?: boolean; tint?: string } = {}): void {
     const g = this.g;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, SIZE, SIZE);
     g.imageSmoothingEnabled = false;
     const rig = anim.rig;
-    
+    this.look = anim.look;
     // sprites, back to front (order is dynamic: animations may override part z)
     for (const part of rig.partsInDrawOrder()) {
-      const im = partImage(part.image);
+      const im = picture(anim.look, `parts/${part.image}.png`);
       if (!im) continue;
       const t = part.transform();
       let e = OX + facing * t.e, f = OY + t.f;
@@ -129,14 +122,14 @@ export class CharacterRenderer {
 
   /** Debug: the reference idle image (game scale) beside the character, feet aligned. */
   drawReference(target: CanvasRenderingContext2D, feetX: number, feetY: number, scale = 1): void {
-    const im = referenceImage();
-    const r = RIG_DATA.reference;
+    const im = referenceImage(this.look);
+    const r = LOOKS[this.look].rig.reference;
     if (!im || !r) return;
     const x = Math.round(feetX + 70 * scale + r.x * scale), y = Math.round(feetY + r.y * scale);
     target.drawImage(im, x, y, Math.round(im.width * scale), Math.round(im.height * scale));
   }
 
-  private cmp: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; ref: Uint8ClampedArray | null; diff: HTMLCanvasElement } | null = null;
+  private cmp: { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D; ref: Uint8ClampedArray | null; look: LookId; diff: HTMLCanvasElement } | null = null;
   /** Last assembly comparison: differing pixels / opaque pixels of the original. */
   readonly assembly = { diff: -1, total: 0 };
 
@@ -147,14 +140,14 @@ export class CharacterRenderer {
    * differ from the original (alpha or colour).
    */
   drawAssemblyPanel(target: CanvasRenderingContext2D, x: number, y: number, scale: number, overlayAlpha: number): void {
-    const im = referenceImage();
-    const r = RIG_DATA.reference;
+    const im = referenceImage(this.look);
+    const r = LOOKS[this.look].rig.reference;
     if (!im || !r) return;
     const W = im.width, H = im.height;
-    if (!this.cmp) {
+    if (!this.cmp || this.cmp.look !== this.look) {
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const d = document.createElement('canvas'); d.width = W; d.height = H;
-      this.cmp = { canvas: c, g: c.getContext('2d', { willReadFrequently: true })!, ref: null, diff: d };
+      this.cmp = { canvas: c, g: c.getContext('2d', { willReadFrequently: true })!, ref: null, look: this.look, diff: d };
     }
     const cmp = this.cmp;
     const g = cmp.g;

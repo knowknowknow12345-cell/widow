@@ -1,3 +1,4 @@
+// (LOOK=past: Widow of the past)
 // Renders every animation clip of the rig into one image (screenshots/pose-gallery.png).
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(Stri
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1700, height: 1300 } });
 page.on('pageerror', (e) => console.log('ERR', e));
-await page.goto(`http://127.0.0.1:${PORT}/?stage=test`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=test${process.env.LOOK === 'past' ? '&look=past' : ''}`);
 await page.waitForTimeout(800);
 await page.evaluate(async () => {
   const { AnimationController } = await import('/src/animation/AnimationController.ts');
@@ -48,7 +49,7 @@ await page.evaluate(async () => {
   g.imageSmoothingEnabled = false;
   g.fillStyle = '#2a2040'; g.fillRect(0, 0, out.width, out.height);
   moves.forEach(([label, o, upper], i) => {
-    const a = new AnimationController();
+    const a = new AnimationController(); a.setLook(new URLSearchParams(location.search).get('look') ?? 'present');
     const fx = 500, fy = 500;
     const anchor = o.anchorDx !== undefined ? { x: fx + o.anchorDx, y: fy + o.anchorDy } : null;
     const base = { move: 'idle', facing: 1, feetX: fx, feetY: fy, vx: 0, vy: 0, runSpeed: 280, landFrames: 0, crouching: false,
@@ -67,6 +68,6 @@ await page.evaluate(async () => {
   out.id = 'gallery';
   document.body.appendChild(out);
 });
-await page.locator('#gallery').screenshot({ path: 'screenshots/pose-gallery.png' });
+await page.locator('#gallery').screenshot({ path: process.env.LOOK === 'past' ? 'screenshots/pose-gallery-past.png' : 'screenshots/pose-gallery.png' });
 await browser.close();
 process.exit(0);

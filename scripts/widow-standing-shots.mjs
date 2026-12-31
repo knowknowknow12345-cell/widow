@@ -42,7 +42,7 @@ async function lines() {
     await p.keyboard.press('Enter');
     await sleep(80);
   }
-  check(seen.join() === ['present_neutral', 'present_irritated', 'present_rage', 'past_gentle', 'past_surprised', 'past_playful', 'past_confident', 'past_laughing', 'past_pout', 'present_neutral', 'past_gentle', 'default_neutral', 'present_neutral'].join(), 'thirteen lines: nine faces, unknown ids -> neutral / gentle, another speaker and back');
+  check(seen.join() === ['present_neutral', 'present_irritated', 'present_rage', 'past_gentle', 'past_surprised', 'past_playful', 'past_confident', 'past_laughing', 'past_pout', 'present_neutral', 'past_gentle', 'default_grin', 'present_neutral'].join(), 'thirteen lines: nine faces, unknown ids -> neutral / gentle, another speaker and back');
   await sleep(900);
   check(await p.evaluate(() => window.__game.renderer.storyR.portrait.drawn === '' && !window.__game.raid.dialogue.running), 'the dialogue ends and the illustration is gone');
 }

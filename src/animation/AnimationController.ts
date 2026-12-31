@@ -1,6 +1,7 @@
 import { CharacterRig } from './CharacterRig';
 import { CLIPS, LOWER_BONES, SECONDARY_BONES, UPPER_BONES, attackClipTime, sampleExtras, samplePose, type KeyExtras, type Pose } from './Clips';
-import { CharacterPhysics } from './SpringPhysics';
+import { CharacterPhysics, type PhysicsParams } from './SpringPhysics';
+import { LOOKS, type LookId } from './Looks';
 import { FaceController } from './FaceController';
 import type { BoneName } from './Bone';
 import { STAND_H, STAND_W, type MoveState } from '../player/PlayerState';
@@ -65,8 +66,6 @@ const SWIM_PITCH = 20;
 /** Moves whose legs belong to a surface or the wire: a `full` attack clip only drives the upper body there. */
 const LEGS_BUSY: ReadonlySet<MoveState> = new Set<MoveState>(['wallCling', 'wallClimb', 'ceilingCling', 'ceilingMove', 'ceilingDash', 'corner', 'wireFire', 'wire', 'wireSpin', 'locked']);
 
-/** The far shoulder in the rest pose, px from the feet. */
-const SHOULDER = (() => { const r = new CharacterRig(); r.resetPose(); r.update(); const b = r.bone('UpperArmFar'); return { x: b.worldX, y: b.worldY }; })();
 /** Sword: the near hand grips this far (px) behind the front one. */
 const SWORD_GRIP = 4;
 
@@ -295,7 +294,7 @@ export class AnimationController {
     };
     for (const n of LOWER_BONES) rig.bone(n).angle = mix(n, full) * D;
     for (const n of UPPER_BONES) rig.bone(n).angle = mix(n, true) * D;
-    for (const n of SECONDARY_BONES) rig.bone(n).angle = mix(n, full) * D;
+    for (const n of SECONDARY_BONES) rig.bone(n).angle = mix(n, full) * D * (n.startsWith('Jacket') ? LOOKS[this.look].cloth : 1);
     rig.rootOffsetY = mix('rootY', full);
     rig.rootOffsetX = mix('rootX', full);
 
@@ -320,7 +319,7 @@ export class AnimationController {
     rig.update();
     // standing on the floor: a deep stance (dash, lunge, attack) never pushes a foot through it
     if (s.grounded && !LEGS_BUSY.has(s.move) && s.move !== 'dead' && s.move !== 'hurt' && !pv.clip) {
-      const sink = this.lowestFoot() - this.restSole;
+      const sink = this.lowestFoot() - this.rest.sole;
       if (sink > 0) { rig.rootOffsetY -= sink; rig.update(); }
     }
 
@@ -349,7 +348,7 @@ export class AnimationController {
     // attacks that name the place of the weapon hand: on a wall, a ceiling or the wire it goes along with the shoulder
     if (s.upper && over.handX !== undefined && over.handY !== undefined && this.upperWeight > 0) {
       const u = rig.bone('UpperArmFar'), t = { x: over.handX, y: over.handY };
-      if (LEGS_BUSY.has(s.move)) { t.x += u.worldX - SHOULDER.x; t.y += u.worldY - SHOULDER.y; }
+      if (LEGS_BUSY.has(s.move)) { t.x += u.worldX - this.rest.shoulder.x; t.y += u.worldY - this.rest.shoulder.y; }
       rig.solveTwoBoneIK('UpperArmFar', 'ForearmFar', t, -1, this.upperWeight);
       if (this.upperWeight >= 1) { // the IK brings the fingertips there; the weapon is held in the palm: once more by the difference
         const h = rig.socket('handR');
@@ -413,13 +412,35 @@ export class AnimationController {
     return y;
   }
 
-  /** rest height of the ankle above the soles (the boot sits between the ankle and a surface) */
-  private readonly ankleHeight = -this.rig.bone('FootNear').restWorld.f;
-  /** lowest foot point in the rest pose (the soles on the floor); declared after ankleHeight, which it uses */
-  private readonly restSole = (() => { this.rig.resetPose(); this.rig.update(); return this.lowestFoot(); })();
-  /** rest-pose ankle heights and foot rotations (feet flat on the floor) */
-  private readonly restAnkle = { near: this.rig.bone('FootNear').worldY, far: this.rig.bone('FootFar').worldY };
-  private readonly restFootRot = { near: this.rig.bone('FootNear').worldRotation, far: this.rig.bone('FootFar').worldRotation };
+  /** Rest pose of the look she wears: ankle over the sole, lowest sole, ankle heights, foot rotations, far shoulder. */
+  private rest = this.measure();
+  private measure() {
+    const rig = this.rig, pose = [...rig.bones.values()].map((b) => b.world), near = rig.bone('FootNear').restWorld, far = rig.bone('FootFar').restWorld, sh = rig.bone('UpperArmFar').restWorld;
+    this.ankleHeight = -near.f;
+    for (const b of rig.bones.values()) b.world = b.restWorld;
+    const sole = this.lowestFoot();
+    [...rig.bones.values()].forEach((b, i) => { b.world = pose[i]; });
+    return { sole, ankle: { near: near.f, far: far.f }, footRot: { near: near.rotation(), far: far.rotation() }, shoulder: { x: sh.e, y: sh.f } };
+  }
+  /** Set by `measure`, which runs as a field initialiser: no initial value here. */
+  private declare ankleHeight: number;
+
+  private worn: LookId = 'present';
+  private readonly springs = new Map<LookId, PhysicsParams>();
+  get look(): LookId { return this.worn; }
+  /**
+   * Widow of today / of the past: other parts on the same joints. Clip, time, blend, facing, pose and the swing of hair
+   * and clothes go on as they are; nothing outside the picture knows about it.
+   */
+  setLook(id: LookId): void {
+    if (id === this.worn) return;
+    this.springs.set(this.worn, this.physics.params);
+    this.worn = id;
+    this.rig.dress(LOOKS[id].rig);
+    this.physics.setParams(this.springs.get(id) ?? LOOKS[id].physics());
+    this.rest = this.measure();
+    this.face.apply(this.rig);
+  }
 
   /**
    * Both feet on the floor (attack stances): first the figure is lowered until the lowest foot is on
@@ -428,7 +449,7 @@ export class AnimationController {
    */
   private plantFeetOnFloor(): void {
     const rig = this.rig;
-    const lift = this.restSole - this.lowestFoot();
+    const lift = this.rest.sole - this.lowestFoot();
     if (lift > 0) { rig.rootOffsetY += lift; rig.update(); }
     const legs: [BoneName, BoneName, 'FootNear' | 'FootFar', 'near' | 'far'][] = [['ThighNear', 'ShinNear', 'FootNear', 'near'], ['ThighFar', 'ShinFar', 'FootFar', 'far']];
     // a few passes: put each ankle on the floor height (from above or below), sole flat; if a leg is
@@ -437,10 +458,10 @@ export class AnimationController {
       let short = 0;
       for (const [u, l, f, k] of legs) {
         const foot = rig.bone(f);
-        rig.solveTwoBoneIK(u, l, { x: foot.worldX, y: this.restAnkle[k] }, 0, 1, false);
-        foot.angle += this.restFootRot[k] - foot.worldRotation;
+        rig.solveTwoBoneIK(u, l, { x: foot.worldX, y: this.rest.ankle[k] }, 0, 1, false);
+        foot.angle += this.rest.footRot[k] - foot.worldRotation;
         rig.update();
-        short = Math.max(short, this.restAnkle[k] - rig.bone(f).worldY);
+        short = Math.max(short, this.rest.ankle[k] - rig.bone(f).worldY);
       }
       if (short <= 0.3) break;
       rig.rootOffsetY += short;

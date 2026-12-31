@@ -1,12 +1,13 @@
-"""People of INTERLUDE 02 (꿈, 병실): Widow at home (loose hair, a jumper, her ring), Widow in the hospital gown,
-and her husband.
+"""People of INTERLUDE 02 (꿈, 병실): Widow in the hospital gown, her husband, and the poses of Widow at home.
+Widow at home is the real rig of the past Widow (assets/characters/protagonist_past, src/animation/HomeWidow.ts): this
+file only says how she sits, turns and speaks (`home` of people.json: poses, no picture).
 
     python3 scripts/build_interlude02_people.py [preview.png]
 
 Widow's head is her own: the parts of the rig (assets/characters/protagonist/parts, nothing redrawn), only the ponytail is
 left out and loose hair hangs behind it. The husband's face has not been decided: his head is bent or turned
 away in every cel. To give him a real design, replace husband.png (same cels) or HEAD_OF_HUSBAND below.
-Writes assets/characters/interlude02/{widow_home,widow_gown,husband}.png / people.json, in colour (the dream
+Writes assets/characters/interlude02/{widow_gown,husband}.png / people.json, in colour (the dream
 takes the colour out while drawing).
 """
 import json, sys
@@ -234,6 +235,21 @@ def clips_gown():
     return c
 
 
+def poses(clips):
+    """Cels as numbers: angles in degrees, places in px (up is minus, 0 is the floor)."""
+    out, all_ = {}, []
+    base = dict(lean=0, head=0, face='open', sway=0, up=0, elbow=(False, False), far_first=True, knees=True, near=(-4, 22), far=(6, 22))
+    for name, (ticks, ps, loop) in clips.items():
+        out[name] = dict(frames=list(range(len(all_), len(all_) + len(ps))), ticks=ticks, loop=loop)
+        for p in ps:
+            q = {**base, **p}
+            k = q['knees']; q['knees'] = [k, k] if isinstance(k, bool) else list(k)
+            q['front'] = not q.pop('far_first')
+            q['driver'] = q['hold'][1] if q.get('hold') else None
+            q.pop('hold', None); all_.append(q)
+    return dict(clips=out, poses=all_)
+
+
 def pack(who, clips):
     images, out = [], {}
     for name, (ticks, poses, loop) in clips.items():
@@ -248,8 +264,8 @@ def pack(who, clips):
 
 
 if __name__ == '__main__':
-    packs = {k: pack(k, f()) for k, f in (('home', clips_home), ('husband', clips_husband), ('gown', clips_gown))}
-    (OUT / 'people.json').write_text(json.dumps({k: v[0] for k, v in packs.items()}, separators=(',', ':')) + '\n')
+    packs = {k: pack(k, f()) for k, f in (('husband', clips_husband), ('gown', clips_gown))}
+    (OUT / 'people.json').write_text(json.dumps({'home': poses(clips_home()), **{k: v[0] for k, v in packs.items()}}, separators=(',', ':')) + '\n')
     print({k: (v[1].size, len(v[0]['clips'])) for k, v in packs.items()})
     if len(sys.argv) > 1:
         for k, (m, sheet) in packs.items():

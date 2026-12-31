@@ -54,7 +54,8 @@ def face(era, parts):
 
 def standing(era, head, box, z):
     """Body and head joined at the neck, box in body px, z output px per body px."""
-    b, h = CONF['bodies'][CONF['defaultBody']], CONF['eras'][era]
+    h = CONF['eras'][era]
+    b = CONF['bodies'][h.get('body', CONF['defaultBody'])]
     w, t = round((box[2] - box[0]) * z), round((box[3] - box[1]) * z)
     out = Image.new('RGBA', (w, t), (236, 234, 240, 255))
 
