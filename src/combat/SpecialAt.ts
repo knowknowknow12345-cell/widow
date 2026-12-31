@@ -17,6 +17,9 @@ export class SpecialAt {
   /** Lesson: what it takes is given back. */
   free = false;
 
+  /** Share of the base cost that is taken (AT 초전도; set by the world). */
+  share: () => number = () => 1;
+
   constructor(s: AbsorbSave = allAbsorbed()) { this.load(s); }
 
   load(s: AbsorbSave): void {
@@ -29,13 +32,15 @@ export class SpecialAt {
   has(id: AttrId): boolean { return this.now[id] !== undefined; }
   amount(id: AttrId): number { return this.now[id] ?? 0; }
   max(id: AttrId): number { return AT_ABILITIES[id].max; }
-  can(id: AttrId): boolean { return this.has(id) && this.amount(id) >= AT_ABILITIES[id].cost; }
+  /** What one use takes now: for every technique, for the screen as well. Never free. */
+  cost(id: AttrId): number { return Math.max(1, Math.ceil(AT_ABILITIES[id].cost * this.share())); }
+  can(id: AttrId): boolean { return this.has(id) && this.amount(id) >= this.cost(id); }
 
   /** One use: true = paid. Never below zero, never half paid. */
   use(id: AttrId): boolean {
     this.lit[id] = { t: GAUGE_LIT, gain: false };
     if (!this.can(id)) return false;
-    this.now[id] = this.amount(id) - (this.free ? 0 : AT_ABILITIES[id].cost);
+    this.now[id] = this.amount(id) - (this.free ? 0 : this.cost(id));
     this.uses++;
     return true;
   }

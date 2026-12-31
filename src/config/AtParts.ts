@@ -4,7 +4,7 @@
  * the hideout's sofa and MISSION SELECT only (`story/Customize`), the effects live where the action they change lives and ask
  * `GameWorld.parts`. A new part = one entry here + its effect.
  */
-export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'reverse', 'release', 'gill', 'absorber', 'accelerator', 'recycler'] as const;
+export const PART_IDS = ['scanner', 'deflector', 'ricochet', 'refresh', 'repeater', 'reverse', 'release', 'gill', 'absorber', 'accelerator', 'recycler', 'phantom', 'carapace', 'superconductor'] as const;
 export type PartId = (typeof PART_IDS)[number];
 /** Parts whose effect works right now. */
 export type Loadout = ReadonlySet<PartId>;
@@ -96,10 +96,31 @@ export const PARTS: Readonly<Record<PartId, PartInfo>> = {
     condition: '일반 적을 처치했을 때. 처치한 방법은 가리지 않는다.',
     caution: '회복량은 늘어나지 않는다. 보스에게는 적용되지 않는다.',
   },
+  // STAGE 04 (명세 32–35): costs and effects are the user's
+  phantom: {
+    id: 'phantom', code: 'PHANTOM', name: '팬텀', cost: 4,
+    effect: '대시하는 동안 일반적인 적의 공격에 대해 무적 상태가 된다.',
+    condition: '지상 대시와 공중 대시가 이어지는 동안. 대시가 끝나는 순간 무적도 끝난다.',
+    caution: '즉사 가시, 용암, 낙사, 압사는 막지 못한다. 대시의 시간과 거리는 그대로다.',
+  },
+  carapace: {
+    id: 'carapace', code: 'CARAPACE', name: '등딱지', cost: 4,
+    effect: '등 뒤에 AT 에너지 방패막을 형성하여 후방에서 들어오는 모든 일반 공격을 무효화한다.',
+    condition: '바라보는 방향의 반대쪽에서 공격이 들어왔을 때. 횟수 제한은 없다.',
+    caution: '정면과 위아래에서 들어오는 공격, 사방으로 퍼지는 폭발, 즉사 지형은 막지 못한다.',
+  },
+  superconductor: {
+    id: 'superconductor', code: 'AT SUPERCONDUCTOR', name: 'AT 초전도', cost: 3,
+    effect: '모든 특수 AT 테크닉의 특수 AT 게이지 소비량을 50% 감소시킨다.',
+    condition: '특수 AT 게이지를 소비하는 테크닉을 사용할 때.',
+    caution: '피해량과 범위, 특수 AT의 최대량과 회복량은 그대로다.',
+  },
 };
 
 /** 가속 모듈: speed of ground and air dashes. */
 export const DASH_BOOST = 1.15;
+/** AT 초전도: share of the special AT a technique still takes. */
+export const SPECIAL_COST = 0.5;
 
 export const isPartId = (v: unknown): v is PartId => typeof v === 'string' && (PART_IDS as readonly string[]).includes(v);
 
@@ -114,6 +135,7 @@ export const isCoreId = (v: unknown): v is `core_${string}` => typeof v === 'str
 export const STAGE_AT_ITEMS: Readonly<Record<string, readonly AtItemId[]>> = {
   stage02: ['reverse', 'deflector', 'refresh', 'release', 'gill', 'repeater', 'ricochet', 'core_cheonhang'],
   stage03: ['absorber', 'accelerator', 'recycler', 'core_foundry'],
+  stage04: ['phantom', 'carapace', 'superconductor', 'core_biolab'],
 };
 const CORES: ReadonlySet<string> = new Set(Object.values(STAGE_AT_ITEMS).flat().filter(isCoreId));
 

@@ -12,8 +12,8 @@ const store = (): KeyValueStorage => { const m = new Map<string, string>(); retu
 
 describe('AT parts: data and loadout', () => {
   it('has the eight parts of the spec with their costs, and nothing else', () => {
-    expect(Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].cost]))).toEqual({ scanner: 1, deflector: 3, ricochet: 2, refresh: 3, repeater: 2, reverse: 1, release: 2, gill: 3, absorber: 3, accelerator: 2, recycler: 2 });
-    expect(JSON.stringify(PARTS).toLowerCase()).not.toMatch(/phantom|infinity|팬텀|인피니티/);
+    expect(Object.fromEntries(PART_IDS.map((id) => [id, PARTS[id].cost]))).toEqual({ scanner: 1, deflector: 3, ricochet: 2, refresh: 3, repeater: 2, reverse: 1, release: 2, gill: 3, absorber: 3, accelerator: 2, recycler: 2, phantom: 4, carapace: 4, superconductor: 3 }); // the last three: STAGE 04 명세 32–35
+    expect(JSON.stringify(PARTS).toLowerCase()).not.toMatch(/infinity|afterimage|인피니티|애프터이미지/);
     const s2 = STAGE_AT_ITEMS.stage02;
     expect(s2).toHaveLength(8);
     expect(s2).not.toContain('scanner');
@@ -51,7 +51,7 @@ describe('AT parts: data and loadout', () => {
     acquire(s.atParts, 'scanner'); acquire(s.atParts, 'gill'); acquire(s.atParts, 'core_cheonhang'); togglePart(s.atParts, 'gill');
     writeRaidSave(st, s);
     expect(loadRaidSave(st)!.atParts).toEqual(s.atParts);
-    const p = parseAtParts({ owned: ['gill', 'gill', 'phantom', 'deflector', 'refresh', 3], equipped: ['gill', 'gill', 'deflector', 'refresh', 'scanner'], cores: ['core_cheonhang', 'core_cheonhang', 'core_x'], capacity: 99 });
+    const p = parseAtParts({ owned: ['gill', 'gill', 'infinity', 'deflector', 'refresh', 3], equipped: ['gill', 'gill', 'deflector', 'refresh', 'scanner'], cores: ['core_cheonhang', 'core_cheonhang', 'core_x'], capacity: 99 });
     expect(p).toMatchObject({ owned: ['gill', 'deflector', 'refresh'], equipped: ['gill', 'deflector'], capacity: 7, cores: ['core_cheonhang'], scannerGiven: false });
   });
 

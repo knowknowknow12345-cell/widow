@@ -390,6 +390,11 @@ export class CombatController {
     return this.state === 'attack' && !!a && isMelee(a.weapon) && !!a.next && this.attackBuffer > 0;
   }
 
+  /** A dash attack that is still inside the dash it came from: C held and dash time left (never longer than the dash). */
+  get dashOn(): boolean {
+    return this.state === 'attack' && this.attack?.kind === 'dash' && this.dashHeld && this.frame < this.dashLeft;
+  }
+
   /** In a sword attack's recovery or its lockout: new attacks wait, presses stay reserved. */
   get recovering(): boolean {
     return this.lockout > 0 || (this.state === 'attack' && this.attack?.stiff !== undefined);

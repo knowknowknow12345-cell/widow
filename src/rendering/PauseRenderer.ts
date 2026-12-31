@@ -85,7 +85,7 @@ function leave(g: G, m: PauseMenu): void {
 
 /** What she has taken over from others (AT 능력 흡수 명세 23): to look up, nothing to wear. */
 function abilities(g: G, m: PauseMenu): void {
-  const s = m.special!, id = s.owned[m.ability] ?? s.owned[0], a = AT_ABILITIES[id], [dark, main, bright] = a.colors;
+  const s = m.special!, id = s.owned[m.ability] ?? s.owned[0], a = AT_ABILITIES[id], cost = s.cost(id), [dark, main, bright] = a.colors;
   R(g, '#080914', 0, 0, VIEW_W, VIEW_H);
   slant(g, C.navy, -40, 44, 270, VIEW_H, 60);
   R(g, '#05060d', 0, 0, VIEW_W, 44); R(g, C.pink, 0, 43, VIEW_W, 1); R(g, C.dark, 0, 46, VIEW_W, 1);
@@ -106,9 +106,9 @@ function abilities(g: G, m: PauseMenu): void {
   g.font = FONT_BOLD; const cw = Math.ceil(g.measureText(a.control).width) + 16;
   R(g, main, x + w - cw - 14, y + 16, cw, 20); T(g, a.control, x + w - cw - 6, y + 20, '#ffffff', FONT_BOLD);
   T(g, 'SPECIAL AT', x + 14, y + 94, C.soft, FONT_BOLD); T(g, `${Math.round(s.amount(id))} / ${a.max}`, x + 92, y + 94, C.text, FONT_BOLD);
-  T(g, `소비량 ${a.cost}`, x + w - 74, y + 94, C.dim);
+  T(g, cost < a.cost ? `소비량 ${a.cost} → ${cost}` : `소비량 ${cost}`, x + w - 74, y + 94, C.dim);
   R(g, dark, x + 14, y + 112, w - 28, 8); R(g, main, x + 14, y + 112, ((w - 28) * s.amount(id)) / a.max, 8); R(g, bright, x + 14, y + 112, ((w - 28) * s.amount(id)) / a.max, 2);
-  for (let k = 1; k * a.cost < a.max; k++) R(g, C.panel, x + 14 + ((w - 28) * k * a.cost) / a.max, y + 112, 2, 8);
+  for (let k = 1; k * cost < a.max; k++) R(g, C.panel, x + 14 + ((w - 28) * k * cost) / a.max, y + 112, 2, 8);
   let yy = y + 136;
   for (const [head, text] of [['전투 효과', a.combat], ['지형 상호작용', a.terrain]] as const) {
     R(g, main, x + 14, yy + 2, 2, 9); T(g, head, x + 22, yy, C.soft); yy += 18;

@@ -1,6 +1,6 @@
 import type { GameWorld } from '../core/GameWorld';
 import type { Enemy } from '../enemies/Enemy';
-import type { AttackData } from './AttackData';
+import { isMelee, type AttackData } from './AttackData';
 import type { Projectile } from './Projectile';
 import type { Hurtbox } from './Hurtbox';
 import { lineOfSight, raycast } from '../physics/Raycast';
@@ -9,6 +9,7 @@ import { alertNearby } from '../enemies/EnemyAI';
 import { GRENADE } from '../enemies/PortAI';
 import { hurtHumanoid, isSwordHit } from '../enemies/HumanoidBoss';
 import { breakApart, isBlade, sever } from '../enemies/Sever';
+import { fromBehind, type HitFlow } from './Carapace';
 import { shieldStops } from '../enemies/AtRobots';
 import { sz } from '../config/CharacterScale';
 import { AFFINITY_MUL, AT_ABILITIES, type AttrId } from '../config/AtAbilities';
@@ -51,11 +52,16 @@ export interface PlayerHitOptions {
   projectile?: Projectile;
   knockbackX?: number;
   knockbackY?: number;
+  /** Where it touches her and which way it goes, where that is not simply "from srcX" ('all': no direction). */
+  at?: { x: number; y: number };
+  flow?: HitFlow;
 }
 
 /** Explosion of an enemy grenade (STAGE 02 명세 24): drawn for GRENADE_BLAST_FRAMES; the damage is dealt on its first tick. */
 export interface EnemyBlast { id: number; x: number; y: number; radius: number; frame: number }
 export const GRENADE_BLAST_FRAMES = 18;
+/** Ticks the shell of 등딱지 stays bright after it took a blow. */
+export const GUARD_LIT = 26;
 
 /** Damage resolution between player, enemies and projectiles. */
 export class CombatSystem {
@@ -75,12 +81,14 @@ export class CombatSystem {
   /** Player attack -> enemy. */
   hitEnemy(e: Enemy, a: AttackData, dir: number, damageOverride?: number): void {
     const w = this.w, t = w.tuning, p = w.player;
-    if (e.down) return;
+    if (e.down || e.caged) return;
     if (e.immune || (e.guard && isSwordHit(a) && !e.guard.accept(a, w))) { this.nullify(e, dir); return; }
     if (shieldStops(e, w, dir)) { this.block(e, dir); return; }
     const kin = a.attr ? e.def.affinity?.[a.attr] ?? 'normal' : 'normal', weak = kin === 'weak';
     if (kin === 'immune') { this.nullify(e, dir); return; }
-    const dmg = Math.round((damageOverride ?? a.damage) * t.damageMultiplier * AFFINITY_MUL[kin]);
+    const shell = e.def.front !== undefined && dir !== e.facing && !e.bound, soft = e.def.soft && isMelee(a.weapon) ? e.def.soft : 1;
+    const dmg = Math.max(1, Math.round((damageOverride ?? a.damage) * t.damageMultiplier * AFFINITY_MUL[kin] * (shell ? e.def.front! : soft)));
+    if (shell) { e.blocked = 0; w.sounds.push('shellHit'); w.fx.burst(e.cx + e.facing * e.box.w * 0.5, e.cy - 8, 8, '#cfe0cf', 170, 0.25, 320, 2); }
     w.events.push({ type: 'hit', attackId: a.id, weapon: a.weapon, kind: a.kind, enemyId: e.id, enemyKind: e.spawn.kind, damage: dmg });
     if (e.def.humanoid) { hurtHumanoid(e, dmg); if (e.def.kind === 'furnace') w.sounds.push('furnaceHurt'); else w.sounds.push('victorHit'); }
     else if (!e.def.infinite) e.hp -= dmg;
@@ -199,8 +207,21 @@ export class CombatSystem {
     if (p.hp <= 0) this.killPlayer();
   }
 
+  /** The shell on her back takes the blow: light and a sound, once per blow (a touch that goes on does not repeat it at once). */
+  private guardBack(opt: PlayerHitOptions): void {
+    const w = this.w, p = w.player;
+    if (p.guardLit > GUARD_LIT - 14) { p.guardLit = GUARD_LIT; return; }
+    p.guardLit = GUARD_LIT;
+    const x = p.cx - p.facing * 20, y = opt.at ? Math.max(p.box.y + 8, Math.min(p.feetY - 8, opt.at.y)) : p.cy - 6;
+    w.sounds.push('carapaceGuard');
+    w.events.push({ type: 'guard' });
+    w.fx.burst(x, y, 12, '#ff9ad0', 210, 0.28, 60, 2);
+    w.fx.burst(x, y, 6, '#ffffff', 130, 0.18, 0, 1);
+    w.fx.ring(x, y, 26, 0.2, '#ffc4e2');
+  }
+
   /** Enemy/boss/hazard -> player. There is no guard or parry in this game. */
-  hurtPlayer(amount: number, srcX: number, opt: PlayerHitOptions = {}): 'hit' | 'ignored' {
+  hurtPlayer(amount: number, srcX: number, opt: PlayerHitOptions = {}): 'hit' | 'ignored' | 'guarded' {
     const w = this.w, p = w.player, t = w.tuning;
     if (p.dead || p.invulnerable || p.move === 'locked') return 'ignored';
     if (w.flags.god) {
@@ -208,6 +229,8 @@ export class CombatSystem {
       p.invuln = 20;
       return 'ignored';
     }
+    // AT part CARAPACE: nothing at all of an ordinary blow from behind gets through
+    if (w.parts.has('carapace') && fromBehind(p.box, p.facing, { srcX, body: opt.at ? undefined : opt.attacker?.box, at: opt.at, flow: opt.flow })) { this.guardBack(opt); return 'guarded'; }
     p.hp -= amount;
     p.hurtHeavy = amount >= w.tuning.heavyHurtDamage;
     if (w.flags.infiniteHp) p.hp = Math.max(p.hp, 1);
@@ -295,7 +318,7 @@ export class CombatSystem {
     let n = 0;
     w.fx.ring(x, y, radius, 0.35);
     for (const e of w.enemies) {
-      if (e.down) continue;
+      if (e.down || e.caged) continue;
       const qx = Math.max(e.box.x, Math.min(x, e.box.x + e.box.w));
       const qy = Math.max(e.box.y, Math.min(y, e.box.y + e.box.h));
       if (Math.hypot(qx - x, qy - y) > radius) continue;
@@ -317,6 +340,13 @@ export class CombatSystem {
       return used;
     }
     const pr: Projectile = { id: PROJ_ID++, team: 'enemy', kind, x, y, vx, vy, radius, damage, life, hit: new Set(), dead: false, owner: owner.id };
+    this.projectiles.push(pr);
+    return pr;
+  }
+
+  /** A shot that belongs to nobody (a thing of the stage), or whose owner is noted later. */
+  enemyShot(kind: Projectile['kind'], x: number, y: number, vx: number, vy: number, damage: number, radius: number, life: number): Projectile {
+    const pr: Projectile = { id: PROJ_ID++, team: 'enemy', kind, x, y, vx, vy, radius, damage, life, hit: new Set(), dead: false };
     this.projectiles.push(pr);
     return pr;
   }
@@ -374,7 +404,7 @@ export class CombatSystem {
     const near = { x: Math.max(b.x, Math.min(c.x, b.x + b.w)), y: Math.max(b.y, Math.min(c.y, b.y + b.h)) };
     if (Math.hypot(near.x - c.x, near.y - c.y) > r) return;
     if (!lineOfSight(w.collision, c, { x: p.cx, y: p.cy }) && !lineOfSight(w.collision, c, near)) return;
-    this.hurtPlayer(pr.damage, c.x, { projectile: pr, knockbackX: 220, knockbackY: -240 });
+    this.hurtPlayer(pr.damage, c.x, { projectile: pr, flow: 'all', knockbackX: 220, knockbackY: -240 });
   }
 
   /**
@@ -449,7 +479,8 @@ export class CombatSystem {
           continue;
         }
         pr.x = hit.point.x; pr.y = hit.point.y; pr.dead = true;
-        if (pr.kind === 'lava') { // sparks where it lands, and gone
+        if (pr.kind === 'acid') w.gimmicks.bio.splash(pr.x, pr.y, hit.normal, pr.damage);
+        else if (pr.kind === 'lava') { // sparks where it lands, and gone
           w.fx.burst(pr.x, pr.y, 5, '#ff9a3c', 130, 0.3, 420, 2);
           if (pr.gravity) w.sounds.push('lavaDrop');
         } else w.fx.burst(pr.x, pr.y, 4, pr.team === 'player' ? '#ff4fa8' : '#b49bff', 80, 0.2, 100, 1);
@@ -459,7 +490,7 @@ export class CombatSystem {
       const r = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 };
       if (pr.team === 'player') {
         for (const e of w.enemies) {
-          if (e.down || pr.hit.has(e.id)) continue;
+          if (e.down || e.caged || pr.hit.has(e.id)) continue;
           if (overlap(r, e.box)) {
             pr.hit.add(e.id);
             if (pr.group === 'bomb') {
@@ -475,8 +506,8 @@ export class CombatSystem {
           }
         }
       } else if (overlap(r, w.player.box) && !pr.hit.has(1)) {
-        const res = this.hurtPlayer(pr.damage, pr.x - pr.vx * 0.01, { projectile: pr, knockbackX: 140, knockbackY: -140 });
-        if (res === 'hit') { pr.hit.add(1); pr.dead = true; }
+        const res = this.hurtPlayer(pr.damage, pr.x - pr.vx * 0.01, { projectile: pr, at: { x: pr.x, y: pr.y }, flow: { x: pr.vx, y: pr.vy }, knockbackX: 140, knockbackY: -140 });
+        if (res !== 'ignored') { pr.hit.add(1); pr.dead = true; }
       }
     }
     if (this.projectiles.some((p) => p.dead)) { for (const p of this.projectiles) if (p.dead) this.keep(p); this.projectiles = this.projectiles.filter((p) => !p.dead); }
