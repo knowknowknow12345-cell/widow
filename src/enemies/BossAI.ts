@@ -181,7 +181,7 @@ function processBossAttack(e: Enemy, w: GameWorld): void {
     for (const r of bossHitRects(e, w)) {
       const pb = p.box;
       if (r.x < pb.x + pb.w && r.x + r.w > pb.x && r.y < pb.y + pb.h && r.y + r.h > pb.y) {
-        if (w.combatSys.hurtPlayer(def.damage, e.cx, { attacker: e, knockbackX: 240, knockbackY: -220 }) === 'hit') a.hitDone.add(1);
+        if (w.combatSys.hurtPlayer(def.damage, e.cx, { attacker: e, knockbackX: 240, knockbackY: -220 }) !== 'ignored') a.hitDone.add(1);
       }
     }
   }
@@ -222,7 +222,7 @@ export function updateHazards(w: GameWorld): void {
       const k = h.strength * (1 - d / h.r) + 120;
       p.extForce.x += (dx / d) * k;
       p.extForce.y += (dy / d) * k;
-      if (d < 20 && h.tick % 30 === 0) w.combatSys.hurtPlayer(BOSS_ATTACKS.well.damage, h.x, { knockbackX: 60, knockbackY: -60 });
+      if (d < 20 && h.tick % 30 === 0) w.combatSys.hurtPlayer(BOSS_ATTACKS.well.damage, h.x, { flow: 'all', knockbackX: 60, knockbackY: -60 });
     }
   }
   w.hazards = w.hazards.filter((h) => h.life > 0);

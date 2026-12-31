@@ -284,7 +284,7 @@ function grab(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
   w.collision.moveY(p.box, Math.min(at.y, room.floor - p.box.h) - p.box.y, true);
   if (s.t < down) return;
   p.hurtFrames = 1;
-  w.combatSys.hurtPlayer(V.damage.slam, e.cx, { attacker: e, knockbackX: 200, knockbackY: -220 });
+  w.combatSys.hurtPlayer(V.damage.slam, e.cx, { attacker: e, flow: 'all', knockbackX: 200, knockbackY: -220 });
   s.grace = V.grace;
   w.sounds.push('floorSlam');
   w.camera.shake(5 * w.tuning.shakeScale, 16);
@@ -502,7 +502,7 @@ function airDash(e: Enemy, s: VictorState, w: GameWorld, room: BossRoom): void {
   }
   if (s.step === 'active') {
     const dx = s.to.x - e.cx, dy = s.to.y - e.cy, d = Math.hypot(dx, dy), v = Math.min(A.speed, d / FIXED_DT);
-    if (!s.hit && overlaps(airDashRect(e), p.box) && w.combatSys.hurtPlayer(V.damage.airDash, e.cx - s.aim.x * 30, { attacker: e, ...room.airKnock(), knockbackX: 210 }) === 'hit') { s.hit = true; s.grace = V.grace; }
+    if (!s.hit && overlaps(airDashRect(e), p.box) && w.combatSys.hurtPlayer(V.damage.airDash, e.cx - s.aim.x * 30, { attacker: e, ...room.airKnock(), knockbackX: 210 }) !== 'ignored') { s.hit = true; s.grace = V.grace; }
     if (d < 1 || s.t > 1) {
       e.vel.set(0, 0);
       w.sounds.push('floorSlam');

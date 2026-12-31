@@ -111,6 +111,7 @@ export class EnemyManager {
         this.physics(e, true);
         continue;
       }
+      if (e.caged && e.spawn.cell) { this.physics(e, true); continue; } // waits behind its door
       e.asleep = far > 0 && e.alert === 'calm' && !e.dropping && Math.max(Math.abs(e.cx - w.player.cx), Math.abs(e.cy - w.player.cy)) > far;
       if (e.asleep) { e.vel.set(0, 0); continue; }
       if (e.dropping) { this.physics(e, true); continue; } // falling in / getting ready (GimmickSystem)

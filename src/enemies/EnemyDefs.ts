@@ -52,6 +52,12 @@ export interface EnemyDef {
   /** STAGE 02: harbour soldier and his weapon (PortAI; 'melee' uses the ordinary melee AI). */
   port?: 'melee' | 'rifle' | 'shotgun' | 'bomber';
   /** AT-armed robot (STAGE 03 명세 9): its brain is in AtRobots.ts, its look in rendering/foundry. Usable in any stage. */
+  /** Failed subject of the laboratory (STAGE 04 명세 15–19): brain in Failures.ts. Usable in any stage. */
+  failure?: 'walker' | 'crawler' | 'shell' | 'spitter' | 'lurker';
+  /** Share of the damage a blow from the front does (a carapace). */
+  front?: number;
+  /** What a blow with a blade does to it more. */
+  soft?: number;
   robot?: 'flyer' | 'shield' | 'crusher' | 'turret';
   /** Heavy: a blow neither stops its attack nor makes it reel. */
   armored?: boolean;
@@ -104,6 +110,12 @@ const RAW_DEFS: Record<EnemyKind, EnemyDef> = {
   atShield: { kind: 'atShield', name: 'AT 방패 로봇', w: 36, h: 94, finalSize: true, hp: 60, robot: 'shield', speed: 66, bindResist: 0.8, assassinate: 'kill', weight: 0.5, sightRange: 330, sightAngle: 75, contactDamage: 20, color: '#6f7686', ai: true, attackCooldown: 56 },
   atCrusher: { kind: 'atCrusher', name: '압쇄 로봇', w: 60, h: 108, finalSize: true, hp: 90, robot: 'crusher', armored: true, speed: 44, bindResist: 0.5, assassinate: 'damage', weight: 0.12, sightRange: 320, sightAngle: 80, contactDamage: 20, color: '#a5603a', ai: true, attackCooldown: 44 },
   atTurret: { kind: 'atTurret', name: 'AT 고정 포탑', w: 30, h: 30, finalSize: true, hp: 30, robot: 'turret', stationary: true, speed: 0, bindResist: 0.6, assassinate: 'kill', weight: 0, sightRange: 360, sightAngle: 180, contactDamage: 0, color: '#8a93a6', ai: true, attackCooldown: 96 },
+  // STAGE 04: failed subjects. HP between a guard (30) and the crushing robot (90); contact 20 as everywhere
+  bioWalker: { kind: 'bioWalker', name: '일반형 실패체', w: 30, h: 88, finalSize: true, hp: 45, failure: 'walker', speed: 112, bindResist: 1, assassinate: 'kill', weight: 0.9, sightRange: 340, sightAngle: 85, contactDamage: 20, color: '#8fa38f', ai: true, attackCooldown: 40 },
+  bioCrawler: { kind: 'bioCrawler', name: '포복형 실패체', w: 40, h: 36, finalSize: true, hp: 30, failure: 'crawler', speed: 96, bindResist: 1, assassinate: 'kill', weight: 1, sightRange: 330, sightAngle: 180, contactDamage: 20, color: '#8a9c92', ai: true, attackCooldown: 50 },
+  bioShell: { kind: 'bioShell', name: '갑피형 실패체', w: 54, h: 100, finalSize: true, hp: 90, failure: 'shell', front: 0.3, armored: true, speed: 46, bindResist: 0.6, assassinate: 'damage', weight: 0.15, sightRange: 320, sightAngle: 85, contactDamage: 20, color: '#6f7d74', ai: true, attackCooldown: 40 },
+  bioSpitter: { kind: 'bioSpitter', name: '분비형 실패체', w: 40, h: 80, finalSize: true, hp: 40, failure: 'spitter', soft: 1.4, speed: 34, bindResist: 1, assassinate: 'kill', weight: 0.7, sightRange: 400, sightAngle: 100, contactDamage: 20, color: '#9cb08c', ai: true, attackCooldown: 96 },
+  bioLurker: { kind: 'bioLurker', name: '잠복형 실패체', w: 32, h: 84, finalSize: true, hp: 38, failure: 'lurker', speed: 104, bindResist: 1, assassinate: 'kill', weight: 0.9, sightRange: 340, sightAngle: 120, contactDamage: 20, color: '#7f9488', ai: true, attackCooldown: 44 },
   // The boss of STAGE 02: about 205 cm next to her 96 px (= 168 cm)
   victorCross: {
     kind: 'victorCross', name: '빅터 크로스', w: 46, h: 112, finalSize: true, hp: 600, boss: true, speed: 120, bindResist: 0, assassinate: 'none', weight: 0,
