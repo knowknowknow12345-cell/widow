@@ -1,0 +1,13 @@
+{
+  "system": "standing",
+  "id": "jang_yunji",
+  "displayName": "장윤지",
+  "body": { "file": "body.png", "width": 1350, "height": 1680, "neck": [678,393] },
+  "head": { "width": 1140, "height": 1290, "neck": [606,960], "scale": 0.7 },
+  "expressions": { "neutral": "neutral.png", "cold": "cold.png", "weary": "weary.png", "bitter": "bitter.png" },
+  "defaultExpression": "neutral",
+  "facing": "left",
+  "screen": { "side": "right", "scale": 0.72, "x": 1010, "hairTop": 40 },
+  "breath": { "enabled": true, "amplitude": 2.4, "inhale": 1.6, "hold": 0.2, "exhale": 1.9, "rest": 0.5, "variation": 0.06 },
+  "fade": { "enabled": true, "seconds": 0.25 }
+}

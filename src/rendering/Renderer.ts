@@ -1,3 +1,4 @@
+import { Stage04Director } from '../story/Stage04Director';
 import { drawSpecialGauges } from './SpecialGauge';
 import { drawAbsorbThread, drawFieldRing, drawFieldScreen, drawHeld, drawResidue, drawTechnique, warpAround } from './TechniqueRenderer';
 import { MemoryDirector } from '../story/MemoryDirector';
@@ -45,6 +46,9 @@ import { AirGauge } from './AirGauge';
 import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
 import { isRouteDirector, type RouteDirector } from '../story/RouteDirectors';
+import { GUARD_LIT } from '../combat/CombatSystem';
+import { drawLabOpening } from './biolab/OpeningRooms';
+import { drawCarapace, drawPhantom } from './DefencePartsFx';
 import { BiolabRenderer } from './BiolabRenderer';
 import { FoundryRenderer } from './FoundryRenderer';
 import { drawHandThread, drawStage02World } from './Stage02UiRenderer';
@@ -151,10 +155,12 @@ export class Renderer {
       const hand = this.combatR.handWorld(this.anim, pos.x, feetY, this.anim.facing);
       this.swordR.draw(g, this.anim, hand, 'back', this.frame);
       this.drawPlayer(pos);
+      if (p.phasing()) drawPhantom(g, this.charR, pos.x, feetY, performance.now() / 1000);
       this.drawSurfaceThreads(pos);
       this.swordR.draw(g, this.anim, hand, 'front', this.frame);
       this.combatR.drawWeapon(g, this.anim, pos.x, feetY, this.frame);
     }
+    if (!hidden && p.move !== 'dead' && w.parts.has('carapace')) drawCarapace(g, pos.x, feetY, p.facing, p.guardLit / GUARD_LIT, performance.now() / 1000, p.box.h);
     if (spinTicks !== null) this.swordR.update(this.anim, alpha); // hidden in the spin (no sword drawn)
     this.threadR.draw(g, (n) => this.anim.socketWorld(n, pos.x, feetY, this.anim.facing), pos);
     harbor?.drawFront(g, cx, cy, cam.viewW, cam.viewH);
@@ -195,6 +201,7 @@ export class Renderer {
     if (!(this.stageR instanceof StageRenderer)) this.stageR.drawOverlay(g, cx, cy);
     if (absorbing && absorbing.t !== null && absorbing.drain < 1) warpAround(g, absorbing.x - cx, absorbing.y - cy, 54, 2 * absorbing.up * (1 - absorbing.drain), clock);
     drawFieldScreen(g, w, clock);
+    if (w.director instanceof Stage04Director && w.director.phase === 'opening' && w.director.opening) drawLabOpening(g, w.director.opening, (c, x, y, s) => this.charR.blit(c, x, y, 1, s));
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
     const base = w.director instanceof HideoutDirector ? w.director : null;

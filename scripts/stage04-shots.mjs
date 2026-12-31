@@ -1,5 +1,6 @@
 // STAGE 04 (지하 생명공학 연구소) in real Chromium (dist build), one picture per place, everything alive around her:
-//   npm run build && node scripts/stage04-shots.mjs [outDir] [place prefix,...] [scale] [ticks]
+//   npm run build && node scripts/stage04-shots.mjs [outDir] [place prefix,... | opening | parts] [scale] [ticks]
+// `opening`: the scene of the control room, real keys, one picture per line. `parts`: 팬텀 and 등딱지 at work.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -27,6 +28,38 @@ const PLACES = {
 };
 const browser = await chromium.launch(), errors = [];
 const names = Object.keys(PLACES).filter((n) => !want.length || want.some((q) => n.startsWith(q)));
+const open = async (query) => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: SCALE });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${PORT}/${query}`);
+  await page.waitForFunction(() => window.__game?.loop.running); await page.waitForTimeout(1500);
+  await page.evaluate(() => window.__game.loop.stop()); await page.locator('canvas').first().focus();
+  const run = (n) => page.evaluate((c) => { const g = window.__game; for (let i = 0; i < c; i++) g.tick(); g.render(1); }, n);
+  return { page, run, key: async (k) => { await page.keyboard.down(k); await run(1); await page.keyboard.up(k); await run(1); }, shot: async (n) => { await run(0); await page.locator('#stage-wrap').screenshot({ path: `${OUT}/${n}.png` }); } };
+};
+if (!want.length || want.includes('opening')) {
+  const p = await open('?stage=stage04'), st = () => p.page.evaluate(() => { const d = window.__game.route, v = d.dialogue.view; return { phase: d.phase, place: d.opening?.place, box: v.box, text: v.text, all: v.shown >= v.text.length, doors: d.opening?.doors.filter((k) => k > 0.5).length }; });
+  let last = '', n = 0, cells = 0;
+  for (let i = 0; i < 700; i++) {
+    const s = await st();
+    if (s.phase !== 'opening') break;
+    if (s.box > 0.9 && s.all && s.text && s.text !== last) { last = s.text; await p.run(20); await p.shot(`open-${String(n++).padStart(2, '0')}`); await p.key('Enter'); }
+    else if (s.place === 'cells' && s.doors >= [1, 3, 5][cells]) { await p.run(cells === 2 ? 70 : 4); await p.shot(`open-cells-${cells++}`); }
+    else await p.run(6);
+  }
+  await p.run(150); await p.shot('open-title'); console.log(n, 'lines,', cells, 'pictures of the cells; then:', (await st()).phase);
+  if (n !== 10 || cells !== 3) errors.push(`opening: ${n} lines, ${cells} cells`);
+}
+for (const part of !want.length || want.includes('parts') ? ['phantom', 'carapace'] : []) { // one at a time: both together ask for a capacity of 8
+  const p = await open(`?stage=stage04&from=implant&parts=${part}`); await p.run(260);
+  await p.page.evaluate(() => { window.__game.world.enemyMgr.list.length = 0; });
+  if (part === 'phantom') { await p.page.keyboard.down('ArrowLeft'); await p.run(2); await p.page.keyboard.down('c'); await p.run(9); await p.shot('parts-phantom'); continue; }
+  await p.shot('parts-shell');
+  const hit = (behind) => p.page.evaluate((k) => { const w = window.__game.world, q = w.player, hp = q.hp, at = { x: q.cx + (k ? -1 : 1) * q.facing * 10, y: q.cy }; const r = w.combatSys.hurtPlayer(20, q.cx + (k ? -1 : 1) * q.facing * 60, { at }); return `${r} ${hp} -> ${q.hp}`; }, behind);
+  const back = await hit(true); await p.run(2); await p.shot('parts-guard'); await p.run(120); const front = await hit(false);
+  console.log('등딱지: from behind', back, ', from the front', front); if (!back.startsWith('guarded') || front.startsWith('guarded')) errors.push('carapace');
+}
 await Promise.all([0, 1, 2].map(async (lane) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: SCALE });
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -37,6 +70,7 @@ await Promise.all([0, 1, 2].map(async (lane) => {
   await page.evaluate(() => { const g = window.__game; g.loop.stop(); g.world.flags.infiniteHp = true; for (let i = 0; i < 300; i++) g.tick(); });
   for (const n of names.filter((_, i) => i % 3 === lane)) {
     const [x, r] = PLACES[n];
+    await page.evaluate(() => { for (const q of window.__game.world.gimmicks.atItems) q.taken = true; }); // no card over the picture
     await page.evaluate(([tx, row, k]) => { const g = window.__game, w = g.world; w.player.reset(tx * 16, (row + 20) * 16, w.tuning); w.camera.snapTo(w.player.cx, w.player.cy); for (let i = 0; i < k; i++) g.tick(); g.render(1); }, [x, r, TICKS]);
     await page.waitForTimeout(120);
     await page.evaluate(() => window.__game.render(1));
@@ -44,5 +78,5 @@ await Promise.all([0, 1, 2].map(async (lane) => {
   }
 }));
 await browser.close();
-console.log(names.length, 'pictures', errors.length ? [...new Set(errors)] : 'no errors');
+console.log(names.length, 'places', errors.length ? [...new Set(errors)] : 'no errors');
 process.exit(errors.length ? 1 : 0);

@@ -186,6 +186,22 @@ for i in range(3): put(f'power_{i}', power(i))
 
 
 # ================================================================== tanks
+def sleeper(w, h):
+    """Somebody asleep in the fluid, seen from the side: head sunk, knees drawn up, one arm grown too long. Soft outline, one tone and a rim."""
+    from PIL import ImageDraw, ImageFilter
+    k = 6; s = h / 100 * k; m = Image.new('L', (w * k, h * k)); d = ImageDraw.Draw(m); cx, cy = w * k * .5, h * k * .5
+    def limb(*p):
+        for (x, y, r), (u, v, q) in zip(p, p[1:]):
+            for i in range(25): t = i / 24; a, b_, e = cx + (x + (u - x) * t) * s, cy + (y + (v - y) * t) * s, (r + (q - r) * t) * s; d.ellipse((a - e, b_ - e, a + e, b_ + e), 255)
+    limb((5, -30, 6.6), (3, -27, 6.2)); limb((3, -24, 3.2), (-2, -19, 4.4)); limb((-2, -18, 6.2), (-5, -8, 7), (-4, 2, 6), (-3, 9, 7))      # head, neck, bent back, hips
+    limb((-2, 9, 6), (10, 8, 5), (13, 10, 4.4)); limb((13, 10, 4.2), (8, 24, 3.2), (6, 32, 2.4)); limb((6, 32, 2.4), (11, 35, 1.7))      # thigh, shin, foot
+    limb((-3, 11, 5.4), (7, 15, 4.6), (4, 29, 3), (1, 37, 2.2), (6, 41, 1.6))
+    limb((-2, -17, 4), (5, -8, 3), (13, -3, 2.4), (10, 1, 2)); limb((-4, -16, 4.4), (-11, -2, 3.4), (-14, 16, 3.6), (-12, 27, 3.8)); [limb((-12, 28, 1.9), (-14 + q * 3, 38 - abs(q) * 2, .8)) for q in (-1, 0, 1, 2)]  # arms
+    m = m.filter(ImageFilter.GaussianBlur(s * .7)).resize((w, h), Image.LANCZOS).point(lambda v: 255 if v > 118 else 0); o = Image.new('RGBA', (w, h)); a = np.array(m) > 0
+    px = np.zeros((h, w, 4), np.uint8); px[a] = rgb('#0d2817'); up = a & ~np.roll(a, 1, 0); px[up] = rgb(mix('#0d2817', Q[4], .45)); left = a & ~np.roll(a, 1, 1); px[left] = rgb(mix('#0d2817', Q[4], .25)); o = Image.fromarray(px, 'RGBA')
+    b = Pen(o); [b.l('#173c22', w * .5 + q * h * .02, h * .36, w * .5 + q * h * .07, 0) for q in (-1, 1)]; return o
+
+
 def tank(w, h, kind, seed=0):
     """0 empty of life, 1 somebody asleep in it, 2 broken, 3 overgrown."""
     q = Random(seed); im, b = new(w + 16, h); X = 8; top, foot = max(16, h // 9), max(20, h // 7); gh = h - top - foot
@@ -199,9 +215,7 @@ def tank(w, h, kind, seed=0):
     for i in range(8): b.r(mix(Q[1], Q[3], max(0, (i - 1) / 8)), X, y0 + gh * i / 8, w, gh / 8 + 1)
     glow(im, X + w / 2, y0 + gh, w * .62, Q[4], 90, 6)
     if kind == 1:
-        c, s = '#0c2415', gh / 100; b = Pen(im); cx, cy = X + w / 2, y0 + gh * .55; ell(b, c, cx, cy - 30 * s, 8 * s, 9 * s); b.p(c, cx - 11 * s, cy - 20 * s, cx + 11 * s, cy - 20 * s, cx + 8 * s, cy + 9 * s, cx - 8 * s, cy + 9 * s)
-        b.l(c, cx - 9 * s, cy - 17 * s, cx - 14 * s, cy - 3 * s, cx - 8 * s, cy + 7 * s, w=round(4 * s)); b.l(c, cx + 9 * s, cy - 17 * s, cx + 16 * s, cy, cx + 14 * s, cy + 18 * s, w=round(7 * s)); [b.l(c, cx + 14 * s, cy + 17 * s, cx + (14 + k * 4) * s, cy + 30 * s, w=round(2 * s) + 1) for k in (-1, 0, 1)]
-        b.l(c, cx - 5 * s, cy + 8 * s, cx - 9 * s, cy + 24 * s, cx - 4 * s, cy + 38 * s, w=round(6 * s)); b.l(c, cx + 5 * s, cy + 8 * s, cx + 6 * s, cy + 26 * s, cx + 1 * s, cy + 40 * s, w=round(6 * s)); [b.l('#16351f', cx + k * 5 * s, cy - 26 * s, cx + k * 13 * s, y0) for k in (-1, 1)]; b.l(mix(c, Q[4], .5), cx - 7 * s, cy - 34 * s, cx - 2 * s, cy - 38 * s)
+        im.alpha_composite(sleeper(w, gh), (X, y0))
     if kind == 3:
         m = blobs_mask(64 * (w // 64 + 1), 64 * (gh // 64 + 1), [(w * .5, gh * .72, w * .5, gh * .3), (w * .35, gh * .4, w * .3, gh * .26), (w * .66, gh * .2, w * .22, gh * .16)], seed); f = folds(m.shape[1], m.shape[0], seed, [mix(c, Q[2], .34) for c in F], 32, 4, m).crop((0, 0, w, gh)); im.alpha_composite(f, (X, y0))
     b = Pen(im); b.r(Q[5] + '70', X + 3, y0 + 3, 3, gh - 8); b.r(Q[5] + '40', X + 9, y0 + 3, 2, gh - 8); b.r(Q[4] + '50', X + w - 6, y0 + 3, 2, gh - 8); [b.r(G[0], 2, y, w + 12, 5) or b.r('#5d786d', 3, y + 1, w + 10, 2) for y in ((y0 + gh // 2,) if h > 200 else ())]; return im
