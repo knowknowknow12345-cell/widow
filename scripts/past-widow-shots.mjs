@@ -1,5 +1,6 @@
 // The recollections of MEMORIES tick by tick (dist build): one picture for every thing she of then does.
 // npm run build && node scripts/past-widow-shots.mjs [outDir] [shooting_range,breakwater,mountain_observatory] [lines]
+// SITE=https://… plays the deployed game instead of dist/.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -16,7 +17,7 @@ const browser = await chromium.launch(), errors = [];
 await Promise.all(places.map(async (place) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => errors.push(`${place}: ${e}`));
-  await page.goto(`http://127.0.0.1:${PORT}/?stage=memories&place=${place}`);
+  await page.goto(`${process.env.SITE ?? `http://127.0.0.1:${PORT}/`}?stage=memories&place=${place}`);
   await page.waitForFunction(() => window.__game?.memory?.phase === 'free');
   await page.waitForTimeout(500);
   await page.evaluate(() => { // from here time goes by ticks: springs and pictures see 1/60 s each
