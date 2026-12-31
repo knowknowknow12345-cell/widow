@@ -1,0 +1,166 @@
+{
+ "source": "source/reference_4head.webp",
+ "refCell": 12.572916666666666,
+ "parts": {
+  "beauty_mark": {
+   "w": 1,
+   "h": 1
+  },
+  "bust": {
+   "w": 11,
+   "h": 10
+  },
+  "collar": {
+   "w": 10,
+   "h": 6
+  },
+  "ear_protectors": {
+   "w": 23,
+   "h": 23
+  },
+  "eye_closed": {
+   "w": 6,
+   "h": 2
+  },
+  "eye_far": {
+   "w": 5,
+   "h": 4
+  },
+  "eye_near": {
+   "w": 8,
+   "h": 4
+  },
+  "eyebrow_far": {
+   "w": 8,
+   "h": 3
+  },
+  "eyebrow_near": {
+   "w": 7,
+   "h": 3
+  },
+  "foot_far": {
+   "w": 13,
+   "h": 8
+  },
+  "foot_near": {
+   "w": 7,
+   "h": 9
+  },
+  "forearm_far": {
+   "w": 8,
+   "h": 11
+  },
+  "forearm_near": {
+   "w": 10,
+   "h": 14
+  },
+  "hair_front": {
+   "w": 16,
+   "h": 4
+  },
+  "hand_far": {
+   "w": 5,
+   "h": 6
+  },
+  "hand_near": {
+   "w": 8,
+   "h": 8
+  },
+  "head_back": {
+   "w": 29,
+   "h": 32
+  },
+  "head_base": {
+   "w": 29,
+   "h": 32
+  },
+  "jacket_back": {
+   "w": 23,
+   "h": 22
+  },
+  "jacket_far": {
+   "w": 8,
+   "h": 22
+  },
+  "jacket_near": {
+   "w": 12,
+   "h": 29
+  },
+  "jacket_tail_back": {
+   "w": 25,
+   "h": 19
+  },
+  "jacket_tail_far": {
+   "w": 11,
+   "h": 21
+  },
+  "jacket_tail_near": {
+   "w": 14,
+   "h": 19
+  },
+  "mouth_grin": {
+   "w": 3,
+   "h": 2
+  },
+  "mouth_idle": {
+   "w": 4,
+   "h": 3
+  },
+  "mouth_open": {
+   "w": 5,
+   "h": 3
+  },
+  "mouth_smile": {
+   "w": 2,
+   "h": 1
+  },
+  "neck": {
+   "w": 7,
+   "h": 8
+  },
+  "pelvis": {
+   "w": 17,
+   "h": 15
+  },
+  "ponytail_middle": {
+   "w": 24,
+   "h": 20
+  },
+  "ponytail_root": {
+   "w": 28,
+   "h": 20
+  },
+  "ponytail_tip": {
+   "w": 25,
+   "h": 23
+  },
+  "shin_far": {
+   "w": 8,
+   "h": 16
+  },
+  "shin_near": {
+   "w": 11,
+   "h": 16
+  },
+  "thigh_far": {
+   "w": 12,
+   "h": 24
+  },
+  "thigh_near": {
+   "w": 14,
+   "h": 23
+  },
+  "torso": {
+   "w": 16,
+   "h": 21
+  },
+  "upper_arm_far": {
+   "w": 8,
+   "h": 17
+  },
+  "upper_arm_near": {
+   "w": 13,
+   "h": 20
+  }
+ }
+}

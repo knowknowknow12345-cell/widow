@@ -37,7 +37,7 @@ export class HomeWidow {
   driver: number | null = null;
   private at: number[] | null = null;
 
-  constructor() { this.body.physics.params.bust.enabled = false; }
+  constructor() { this.body.still(); this.body.physics.params.bust.enabled = false; }
 
   update(dt: number, q: HomePose, x: number, y: number, facing: 1 | -1): void {
     const goal = [...q.hip, q.lean, q.head, q.up, ...q.near, ...q.far, ...q.feet[0], ...q.feet[1]];

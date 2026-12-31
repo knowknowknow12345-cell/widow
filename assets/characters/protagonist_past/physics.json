@@ -1,34 +1,53 @@
 {
- "_doc": "Secondary motion of the past look (fields as in ../protagonist/physics.json). Ponytail and body as today; the cardigan is shorter and heavier than the coat: it follows runs, stops and landings by a little. cloth: share of the coat's keyed swing in the clips.",
+ "_doc": "Secondary motion of the past look (fields as in ../protagonist/physics.json). ponytail: the loose hair down her back, joint after joint from the head to the ends (the piece hair_back_root is part of the head); limits and delay (seconds until the pull of the movement arrives) grow toward the ends, sway is the slow movement at rest in degrees. locks: the hair on either side of the face. The cardigan is shorter and heavier than the coat. cloth / hair: share of the coat's and the ponytail's keyed swing in the clips.",
  "fixedStep": 0.004167,
  "maxSteps": 16,
  "teleportDistance": 72,
  "ponytail": {
   "gravity": 1350,
-  "inertia": 0.75,
-  "drag": 1.2,
-  "turnImpulse": 6,
+  "inertia": 0.55,
+  "drag": 1.7,
+  "turnImpulse": 1.5,
   "hangSpeed": 10,
   "joints": [
    {
     "bone": "PonytailRoot",
-    "stiffness": 140,
-    "damping": 16,
-    "maxAngle": 25
+    "stiffness": 240,
+    "damping": 19,
+    "minAngle": -6,
+    "maxAngle": 15,
+    "delay": 0.01,
+    "sway": 0.5
    },
    {
     "bone": "PonytailMiddle",
-    "stiffness": 100,
-    "damping": 12,
-    "maxAngle": 40
+    "stiffness": 210,
+    "damping": 15,
+    "minAngle": -8,
+    "maxAngle": 19,
+    "delay": 0.03,
+    "sway": 1.1
    },
    {
     "bone": "PonytailTip",
-    "stiffness": 70,
+    "stiffness": 175,
+    "damping": 11.5,
+    "minAngle": -11,
+    "maxAngle": 24,
+    "delay": 0.05,
+    "sway": 2
+   },
+   {
+    "bone": "HairTip",
+    "stiffness": 145,
     "damping": 9,
-    "maxAngle": 55
+    "minAngle": -13,
+    "maxAngle": 28,
+    "delay": 0.08,
+    "sway": 3
    }
-  ]
+  ],
+  "swayRate": 0.22
  },
  "bust": {
   "enabled": true,
@@ -66,5 +85,36 @@
    }
   ]
  },
- "cloth": 0.45
+ "cloth": 0.45,
+ "locks": {
+  "gravity": 500,
+  "inertia": 0.4,
+  "drag": 0.5,
+  "hangSpeed": 10,
+  "turnImpulse": 1,
+  "swayRate": 0.22,
+  "joints": [
+   {
+    "bone": "HairSideNear",
+    "stiffness": 300,
+    "damping": 20,
+    "minAngle": -4,
+    "maxAngle": 8,
+    "delay": 0.03,
+    "sway": 0.6,
+    "maxHang": 12
+   },
+   {
+    "bone": "HairSideFar",
+    "stiffness": 300,
+    "damping": 20,
+    "minAngle": -4,
+    "maxAngle": 8,
+    "delay": 0.03,
+    "sway": 0.6,
+    "maxHang": 12
+   }
+  ]
+ },
+ "hair": 0.45
 }

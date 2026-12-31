@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Widow of the past, in-game parts (과거 위도우 인게임 도트): cut from ONE picture of the user's,
-assets/characters/protagonist_past/source/reference_4head.webp (never written to), onto the joints of the present Widow
+Widow of the past, in-game parts (과거 위도우 인게임 도트): cut from the user's picture,
+assets/characters/protagonist_past/source/reference_4head_loose.webp (never written to), onto the joints of the present Widow
 (same bone names, same part names, same draw order: scripts/build_4head*.py), so that every clip in animations.json plays.
 
     python3 scripts/build_past_widow.py [--map]
@@ -15,7 +15,11 @@ assets/characters/protagonist_past/source/reference_4head.webp (never written to
      the picture back pixel for pixel.
   4. HIDDEN: what the cardigan, the arm and the hair cover is completed under them with the colours beside it (whole thigh,
      hips, jumper, sleeve ends ...). Hidden at rest; no joint opens when it turns.
-  5. from behind (recollections): BACK parts, made of the same pixels: hair over the face, cardigan over the front.
+  5. the loose hair is one mass in five pieces along its flow (HAIR), each with its own pixels again under the piece above
+     it: hair_back_root stays on the head, upper / middle / lower / tip hang from one another; a lock on either side of the
+     face hangs by itself. Where the picture is the same as the earlier one with the ponytail (reference_4head.webp: body,
+     clothes, face), the cells already set right there are used.
+  6. from behind (recollections): BACK parts, made of the same pixels: hair over the face, cardigan over the front.
 
 Outputs: parts/*.png, rig.json, parts/manifest.json, source/reference_4head_game.png, source/reference_4head_back.png,
 screenshots/past-widow-parts.png.
@@ -33,7 +37,7 @@ import build_4head as b4  # noqa: E402
 import build_4head_ref as r4  # noqa: E402
 
 BASE = os.path.join(b4.ROOT, 'assets/characters/protagonist_past')
-SRC, OUT = os.path.join(BASE, 'source/reference_4head.webp'), os.path.join(BASE, 'parts')
+TIED, SRC, OUT = os.path.join(BASE, 'source/reference_4head.webp'), os.path.join(BASE, 'source/reference_4head_loose.webp'), os.path.join(BASE, 'parts')
 HEAD_TOP, SOLE, LEFT = 191, 1397, 4          # source px: top of the head without the ponytail, soles, first column
 CELL = (SOLE - HEAD_TOP + 1) / 96
 TOP = HEAD_TOP - int(round(CELL * 5))        # five rows for the ponytail above the head
@@ -83,9 +87,89 @@ def poly(*pts):
 W, H = 84, 101
 
 
+# hair of the loose picture: outlines and strands thinner than a cell, both locks beside the face
+LOOSE_EDITS = [
+    (31, 42, '%W%xWx#'), (32, 42, '%W%xWx#'), (33, 42, '%W%uWu#'), (34, 42, '#W%'), (35, 43, '%%'), (30, 42, 'W%'),
+    (31, 55, '%'), (32, 55, '%'), (36, 52, '%WW%%'), (37, 52, '%W%'), (38, 52, '%W%'), (39, 52, '%W%'), (40, 53, '%W%'), (41, 53, '%%%'),
+    (16, 37, 'u'), (17, 35, 'uu'), (18, 33, 'uu'), (19, 31, 'uu'), (28, 32, 'uu'), (29, 30, 'uuW'), (30, 27, 'uuu'), (31, 24, 'uuu'), (32, 22, 'uuu'),
+    (44, 41, 'k'), (47, 31, '#'), (51, 28, '##'), (45, 33, 'kk###'),
+]
+
+
 def picture():
-    """Character map of the reduced picture ('.' = nothing)."""
-    a = b4.load(SRC)
+    """Character map of her with loose hair: the cells both pictures share as they were set right in the first."""
+    old, new = grid(TIED, EDITS), grid(SRC, [])
+    A, B = b4.load(TIED), b4.load(SRC)
+    df = (np.abs(A[..., :3] * (A[..., 3:] > 0) - B[..., :3] * (B[..., 3:] > 0)).max(-1) > 60) | ((A[..., 3] > 0) != (B[..., 3] > 0))
+    for y in range(H):
+        for x in range(W):
+            y0, x0 = TOP + y * CELL, LEFT + x * CELL
+            if df[int(y0):int(y0 + CELL), int(x0):int(x0 + CELL)].mean() > .25: old[y, x] = new[y, x]
+    old[69:] = grid(TIED, EDITS)[69:]
+    for y, x, s in LOOSE_EDITS:
+        old[y, x:x + len(s)] = list(s)
+    old[back_hair() & (old == 's')] = 'u'
+    return old
+
+
+# ----------------------------------------------------------------- HAIR
+# where the back hair ends (last column) against ear, collar and arm
+EDGE = {**{y: 36 for y in range(19, 27)}, **{y: 40 for y in range(27, 32)}, 32: 36, 33: 34, 34: 34, 35: 33, 36: 33, 37: 33, 38: 33, 39: 32, 40: 32, 41: 33, 42: 32,
+        43: 32, 44: 31, 45: 30, 46: 30, 47: 30, 48: 29, 49: 29, 50: 28, 51: 27, 52: 27, 53: 27}
+# the flow of the mass: joints of upper, middle, lower and tip, and its end
+FLOW = [(36, 18), (31, 25), (27, 33), (25, 41), (24, 48), (23, 54)]
+BACK_HAIR = ['hair_back_root', 'hair_back_upper', 'hair_back_middle', 'hair_back_lower', 'hair_back_tip']
+OVER = 6          # cells a piece goes on under the one above it
+NEAR = {22: (39, 41), 23: (39, 41), 24: (39, 42), 25: (39, 42), 26: (40, 42), 27: (40, 43), 28: (41, 43), 29: (41, 43), 30: (41, 43), 31: (42, 44), 32: (42, 44), 33: (42, 44), 34: (42, 44), 35: (43, 44)}
+FAR = {27: (53, 56), 28: (52, 56), 29: (51, 56), 30: (50, 56), 31: (50, 56), 32: (50, 56), 33: (51, 57), 34: (52, 57), 35: (52, 57), 36: (52, 57), 37: (52, 54), 38: (52, 54), 39: (52, 54), 40: (53, 55), 41: (53, 55)}
+
+
+def rows(spans):
+    m = np.zeros((H, W), bool)
+    for y, (a, b) in spans.items(): m[y, a:b + 1] = True
+    return m
+
+
+def back_hair():
+    m = rows({y: (0, e) for y, e in EDGE.items()})
+    y, x = np.mgrid[:H, :W]
+    crown = ((x - 30) * 7 - (y - 19) * 8 > 0) & (y < 27)              # from the edge of the head to the ear: the head's own
+    return m & ~crown & ~((x >= 36) & (y < 27))
+
+
+def along():
+    """How far down the flow a cell lies: 0 (root) .. 4 (tip), and its distance past the cut of each piece."""
+    y, x = np.mgrid[:H, :W].astype(float)
+    k, past = np.zeros((H, W), int), []
+    for i in range(1, 5):
+        d = np.subtract(FLOW[i + 1], FLOW[i - 1]).astype(float); d /= np.hypot(*d)
+        t = (x + .5 - FLOW[i][0]) * d[0] + (y + .5 - FLOW[i][1]) * d[1]
+        past.append(t); k = np.where((t > 0) & (k == i - 1), i, k)
+    k[(x >= 35) & (y <= 32)] = 0                                      # nape, behind the ear
+    return k, past
+
+
+def cut_hair(C, mask):
+    """Pieces of the back hair: (own cells, all cells with what goes on under the piece above and under the arm)."""
+    k, past = along()
+    full = np.where(mask & (C != '.'), C, '.')
+    for y in range(33, 51):                                           # behind the arm: strands in shade, then an edge
+        for i, c in enumerate('uupu%'):
+            if full[y, EDGE[y] + 1 + i] == '.': full[y, EDGE[y] + 1 + i] = c
+    out, solid = {}, ndimage.binary_erosion(full != '.', iterations=1)
+    for i, n in enumerate(BACK_HAIR):
+        P = np.where((full != '.') & (k == i), full, '.')
+        if i:
+            up = (k == i - 1) & (past[i - 1] > -OVER) & solid
+            P = np.where(up, full, P)
+            P[up & np.isin(P, ['%', '#'])] = 'p'
+        out[n] = P
+    return out
+
+
+def grid(src, edits):
+    """Character map of a reduced picture ('.' = nothing)."""
+    a = b4.load(src)
     op = a[..., 3] > 0
     lab, n = ndimage.label(op)
     a[lab != 1 + int(np.argmax(ndimage.sum(op, lab, range(1, n + 1)))), 3] = 0      # loose residue around her
@@ -108,7 +192,7 @@ def picture():
     r, _ = b4.clean(b4.reduce(idx[TOP:SOLE + 1, LEFT:], COL, CELL))
     inv = {v: k for k, v in PAL.items()}
     C = np.array([[inv[tuple(int(v) for v in p[:3])] if p[3] else '.' for p in row] for row in r])[:H, :W]
-    for y, x, s in EDITS:
+    for y, x, s in edits:
         for i, c in enumerate(s):
             if c != ' ':
                 C[y, x + i] = c
@@ -118,15 +202,16 @@ def picture():
 
 # ----------------------------------------------------------------- LABEL RULES (columns / rows of the map, --map)
 def label(C):
+    hair = {'hair_side_near': rows(NEAR), 'hair_side_far': rows(FAR), 'back': back_hair()}
     arm = poly((34, 33), (40, 33), (41, 38), (39, 43), (37, 48), (37, 52), (35, 57), (35, 58), (33, 65), (27, 65), (27, 50), (31, 44), (33, 38))
     far = poly((53, 35), (55, 36), (57, 46), (60, 52), (62, 64), (57, 64), (57, 60), (57, 53), (53, 50), (53, 42))
     col, row = np.arange(W)[None, :], np.arange(H)[:, None]
     far = (far | ((col == 56) & (row >= 53) & (row <= 57))) & ~((col == 56) & (row >= 58))
-    pony_x = [(6, 38), (8, 36), (9, 34), (10, 33), (12, 32), (13, 31), (17, 30), (21, 29), (27, 30), (34, 32), (39, 33), (43, 31), (46, 30), (50, 29), (60, 27)]
     L = np.full((H, W), '', object)
     for y, x in zip(*np.nonzero(C != '.')):
-        c, px = C[y, x], next((v for r, v in pony_x if y <= r), -1)
-        if y <= 54 and x <= px: n = 'ponytail'
+        c = C[y, x]
+        lock = next((k for k, m in hair.items() if m[y, x] and (k != 'hair_side_far' or c in 'Wuqp%')), None)
+        if lock: n = lock
         elif y <= 29 or (y <= 34 and x <= 34 and c in '%pquJ') or (y <= 34 and 39 <= x <= 43 and c in 'W%pq#' and x <= 43 and not (y >= 33 and x >= 43) and not (y >= 31 and x == 43)) or (y <= 36 and x >= 51 and c in 'W%pqu'): n = 'head_base'
         elif y <= 32 and 43 <= x <= 49: n = 'neck'
         elif y <= 34 and 43 <= x <= 50: n = 'collar'
@@ -148,7 +233,11 @@ def label(C):
     return L
 
 
-PONY_CUTS = {'ponytail_root': (0, 19), 'ponytail_middle': (18, 35), 'ponytail_tip': (34, 60)}
+# part -> (bone, z) of what the present Widow does not have; the three ponytail joints carry the mass down to its lower end
+HAIR_BONE = {'hair_back_tip': ('HairTip', 0), 'hair_back_lower': ('PonytailTip', 1), 'hair_back_middle': ('PonytailMiddle', 2), 'hair_back_upper': ('PonytailRoot', 3),
+             'hair_back_root': ('Head', 4), 'hair_side_far': ('HairSideFar', 95), 'hair_side_near': ('HairSideNear', 112)}
+PARTS = {**{n: v for n, v in b4.PART_BONE.items() if not n.startswith('ponytail')}, **HAIR_BONE}
+PARENT = {**b4.PARENT, 'HairTip': 'PonytailTip', 'HairSideNear': 'Head', 'HairSideFar': 'Head'}
 EYES = {'eye_near': (40, 21, 48, 24), 'eye_far': (51, 21, 55, 24)}
 FACE_SKIN = 's'
 
@@ -177,7 +266,7 @@ HIDDEN = [
     ('collar', 0, 'W', [(43, 31), (50, 31), (51, 36), (43, 36)]),
     ('bust', 1, 'W', [(43, 33), (52, 33), (54, 37), (54, 41), (43, 41)]),
 ]
-FILL = {'ponytail_root': 3, 'ponytail_middle': 3, 'ponytail_tip': 2, 'head_base': 2, 'neck': 0, 'collar': 1, 'bust': 1, 'hand_far': 0, 'forearm_far': 0, 'thigh_near': 1, 'thigh_far': 1, 'shin_near': 1, 'shin_far': 1}
+FILL = {'hair_side_near': 0, 'hair_side_far': 1, 'head_base': 2, 'neck': 0, 'collar': 1, 'bust': 1, 'hand_far': 0, 'forearm_far': 0, 'thigh_near': 1, 'thigh_far': 1, 'shin_near': 1, 'shin_far': 1}
 
 JOINTS = {
     'Pelvis': (46, 56), 'Spine': (46, 50), 'Torso': (46, 50), 'Bust': (47, 35),
@@ -187,9 +276,10 @@ JOINTS = {
     'ThighNear': (43, 59), 'ShinNear': (36, 77), 'FootNear': (31, 92),
     'ThighFar': (51, 59), 'ShinFar': (49, 77), 'FootFar': (49, 92),
     'JacketNear': (40, 33), 'JacketTailNear': (39, 52), 'JacketFar': (53, 37), 'JacketTailFar': (55, 53),
-    'PonytailRoot': (36, 9), 'Eyes': (48, 23), 'Eyebrows': (48, 20), 'Mouth': (49, 27),
+    'PonytailRoot': FLOW[1], 'PonytailMiddle': FLOW[2], 'PonytailTip': FLOW[3], 'HairTip': FLOW[4],
+    'HairSideNear': (41, 22), 'HairSideFar': (54, 27), 'Eyes': (48, 23), 'Eyebrows': (48, 20), 'Mouth': (49, 27),
 }
-ENDS = {**r4.ENDS, 'Head': (46, 5), 'HandNear': (31, 63), 'HandFar': (59, 63), 'JacketTailNear': (37, 67), 'JacketTailFar': (56, 67)}
+ENDS = {**r4.ENDS, 'PonytailRoot': FLOW[2], 'PonytailMiddle': FLOW[3], 'PonytailTip': FLOW[4], 'HairTip': FLOW[5], 'HairSideNear': (43, 36), 'HairSideFar': (54, 41), 'Head': (46, 5), 'HandNear': (31, 63), 'HandFar': (59, 63), 'JacketTailNear': (37, 67), 'JacketTailFar': (56, 67)}
 
 
 def rgba(C):
@@ -248,6 +338,12 @@ def behind(C, L):
         c = {'%': 'u', 'p': 'u'}.get(c, c)                           # strands, softer: no line may look like a face
         if y >= 27 and c == 'W': c = 'u'                             # the nape lies in shade
         head[y, x] = c
+    # the lower edge of the head melts into the hair down her back
+    head[31:] = '.'
+    for y in range(20, 31):
+        for x in range(35, 55):
+            if head[y, x] in '.%#p' and ndimage.binary_fill_holes(head != '.')[y, x] or (y > 23 and 37 <= x <= 52): head[y, x] = 'u' if (x + y) % 9 == 0 or y > 28 and x % 4 == 0 else 'W'
+    top = head[8:20]; top[np.isin(top, list('p%#')) & ndimage.binary_erosion(head != '.')[8:20]] = 'u'
     out['head_back'] = head
     # cardigan: one width from shoulder to shoulder, its own cloth and its own mirror image, a seam in the middle
     for name, y0, y1 in (('jacket_back', 32, 53), ('jacket_tail_back', 50, 68)):
@@ -265,6 +361,29 @@ def behind(C, L):
                 ys = np.nonzero(P[:, x] != '.')[0]
                 if len(ys): P[ys[-1], x] = '#'
         out[name] = P
+    # the hair down her back: five wavy locks as wide and as long as the mass seen from the side, ends of different length
+    M = np.full((H, W), '.', object)
+    edges, ends = [-1, -.6, -.2, .22, .62, 1], [50, 53, 51, 54, 50]
+    for y in range(17, 55):
+        half = np.interp(y, [17, 21, 26, 32, 40, 48, 54], [12, 12.5, 11.5, 12, 13, 12.5, 12]) + .7 * np.sin(y * .75)
+        for x in range(28, 62):
+            t = (x - 44.5 - np.interp(y, [20, 30], [0, 1]) * .9 * np.sin(y * .42)) / half
+            n = next((i for i in range(5) if edges[i] <= t < edges[i + 1]), None)
+            if n is None: continue
+            side = abs(2 * (t - edges[n]) / (edges[n + 1] - edges[n]) - 1)
+            if y > ends[n] - 5 * side ** 1.6: continue
+            first = (t - edges[n]) * half < 1 and n > 0                # the line between two locks
+            M[y, x] = ('.' if y < 20 else 'u' if y < 31 else 'p' if y < 41 else '%') if first else 'u' if y > 26 and side < .25 and (y + 3 * n) % 9 < 5 else 'W'
+            if M[y, x] == '.': M[y, x] = 'W'
+    body = M != '.'
+    rim = body & ~ndimage.binary_erosion(body) & (np.arange(H)[:, None] > 18)
+    M[rim] = '%'
+    k = np.clip((np.arange(H)[:, None] - [[27, 34, 41, 48]] >= 0).sum(1), 0, 4)[:, None] * np.ones((1, W), int)
+    solid = ndimage.binary_erosion(M != '.', iterations=1)
+    for i, n in enumerate(BACK_HAIR):
+        P = np.where(k == i, M, '.')
+        if i: P = np.where((k == i - 1) & solid & (np.arange(H)[:, None] >= [27, 34, 41, 48][i - 1] - 4), np.where(np.isin(M, ['%', '#']), 'p', M), P)
+        out[n.replace('hair_back', 'hair_behind')] = P
     # ear protectors of the shooting range (a thing, not her)
     P = np.full((H, W), '.', object)
     for x in range(37, 56):
@@ -274,10 +393,10 @@ def behind(C, L):
     return out
 
 
-BACK = {'image': {'head_base': 'head_back', 'jacket_near': 'jacket_back', 'jacket_tail_near': 'jacket_tail_back', 'collar': 'ear_protectors'},
-        'hide': ['hair_front', 'eye_near', 'eye_far', 'mouth', 'beauty_mark', 'bust', 'neck', 'torso', 'jacket_far', 'jacket_tail_far'],
+BACK = {'image': {**{n: n.replace('hair_back', 'hair_behind') for n in BACK_HAIR}, 'head_base': 'head_back', 'jacket_near': 'jacket_back', 'jacket_tail_near': 'jacket_tail_back', 'collar': 'ear_protectors'},
+        'hide': ['hair_front', 'hair_side_near', 'hair_side_far', 'eye_near', 'eye_far', 'mouth', 'beauty_mark', 'bust', 'neck', 'torso', 'jacket_far', 'jacket_tail_far'],
         # hair in front of the coat, both arms beside it
-        'z': {'ponytail_tip': 140, 'ponytail_middle': 141, 'ponytail_root': 142, 'upper_arm_far': 86, 'forearm_far': 87, 'hand_far': 88}}
+        'z': {'hair_back_tip': 140, 'hair_back_lower': 141, 'hair_back_middle': 142, 'hair_back_upper': 143, 'hair_back_root': 145, 'upper_arm_far': 86, 'forearm_far': 87, 'hand_far': 88}}
 
 
 def crop(P):
@@ -301,14 +420,12 @@ def main():
         for y in range(H):
             print(f'{y:3d} ' + ''.join(C[y]))
         return
-    z = {n: v for n, (_, v) in b4.PART_BONE.items()}
+    z = {n: v for n, (_, v) in PARTS.items()}
     L = label(C)
     masks = {n: L == n for n in sorted(set(L[L != ''].ravel()))}
-    pony = masks.pop('ponytail')
-    names = list(PONY_CUTS)
-    for i, n in enumerate(names):
-        r0, r1 = PONY_CUTS[n][0], (PONY_CUTS[names[i + 1]][0] - 1 if i < 2 else 99)
-        masks[n] = pony & (np.arange(H)[:, None] >= r0) & (np.arange(H)[:, None] <= r1)
+    back = masks.pop('back')
+    flow, _ = along()
+    for i, n in enumerate(BACK_HAIR): masks[n] = back & (flow == i)
     head = masks['head_base']
     face = {}
     for n, (x0, y0, x1, y1) in EYES.items():
@@ -319,10 +436,13 @@ def main():
     for (x0, y0, x1, y1) in EYES.values():
         front[y0:y1 + 1, x0:x1 + 1] = True
     front &= head & np.isin(C, list('Wpqu'))
+    # the fringe over the forehead, down to the lashes (the head keeps the same cells under it)
+    front |= head & np.isin(C, list('Wpqu%')) & poly((44, 11), (53, 11), (56, 20), (51, 20), (48, 21), (43, 17), (41, 20)) & ~(face['eye_near'] | face['eye_far'])
     face['mouth'] = C == 'M'
     mole = np.zeros((H, W), bool); mole[25, 44] = True
     face['beauty_mark'] = mole
     P = complete(masks, C, z)
+    P.update(cut_hair(C, back))
     for n, m in face.items():                                        # the face goes on under them
         P['head_base'][m] = FACE_SKIN
         Q = np.full((H, W), '.', object); Q[m] = C[m]; P[n] = Q
@@ -351,15 +471,9 @@ def main():
 
     def rxy(p): return int(round(p[0] - ORIGIN_X)), int(round(p[1] - (SOLE_ROW + 1)))
     J = dict(JOINTS)
-
-    def strand(row):
-        xs = np.nonzero(pony[row])[0]
-        return float(xs.mean()) + .5, row + .5
-    J['PonytailMiddle'], J['PonytailTip'] = strand(19), strand(35)
-    ENDS['PonytailTip'] = strand(52)
     J['FrontHair'] = J['Head']
     bones = []
-    for name, parent in b4.PARENT.items():
+    for name, parent in PARENT.items():
         if name == 'Root':
             bones.append({'name': 'Root', 'parent': None, 'x': 0, 'y': 0, 'angle': 0, 'length': 0}); continue
         x, y = rxy(J[name]); angle, length, e = 90, 0, ENDS.get(name)
@@ -371,23 +485,22 @@ def main():
         if name.startswith('Shoulder') or name in ('Torso', 'Bust', 'Eyes', 'Eyebrows', 'Mouth', 'FrontHair'): length = 0
         bones.append({'name': name, 'parent': parent, 'x': x, 'y': y, 'angle': angle, 'length': length})
     rparts = []
-    for name, (bone, zz) in b4.PART_BONE.items():
+    for name, (bone, zz) in PARTS.items():
         img = {'mouth': 'mouth_smile', 'eye_closed_near': 'eye_closed', 'eye_closed_far': 'eye_closed'}.get(name, name)
         x, y = rxy(pos['mouth_smile' if name == 'mouth' else name])
         d = {'name': name, 'image': img, 'bone': bone, 'x': x, 'y': y, 'z': zz}
         if name.startswith('eye_closed') or name.startswith('eyebrow'): d['visible'] = False
         rparts.append(d)
 
-    PB = {n: (b, v) for n, (b, v) in b4.PART_BONE.items()}
     back = dict(BACK, parts=[])
     for name, img in BACK['image'].items():
         x, y = rxy(pos[img])
-        back['parts'].append({'name': name, 'image': img, 'bone': 'Head' if img == 'ear_protectors' else PB[name][0], 'x': x, 'y': y, 'z': 145 if img == 'ear_protectors' else PB[name][1]})
+        back['parts'].append({'name': name, 'image': img, 'bone': 'Head' if img == 'ear_protectors' else PARTS[name][0], 'x': x, 'y': y, 'z': 146 if img == 'ear_protectors' else BACK['z'].get(name, PARTS[name][1])})
     del back['image']
     for f in os.listdir(OUT):
         if f.endswith('.png'): os.remove(os.path.join(OUT, f))
     for n, a in sorted(parts.items()): Image.fromarray(a).save(os.path.join(OUT, n + '.png'))
-    json.dump({'source': 'source/reference_4head.webp', 'refCell': CELL, 'parts': {n: {'w': int(a.shape[1]), 'h': int(a.shape[0])} for n, a in sorted(parts.items())}}, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
+    json.dump({'source': 'source/reference_4head_loose.webp', 'refCell': CELL, 'parts': {n: {'w': int(a.shape[1]), 'h': int(a.shape[0])} for n, a in sorted(parts.items())}}, open(os.path.join(OUT, 'manifest.json'), 'w'), indent=1)
     Image.fromarray(rgba(C)).save(os.path.join(BASE, 'source/reference_4head_game.png'))
     rig = {'_doc': 'Widow of the past on the joints of the present one (see ../protagonist/rig.json for the fields). Generated by scripts/build_past_widow.py.',
            'version': 1, 'height': 96, 'headHeight': 25, 'headTop': -96, 'chinY': -72, 'bones': bones, 'parts': rparts,

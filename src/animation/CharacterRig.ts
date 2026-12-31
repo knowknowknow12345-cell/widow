@@ -1,5 +1,5 @@
 import { Transform2D } from '../math/Transform2D';
-import { Bone, BONE_NAMES, SCENE_BONES, type BoneName } from './Bone';
+import { Bone, BONE_NAMES, LOOK_BONES, SCENE_BONES, type BoneName } from './Bone';
 import type { SocketName } from '../thread/ThreadTypes';
 import rigJson from '../../assets/characters/protagonist/rig.json';
 
@@ -67,7 +67,7 @@ export class CharacterRig {
   /** `required`: joints the rig must have (a scene character brings its own list). */
   constructor(data: RigData = RIG_DATA, required: readonly BoneName[] = BONE_NAMES) {
     for (const d of data.bones) {
-      if (![...BONE_NAMES, ...SCENE_BONES].includes(d.name as BoneName)) throw new Error(`rig.json: unknown bone ${d.name}`);
+      if (![...BONE_NAMES, ...SCENE_BONES, ...LOOK_BONES].includes(d.name as BoneName)) throw new Error(`rig.json: unknown bone ${d.name}`);
       const parent = d.parent ? this.bones.get(d.parent as BoneName) : null;
       if (d.parent && !parent) throw new Error(`rig.json: parent ${d.parent} must come before ${d.name}`);
       const bone = new Bone(d.name as BoneName, parent ?? null, 0, 0, 0, 0);
@@ -80,9 +80,16 @@ export class CharacterRig {
 
   /**
    * Take the rest pose and the parts of `data` (the same joints): at first, and when a figure changes its look. The
-   * bones stay the same objects and keep the pose they are in, so clips, springs and IK go on where they were.
+   * bones stay the same objects and keep the pose they are in, so clips, springs and IK go on where they were. Joints of
+   * one look only (LOOK_BONES, at the ends of the tree) come and go with it.
    */
   dress(data: RigData): void {
+    const own = (n: string) => (LOOK_BONES as readonly string[]).includes(n);
+    for (const b of [...this.bones.values()]) if (own(b.name) && !data.bones.some((d) => d.name === b.name)) {
+      b.parent!.children.splice(b.parent!.children.indexOf(b), 1);
+      this.bones.delete(b.name);
+    }
+    for (const d of data.bones) if (own(d.name) && !this.bones.has(d.name as BoneName)) this.bones.set(d.name as BoneName, new Bone(d.name as BoneName, this.bones.get(d.parent as BoneName)!, 0, 0, 0, 0));
     if (data.bones.length !== this.bones.size || data.bones.some((d) => (this.bones.get(d.name as BoneName)?.parent?.name ?? null) !== d.parent)) throw new Error('rig.json: a look must have the same joints');
     const pose = [...this.bones.values()].map((b) => [b.angle, b.offsetX, b.offsetY] as const);
     const body = [this.bodyRotation, this.rootOffsetX, this.rootOffsetY] as const;

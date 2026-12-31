@@ -129,26 +129,26 @@
   {
    "name": "PonytailRoot",
    "parent": "Head",
-   "x": -10,
-   "y": -92,
-   "angle": 144,
-   "length": 17
+   "x": -15,
+   "y": -76,
+   "angle": 117,
+   "length": 9
   },
   {
    "name": "PonytailMiddle",
    "parent": "PonytailRoot",
-   "x": -24,
-   "y": -82,
-   "angle": 90,
-   "length": 16
+   "x": -19,
+   "y": -68,
+   "angle": 104,
+   "length": 8
   },
   {
    "name": "PonytailTip",
    "parent": "PonytailMiddle",
-   "x": -24,
-   "y": -66,
-   "angle": 93,
-   "length": 18
+   "x": -21,
+   "y": -60,
+   "angle": 98,
+   "length": 7
   },
   {
    "name": "ShoulderFar",
@@ -261,33 +261,33 @@
    "y": -9,
    "angle": 0,
    "length": 6
+  },
+  {
+   "name": "HairTip",
+   "parent": "PonytailTip",
+   "x": -22,
+   "y": -53,
+   "angle": 99,
+   "length": 6
+  },
+  {
+   "name": "HairSideNear",
+   "parent": "Head",
+   "x": -5,
+   "y": -79,
+   "angle": 82,
+   "length": 14
+  },
+  {
+   "name": "HairSideFar",
+   "parent": "Head",
+   "x": 8,
+   "y": -74,
+   "angle": 90,
+   "length": 14
   }
  ],
  "parts": [
-  {
-   "name": "ponytail_tip",
-   "image": "ponytail_tip",
-   "bone": "PonytailTip",
-   "x": -35,
-   "y": -69,
-   "z": 1
-  },
-  {
-   "name": "ponytail_middle",
-   "image": "ponytail_middle",
-   "bone": "PonytailMiddle",
-   "x": -34,
-   "y": -86,
-   "z": 2
-  },
-  {
-   "name": "ponytail_root",
-   "image": "ponytail_root",
-   "bone": "PonytailRoot",
-   "x": -32,
-   "y": -100,
-   "z": 3
-  },
   {
    "name": "jacket_tail_far",
    "image": "jacket_tail_far",
@@ -365,14 +365,14 @@
    "image": "torso",
    "bone": "Torso",
    "x": -7,
-   "y": -68,
+   "y": -70,
    "z": 50
   },
   {
    "name": "collar",
    "image": "collar",
    "bone": "Torso",
-   "x": -4,
+   "x": -3,
    "y": -70,
    "z": 52
   },
@@ -388,8 +388,8 @@
    "name": "jacket_near",
    "image": "jacket_near",
    "bone": "JacketNear",
-   "x": -12,
-   "y": -74,
+   "x": -11,
+   "y": -70,
    "z": 70
   },
   {
@@ -429,7 +429,7 @@
    "image": "upper_arm_near",
    "bone": "UpperArmNear",
    "x": -16,
-   "y": -71,
+   "y": -70,
    "z": 100
   },
   {
@@ -461,7 +461,7 @@
    "image": "head_base",
    "bone": "Head",
    "x": -16,
-   "y": -96,
+   "y": -95,
    "z": 110
   },
   {
@@ -537,13 +537,71 @@
    "image": "hair_front",
    "bone": "FrontHair",
    "x": -6,
-   "y": -80,
+   "y": -90,
    "z": 130
+  },
+  {
+   "name": "hair_back_tip",
+   "image": "hair_back_tip",
+   "bone": "HairTip",
+   "x": -30,
+   "y": -60,
+   "z": 0
+  },
+  {
+   "name": "hair_back_lower",
+   "image": "hair_back_lower",
+   "bone": "PonytailTip",
+   "x": -31,
+   "y": -67,
+   "z": 1
+  },
+  {
+   "name": "hair_back_middle",
+   "image": "hair_back_middle",
+   "bone": "PonytailMiddle",
+   "x": -29,
+   "y": -75,
+   "z": 2
+  },
+  {
+   "name": "hair_back_upper",
+   "image": "hair_back_upper",
+   "bone": "PonytailRoot",
+   "x": -26,
+   "y": -81,
+   "z": 3
+  },
+  {
+   "name": "hair_back_root",
+   "image": "hair_back_root",
+   "bone": "Head",
+   "x": -20,
+   "y": -82,
+   "z": 4
+  },
+  {
+   "name": "hair_side_far",
+   "image": "hair_side_far",
+   "bone": "HairSideFar",
+   "x": 3,
+   "y": -75,
+   "z": 95
+  },
+  {
+   "name": "hair_side_near",
+   "image": "hair_side_near",
+   "bone": "HairSideNear",
+   "x": -7,
+   "y": -79,
+   "z": 112
   }
  ],
  "back": {
   "hide": [
    "hair_front",
+   "hair_side_near",
+   "hair_side_far",
    "eye_near",
    "eye_far",
    "mouth",
@@ -555,20 +613,62 @@
    "jacket_tail_far"
   ],
   "z": {
-   "ponytail_tip": 140,
-   "ponytail_middle": 141,
-   "ponytail_root": 142,
+   "hair_back_tip": 140,
+   "hair_back_lower": 141,
+   "hair_back_middle": 142,
+   "hair_back_upper": 143,
+   "hair_back_root": 145,
    "upper_arm_far": 86,
    "forearm_far": 87,
    "hand_far": 88
   },
   "parts": [
    {
+    "name": "hair_back_root",
+    "image": "hair_behind_root",
+    "bone": "Head",
+    "x": -14,
+    "y": -84,
+    "z": 145
+   },
+   {
+    "name": "hair_back_upper",
+    "image": "hair_behind_upper",
+    "bone": "PonytailRoot",
+    "x": -14,
+    "y": -78,
+    "z": 143
+   },
+   {
+    "name": "hair_back_middle",
+    "image": "hair_behind_middle",
+    "bone": "PonytailMiddle",
+    "x": -14,
+    "y": -71,
+    "z": 142
+   },
+   {
+    "name": "hair_back_lower",
+    "image": "hair_behind_lower",
+    "bone": "PonytailTip",
+    "x": -15,
+    "y": -64,
+    "z": 141
+   },
+   {
+    "name": "hair_back_tip",
+    "image": "hair_behind_tip",
+    "bone": "HairTip",
+    "x": -14,
+    "y": -57,
+    "z": 140
+   },
+   {
     "name": "head_base",
     "image": "head_back",
     "bone": "Head",
     "x": -16,
-    "y": -96,
+    "y": -95,
     "z": 110
    },
    {
@@ -593,7 +693,7 @@
     "bone": "Head",
     "x": -11,
     "y": -98,
-    "z": 145
+    "z": 146
    }
   ]
  },

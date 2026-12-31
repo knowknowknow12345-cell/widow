@@ -4,7 +4,7 @@ import { STANDINGS, STANDING_SETTINGS, breathAt, filesOf, lookOf, standingLayout
 /** Draws the standing illustrations (config/Standings): body, then the head put together from its parts. */
 const URLS = import.meta.glob([
   '../../assets/portraits/*/body.png', '../../assets/portraits/*/expressions/*.png',
-  '../../assets/portraits/*/body/*.png', '../../assets/portraits/*/*/head_base.png', '../../assets/portraits/*/*/expressions/*/*.png',
+  '../../assets/portraits/*/body/*.png', '../../assets/portraits/*/*/head_base.png', '../../assets/portraits/*/*/layers/*.png', '../../assets/portraits/*/*/expressions/*/*.png',
   '!../../assets/portraits/widow/**',
 ], { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const urlOf = (dir: string, file: string) => URLS[`../../assets/portraits/${dir}/${file}`];
@@ -45,11 +45,24 @@ export interface StandingOptions {
   cut?: number;
 }
 
+/** The pieces in their order on one canvas of the head's size. */
+function paint(canvas: HTMLCanvasElement | null, size: { width: number; height: number }, files: { x: number; y: number; w: number; h: number }[], ims: HTMLImageElement[]): HTMLCanvasElement {
+  const f = canvas ?? document.createElement('canvas');
+  f.width = size.width; // also clears it
+  f.height = size.height;
+  const x = f.getContext('2d')!;
+  files.forEach((p, i) => x.drawImage(ims[i], p.x, p.y, p.w, p.h));
+  return f;
+}
+
 export class StandingRenderer {
   private buf: HTMLCanvasElement | null = null;
   /** The head of the current expression, put together once in its own px (one canvas: nothing of the last one can stay). */
   private face: HTMLCanvasElement | null = null;
   private faceKey = '';
+  /** What of the head lies behind the body, the same way (no expression changes it). */
+  private back: HTMLCanvasElement | null = null;
+  private backKey = '';
   /** Expression, era and body drawn last (tests / e2e). */
   shown = '';
   shownEra = '';
@@ -63,7 +76,8 @@ export class StandingRenderer {
     let head = this.head(c, look);
     if (!head) { look = lookOf(c, '', look.era, look.bodyId); head = this.head(c, look); }
     const body = image(c.dir, look.body.file) ?? image(c.dir, c.body.file);
-    if (!body || !head || alpha <= 0) return;
+    const behind = look.behind.length ? this.behind(c, look) : null;
+    if (!body || !head || (look.behind.length && !behind) || alpha <= 0) return;
     const L = standingLayout(c, W, breath, o.side, o.zoom, look);
     this.shown = look.expression;
     this.shownEra = look.era;
@@ -85,6 +99,7 @@ export class StandingRenderer {
     b.setTransform(L.mirror ? -1 : 1, 0, 0, 1, L.mirror ? W : 0, 0);
     b.imageSmoothingEnabled = true;
     b.imageSmoothingQuality = 'high';
+    if (behind) b.drawImage(behind, L.head.x, L.head.y, L.head.w, L.head.h);
     b.drawImage(body, L.body.x, L.body.y, L.body.w, L.body.h);
     b.drawImage(head, L.head.x, L.head.y, L.head.w, L.head.h);
     b.restore();
@@ -95,6 +110,17 @@ export class StandingRenderer {
       g.drawImage(this.buf!, 0, 0);
       g.restore();
     }
+  }
+
+  /** Hair and neck behind the body as one picture; null while a piece is not there. */
+  private behind(c: StandingConfig, look: StandingLook): CanvasImageSource | null {
+    const ims = look.behind.map((p) => image(c.dir, p.file)), key = `${c.id}/${look.era}`;
+    if (ims.some((im) => !im)) return null;
+    if (this.backKey !== key) {
+      this.back = paint(this.back, look.head, look.behind, ims as HTMLImageElement[]);
+      this.backKey = key;
+    }
+    return this.back;
   }
 
   /**
@@ -109,12 +135,7 @@ export class StandingRenderer {
     if (ims.length === 1) return ims[0];
     const key = `${c.id}/${look.era}/${look.expression}`;
     if (this.faceKey !== key) {
-      this.face ??= document.createElement('canvas');
-      const f = this.face;
-      f.width = width; // also clears it
-      f.height = height;
-      const x = f.getContext('2d')!;
-      files.forEach((p, i) => x.drawImage(ims[i]!, p.x, p.y, p.w, p.h));
+      this.face = paint(this.face, look.head, files, ims as HTMLImageElement[]);
       this.faceKey = key;
     }
     return this.face;

@@ -374,7 +374,10 @@ def build(era):
     folder = ROOT / era
     shutil.rmtree(folder / 'expressions', ignore_errors=True)
     head = open_neck(base, era)
-    save(join_lock(head) if era == 'past' else head, folder / 'head_base.png')
+    if era == 'past':
+        layers(join_lock(head), folder)
+    else:
+        save(head, folder / 'head_base.png')
     conf = {}
     for name, P in parts.items():
         conf[name] = []
@@ -399,8 +402,8 @@ CUT = {
              [(761.5, 827.5), (794, 834.8), (794, 848), (768, 848), (763, 834)]],
     'present': [[(610, 981.7), (622, 985), (680, 1001), (747, 1024.5), (752.5, 1026.5), (755, 1032), (758.5, 1038), (761, 1042), (766, 1052), (700, 1062), (610, 1002)],
                 [(780.5, 1037), (828, 1046.5), (840, 1049), (840, 1062), (786.5, 1062), (783.5, 1046)]],
-    # only the closed top of the stump: its skin goes on up to where the head's neck has begun, down to the turtleneck
-    'body_past': [[(478, 8), (478, 43), (491, 44), (520, 50), (570, 62), (570, 8)]],
+    # (the past head brings its own neck, drawn behind the body: the stump goes away down to the collar's line)
+    'body_past': [[(470, 0), (470, 47.6), (481.6, 47.6), (483, 54.6), (485, 55.6), (490, 58), (500, 62.4), (510, 66.4), (520, 70), (530, 73), (540, 74.6), (547, 75.2), (549.5, 69.6), (556, 69), (570, 69), (570, 0)]],
     'body': [[(484, 30), (484, 72), (489.5, 72), (489.5, 64), (548.5, 64), (548.5, 82), (560, 81), (560, 30)]],
 }
 
@@ -425,6 +428,57 @@ def join_lock(img):
     img[..., 3] = np.maximum(img[..., 3], fill[..., 0])
     stroke(img, [(817, 795), (810.4, 815), (802.6, 830), (799, 841), (799.5, 856)], [5, 5.5, 7, 8, 8], (28, 23, 24))
     return img
+
+
+# ------------------------------------------------------------------ the past head in pieces
+# Cut along the strands and their black shade. Pieces are taken in this order, each what is left inside its outline.
+# (name, behind the body?, z, polygons)
+LOCK = [(648, 540), (652, 590), (660, 640), (664, 660), (671, 680), (679, 700), (690, 723), (702, 750), (708, 749), (712, 760), (719, 780), (727, 800), (734, 820), (740, 840), (746, 860), (751, 890),
+        (751, 960), (732, 1003), (697, 1048), (660, 1082), (636, 1056), (632, 1078), (670, 1108), (745, 1078), (794, 980), (796, 920), (781, 890), (772, 860), (766, 840), (760, 820), (754.5, 800),
+        (749.5, 780), (745.5, 760), (742, 740), (739, 720), (736, 700), (734, 680), (732, 660), (731, 640), (731, 540)]
+LAYERS = [
+    ('hair_side_near', False, -6, [LOCK]),
+    ('neck', True, -2, [[(622, 580), (660, 574), (728, 648), (780, 684), (847, 719), (838, 730), (833, 740), (826, 760), (818, 784), (814, 795), (810, 806), (804, 816), (797, 828), (793, 842), (740, 850), (655, 802), (596, 782), (606, 700)]]),
+    ('hair_back', True, -4, [[(0, 420), (335, 412), (470, 380), (548, 470), (553, 535), (578, 562), (640, 578), (632, 640), (610, 720), (603, 772), (657, 796), (676, 792), (704, 880), (720, 1000), (720, 1246), (0, 1246)]]),
+    ('hair_back_far', True, -3, [[(1096, 676), (1092, 740), (1130, 790), (1263, 850), (1263, 1060), (1168, 1024), (1160, 1006), (1098, 938), (1062, 890), (1046, 800), (1037, 780), (1040, 694)]]),
+    ('hair_shoulder_far', False, -7, [[(780, 860), (830, 700), (905, 745), (1000, 660), (1040, 590), (1092, 680), (1120, 700), (1263, 850), (1263, 1246), (780, 1246)]]),
+    ('hair_side_far', False, -5, [[(1080, 330), (1120, 230), (1263, 400), (1263, 700), (1040, 700), (1000, 600), (1050, 540)]]),
+]
+
+
+def layers(img, folder):
+    """
+    Every pixel of the head belongs to one piece, so together they are the head again. What lies behind the body goes on
+    16 px under its neighbours (their own pixels, nothing drawn): no gap opens at an edge when both are scaled.
+    """
+    shutil.rmtree(folder / 'layers', ignore_errors=True)
+    (folder / 'head_base.png').unlink(missing_ok=True)
+    shape, solid = img.shape[:2], img[..., 3] > 0
+    left, own = solid.copy(), {}
+    for name, _, _, polys in LAYERS:
+        own[name] = left & (poly(shape, *polys) > 0.5)
+        left &= ~own[name]
+    # face and ear: the skin and the lines around it; the rest is the hair of the crown with the fringe
+    skin = like(img[..., :3], SKIN, 45) * (img[..., 0] - img[..., 2] > 22) * poly(shape, [(530, 390), (650, 390), (650, 580), (530, 580)], [(715, 240), (1100, 240), (1100, 560), (910, 760), (715, 660)])
+    own['face'] = left & (cv2.dilate(np.uint8(skin > 0.5), np.ones((9, 9))) > 0)
+    own['hair_front'] = left & ~own['face']
+    order = [*LAYERS, ('face', False, -8, 0), ('hair_front', False, -4, 0)]
+    conf, whole = [], np.zeros_like(img)
+    for name, behind, z, _ in sorted(order, key=lambda l: (not l[1], l[2])):
+        m = own[name]
+        if behind:
+            m = solid & (cv2.dilate(np.uint8(m), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (33, 33))) > 0)
+        else:                                                         # and the other way round above the collar
+            m = m | solid & (cv2.dilate(np.uint8(m), np.ones((13, 13))) > 0) & (np.arange(shape[0])[:, None] < 640)
+        P = np.where(m[..., None], img, 0)
+        whole = np.where(m[..., None], img, whole)
+        if name == 'hair_back':                                       # one curl's end came out beside the sleeve, cut off from its strand
+            P = np.where((poly(shape, [(0, 1135), (150, 1135), (150, 1246), (0, 1246)]) > 0.5)[..., None], 0, P)
+        x, y, im = crop(P)
+        save(im, folder / f'layers/{name}.png')
+        conf.append({'part': name, 'file': f'past/layers/{name}.png', 'x': x, 'y': y, 'w': im.shape[1], 'h': im.shape[0], 'z': z, 'visible': True, **({'behind': True} if behind else {})})
+    (folder / 'head_layers.json').write_text('[\n' + ',\n'.join('  ' + json.dumps(c) for c in conf) + '\n]\n')
+    print('head in pieces vs the whole head: differing pixels =', int(((np.abs(whole - img).max(-1) > 0) & solid).sum()))
 
 
 def body():
