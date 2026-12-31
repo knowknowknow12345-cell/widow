@@ -4,6 +4,7 @@ import { MEMORY_LOOKS, MemoryActor } from '../animation/MemoryActor';
 import { MEMORY_SCENES, groundAt } from '../stages/MemoryStages';
 import type { MemoryDirector } from '../story/MemoryDirector';
 import type { Extra, Figure } from '../story/MemoryPeople';
+import { CharacterRenderer } from './CharacterRenderer';
 import { paintRig } from './interlude/RigPainter';
 
 type G = CanvasRenderingContext2D;
@@ -41,6 +42,8 @@ export class MemoryPeopleRenderer {
   private actors = new Map<string, MemoryActor>();
   private one = canvas(BW, BH);
   private tint = canvas(BW, BH);
+  /** She of then is painted the way the playable Widow is. */
+  private readonly her = new CharacterRenderer();
   private last = 0;
   private dt = 0;
   /** Figures drawn in the last frame (tests / e2e). */
@@ -48,7 +51,7 @@ export class MemoryPeopleRenderer {
 
   constructor(private d: MemoryDirector, private chair: () => HTMLImageElement | null) {
     for (const e of d.crew.all) sheet(MEMORY_LOOKS[e.look].sheet);
-    for (const w of ['him', 'her'] as const) sheet(MEMORY_LOOKS[d.past[w].fig.look].sheet);
+    sheet(MEMORY_LOOKS[d.past.him.fig.look].sheet);
   }
 
   private actor(key: string, look: string): MemoryActor {
@@ -88,13 +91,14 @@ export class MemoryPeopleRenderer {
 
   /** The body on its joints with what it holds, feet at (FX, FY). */
   private figure(o: G, f: Figure, a: MemoryActor, y: number, now: number, grey: boolean, cx: number): boolean {
-    const im = sheet(a.sheet);
-    if (!ready(im)) return false;
+    const im = a.her ? null : sheet(a.sheet);
+    if (im && !ready(im)) return false;
     const flat = f.seat !== undefined || a.look.view === 'back' || y !== groundAt(this.d.place, f.x);
-    a.update(this.dt, { clip: f.clip, u: f.u, seat: f.seat, kick: f.kick, time: now, rise: flat ? undefined : (dx) => groundAt(this.d.place, f.x + dx * f.facing) - y });
+    a.update(this.dt, { clip: f.clip, u: f.u, seat: f.seat, kick: f.kick, time: now, x: f.x, y, facing: f.facing, rise: flat ? undefined : (dx) => groundAt(this.d.place, f.x + dx * f.facing) - y });
     const back = a.look.view === 'back', c = grey ? GREY : PAST;
     if (back) this.held(o, f, a, this.hand(a, f, 'Near'), this.hand(a, f, 'Far'), c); // seen from behind: it is on the far side of the body
-    const at = paintRig(o, { texture: im, tiles: a.look.parts, scale: 1, height: a.look.height, rig: a.rig, facing: f.facing, mouth: 'Head' }, FX, FY);
+    if (!im) { this.her.paint(a.her!, FX, FY, f.facing); o.drawImage(this.her.canvas, FX - CharacterRenderer.OX, FY - CharacterRenderer.OY); }
+    const at = !im ? { nearHand: this.hand(a, f, 'Near'), farHand: this.hand(a, f, 'Far') } : paintRig(o, { texture: im, tiles: a.look.parts, scale: 1, height: a.look.height, rig: a.rig, facing: f.facing, mouth: 'Head' }, FX, FY);
     if (!back) this.held(o, f, a, at.nearHand, at.farHand, c);
     if (f.held === 'pistol') this.shot(o, f, this.hand(a, f, 'Near'), cx, y);
     return true;

@@ -3,8 +3,10 @@ import home from '../../../assets/scenes/home/home.json';
 import cribs from '../../../assets/scenes/crib/crib.json';
 import hospital from '../../../assets/scenes/hospital/hospital.json';
 import type { AnimInput } from '../../animation/AnimationController';
+import { HOME, HomeWidow } from '../../animation/HomeWidow';
 import { VIEW_H, VIEW_W } from '../../camera/Camera';
 import { LAYOUT02, type Figure, type Interlude02Director } from '../../story/Interlude02Director';
+import { CharacterRenderer } from '../CharacterRenderer';
 import { drawSkipHold } from '../Stage02UiRenderer';
 import { sheet } from '../StageArt';
 import { StoryRenderer } from '../StoryRenderer';
@@ -17,7 +19,7 @@ import { WidowRig } from './WidowRig';
 type G = CanvasRenderingContext2D;
 interface Clip { frames: number[]; ticks: number[]; loop: boolean }
 interface Sheet { src: string; cols: number; w: number; h: number; anchor: number[]; clips: Record<string, Clip> }
-const SHEETS = people as unknown as Record<'home' | 'husband' | 'gown', Sheet>;
+const SHEETS = people as unknown as Record<'husband' | 'gown', Sheet>;
 const FLOOR = LAYOUT02.floorY;
 const R = (g: G, x: number, y: number, w: number, h: number, c: string): void => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 
@@ -52,7 +54,7 @@ export class Interlude02Renderer {
     R(p, 0, 0, VIEW_W, VIEW_H, '#000');
     if (this.lastScene !== d.scene) { this.lastScene = d.scene; this.informant = new InformantRenderer(); }
     if (d.shown === 'bar') this.bar(p, d, dt);
-    else if (d.shown === 'dream') this.dream(p, d);
+    else if (d.shown === 'dream') this.dream(p, d, dt);
     else if (d.shown === 'ward') this.ward(p, d, dt);
 
     const u = this.ui.getContext('2d')!;
@@ -156,7 +158,23 @@ export class Interlude02Renderer {
 
   // ------------------------------------------------------------------ the dream
 
-  private figure(g: G, who: 'home' | 'husband' | 'gown', f: Figure, y: number): void {
+  /** Widow at home: her rig of then on the poses of the scene, painted like the playable one. */
+  private readonly home = new HomeWidow();
+  private readonly homePaint = new CharacterRenderer();
+  private atHome(g: G, f: Figure, y: number, dt: number): void {
+    this.home.update(dt, HOME.poses[frameOf(HOME.clips[f.clip], f.t)], f.x, y, f.facing);
+    this.homePaint.paint(this.home.body, f.x, y, f.facing);
+    const X = Math.round(f.x), a = this.home.driver, h = this.home.body.rig.bone('HandFar'), at = h.pointAt(h.length * 0.7);
+    if (a !== null) this.driver(g, X + f.facing * at.x, y + at.y, Math.cos(a) * f.facing, Math.sin(a));
+    g.drawImage(this.homePaint.canvas, X - CharacterRenderer.OX, y - CharacterRenderer.OY);
+  }
+
+  private driver(g: G, x: number, y: number, u: number, v: number): void {
+    const line = (c: string, a: number, b: number, w: number): void => { for (let i = a; i <= b; i++) R(g, x + u * i - (w - 1) / 2, y + v * i - (w - 1) / 2, w, w, c); };
+    line('#1a121f', -5, 4, 5); line('#1a121f', 4, 13, 3); line('#c25a4a', -4, 3, 3); line('#c9d2da', 4, 12, 1);
+  }
+
+  private figure(g: G, who: 'husband' | 'gown', f: Figure, y: number): void {
     const s = SHEETS[who], c = s.clips[f.clip], n = frameOf(c, f.t), [ax, ay] = s.anchor;
     g.save();
     g.translate(Math.round(f.x), y);
@@ -165,7 +183,7 @@ export class Interlude02Renderer {
     g.restore();
   }
 
-  private dream(p: G, d: Interlude02Director): void {
+  private dream(p: G, d: Interlude02Director, dt: number): void {
     const L = LAYOUT02.home, v = d.view, o = this.one.getContext('2d')!, t = d.time;
     o.setTransform(1, 0, 0, 1, 0, 0);
     o.globalAlpha = 1;
@@ -183,7 +201,7 @@ export class Interlude02Renderer {
       for (const f of [d.her, d.him]) { o.fillStyle = `rgba(40,24,14,${0.2 * d.couple.v})`; o.beginPath(); o.ellipse(f.x + 3, FLOOR, 30, 4, 0, 0, 7); o.fill(); }
       o.globalAlpha = d.couple.v;
       if (d.warp.v > 0) this.torn(o, d); else this.figure(o, 'husband', d.him, FLOOR);
-      this.figure(o, 'home', d.her, FLOOR);
+      this.atHome(o, d.her, FLOOR, dt);
       o.globalAlpha = 1;
     }
     // light from the window behind them: whatever he turns towards it stays in shade

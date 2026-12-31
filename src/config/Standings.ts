@@ -18,6 +18,8 @@ export interface EraConfig extends HeadConfig {
   /** The picture all expressions of the era share (null: each expression is a whole head). */
   base: string | null;
   defaultExpression: string;
+  /** The body of this era (left out: the character's default one). A line can still ask for another. */
+  body?: string;
   expressions: Record<string, PartConfig[]>;
 }
 
@@ -92,7 +94,7 @@ export function expressionOf(c: StandingConfig, id: string, era = ''): string {
 /** What to draw for a line's body, era and expression; everything unknown falls back to its default. */
 export interface StandingLook { bodyId: string; era: string; expression: string; body: BodyConfig; head: EraConfig; parts: PartConfig[] }
 export function lookOf(c: StandingConfig, expression: string, era = '', bodyId = ''): StandingLook {
-  const e = has(c.eras, era) ? era : c.defaultEra, b = has(c.bodies, bodyId) ? bodyId : c.defaultBody;
+  const e = has(c.eras, era) ? era : c.defaultEra, b = has(c.bodies, bodyId) ? bodyId : c.eras[e].body ?? c.defaultBody;
   const head = c.eras[e], x = expressionOf(c, expression, e);
   return { bodyId: b, era: e, expression: x, body: c.bodies[b], head, parts: head.expressions[x].filter((p) => p.visible).sort((p, q) => p.z - q.z) };
 }

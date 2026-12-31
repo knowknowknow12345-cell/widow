@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Widow's standing illustration (과거·현재 위도우 표정 파츠 시스템): the user's ten pictures in
-assets/portraits/widow_v3/source (never written to) -> one body, one fixed head base per era, and for each of
+Widow's standing illustration (과거·현재 위도우 표정 파츠 시스템): the user's eleven pictures in
+assets/portraits/widow_v3/source (never written to) -> one body per era, one fixed head base per era, and for each of
 the nine expressions only the parts that change, with their measured places.
 
     python3 scripts/build_widow_standing.py            # assets + expression_config.json per era
@@ -399,6 +399,8 @@ CUT = {
              [(761.5, 827.5), (794, 834.8), (794, 848), (768, 848), (763, 834)]],
     'present': [[(610, 981.7), (622, 985), (680, 1001), (747, 1024.5), (752.5, 1026.5), (755, 1032), (758.5, 1038), (761, 1042), (766, 1052), (700, 1062), (610, 1002)],
                 [(780.5, 1037), (828, 1046.5), (840, 1049), (840, 1062), (786.5, 1062), (783.5, 1046)]],
+    # only the closed top of the stump: its skin goes on up to where the head's neck has begun, down to the turtleneck
+    'body_past': [[(478, 8), (478, 43), (491, 44), (520, 50), (570, 62), (570, 8)]],
     'body': [[(484, 30), (484, 72), (489.5, 72), (489.5, 64), (548.5, 64), (548.5, 82), (560, 81), (560, 30)]],
 }
 
@@ -406,7 +408,7 @@ CUT = {
 def open_neck(img, era):
     out = img.copy()
     cut = poly(img.shape, *CUT[era])
-    if era != 'body':
+    if not era.startswith('body'):
         # the skin ends softly, so that a tone of difference between the two originals shows no seam
         skin = (img[..., 0] - img[..., 2] > 22) & (img[..., 0] > 200)
         near = poly(img.shape, *[np.float64(p) - (0, 3) for p in CUT[era]])
@@ -427,7 +429,8 @@ def join_lock(img):
 
 def body():
     save(open_neck(load(SRC / '스탠딩 몸(1).webp'), 'body'), ROOT / 'body/default.png')
-    print('body')
+    save(open_neck(load(SRC / 'past_body.webp'), 'body_past'), ROOT / 'body/past.png')
+    print('bodies')
 
 
 if __name__ == '__main__':

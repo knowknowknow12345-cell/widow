@@ -54,7 +54,8 @@
 - 글리치는 `MemoryPeopleRenderer.ts`다: 과거의 인물(`disturbed`), 배경(`disturbPlace`), 대화창 틀과 스탠딩(`disturbLayer`). 현재의 위도우와 글자에는 걸지 않는다. 화면을 번쩍이지 않는다.
 - 위도우의 앉기와 손 보기 클립은 `scripts/author_anim_v13.py`다(v5를 다시 돌리면 이것도 다시 돌린다).
 - C 길게 누르면 건너뛴다. 능력은 그대로 한 번 받는다. 자동 진행 기능은 게임에 없어서 넣지 않았다.
-- **임시 외형 교체**: 게임 속 인물은 `assets/characters/memories/past/husband/`, `past/past_widow/`의 `parts.png`와 `rig.json`(옆모습, `_back`, 귀마개를 쓴 `_range`), 남편 스탠딩은 `assets/portraits/husband/`(실루엣, `scripts/build_standing_husband_temp.py`)의 그림과 `portrait_config.json`을 바꾼다. 코드는 고치지 않는다.
+- **과거의 위도우**는 정식 그림이다: 현재 위도우와 같은 관절 리그에 과거 외형을 입힌다(`docs/PAST_WIDOW_PROGRESS.md`). 이전 임시 그림은 `assets/characters/protagonist_past/backup/memories/`에 있다.
+- **임시 외형 교체**: 과거 남편은 `assets/characters/memories/past/husband/`의 `parts.png`와 `rig.json`(옆모습, `_back`, 귀마개를 쓴 `_range`), 남편 스탠딩은 `assets/portraits/husband/`(실루엣, `scripts/build_standing_husband_temp.py`)의 그림과 `portrait_config.json`을 바꾼다. 코드는 고치지 않는다.
 
 ## 맵과 그림 (PHASE 07)
 | 장소 | 크기 | 움직이는 것 |
@@ -69,6 +70,6 @@
 
 ## 임시이거나 자료가 필요한 것
 - `MemoriesText.ts`의 `TEMP_*` 독백(주변 조사, 휴식 시작과 끝)은 전부 임시다. 최종 문장은 사용자가 정한다.
-- 필요한 자료: 긴 머리 위도우의 게임 내 걷기·대기 스프라이트(지금은 기존 포니테일 스프라이트의 느린 걷기), 회상용 과거 위도우·남편의 정식 게임 내 스프라이트와 남편 스탠딩(지금은 임시, 위 '임시 외형 교체').
+- 필요한 자료: 긴 머리 위도우(현재 시점)의 게임 내 걷기·대기 스프라이트(지금은 기존 포니테일 스프라이트의 느린 걷기), 회상용 남편의 정식 게임 내 스프라이트와 남편 스탠딩(지금은 임시, 위 '임시 외형 교체').
 - 휴식이 끝난 뒤의 메인 임무(STAGE 03)는 아직 없다. 얻은 무기로 싸우는 확인은 구간 선택의 "획득 무기 전투"로 한다.
 - 미검증: 사람이 본 느낌, 실제 스피커로 들은 소리, Safari·Firefox, 저사양 기기.

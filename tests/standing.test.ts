@@ -127,19 +127,21 @@ describe("Widow's standing illustration", () => {
       expect(l.parts.every((p) => p.file.startsWith(`${era}/expressions/${name}/`))).toBe(true);
       expect(l.parts.map((p) => p.z)).toEqual([...l.parts.map((p) => p.z)].sort((a, b) => a - b));
     }
-    expect(filesOf(w)).toHaveLength(3 + all.reduce((n, [era, e]) => n + w.eras[era].expressions[e].length, 0));
+    expect(filesOf(w)).toHaveLength(4 + all.reduce((n, [era, e]) => n + w.eras[era].expressions[e].length, 0));
   });
 
-  it('body, soles and neck are where they were when the hair style changes, at every breath', () => {
+  // the past has a body of its own now (user request): neck and head stay where they were, each body hangs from its own neck
+  it('neck and face are where they were when the era changes, at every breath; each era on its own body', () => {
     for (const b of [0, 0.4, 1]) {
       const a = standingLayout(w, 1920, b, 'left', 1, lookOf(w, 'neutral', 'present')), p = standingLayout(w, 1920, b, 'left', 1, lookOf(w, 'gentle', 'past'));
-      expect(p.body).toEqual(a.body);
+      expect(p.body.w).toBe(a.body.w);
       expect(p.neck).toEqual(a.neck);
       for (const [L, era] of [[a, 'present'], [p, 'past']] as const) {
-        const e = w.eras[era], k = L.head.w / e.width;
+        const e = w.eras[era], k = L.head.w / e.width, body = w.bodies[e.body ?? 'default'];
         expect(L.head.x + e.neck[0] * k).toBeCloseTo(L.neck.x, 6);
         expect(L.head.y + e.neck[1] * k).toBeCloseTo(L.neck.y, 6);
-        expect(L.body.y + w.body.neck[1] * (L.body.h / w.body.height)).toBeCloseTo(L.neck.y, 6);
+        expect(L.body.x + body.neck[0] * (L.body.w / body.width)).toBeCloseTo(L.neck.x, 6);
+        expect(L.body.y + body.neck[1] * (L.body.h / body.height)).toBeCloseTo(L.neck.y, 6);
       }
       // the faces are the same size and in the same place: the beauty marks fall within 2 body px
       const at = (L: typeof a, era: string, m: [number, number]) => { const k = L.head.w / w.eras[era].width; return [L.head.x + m[0] * k, L.head.y + m[1] * k]; };

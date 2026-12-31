@@ -1,3 +1,4 @@
+// (LOOK=past: Widow of the past)
 // Zoomed pose sheet for chosen clips / moments: node scripts/pose-sheet.mjs <spec.json> <out.png> [scale]
 // spec: [[label, AnimInput overrides, upperClip|null, upperT, frames, startupT?], ...]
 // Each cell runs the real AnimationController (+ secondary physics) for `frames` ticks, then paints.
@@ -16,7 +17,7 @@ await new Promise((r) => server.stdout.on('data', (d) => String(d).includes(Stri
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1800, height: 1400 } });
 page.on('pageerror', (e) => console.log('ERR', e));
-await page.goto(`http://127.0.0.1:${PORT}/?stage=test`);
+await page.goto(`http://127.0.0.1:${PORT}/?stage=test${process.env.LOOK === 'past' ? '&look=past' : ''}`);
 await page.waitForTimeout(800);
 await page.evaluate(async ({ spec, scale }) => {
   const { AnimationController } = await import('/src/animation/AnimationController.ts');
@@ -28,7 +29,7 @@ await page.evaluate(async ({ spec, scale }) => {
   g.imageSmoothingEnabled = false;
   g.fillStyle = '#2a2040'; g.fillRect(0, 0, out.width, out.height);
   spec.forEach(([label, o, upper, ut, frames, startupT], i) => {
-    const a = new AnimationController();
+    const a = new AnimationController(); a.setLook(new URLSearchParams(location.search).get('look') ?? 'present');
     const fx = 500, fy = 500;
     const anchor = o.anchorDx !== undefined ? { x: fx + o.anchorDx, y: fy + o.anchorDy } : null;
     const base = { move: 'idle', facing: 1, feetX: fx, feetY: fy, vx: 0, vy: 0, runSpeed: 280, landFrames: 0, crouching: false,

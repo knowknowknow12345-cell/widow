@@ -1,6 +1,7 @@
 import { Vec2 } from '../math/Vector2';
 import type { AABB } from '../physics/Collision';
 import type { Tuning } from '../config/Tuning';
+import type { LookId } from '../animation/Looks';
 import { type MoveState, STAND_H, STAND_W } from './PlayerState';
 
 export type CornerKind = 'ceilingToWall' | 'wallToCeiling' | 'wallToRoof' | 'innerWallToCeiling' | 'innerCeilingToWall';
@@ -30,6 +31,9 @@ export class Player {
   prevX = 0;
   prevY = 0;
   facing: 1 | -1 = 1;
+
+  /** Which Widow the picture shows (today / her past): the renderer alone reads it. Never saved, no effect on play. */
+  look: LookId = 'present';
 
   move: MoveState = 'idle';
   moveFrames = 0;

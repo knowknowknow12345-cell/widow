@@ -131,7 +131,7 @@ export class Game {
 
     const q = new URLSearchParams(location.search);
     const stage = q.get('stage');
-    if (stage === 'test') this.startTest();
+    if (stage === 'test') { this.startTest(); if (q.get('look') === 'past') this.world.player.look = 'past'; } // `&look=past`: her past look on every move
     else if (stage === 'hideout') this.startHideout(newSave());
     else if (stage === 'raid4') {
       this.startRaid(devStage01(newRaidSave(), q.get('s1')), false, q.get('from'));

@@ -66,33 +66,52 @@ export class CharacterRig {
 
   /** `required`: joints the rig must have (a scene character brings its own list). */
   constructor(data: RigData = RIG_DATA, required: readonly BoneName[] = BONE_NAMES) {
-    const restAbs = new Map<string, Transform2D>();
     for (const d of data.bones) {
       if (![...BONE_NAMES, ...SCENE_BONES].includes(d.name as BoneName)) throw new Error(`rig.json: unknown bone ${d.name}`);
       const parent = d.parent ? this.bones.get(d.parent as BoneName) : null;
       if (d.parent && !parent) throw new Error(`rig.json: parent ${d.parent} must come before ${d.name}`);
-      const abs = Transform2D.fromTRS(d.x, d.y, d.angle * D);
-      restAbs.set(d.name, abs);
-      // convert absolute rest joint -> local (relative to parent rest)
-      let lx = d.x, ly = d.y, lr = d.angle * D;
-      if (parent) {
-        const pAbs = restAbs.get(parent.name)!;
-        const p = pAbs.invert().apply(d.x, d.y);
-        lx = p.x; ly = p.y;
-        lr = d.angle * D - pAbs.rotation();
-      }
-      const bone = new Bone(d.name as BoneName, parent ?? null, lx, ly, lr, d.length);
+      const bone = new Bone(d.name as BoneName, parent ?? null, 0, 0, 0, 0);
       this.bones.set(bone.name, bone);
     }
     for (const n of required) if (!this.bones.has(n)) throw new Error(`rig.json: missing bone ${n}`);
     this.root = this.bones.get('Root')!;
+    this.dress(data);
+  }
+
+  /**
+   * Take the rest pose and the parts of `data` (the same joints): at first, and when a figure changes its look. The
+   * bones stay the same objects and keep the pose they are in, so clips, springs and IK go on where they were.
+   */
+  dress(data: RigData): void {
+    if (data.bones.length !== this.bones.size || data.bones.some((d) => (this.bones.get(d.name as BoneName)?.parent?.name ?? null) !== d.parent)) throw new Error('rig.json: a look must have the same joints');
+    const pose = [...this.bones.values()].map((b) => [b.angle, b.offsetX, b.offsetY] as const);
+    const body = [this.bodyRotation, this.rootOffsetX, this.rootOffsetY] as const;
+    const restAbs = new Map<string, Transform2D>();
+    for (const d of data.bones) {
+      const bone = this.bones.get(d.name as BoneName)!;
+      restAbs.set(d.name, Transform2D.fromTRS(d.x, d.y, d.angle * D));
+      // convert absolute rest joint -> local (relative to parent rest)
+      let lx = d.x, ly = d.y, lr = d.angle * D;
+      if (bone.parent) {
+        const pAbs = restAbs.get(bone.parent.name)!;
+        const p = pAbs.invert().apply(d.x, d.y);
+        lx = p.x; ly = p.y;
+        lr = d.angle * D - pAbs.rotation();
+      }
+      bone.localX = lx; bone.localY = ly; bone.restAngle = lr; bone.length = d.length;
+    }
+    this.resetPose();
     this.update();
     for (const b of this.bones.values()) b.restWorld = b.world;
+    this.parts.length = 0;
     for (const p of data.parts) {
       const bone = this.bones.get(p.bone as BoneName);
       if (!bone) throw new Error(`rig.json: part ${p.name} on unknown bone ${p.bone}`);
       this.parts.push(new RigPart(p, bone));
     }
+    [...this.bones.values()].forEach((b, i) => { [b.angle, b.offsetX, b.offsetY] = pose[i]; });
+    [this.bodyRotation, this.rootOffsetX, this.rootOffsetY] = body;
+    this.update();
   }
 
   bone(name: BoneName): Bone { return this.bones.get(name)!; }
