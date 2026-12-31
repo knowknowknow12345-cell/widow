@@ -1,7 +1,7 @@
 import { blank, loadArt, usable } from './ArtLoader';
 
 /** Vite emits fingerprinted sheets. All are asked for at boot; what fails is asked for again (`loadArt`). */
-const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png', '../../assets/characters/stage03/*.png', '../../assets/characters/interlude02/*.png', '../../assets/scenes/*/*.png'], {
+const urls = import.meta.glob(['../../assets/characters/stage01/*.png', '../../assets/characters/stage02/*.png', '../../assets/characters/stage03/*.png', '../../assets/characters/stage04/*.png', '../../assets/characters/interlude02/*.png', '../../assets/scenes/*/*.png'], {
   eager: true,
   query: '?url',
   import: 'default',

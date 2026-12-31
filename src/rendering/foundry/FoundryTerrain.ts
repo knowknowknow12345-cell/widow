@@ -44,13 +44,13 @@ export const FOUNDRY_KIT: TerrainKit = {
 };
 
 /** What hides a secret looks exactly like the ground around it: the same map once more with the covers filled in. */
-export class FoundryCovers {
+export class StageCovers {
   private full: HarborTerrain;
   private seen: number[];
-  constructor(private stage: StageData) {
+  constructor(private stage: StageData, kit: TerrainKit = FOUNDRY_KIT) {
     const covers = stage.covers ?? [];
     this.seen = covers.map(() => 1);
-    this.full = new HarborTerrain({ ...stage, solids: [...stage.solids, ...covers.map((c, i): Solid => ({ id: 990000 + i, x: c.x, y: c.y, w: c.w, h: c.h, skin: c.look }))] }, FOUNDRY_KIT);
+    this.full = new HarborTerrain({ ...stage, solids: [...stage.solids, ...covers.map((c, i): Solid => ({ id: 990000 + i, x: c.x, y: c.y, w: c.w, h: c.h, skin: c.look }))] }, kit);
   }
   /** `box` = her: a cover she is behind goes away, and comes back once she has left; one that waits for something (`until`) goes for good. */
   draw(g: G, box: { x: number; y: number; w: number; h: number }, v: { x: number; y: number; w: number; h: number }, dt: number, t: number, open: (id: string) => boolean = () => false): void {

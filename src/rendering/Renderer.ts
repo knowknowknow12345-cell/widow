@@ -44,12 +44,14 @@ import { Stage01UiRenderer } from './Stage01UiRenderer';
 import { AirGauge } from './AirGauge';
 import { Stage02Director } from '../story/Stage02Director';
 import { Stage03Director } from '../story/Stage03Director';
+import { isRouteDirector, type RouteDirector } from '../story/RouteDirectors';
+import { BiolabRenderer } from './BiolabRenderer';
 import { FoundryRenderer } from './FoundryRenderer';
 import { drawHandThread, drawStage02World } from './Stage02UiRenderer';
 
 /** Draws a GameWorld onto the 640x360 internal canvas. Reads state only. */
 export class Renderer {
-  private stageR: MemoryRenderer | StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer | FoundryRenderer;
+  private stageR: MemoryRenderer | StageRenderer | HideoutRenderer | LabRenderer | CheonhangRenderer | FoundryRenderer | BiolabRenderer;
   readonly storyR: StoryRenderer;
   private threadR: ThreadRenderer;
   readonly anim = new AnimationController();
@@ -83,7 +85,7 @@ export class Renderer {
     g.imageSmoothingEnabled = false;
     this.stageR = world.director instanceof MemoryDirector ? new MemoryRenderer(world) : world.stage.id === 'hideout' || world.stage.id === 'hideoutBase' ? new HideoutRenderer(world.stage)
       : world.stage.id === 'lab' ? new LabRenderer(world.stage, world)
-      : world.stage.id === 'foundry' ? new FoundryRenderer(world.stage, world)
+      : world.stage.id === 'foundry' ? new FoundryRenderer(world.stage, world) : world.stage.id === 'biolab' ? new BiolabRenderer(world.stage, world)
       : world.stage.id === 'cheonhang' ? new CheonhangRenderer(world.stage, world) : new StageRenderer(world.stage);
     this.storyR = new StoryRenderer(world);
     this.s1Ui = new Stage01UiRenderer(world);
@@ -115,7 +117,7 @@ export class Renderer {
     const view = snapView(camAt.x, camAt.y, raw.x, raw.y);
     const cx = view.cx, cy = view.cy;
     this.enemyR.alpha = alpha;
-    const harbor = this.stageR instanceof CheonhangRenderer || this.stageR instanceof FoundryRenderer ? this.stageR : null;
+    const harbor = this.stageR instanceof CheonhangRenderer || this.stageR instanceof FoundryRenderer || this.stageR instanceof BiolabRenderer ? this.stageR : null;
     if (harbor) harbor.alpha = alpha;
     g.fillStyle = '#0a070b'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); // a backdrop that has not arrived leaves no smear
     this.stageR.drawBackground(g, cx, cy);
@@ -165,7 +167,7 @@ export class Renderer {
     this.combatR.drawSpriteFx(g, pos.x, feetY);
     drawStraightFx(g, w, pos.x, feetY);
     this.swordR.drawMotes(g);
-    const clock = performance.now() / 1000, absorbing = w.director instanceof Stage02Director || w.director instanceof Stage03Director ? w.director.absorbing : null;
+    const clock = performance.now() / 1000, absorbing = w.director instanceof Stage02Director || isRouteDirector(w.director) ? w.director.absorbing : null;
     drawTechnique(g, w, pos.x, feetY, this.swordR.blade, clock);
     drawHeld(g, w, clock);
     drawFieldRing(g, w, clock);
@@ -180,8 +182,8 @@ export class Renderer {
     if ((w.director instanceof HideoutDirector || w.director instanceof Stage03Director) && w.director.call) drawCallWorld(g, w.director.call, Math.round(pos.x), feetY - 96, this.anim.socketWorld('handL', pos.x, feetY, this.anim.facing), this.anim.facing);
     if (w.director instanceof Stage02Director) drawStage02World(g, w.director, performance.now() / 1000);
     if (w.director instanceof Stage02Director) drawHandThread(g, w.director, this.anim.socketWorld('handR', pos.x, feetY, this.anim.facing));
-    if ((w.director instanceof Stage02Director || w.director instanceof Stage03Director) && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
-      const it = w.gimmicks.atItems.find((q) => q.item === (w.director as Stage02Director | Stage03Director).acquired);
+    if ((w.director instanceof Stage02Director || isRouteDirector(w.director)) && w.director.acquired && w.director.phaseTime < ACQUIRE.absorb) {
+      const it = w.gimmicks.atItems.find((q) => q.item === (w.director as Stage02Director | RouteDirector).acquired);
       if (it) drawAbsorb(g, it.item, it.x, it.y - AT_ITEM.lift, pos.x, pos.y, w.director.phaseTime / ACQUIRE.absorb);
     }
     this.debugR.draw(g);
@@ -196,7 +198,7 @@ export class Renderer {
     const dir = w.director instanceof StoryDirector ? w.director : null;
     const raid = w.director instanceof RaidDirector ? w.director : null;
     const base = w.director instanceof HideoutDirector ? w.director : null;
-    const s2 = w.director instanceof Stage02Director || w.director instanceof Stage03Director ? w.director : null;
+    const s2 = w.director instanceof Stage02Director || isRouteDirector(w.director) ? w.director : null;
     // cutscenes and dialogue: the HUD steps aside (명세 7 render order: world → overlay → portrait → box)
     const mem = w.director instanceof MemoryDirector ? w.director : null;
     const hudOff = mem ? true : dir ? dir.dialogue.blocking || dir.dialogue.view.fade > 0 || dir.phase === 'walkOut'
@@ -227,7 +229,7 @@ export class Renderer {
   private drawWireHint(): void {
     const w = this.world, p = w.player, th = w.thread;
     if (!w.abilities.wire || th.active || p.move === 'dead') return;
-    if (w.director instanceof MemoryDirector || (w.director instanceof Stage02Director || w.director instanceof Stage03Director) && w.director.cutscene) return;
+    if (w.director instanceof MemoryDirector || (w.director instanceof Stage02Director || isRouteDirector(w.director)) && w.director.cutscene) return;
     const dir = wireDirection(w.lastInput, p);
     const origin = { x: p.cx, y: p.cy - WIRE_ORIGIN_UP };
     const res = th.findTarget(origin, dir, w.tuning.wireRange);
@@ -341,7 +343,7 @@ export class Renderer {
     const feetY = pos.y + p.box.h / 2;
     const flash = p.hurtFrames > 0 && p.hurtFrames % 4 < 2;
     this.charR.paint(this.anim, pos.x, feetY, this.anim.facing, { flash });
-    const dir = this.world.director, staged = (dir instanceof Stage02Director || dir instanceof Stage03Director) && dir.cutscene; // unhurtable in a scene: that is not shown
+    const dir = this.world.director, staged = (dir instanceof Stage02Director || isRouteDirector(dir)) && dir.cutscene; // unhurtable in a scene: that is not shown
     const blink = !staged && p.spinInvuln <= 0 && p.invuln > 0 && p.invulnerable && !flash && Math.floor(p.invuln / 3) % 2 === 0;
     const sc = this.anim.display.scale;
     this.charR.blit(this.g, pos.x, feetY, blink ? 0.45 : 1, sc);
@@ -476,7 +478,7 @@ export class Renderer {
       .filter(Boolean).join(' ');
     if (flags) { g.fillStyle = '#ffe27a'; g.fillText(flags, VIEW_W - 6, 24); }
     // key guide
-    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector || w.director instanceof Stage02Director || w.director instanceof Stage03Director;
+    const story = w.director instanceof StoryDirector || w.director instanceof RaidDirector || w.director instanceof HideoutDirector || w.director instanceof Stage02Director || isRouteDirector(w.director);
     const bossBar = (w.director instanceof RaidDirector && !!w.director.s1.bossBar) || (w.director instanceof Stage02Director && !!w.director.bossBar);
     if (bossBar) {
       // the STAGE 01 boss bar takes the bottom line: no key guide under it

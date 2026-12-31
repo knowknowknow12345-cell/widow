@@ -53,7 +53,7 @@ export function buildBiolabStage(): StageData {
   const beacon = (bid: string, x: number, row: number, label: string, tall = 9): void => { g.push({ id: bid, kind: 'checkpoint', x: T(x), y: T(row), label, tall: T(tall) }); };
   const heal = (x: number, row: number, amount: number): void => { g.push({ id: `hp${n++}`, kind: 'recoveryPickup', x: T(x), y: T(row), amount }); };
   const item = (what: AtItemId, x: number, row: number): void => { g.push({ id: `at_${what}`, kind: 'atItem', item: what, x: T(x), y: T(row) }); };
-  const record = (rid: string, x: number, row: number): void => { g.push({ id: rid, kind: 'record', x: T(x), y: T(row) } as GimmickSpec); };
+  const record = (rid: string, x: number, row: number): void => { g.push({ id: rid, kind: 'record', x: T(x), y: T(row), ask: true }); };
   const door = (did: string, x: number, w: number, top: number, bottom: number, sensor = 110): void => { g.push({ id: did, kind: 'automaticDoor', rect: { x: T(x), y: T(top), w: T(w), h: T(bottom - top) }, initial: 'closed', sensor, look: 'bulkhead' }); };
   const box = (x: number, y: number, w: number, h: number) => ({ x: T(x), y: T(y), w: T(w), h: T(h) });
   /** `c`: rest, hold, offset (s). It always warns for 0.6 s. */
@@ -103,7 +103,7 @@ export function buildBiolabStage(): StageData {
   open(196, 198, 58, 66, 'duct'); door('doorCells', 196, 2, 58, 66);
 
   // ================================================================== 03 실험체 수용 시설
-  open(198, 300, 45, 66, 'cells');
+  open(198, 300, 45, 66, 'ward');
   // a block of cells in the way: one door looks at her as she comes, and opens by itself
   block(219, 57, 17, 9, 'cell'); walk(208, 61, 6);
   cellR('cell07', 219, 66, '07', 'bioWalker', [203, 50, 9, 16]);
@@ -266,7 +266,7 @@ export function buildBiolabStage(): StageData {
   // ================================================================== 11 최종 연구실 진입로 — and the room behind the last door: space and picture only
   open(884, BL.door, 59, 72, 'final');
   heal(890, 72, 100); beacon('finalLab', 898, 72, '최종 연구실 앞');
-  open(BL.door, BL.lab.x0, 60, 72, 'duct'); door('doorFinal', BL.door, 3, 60, 72, 100);
+  open(BL.door, BL.lab.x0, 60, 72, 'duct'); g.push({ id: 'doorFinal', kind: 'automaticDoor', rect: box(BL.door, 60, 3, 12), initial: 'closed', look: 'bulkhead' }); // stays shut: what is behind it comes later
   open(BL.lab.x0, BL.lab.x1, BL.lab.ceil, BL.lab.floor, 'finalLab');
 
   // what has not been cut out, as few rectangles as it takes
@@ -282,15 +282,15 @@ export function buildBiolabStage(): StageData {
 
   const zone = (zid: string, name: string, x0: number, x1: number, sx: number, row: number, bgm: string, more: Partial<Zone> = {}): Zone => ({ id: zid, name, x0: T(x0), x1: T(x1), spawn: { x: T(sx), y: T(row) }, noCheckpoint: true, bgm, ambience: 'labAmbience', ...more });
   const zones: Zone[] = [
+    { ...zone('entry', '지하 연구소 진입로', -4, 112, 8, 40, 'bgmBiolab'), noCheckpoint: false }, // first: she begins here
     zone('phantomLab', '신경 반응 시험실', BL.phantom.x0, 652, 580, 36, 'bgmNerve', { y0: T(BL.top), y1: T(38) }),
     zone('carapaceLab', '고위험 실험체 격리실', 605, 737, 627, 72, 'bgmVault', { y0: T(76), y1: T(BL.height) }),
-    { ...zone('entry', '지하 연구소 진입로', -4, 112, 8, 40, 'bgmBiolab'), noCheckpoint: false },
     zone('office', '일반 연구 구역', 112, 197, 116, 66, 'bgmBiolab'), zone('cells', '실험체 수용 시설', 197, 301, 202, 66, 'bgmBiolab'), zone('implant', '인공 AT 이식실', 301, 373, 305, 66, 'bgmBiolab'),
     zone('tissue', '변이 조직 확산 구역', 373, 468, 376, 66, 'bgmFlesh'), zone('vats', '생체 배양 시설', 468, 560, 470, 34, 'bgmFlesh'), zone('nerve', '신경 반응 실험 구역', 560, 624, 563, 58, 'bgmFlesh'),
     zone('vault', '고위험 격리 시설', 624, 710, 628, 58, 'bgmVault'), zone('analysis', 'AT 에너지 분석실', 710, 809, 717, 72, 'bgmFlesh'), zone('central', '중앙 연구 구역', 809, 883, 816, 72, 'bgmVault'),
     zone('final', '최종 연구실 진입로', 883, BL.width + 4, 898, 72, ''),
   ];
-  const points: StoryPoint[] = [{ id: 'finalWindow', x: T(908), y: T(72) }, { id: 'finalLab', x: T(938), y: T(72) }, { id: 'title', x: T(12), y: T(40) }];
+  const points: StoryPoint[] = [{ id: 'finalWindow', x: T(908), y: T(72) }, { id: 'finalLab', x: T(938), y: T(72) }, { id: 'lastDoor', x: T(BL.door), y: T(72) }, { id: 'title', x: T(12), y: T(40) }];
   const dy = T(BL.drop), down = <Q extends { y: number }>(q: Q): Q => ({ ...q, y: q.y + dy });
   const lower = (s: GimmickSpec): GimmickSpec => {
     const q = { ...s } as GimmickSpec & { y?: number; rect?: Cover; trigger?: Cover };

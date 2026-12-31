@@ -7,7 +7,7 @@ import { FoundryBackdrop } from './foundry/FoundryBackdrop';
 import { FoundryMachines } from './foundry/FoundryMachines';
 import { FurnaceArena } from './foundry/FurnaceArena';
 import { drawFoundryLive, foundryBounds, isLive } from './foundry/FoundryScenery';
-import { FOUNDRY_KIT, FoundryCovers } from './foundry/FoundryTerrain';
+import { FOUNDRY_KIT, StageCovers } from './foundry/FoundryTerrain';
 
 /**
  * STAGE 03 — 중공업 제련 시설. Reads state only. Order: backdrop → chunks (back walls, standing things, ground) →
@@ -19,7 +19,7 @@ export class FoundryRenderer {
   alpha = 1;
   private back = new FoundryBackdrop();
   private terrain: HarborTerrain;
-  private covers: FoundryCovers;
+  private covers: StageCovers;
   private machines: FoundryMachines;
   private arena: FurnaceArena;
   private live: { p: Prop; b: ReturnType<typeof foundryBounds> }[];
@@ -28,7 +28,7 @@ export class FoundryRenderer {
 
   constructor(stage: StageData, private w: GameWorld) {
     this.terrain = new HarborTerrain({ ...stage, props: (stage.props ?? []).filter((p) => !isLive(p)) }, FOUNDRY_KIT);
-    this.covers = new FoundryCovers({ ...stage, props: [] });
+    this.covers = new StageCovers({ ...stage, props: [] });
     this.machines = new FoundryMachines(w);
     this.arena = new FurnaceArena(w);
     this.live = (stage.props ?? []).filter(isLive).map((p) => ({ p, b: foundryBounds(p) }));

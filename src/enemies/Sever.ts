@@ -1,5 +1,6 @@
 import port from '../../assets/characters/stage02/people.json';
 import robots from '../../assets/characters/stage03/robots.json';
+import failures from '../../assets/characters/stage04/failures.json';
 import type { GameWorld } from '../core/GameWorld';
 import type { AttackData } from '../combat/AttackData';
 import type { AABB } from '../physics/Collision';
@@ -18,7 +19,9 @@ import type { EnemyDef } from './EnemyDefs';
 type PortLayout = keyof typeof port;
 /** The AT machines come apart the same way (scripts/build_stage03_robots.py), whatever destroys them. */
 export type RobotLayout = keyof typeof robots;
-export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer' | PortLayout | RobotLayout;
+/** The failed subjects of the laboratory (scripts/build_stage04_failures.py). */
+export type FailureLayout = keyof typeof failures;
+export type SeverLayout = 'doctor' | 'guard' | 'guardElite' | 'figure' | 'flyer' | PortLayout | RobotLayout | FailureLayout;
 export type PartName = 'head' | 'torso' | 'armB' | 'armF' | 'legB' | 'legF';
 
 export interface PartShape {
@@ -55,8 +58,9 @@ export interface Severed {
 const part = (name: PartName, x0: number, y0: number, x1: number, y1: number, rest: PartShape['rest'] = 'side'): PartShape =>
   ({ name, x0, y0, x1, y1, rest });
 
-const portParts = (role: PortLayout | RobotLayout): PartShape[] =>
-  (Object.entries((role in port ? port[role as PortLayout] : robots[role as RobotLayout]).parts) as [PartName, { box: number[] }][]).map(([name, { box: [x0, y0, x1, y1] }]) => part(name, x0, y0, x1, y1, name === 'head' ? 'roll' : 'side'));
+const SHEETS = { ...port, ...robots, ...failures };
+const portParts = (role: PortLayout | RobotLayout | FailureLayout): PartShape[] =>
+  (Object.entries(SHEETS[role].parts) as [PartName, { box: number[] }][]).map(([name, { box: [x0, y0, x1, y1] }]) => part(name, x0, y0, x1, y1, name === 'head' ? 'roll' : 'side'));
 
 /** Part bounds. The guard layouts are the opaque bounds of each cut of the 'hit' cel (rendering/SeveredSprites). */
 export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
@@ -79,6 +83,7 @@ export const SEVER_PARTS: Record<SeverLayout, PartShape[]> = {
   ],
   portMelee: portParts('portMelee'), portRifle: portParts('portRifle'), portShotgun: portParts('portShotgun'), portBomber: portParts('portBomber'), portDiver: portParts('portDiver'),
   atFlyer: portParts('atFlyer'), atShield: portParts('atShield'), atCrusher: portParts('atCrusher'), atTurret: portParts('atTurret'),
+  bioWalker: portParts('bioWalker'), bioCrawler: portParts('bioCrawler'), bioShell: portParts('bioShell'), bioSpitter: portParts('bioSpitter'), bioLurker: portParts('bioLurker'),
 };
 
 /** Launch of each part: forward (along the blow) and vertical speed px/s, spin rad/s. */
@@ -109,6 +114,7 @@ export function severLayout(d: EnemyDef): SeverLayout | null {
   if (d.kind === 'guardElite') return 'guardElite';
   if (d.guard) return 'guard';
   if (d.port) return d.kind as PortLayout;
+  if (d.failure) return d.kind as FailureLayout;
   if (d.robot) return null; // machines break up on any defeat (`breakApart`)
   if (!d.ai || d.boss || d.turret || d.story || d.stationary) return null;
   return d.flying ? 'flyer' : 'figure';

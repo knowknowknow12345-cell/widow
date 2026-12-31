@@ -1,0 +1,108 @@
+{
+ "rooms": {
+  "entry": {
+   "src": "bl_entry.png",
+   "w": 512,
+   "h": 256
+  },
+  "shaft": {
+   "src": "bl_shaft.png",
+   "w": 256,
+   "h": 128
+  },
+  "duct": {
+   "src": "bl_duct.png",
+   "w": 256,
+   "h": 128
+  },
+  "office": {
+   "src": "bl_office.png",
+   "w": 512,
+   "h": 256
+  },
+  "ward": {
+   "src": "bl_ward.png",
+   "w": 512,
+   "h": 384
+  },
+  "cellIn": {
+   "src": "bl_cellIn.png",
+   "w": 256,
+   "h": 128
+  },
+  "clinic": {
+   "src": "bl_clinic.png",
+   "w": 512,
+   "h": 384
+  },
+  "flesh": {
+   "src": "bl_flesh.png",
+   "w": 512,
+   "h": 512
+  },
+  "vat": {
+   "src": "bl_vat.png",
+   "w": 512,
+   "h": 576
+  },
+  "nerve": {
+   "src": "bl_nerve.png",
+   "w": 512,
+   "h": 256
+  },
+  "test": {
+   "src": "bl_test.png",
+   "w": 256,
+   "h": 256
+  },
+  "vault": {
+   "src": "bl_vault.png",
+   "w": 512,
+   "h": 384
+  },
+  "data": {
+   "src": "bl_data.png",
+   "w": 512,
+   "h": 448
+  },
+  "store": {
+   "src": "bl_store.png",
+   "w": 256,
+   "h": 128
+  },
+  "central": {
+   "src": "bl_central.png",
+   "w": 512,
+   "h": 384
+  },
+  "final": {
+   "src": "bl_final.png",
+   "w": 512,
+   "h": 256
+  },
+  "finalLab": {
+   "src": "bl_finalLab.png",
+   "w": 512,
+   "h": 384
+  }
+ },
+ "materials": {
+  "concrete": 0,
+  "lab": 1,
+  "cell": 2,
+  "clinic": 3,
+  "flesh": 4,
+  "vat": 5,
+  "nerve": 6,
+  "vault": 7,
+  "data": 8,
+  "catwalk": 9
+ },
+ "mat": {
+  "src": "bl_materials.png",
+  "w": 1024,
+  "h": 768,
+  "cols": 4,
+  "size": 256
+ }
+}
