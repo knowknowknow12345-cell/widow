@@ -2,6 +2,7 @@ import type { Solid } from '../physics/Collision';
 import type { GimmickSpec } from '../gimmicks/GimmickData';
 import type { CheonhangPropKind } from './CheonhangStage';
 import type { FoundryPropKind } from './FoundryStage';
+import type { BiolabPropKind } from './BiolabStage';
 import type { SeungsaPropKind } from './SeungsaStage';
 
 export type EnemyKind =
@@ -13,6 +14,8 @@ export type EnemyKind =
   // STAGE 03: AT-armed machines (enemies/AtRobots)
   | 'atFlyer' | 'atShield' | 'atCrusher' | 'atTurret'
   // STAGE 02 (천항그룹): harbour soldiers (enemies/PortAI)
+  // STAGE 04: failed subjects (enemies/Failures)
+  | 'bioWalker' | 'bioCrawler' | 'bioShell' | 'bioSpitter' | 'bioLurker'
   | 'portMelee' | 'portRifle' | 'portShotgun' | 'portBomber';
 
 export interface EnemySpawn {
@@ -24,6 +27,8 @@ export interface EnemySpawn {
   facing?: 1 | -1;
   /** Combat-zone group (STAGE 01): waits out of the world until its zone locks. */
   group?: string;
+  /** Shut up in this cell until its door opens (gimmicks/Bio). */
+  cell?: string;
   /** Combat-zone wave (0 first): the next wave drops in once every enemy of this one is down. */
   wave?: number;
   /**
@@ -101,7 +106,9 @@ export interface Prop {
     // STAGE 02 (CheonhangRenderer)
     | CheonhangPropKind
     // STAGE 03 (FoundryRenderer)
-    | FoundryPropKind;
+    | FoundryPropKind
+    // STAGE 04 (BiolabRenderer)
+    | BiolabPropKind;
   /** Optional width in px (stairs, debris). */
   w?: number;
   x: number;

@@ -511,7 +511,7 @@ export class BossRoom {
       c.vy = Math.min(K.max, c.vy + K.gravity * dt);
       c.y = Math.min(ground, c.y + c.vy * dt);
       const path = { x: c.x - c.w / 2 + 2, y: from - c.h, w: c.w - 4, h: c.y - from + c.h };
-      if (!c.hit && !p.dead && overlaps(path, p.box) && w.combatSys.hurtPlayer(V.damage.crate, c.x, { knockbackX: 200, knockbackY: -170 }) === 'hit') { c.hit = true; this.struck(); }
+      if (!c.hit && !p.dead && overlaps(path, p.box) && w.combatSys.hurtPlayer(V.damage.crate, c.x, { flow: { x: 0, y: 1 }, knockbackX: 200, knockbackY: -170 }) !== 'ignored') { c.hit = true; this.struck(); }
       if (c.y >= ground) {
         c.state = 'rest'; c.t = 0; c.vy = 0; c.land = null;
         w.sounds.push('crateHit');
@@ -529,7 +529,7 @@ export class BossRoom {
       v.prevX = v.x;
       v.t += dt;
       v.x += v.dir * S.speed * dt;
-      if (!v.hit && !p.dead && overlaps(this.waveRect(v), p.box) && w.combatSys.hurtPlayer(V.damage.wave, v.x - v.dir * 30, { knockbackX: 160, knockbackY: -230 }) === 'hit') { v.hit = true; this.struck(); }
+      if (!v.hit && !p.dead && overlaps(this.waveRect(v), p.box) && w.combatSys.hurtPlayer(V.damage.wave, v.x - v.dir * 30, { knockbackX: 160, knockbackY: -230 }) !== 'ignored') { v.hit = true; this.struck(); }
       if (Math.floor(v.t * 20) !== Math.floor((v.t - dt) * 20)) w.fx.burst(v.x, this.floor - 3, 2, '#8ea6bd', 130, 0.35, 500, 2);
     }
     this.waves = this.waves.filter((v) => v.x > this.x0 + 6 && v.x < this.x1 - 6);
@@ -560,7 +560,7 @@ export class BossRoom {
     for (let i = 0; i < n; i++) {
       c.x += (c.dir.x * V.debris.speed * dt) / n;
       c.y += (c.dir.y * V.debris.speed * dt) / n;
-      const hit = !w.player.dead && overlaps(this.chunkRect(c), b) && w.combatSys.hurtPlayer(V.damage.debris, c.x - c.dir.x * 20, { ...this.airKnock(), knockbackX: 150 }) === 'hit';
+      const hit = !w.player.dead && overlaps(this.chunkRect(c), b) && w.combatSys.hurtPlayer(V.damage.debris, c.x - c.dir.x * 20, { ...this.airKnock(), at: { x: c.x, y: c.y }, flow: c.dir, knockbackX: 150 }) !== 'ignored';
       if (hit) this.struck();
       if (hit || c.x - c.r <= this.x0 || c.x + c.r >= this.x1 || c.y - c.r <= y0 || c.y + c.r >= y1) { this.breakChunk(c); return; }
     }

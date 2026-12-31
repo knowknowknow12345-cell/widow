@@ -11,6 +11,7 @@ import {
   type RecordSpec, type Rect, type RecoveryPickupSpec, ZONE_DROP,
 } from './GimmickData';
 import { AttrObjects } from './AttrObjects';
+import { Bio } from './Bio';
 import { BossRoom } from './BossRoom';
 import { Foundry } from './Foundry';
 import { FurnaceRoom } from './FurnaceRoom';
@@ -118,6 +119,8 @@ export class GimmickSystem {
   readonly water: Water;
   /** Molten metal and saw blades. */
   readonly foundry: Foundry;
+  /** Living obstacles (STAGE 04). */
+  readonly bio: Bio;
   /** What answers to absorbed AT abilities. */
   readonly attr: AttrObjects;
   /** The disposal line of STAGE 03, if the stage has one. */
@@ -143,6 +146,7 @@ export class GimmickSystem {
     this.levers = new Levers(w, (s, instant) => this.throwLever(s, instant));
     this.water = new Water(w);
     this.foundry = new Foundry(w, (id, x, y) => this.sound(id, x, y));
+    this.bio = new Bio(w, (id, x, y) => this.sound(id, x, y), (x, y) => this.near(x, y));
     this.attr = new AttrObjects(w, (id, x, y) => this.sound(id, x, y));
     for (const s of specs) this.add(s);
   }
@@ -202,6 +206,7 @@ export class GimmickSystem {
       case 'water': this.water.add(s); break;
       case 'airPocket': this.water.pockets.push(s); break;
       case 'current': this.water.currents.push(s); break;
+      case 'tissue': case 'tentacle': case 'sensor': case 'gland': case 'pulse': case 'bioCore': case 'bioGate': case 'cell': case 'ambush': this.bio.add(s); break;
       case 'bossRoom': this.bossRoom = new BossRoom(this.w, s, (id, open) => this.setDoor(id, open)); break;
       case 'furnaceRoom': this.furnace = new FurnaceRoom(this.w, s, (id, open) => this.setDoor(id, open)); break;
     }
@@ -289,6 +294,7 @@ export class GimmickSystem {
   /** Save restore: checkpoints touched, zones cleared, levers thrown, containers dropped and records read earlier. */
   restore(checkpoints: readonly string[], clearedZones: readonly string[], levers: readonly string[] = [], containers: readonly string[] = [], records: readonly string[] = [], objects: readonly string[] = []): void {
     this.attr.restore(objects);
+    this.bio.restore(objects);
     this.levers.restore(levers);
     this.solids.restore(containers);
     for (const r of this.records) if (records.includes(r.id)) r.taken = true;
@@ -312,6 +318,7 @@ export class GimmickSystem {
     this.foundry.preUpdate(this.time);
     this.scrap?.preUpdate();
     this.attr.preUpdate();
+    this.bio.preUpdate(this.time);
     this.bossRoom?.preUpdate();
     this.furnace?.preUpdate();
     const riders = [p.box, ...w.enemies.filter((e) => !e.def.stationary && !e.def.flying).map((e) => e.box)];
@@ -404,7 +411,7 @@ export class GimmickSystem {
    */
   private trapHurt(id: string, activation: number, damage: number, srcX: number, kb: { knockbackX: number; knockbackY: number }): void {
     if (this.trapHit.get(id) === activation) return;
-    if (this.w.combatSys.hurtPlayer(damage, srcX, kb) === 'hit') this.trapHit.set(id, activation);
+    if (this.w.combatSys.hurtPlayer(damage, srcX, { flow: 'all', ...kb }) !== 'ignored') this.trapHit.set(id, activation);
   }
 
   private static cycleIndex(c: { off: number; warn: number; on: number; offset?: number }, t: number): number {
@@ -481,7 +488,7 @@ export class GimmickSystem {
       for (const h of this.hazards) {
         if (!overlaps(h.rect, b)) continue;
         if (h.lethal) { if (w.combatSys.killPlayer()) w.sounds.push('fallDeath'); }
-        else w.combatSys.hurtPlayer(h.damage, h.rect.x + h.rect.w / 2);
+        else w.combatSys.hurtPlayer(h.damage, h.rect.x + h.rect.w / 2, { flow: 'all' });
       }
       for (const cp of this.checkpoints) {
         if (this.current === cp.id || this.lockedCheckpoints.has(cp.id) || Math.abs(p.cx - cp.x) > 18 || p.feetY < cp.y - (cp.tall ?? 90) || p.feetY > cp.y + 4) continue;
@@ -517,6 +524,7 @@ export class GimmickSystem {
         w.fx.burst(rc.x, rc.y - 12, 10, '#ffe2b0', 100, 0.4, 160, 2);
       }
     }
+    this.bio.postUpdate();
     // combat zones
     for (const z of this.zones) {
       for (const h of z.hatches) h.k = Math.max(0, Math.min(1, h.k + (h.open ? 1 : -1) * FIXED_DT * ZONE_DROP.hatchSpeed));
@@ -626,6 +634,7 @@ export class GimmickSystem {
     this.solids.onRespawn();
     this.water.onRespawn();
     this.attr.onRespawn();
+    this.bio.onRespawn();
     for (const pl of this.platforms) {
       const p0 = pl.spec.path[0];
       pl.solid.x = p0.x - pl.spec.w / 2; pl.solid.y = p0.y; pl.seg = 0; pl.dir = 1; pl.wait = pl.spec.wait; pl.dx = pl.dy = 0;

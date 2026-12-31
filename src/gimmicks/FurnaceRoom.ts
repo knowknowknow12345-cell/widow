@@ -236,7 +236,7 @@ export class FurnaceRoom {
       v.prevX = v.x;
       v.t += dt;
       v.x += v.dir * v.speed * dt;
-      if (!v.hit && !p.dead && overlaps(this.bladeRect(v), p.box) && w.combatSys.hurtPlayer(D.damage.blade, v.x - v.dir * 40, { knockbackX: 170, knockbackY: -200 }) === 'hit') v.hit = true;
+      if (!v.hit && !p.dead && overlaps(this.bladeRect(v), p.box) && w.combatSys.hurtPlayer(D.damage.blade, v.x - v.dir * 40, { knockbackX: 170, knockbackY: -200 }) !== 'ignored') v.hit = true;
       const tip = v.x + v.dir * (D.barrage.blade.w / 2);
       if (tip > this.x1 || tip < this.x0) { // it breaks on the wall
         const x = v.dir > 0 ? this.x1 - 3 : this.x0 + 3;
@@ -262,7 +262,7 @@ export class FurnaceRoom {
       q.vy += S.gravity * dt;
       q.y += q.vy * dt;
       const top = Math.min(q.prevY, q.y) - S.h / 2;
-      if (q.t >= S.arm && !p.dead && overlaps({ x: q.x - S.w / 2, y: top, w: S.w, h: Math.max(q.prevY, q.y) + S.h / 2 - top }, p.box)) w.combatSys.hurtPlayer(D.damage.scrap, q.x, { knockbackX: 150, knockbackY: -120 });
+      if (q.t >= S.arm && !p.dead && overlaps({ x: q.x - S.w / 2, y: top, w: S.w, h: Math.max(q.prevY, q.y) + S.h / 2 - top }, p.box)) w.combatSys.hurtPlayer(D.damage.scrap, q.x, { flow: { x: 0, y: 1 }, knockbackX: 150, knockbackY: -120 });
       if (q.y + S.h / 2 < this.floor) continue;
       w.fx.burst(q.x, this.floor - 5, 12, '#8f97a6', 210, 0.5, 700, 2);
       w.fx.burst(q.x, this.floor - 5, 7, '#ffb057', 180, 0.35, 420, 1);
